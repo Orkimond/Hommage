@@ -1,0 +1,272 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using Hommage.Core.Data;
+
+namespace Hommage.Core.AI
+{
+    /// <summary>
+    /// A value that changes linearly with the round: <see cref="Start"/> up to round <see cref="From"/>,
+    /// then a straight line to <see cref="End"/> at round <see cref="To"/>, then flat.
+    /// Written in ai-values.json as [start, end, fromRound, toRound].
+    /// </summary>
+    public struct Ramp
+    {
+        public double Start, End;
+        public int From, To;
+
+        public Ramp(double start, double end, int from, int to)
+        {
+            Start = start;
+            End = end;
+            From = from;
+            To = Math.Max(to, from);
+        }
+
+        public static Ramp Flat(double v) => new Ramp(v, v, 1, 1);
+
+        public double At(int round)
+        {
+            if (To <= From) return round < From ? Start : End;   // a step (or a flat value when Start == End)
+            if (round <= From) return Start;
+            if (round >= To) return End;
+            return Start + (End - Start) * (round - From) / (To - From);
+        }
+
+        public override string ToString() =>
+            string.Format(CultureInfo.InvariantCulture, "[{0:0.###}, {1:0.###}, {2}, {3}]", Start, End, From, To);
+    }
+
+    /// <summary>One faction's values for the value-based AI.</summary>
+    public sealed class FactionValues
+    {
+        public string Faction;
+        /// <summary>Value of one unspent gold at the end of the turn.</summary>
+        public Ramp Gold;
+        /// <summary>Unit name -> value of owning one.</summary>
+        public Dictionary<string, Ramp> Units = new Dictionary<string, Ramp>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>"T2", "T2.5" ... -> value of owning that building.</summary>
+        public Dictionary<string, Ramp> Buildings = new Dictionary<string, Ramp>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>
+        /// Exploration: at the start of each game every unit/building value is multiplied by exp(Explore x N(0,1)),
+        /// so the AI tries different strategies. The tuner can shrink it once a strong plan is found.
+        /// </summary>
+        public double Explore = 0.15;
+        /// <summary>
+        /// Counters: my unit -> (enemy feature -> weight). A unit's value is multiplied by 1 + sum(share of the enemy's last
+        /// army with that feature x weight). Features: Armor, Flying, Ranged, Mounted, Spear, Cleave, Heavy, Tough (health 5+).
+        /// </summary>
+        public Dictionary<string, Dictionary<string, double>> Counters = new Dictionary<string, Dictionary<string, double>>(StringComparer.OrdinalIgnoreCase);
+
+        public static readonly string[] Features = { "Armor", "Flying", "Ranged", "Mounted", "Spear", "Cleave", "Heavy", "Tough" };
+
+        public static bool Has(UnitDef u, string feature)
+        {
+            switch (feature)
+            {
+                case "Armor": return u.Armor > 0;
+                case "Flying": return u.Flying;
+                case "Ranged": return u.Ranged || u.HalfRanged;
+                case "Mounted": return u.Mounted;
+                case "Spear": return u.Spear;
+                case "Cleave": return u.Cleave;
+                case "Heavy": return u.Heavy > 0;
+                case "Tough": return u.Health >= 5;
+                default: return false;
+            }
+        }
+
+        /// <summary>This game's values: random strategy tilt (per game) and counters against what the enemy fielded.</summary>
+        public FactionValues Adjusted(IReadOnlyList<UnitDef> enemyArmy, Dictionary<string, double> tilt)
+        {
+            var c = Clone();
+            var share = new Dictionary<string, double>();
+            if (enemyArmy != null && enemyArmy.Count > 0)
+                foreach (var f in Features) share[f] = enemyArmy.Count(u => Has(u, f)) / (double)enemyArmy.Count;
+            foreach (var key in Units.Keys.ToList())
+            {
+                double m = tilt != null && tilt.TryGetValue(key, out var t) ? t : 1;
+                if (share.Count > 0 && Counters.TryGetValue(key, out var w))
+                    m *= Math.Max(0, 1 + w.Sum(kv => share.TryGetValue(kv.Key, out var s) ? s * kv.Value : 0));
+                var r = Units[key];
+                c.Units[key] = new Ramp(r.Start * m, r.End * m, r.From, r.To);
+            }
+            if (tilt != null)
+                foreach (var key in Buildings.Keys.ToList())
+                    if (tilt.TryGetValue(key, out var t))
+                    {
+                        var r = Buildings[key];
+                        c.Buildings[key] = new Ramp(r.Start * t, r.End * t, r.From, r.To);
+                    }
+            return c;
+        }
+
+        public double Unit(UnitDef u, int round) => Units.TryGetValue(u.Name, out var r) ? r.At(round) : u.Cost;
+        public double Building(int tier, bool upgrade, int round) => Buildings.TryGetValue(Key(tier, upgrade), out var r) ? r.At(round) : 0;
+        public static string Key(int tier, bool upgrade) => upgrade ? $"T{tier}.5" : $"T{tier}";
+
+        public FactionValues Clone()
+        {
+            var c = new FactionValues { Faction = Faction, Gold = Gold, Explore = Explore };
+            foreach (var kv in Units) c.Units[kv.Key] = kv.Value;
+            foreach (var kv in Buildings) c.Buildings[kv.Key] = kv.Value;
+            foreach (var kv in Counters) c.Counters[kv.Key] = new Dictionary<string, double>(kv.Value, StringComparer.OrdinalIgnoreCase);
+            return c;
+        }
+    }
+
+    /// <summary>All factions' values. Loaded from / saved to Assets/Hommage/Data/ai-values.json.</summary>
+    public sealed class ValueTable
+    {
+        public Dictionary<string, FactionValues> Factions = new Dictionary<string, FactionValues>(StringComparer.OrdinalIgnoreCase);
+
+        public FactionValues For(string faction) =>
+            Factions.TryGetValue(faction, out var f) ? f : throw new KeyNotFoundException($"No AI values for {faction}");
+
+        /// <summary>Values for a faction; a faction the table has never seen (e.g. a new one) gets starting values.</summary>
+        public FactionValues For(FactionDef faction)
+        {
+            lock (Factions)
+            {
+                if (!Factions.TryGetValue(faction.Name, out var f)) Factions[faction.Name] = f = DefaultFor(faction);
+                return f;
+            }
+        }
+
+        public ValueTable Clone()
+        {
+            var t = new ValueTable();
+            foreach (var kv in Factions) t.Factions[kv.Key] = kv.Value.Clone();
+            return t;
+        }
+
+        /// <summary>
+        /// Starting values before any tuning: a unit is worth its cost; base buildings are worth their cost early
+        /// (they start a unit line) fading to 40% by round 12; upgrade buildings are worth little (30% of cost);
+        /// unspent gold is worth 0.85 early, falling to 0.5 by round 15.
+        /// </summary>
+        public static ValueTable Default(GameData data)
+        {
+            var t = new ValueTable();
+            foreach (var f in data.Factions) t.Factions[f.Name] = DefaultFor(f);
+            return t;
+        }
+
+        public static FactionValues DefaultFor(FactionDef f)
+        {
+            {
+                var fv = new FactionValues { Faction = f.Name, Gold = new Ramp(0.85, 0.5, 1, 15) };
+                foreach (var line in f.Lines)
+                {
+                    fv.Units[line.Base.Name] = Ramp.Flat(line.Base.Cost);
+                    fv.Units[line.Upgrade.Name] = Ramp.Flat(line.Upgrade.Cost);
+                    if (line.Tier != f.Lines[0].Tier)
+                        fv.Buildings[FactionValues.Key(line.Tier, false)] = new Ramp(line.BuildingCost, 0.4 * line.BuildingCost, 3, 12);
+                    fv.Buildings[FactionValues.Key(line.Tier, true)] = Ramp.Flat(0.3 * line.UpgradeBuildingCost);
+                }
+                return fv;
+            }
+        }
+
+        // ---------------- JSON ----------------
+
+        public static ValueTable FromJson(string json)
+        {
+            var root = MiniJson.Parse(json) as Dictionary<string, object> ?? throw new FormatException("ai-values: root must be an object");
+            var factions = root.TryGetValue("factions", out var fo) ? fo as Dictionary<string, object> : null;
+            if (factions == null) throw new FormatException("ai-values: missing \"factions\"");
+            var t = new ValueTable();
+            foreach (var kv in factions)
+            {
+                var f = kv.Value as Dictionary<string, object> ?? throw new FormatException($"ai-values: {kv.Key} must be an object");
+                var fv = new FactionValues { Faction = kv.Key };
+                if (f.TryGetValue("gold", out var g)) fv.Gold = ReadRamp(g, kv.Key + ".gold");
+                if (f.TryGetValue("units", out var u) && u is Dictionary<string, object> units)
+                    foreach (var e in units) fv.Units[e.Key] = ReadRamp(e.Value, e.Key);
+                if (f.TryGetValue("buildings", out var b) && b is Dictionary<string, object> buildings)
+                    foreach (var e in buildings) fv.Buildings[e.Key] = ReadRamp(e.Value, kv.Key + " " + e.Key);
+                if (f.TryGetValue("explore", out var ex) && ex is double exd) fv.Explore = exd;
+                if (f.TryGetValue("counters", out var co) && co is Dictionary<string, object> counters)
+                    foreach (var e in counters)
+                        if (e.Value is Dictionary<string, object> w)
+                            fv.Counters[e.Key] = w.Where(x => x.Value is double).ToDictionary(x => x.Key, x => (double)x.Value, StringComparer.OrdinalIgnoreCase);
+                t.Factions[kv.Key] = fv;
+            }
+            return t;
+        }
+
+        static Ramp ReadRamp(object o, string what)
+        {
+            if (!(o is List<object> l) || l.Count != 4 || l.Any(x => !(x is double)))
+                throw new FormatException($"ai-values: {what} must be [start, end, fromRound, toRound]");
+            return new Ramp((double)l[0], (double)l[1], (int)Math.Round((double)l[2]), (int)Math.Round((double)l[3]));
+        }
+
+        /// <summary>Readable JSON: one value per line, in the units.json faction and tier order.</summary>
+        public string ToJson(GameData data, IEnumerable<string> comment = null)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("{");
+            var lines = (comment ?? DefaultComment).ToList();
+            sb.AppendLine("  \"_comment\": [");
+            for (int i = 0; i < lines.Count; i++)
+                sb.AppendLine("    \"" + lines[i].Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"" + (i < lines.Count - 1 ? "," : ""));
+            sb.AppendLine("  ],");
+            sb.AppendLine("  \"factions\": {");
+            var factions = data.Factions.Where(f => Factions.ContainsKey(f.Name)).ToList();
+            for (int fi = 0; fi < factions.Count; fi++)
+            {
+                var f = factions[fi];
+                var fv = Factions[f.Name];
+                sb.AppendLine($"    \"{f.Name}\": {{");
+                sb.AppendLine($"      \"gold\": {fv.Gold},");
+                sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "      \"explore\": {0:0.###},", fv.Explore));
+                var counterLines = fv.Counters.Where(c => c.Value.Any(w => Math.Abs(w.Value) > 1e-9)).ToList();
+                sb.AppendLine("      \"counters\": {" + (counterLines.Count == 0 ? "}," : ""));
+                for (int i = 0; i < counterLines.Count; i++)
+                {
+                    var ws = string.Join(", ", counterLines[i].Value.Where(w => Math.Abs(w.Value) > 1e-9).Select(w => string.Format(CultureInfo.InvariantCulture, "\"{0}\": {1:0.###}", w.Key, w.Value)));
+                    sb.AppendLine($"        {("\"" + counterLines[i].Key + "\":").PadRight(20)} {{ {ws} }}{(i < counterLines.Count - 1 ? "," : "")}");
+                }
+                if (counterLines.Count > 0) sb.AppendLine("      },");
+                sb.AppendLine("      \"units\": {");
+                var units = f.Units.ToList();
+                for (int i = 0; i < units.Count; i++)
+                {
+                    var r = fv.Units.TryGetValue(units[i].Name, out var ru) ? ru : Ramp.Flat(units[i].Cost);
+                    sb.AppendLine($"        {("\"" + units[i].Name + "\":").PadRight(20)} {r}{(i < units.Count - 1 ? "," : "")}");
+                }
+                sb.AppendLine("      },");
+                sb.AppendLine("      \"buildings\": {");
+                var keys = f.Lines.SelectMany(l => l.Tier == f.Lines[0].Tier
+                    ? new[] { FactionValues.Key(l.Tier, true) }
+                    : new[] { FactionValues.Key(l.Tier, false), FactionValues.Key(l.Tier, true) }).ToList();
+                for (int i = 0; i < keys.Count; i++)
+                {
+                    var r = fv.Buildings.TryGetValue(keys[i], out var rb) ? rb : Ramp.Flat(0);
+                    sb.AppendLine($"        {("\"" + keys[i] + "\":").PadRight(8)} {r}{(i < keys.Count - 1 ? "," : "")}");
+                }
+                sb.AppendLine("      }");
+                sb.AppendLine("    }" + (fi < factions.Count - 1 ? "," : ""));
+            }
+            sb.AppendLine("  }");
+            sb.AppendLine("}");
+            return sb.ToString();
+        }
+
+        public static readonly string[] DefaultComment =
+        {
+            "Values for the value-based AI. Each turn it buys whatever leaves it with the most total value.",
+            "Every value is a ramp: [start, end, fromRound, toRound] = start until fromRound, a straight line to end at toRound, then flat.",
+            "  gold      = value of one unspent gold at the end of a turn (higher = saves more)",
+            "  units     = value of owning one of that unit (upgrading is worth upgraded value - base value)",
+            "  buildings = value of owning that building (T2 = Tier 2 building, T2.5 = its upgrade building; T1 is free)",
+            "  explore   = how much each game's strategy is randomly tilted (0 = always the same plan)",
+            "  counters  = my unit: { enemy feature: weight } - value x (1 + share of the enemy's last army with that feature x weight)",
+            "              features: Armor, Flying, Ranged, Mounted, Spear, Cleave, Heavy, Tough (health 5+)",
+            "Edit by hand, or let the tuner improve them: Tools/Sim  dotnet run -c Release -- --tune-ai 20",
+        };
+    }
+}

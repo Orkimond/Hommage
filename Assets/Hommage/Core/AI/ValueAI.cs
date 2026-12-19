@@ -1,0 +1,294 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+
+namespace Hommage.Core.AI
+{
+    /// <summary>
+    /// M7 value-based AI. Every unit, building and unspent gold has a value that ramps with the round (see <see cref="ValueTable"/>).
+    /// Each buy phase it takes the purchases that leave it with the highest total value at the end of the turn:
+    ///   total = sum of values of what it owns + gold value x gold left.
+    /// Search: every affordable set of new buildings (respecting prerequisites), and for each the exact best mix of
+    /// unit purchases and upgrades within the remaining gold and the shared pools (a budget table per tier, combined exactly).
+    /// </summary>
+    public sealed class ValueAI : IPlayerController
+    {
+        public ValueTable Table { get; }
+        public string Name { get; }
+
+        /// <summary>Plan for the value expected at the end of NEXT turn (user suggestion, 19 Dec), not just this one.</summary>
+        public bool Lookahead { get; }
+
+        public ValueAI(ValueTable table, string name = null, bool lookahead = false)
+        {
+            Table = table ?? throw new ArgumentNullException(nameof(table));
+            Lookahead = lookahead;
+            Name = name ?? (lookahead ? "Value AI (look-ahead)" : "Value AI");
+        }
+
+        int lastRound = int.MaxValue;
+        Dictionary<string, double> tilt;
+
+        public void TakeTurn(TurnContext turn)
+        {
+            var baseValues = Table.For(turn.Player.Faction);
+            if (turn.Round <= lastRound) tilt = DrawTilt(baseValues, turn.Rng);   // a new game: pick this game's strategy
+            lastRound = turn.Round;
+            var v = baseValues.Adjusted(turn.OpponentLastArmy, tilt);
+            var plan = Lookahead ? PlanWithLookahead(turn.Player, turn.Round, turn.Rules, v) : PlanTurn(turn.Player, turn.Round, turn.Rules, v);
+            foreach (var a in plan.Actions) turn.TryApply(a);
+        }
+
+        /// <summary>Random strategy for one game: every unit and building value x exp(Explore x N(0,1)).</summary>
+        static Dictionary<string, double> DrawTilt(FactionValues v, Sim.SeededRng rng)
+        {
+            if (v.Explore <= 0) return null;
+            var t = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            foreach (var key in v.Units.Keys.Concat(v.Buildings.Keys).OrderBy(k => k, StringComparer.Ordinal))
+            {
+                double u1 = 1.0 - rng.Next(1 << 30) / (double)(1 << 30), u2 = rng.Next(1 << 30) / (double)(1 << 30);
+                t[key] = Math.Exp(v.Explore * Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2));
+            }
+            return t;
+        }
+
+        /// <summary>
+        /// Two-turn plan: for several spending caps now, buy the most valuable things (valued at next round) within the cap,
+        /// imagine next turn (expected income, pool growth, the new buildings) and plan it normally. Pick the cap whose
+        /// end-of-next-turn value is highest. Only this turn's purchases are made; next turn is planned again for real.
+        /// </summary>
+        public static TurnPlan PlanWithLookahead(PlayerState p, int round, GameRules rules, FactionValues v)
+        {
+            var (imin, imax) = rules.IncomeRange(round + 1);
+            int income = (imin + imax + 1) / 2;
+            double g2 = v.Gold.At(round + 1);
+            // 7 spending levels keeps it fast. Highest first: on a tie, spend now (otherwise it can defer purchases forever).
+            var caps = Enumerable.Range(0, 7).Select(i => p.Gold * (6 - i) / 6).Distinct();
+            TurnPlan best = null;
+            double bestScore = double.NegativeInfinity;
+            foreach (int cap in caps)
+            {
+                var now = PlanTurn(p, round + 1, rules, v, cap, 0);   // gold value 0: just the most value within the cap
+                var next = new ImaginedState(p, now, round, rules, income);
+                var later = PlanTurn(next, round + 1, rules, v);
+                double score = now.Gain + g2 * next.Gold + later.Gain;
+                if (score > bestScore + 1e-9) { bestScore = score; best = now; best.Gain = score; }
+            }
+            return best ?? new TurnPlan();
+        }
+
+        /// <summary>The player at the start of next turn if <paramref name="plan"/> is carried out now.</summary>
+        sealed class ImaginedState : IPlanState
+        {
+            readonly PlayerState p;
+            readonly Dictionary<int, (bool b, bool u, int pool)> tiers = new Dictionary<int, (bool, bool, int)>();
+            readonly Dictionary<UnitDef, int> counts = new Dictionary<UnitDef, int>();
+            public FactionDef Faction => p.Faction;
+            public int Gold { get; }
+
+            public ImaginedState(PlayerState p, TurnPlan plan, int round, GameRules rules, int income)
+            {
+                this.p = p;
+                foreach (var l in p.Faction.Lines)
+                {
+                    tiers[l.Tier] = (p.HasBuilding(l.Tier), p.HasUpgradeBuilding(l.Tier), p.Pool(l.Tier));
+                    counts[l.Base] = p.Count(l.Base);
+                    counts[l.Upgrade] = p.Count(l.Upgrade);
+                }
+                var built = new Dictionary<int, int>();
+                foreach (var a in plan.Actions)
+                {
+                    var t = tiers[a.Tier];
+                    switch (a.Kind)
+                    {
+                        case TurnActionKind.Build: tiers[a.Tier] = (true, t.u, t.pool + rules.NewBuildingPool); built[a.Tier] = round; break;
+                        case TurnActionKind.BuildUpgrade: tiers[a.Tier] = (t.b, true, t.pool); break;
+                        case TurnActionKind.Buy: tiers[a.Tier] = (t.b, t.u, t.pool - 1); counts[a.Unit]++; break;
+                        case TurnActionKind.Upgrade: counts[a.Unit]--; counts[a.Unit.Line.Upgrade]++; break;
+                    }
+                }
+                foreach (var l in p.Faction.Lines)   // next round's pool growth
+                {
+                    var t = tiers[l.Tier];
+                    if (!t.b) continue;
+                    int start = built.TryGetValue(l.Tier, out int r) ? r : p.BuiltRound(l.Tier);
+                    int since = round + 1 - start;
+                    if (since > 0 && since % (l.Tier + 1) == 0) tiers[l.Tier] = (t.b, t.u, t.pool + 1);
+                }
+                Gold = p.Gold - plan.Spent + income;
+            }
+
+            public bool HasBuilding(int tier) => tiers.TryGetValue(tier, out var t) && t.b;
+            public bool HasUpgradeBuilding(int tier) => tiers.TryGetValue(tier, out var t) && t.u;
+            public int Pool(int tier) => tiers.TryGetValue(tier, out var t) ? Math.Max(0, t.pool) : 0;
+            public int Count(UnitDef unit) => counts.TryGetValue(unit, out int c) ? c : 0;
+        }
+
+        public sealed class TurnPlan
+        {
+            public List<TurnAction> Actions = new List<TurnAction>();
+            /// <summary>Value gained over doing nothing (gold value already subtracted for what is spent).</summary>
+            public double Gain;
+            public int Spent;
+        }
+
+        /// <summary>Per-tier choice: how many base units to buy, upgraded units to buy, owned base units to upgrade.</summary>
+        struct TierChoice
+        {
+            public int BuyBase, BuyUpgraded, Upgrade, Cost;
+            public double Gain;
+        }
+
+        public static TurnPlan PlanTurn(IPlanState p, int round, GameRules rules, FactionValues v) => PlanTurn(p, round, rules, v, null, null);
+
+        /// <param name="budgetCap">Spend at most this much (look-ahead keeps the rest).</param>
+        /// <param name="goldValue">Override the value of unspent gold (look-ahead values gold through next turn instead).</param>
+        static TurnPlan PlanTurn(IPlanState p, int round, GameRules rules, FactionValues v, int? budgetCap, double? goldValue)
+        {
+            double g = goldValue ?? v.Gold.At(round);
+            int gold = Math.Min(p.Gold, budgetCap ?? p.Gold);
+            var lines = p.Faction.Lines.OrderBy(l => l.Tier).ToList();
+            var best = new TurnPlan();
+            bool found = false;
+
+            // Building options per tier: (buy base building, buy upgrade building).
+            var options = lines.Select(l =>
+            {
+                bool hasBase = p.HasBuilding(l.Tier), hasUp = p.HasUpgradeBuilding(l.Tier);
+                if (hasBase && hasUp) return new[] { (false, false) };
+                if (hasBase) return new[] { (false, false), (false, true) };
+                return new[] { (false, false), (true, false), (true, true) };
+            }).ToList();
+
+            var pick = new (bool buyBase, bool buyUp)[lines.Count];
+
+            void Recurse(int i, int buildingCost, double buildingGain)
+            {
+                if (buildingCost > gold) return;
+                if (i == lines.Count)
+                {
+                    var (gain, spent, choices) = BestUnits(p, lines, pick, gold - buildingCost, round, rules, v, g);
+                    double total = buildingGain + gain;
+                    if (!found || total > best.Gain + 1e-9)
+                    {
+                        found = true;
+                        best = new TurnPlan { Gain = total, Spent = buildingCost + spent };
+                        for (int k = 0; k < lines.Count; k++)
+                        {
+                            if (pick[k].buyBase) best.Actions.Add(TurnAction.Build(lines[k].Tier));
+                            if (pick[k].buyUp) best.Actions.Add(TurnAction.BuildUpgrade(lines[k].Tier));
+                        }
+                        for (int k = 0; k < lines.Count; k++)
+                        {
+                            var c = choices[k];
+                            for (int n = 0; n < c.Upgrade; n++) best.Actions.Add(TurnAction.Upgrade(lines[k].Base));
+                            for (int n = 0; n < c.BuyUpgraded; n++) best.Actions.Add(TurnAction.Buy(lines[k].Upgrade));
+                            for (int n = 0; n < c.BuyBase; n++) best.Actions.Add(TurnAction.Buy(lines[k].Base));
+                        }
+                    }
+                    return;
+                }
+                foreach (var (buyBase, buyUp) in options[i])
+                {
+                    var l = lines[i];
+                    int cost = (buyBase ? l.BuildingCost : 0) + (buyUp ? l.UpgradeBuildingCost : 0);
+                    double gainB = (buyBase ? v.Building(l.Tier, false, round) - g * l.BuildingCost : 0)
+                                 + (buyUp ? v.Building(l.Tier, true, round) - g * l.UpgradeBuildingCost : 0);
+                    pick[i] = (buyBase, buyUp);
+                    Recurse(i + 1, buildingCost + cost, buildingGain + gainB);
+                }
+            }
+
+            Recurse(0, 0, 0);
+            return best;
+        }
+
+        /// <summary>Exact best unit purchases/upgrades for a fixed set of buildings: multiple-choice knapsack over gold.</summary>
+        static (double gain, int spent, TierChoice[] choices) BestUnits(IPlanState p, List<UnitLine> lines,
+            (bool buyBase, bool buyUp)[] pick, int budget, int round, GameRules rules, FactionValues v, double g)
+        {
+            int n = lines.Count;
+            var dp = new double[budget + 1];
+            for (int c = 1; c <= budget; c++) dp[c] = double.NegativeInfinity;
+            var from = new int[n][];        // previous total cost for each reachable cost after tier i
+            var chosen = new TierChoice[n][];
+
+            for (int i = 0; i < n; i++)
+            {
+                var opts = TierOptions(p, lines[i], pick[i], budget, round, rules, v, g);
+                var next = new double[budget + 1];
+                for (int c = 0; c <= budget; c++) next[c] = double.NegativeInfinity;
+                from[i] = new int[budget + 1];
+                chosen[i] = new TierChoice[budget + 1];
+                for (int c = 0; c <= budget; c++)
+                {
+                    if (double.IsNegativeInfinity(dp[c])) continue;
+                    foreach (var o in opts)
+                    {
+                        int nc = c + o.Cost;
+                        if (nc > budget) continue;
+                        double val = dp[c] + o.Gain;
+                        if (val > next[nc] + 1e-9)
+                        {
+                            next[nc] = val;
+                            from[i][nc] = c;
+                            chosen[i][nc] = o;
+                        }
+                    }
+                }
+                dp = next;
+            }
+
+            // Best total; on a tie keep the cheaper plan (saves gold).
+            int bestC = 0;
+            for (int c = 1; c <= budget; c++)
+                if (dp[c] > dp[bestC] + 1e-9) bestC = c;
+
+            var result = new TierChoice[n];
+            int cur = bestC;
+            for (int i = n - 1; i >= 0; i--)
+            {
+                result[i] = chosen[i][cur];
+                cur = from[i][cur];
+            }
+            return (dp[bestC], bestC, result);
+        }
+
+        /// <summary>All worthwhile (buy base, buy upgraded, upgrade owned) combinations for one tier, best gain per cost.</summary>
+        static List<TierChoice> TierOptions(IPlanState p, UnitLine line, (bool buyBase, bool buyUp) pick, int budget,
+            int round, GameRules rules, FactionValues v, double g)
+        {
+            bool hasBase = p.HasBuilding(line.Tier) || pick.buyBase;
+            bool hasUp = p.HasUpgradeBuilding(line.Tier) || pick.buyUp;
+            int pool = p.Pool(line.Tier) + (pick.buyBase ? rules.NewBuildingPool : 0);
+            int owned = p.Count(line.Base);
+            int cb = line.Base.Cost, cu = line.Upgrade.Cost, cd = cu - cb;
+            double vb = v.Unit(line.Base, round), vu = v.Unit(line.Upgrade, round);
+            double netB = vb - g * cb, netU = vu - g * cu, netUpg = (vu - vb) - g * cd;
+
+            // Never take something that loses value on its own: dropping it frees gold and raises the total.
+            int maxB = hasBase && netB > 0 ? Math.Min(pool, budget / Math.Max(1, cb)) : 0;
+            int maxU = hasUp && netU > 0 ? Math.Min(pool, budget / Math.Max(1, cu)) : 0;
+            int maxK = hasUp && netUpg > 0 && cd > 0 ? Math.Min(owned, budget / cd) : 0;
+
+            var bestAtCost = new Dictionary<int, TierChoice>();
+            for (int b = 0; b <= maxB; b++)
+                for (int u = 0; u <= Math.Min(maxU, pool - b); u++)
+                {
+                    int costBU = b * cb + u * cu;
+                    if (costBU > budget) break;
+                    for (int k = 0; k <= maxK; k++)
+                    {
+                        int cost = costBU + k * cd;
+                        if (cost > budget) break;
+                        double gain = b * netB + u * netU + k * netUpg;
+                        if (!bestAtCost.TryGetValue(cost, out var cur) || gain > cur.Gain + 1e-9)
+                            bestAtCost[cost] = new TierChoice { BuyBase = b, BuyUpgraded = u, Upgrade = k, Cost = cost, Gain = gain };
+                    }
+                }
+            return bestAtCost.Values.ToList();
+        }
+    }
+}

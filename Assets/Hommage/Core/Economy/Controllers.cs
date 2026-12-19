@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hommage.Core.Sim;
+
+namespace Hommage.Core.Economy
+{
+    /// <summary>Decides a player's buy phase: an AI, a test script, or (M5) the Unity UI for a human.</summary>
+    public interface IPlayerController
+    {
+        string Name { get; }
+        void TakeTurn(TurnContext turn);
+    }
+
+    /// <summary>What a controller can see and do during its buy phase.</summary>
+    public sealed class TurnContext
+    {
+        public const int MaxActionsPerTurn = 1000;
+
+        readonly Game game;
+        readonly List<TurnAction> taken = new List<TurnAction>();
+
+        internal TurnContext(Game game, int playerIndex)
+        {
+            this.game = game;
+            PlayerIndex = playerIndex;
+        }
+
+        public int PlayerIndex { get; }
+        public int Round => game.Round;
+        public GameRules Rules => game.Rules;
+        public PlayerState Player => game.Players[PlayerIndex];
+        public PlayerState Opponent => game.Players[1 - PlayerIndex];
+        public SeededRng Rng => game.Rng;
+        public IReadOnlyList<TurnAction> Taken => taken;
+        /// <summary>The army the opponent fought with last round (what you have seen; empty in round 1).</summary>
+        public IReadOnlyList<Data.UnitDef> OpponentLastArmy =>
+            game.History.Count == 0 ? (IReadOnlyList<Data.UnitDef>)Array.Empty<Data.UnitDef>() : game.History[game.History.Count - 1].Armies[1 - PlayerIndex];
+
+        public List<TurnAction> LegalActions() => Player.LegalActions().ToList();
+
+        public bool CanApply(TurnAction a) => Player.CanApply(a, out _);
+
+        /// <summary>Applies the action; throws if it is illegal.</summary>
+        public void Apply(TurnAction a)
+        {
+            if (taken.Count >= MaxActionsPerTurn) throw new InvalidOperationException("Too many actions in one turn");
+            Player.Apply(a, Round);
+            taken.Add(a);
+        }
+
+        /// <summary>Applies the action if legal; returns whether it did.</summary>
+        public bool TryApply(TurnAction a)
+        {
+            if (!CanApply(a)) return false;
+            Apply(a);
+            return true;
+        }
+    }
+
+    /// <summary>Buys nothing.</summary>
+    public sealed class PassController : IPlayerController
+    {
+        public string Name => "Pass";
+        public void TakeTurn(TurnContext turn) { }
+    }
+
+    /// <summary>Takes random legal actions, stopping at random. For soak tests, not for balance.</summary>
+    public sealed class RandomController : IPlayerController
+    {
+        public string Name => "Random";
+
+        public void TakeTurn(TurnContext turn)
+        {
+            while (true)
+            {
+                var legal = turn.LegalActions();
+                if (legal.Count == 0 || turn.Rng.Next(6) == 0) return;
+                turn.Apply(legal[turn.Rng.Next(legal.Count)]);
+            }
+        }
+    }
+
+    /// <summary>Runs a delegate each turn (handy for tests and quick experiments).</summary>
+    public sealed class ScriptedController : IPlayerController
+    {
+        readonly Action<TurnContext> script;
+        public string Name { get; }
+
+        public ScriptedController(Action<TurnContext> script, string name = "Scripted")
+        {
+            this.script = script;
+            Name = name;
+        }
+
+        public void TakeTurn(TurnContext turn) => script(turn);
+    }
+}

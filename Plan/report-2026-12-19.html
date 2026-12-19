@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hommage – overnight report, 19 Dec 2026</title>
+<style>
+:root{--bg:#f6f3ec;--panel:#fffdf8;--ink:#2a2620;--muted:#6d665a;--line:#e2dccf;--accent:#8a5a1f;--soft:#f3e6d3;--bad:#a8322d;--badsoft:#f7e0de;--good:#2f6b3a;--goodsoft:#e1efe2}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1915;--panel:#24211c;--ink:#ece6da;--muted:#a89f90;--line:#3a352d;--accent:#e0a85a;--soft:#3a2f20;--bad:#ec7d75;--badsoft:#3d2422;--good:#8fcf98;--goodsoft:#22332a}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Segoe UI",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 80px}
+h1,h2,h3{font-family:Georgia,serif;line-height:1.25}h1{font-size:1.9rem;margin:0 0 4px}
+h2{font-size:1.4rem;margin:2.2rem 0 .6rem;padding-bottom:.3rem;border-bottom:2px solid var(--line)}h3{font-size:1.08rem;margin:1.4rem 0 .4rem}
+.lede{color:var(--muted);max-width:75ch}table{border-collapse:collapse;width:100%;font-size:.9rem;margin:.4rem 0 1rem}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted)}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:.8rem 0}
+.key{border-left:4px solid var(--accent);background:var(--soft)}.warn{border-left:4px solid var(--bad);background:var(--badsoft)}.ok{border-left:4px solid var(--good);background:var(--goodsoft)}
+code{font-family:Consolas,monospace;font-size:.88em;background:var(--soft);padding:1px 5px;border-radius:4px}
+.tag{font-size:.75rem;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--accent);white-space:nowrap}
+.tag.bad{background:var(--badsoft);color:var(--bad)}.tag.good{background:var(--goodsoft);color:var(--good)}
+li{margin-bottom:.35rem}
+</style></head><body><main>
+<h1>Hommage: overnight report</h1>
+<p class="lede">19 Dec 2026, 06:00. This covers M7 (value-based AI), M6 economy modifiers, the new cards, about 120,000 simulated games and critiques of every unit and system. All numbers are from the simulator: random shared income of 1.5–1.9 × round, 1,000–2,000 games per faction pairing (both seats), and the unit values in <code>units.json</code> (your edited file 2, normalised to the rules, plus balance change 8). Nothing here changed <code>units.json</code> beyond change 8. Proposals are listed separately.</p>
+
+<div class="box key"><b>The headline: the Trivial AI has been hiding the real balance.</b> The new value AI beats the Trivial AI 98–100% of the time, whatever factions are involved. Once both sides play that well, the factions stop being even. With the long-tuned values:
+<ul style="margin:.3rem 0 0">
+<li>Humans 68%, Elves 61%, Orcs 21% against other factions.</li>
+<li>Orcs lose 84% to Humans and 75% to Elves.</li>
+</ul>
+Under the Trivial AI the worst matchup is 63%. The main cause is a <b>tier-skipping rush</b> the Trivial AI never tries: it always builds in order, but players don't have to. The tuned Human AI builds its T4 building around <b>round 2</b> and T5 around round 5. Every balance pass so far was measured against a weak opponent, so it should be repeated with the value AI.</div>
+
+<h2>1. What was built overnight</h2>
+<table>
+<tr><th>Area</th><th>What</th></tr>
+<tr><td>Balance change 8</td><td>
+<ul style="margin:0">
+<li>Started from your <code>units edited 2</code>.</li>
+<li>T1 base units have no building cost (that building is free).</li>
+<li>New rule: costs rise strictly with tier, base vs base and upgrade vs upgrade.</li>
+<li>Normalising: Warg Rider 6 → 7, Cave Troll 6 → 7.</li>
+<li>Tuning (Trivial AI): Warg Rider health 3 → 4 (blocked from getting cheaper by the ordering rule), Wolf Rider 4 → 5.</li>
+<li>Worst matchup 62–65% on four seeds.</li>
+</ul></td></tr>
+<tr><td>M7 value AI</td><td>
+<ul style="margin:0">
+<li>Ramped values per unit, building and unspent gold, per faction, in <code>Assets/Hommage/Data/ai-values.json</code> (hand-editable).</li>
+<li>Each turn it buys the set of purchases worth the most. That's exact, checked against brute force on random states.</li>
+<li>Automatic tuner: <code>--tune-ai N</code>. The values were tuned for 40 + 150 generations.</li>
+<li>You choose which AI to use in the simulator (<code>--ai value</code>) and in the Unity setup screen (Value AI or Trivial AI).</li>
+</ul></td></tr>
+<tr><td>Look-ahead (your suggestion)</td><td>
+<ul style="margin:0">
+<li><code>ValueAI(lookahead: true)</code> and <code>--ai lookahead</code> plan for the value at the end of <i>next</i> turn.</li>
+<li>Found and fixed a procrastination bug along the way (it deferred purchases forever when they tied).</li>
+<li>Head-to-head it's even (47.5%), better in Human and Elf mirrors (59%, 61%) and worse for Orcs (24%).</li>
+<li>It needs its own tuned values before it can be judged.</li>
+</ul></td></tr>
+<tr><td>M6 economy modifiers</td><td>
+<ul style="margin:0">
+<li>One random modifier each round from the bank (both players): +round gold, all pool timers tick, destroy half the T1 value, tier pool −1 (destroy and refund if empty), and a tier's next pool tick ceil(T/2) rounds sooner.</li>
+<li>They unlock from the rounds you gave. Turn them on with <code>--modifiers</code> / <code>GameRules.UseModifiers</code>.</li>
+<li><b>Pairing isn't built yet.</b></li>
+</ul></td></tr>
+<tr><td>Cards</td><td>
+<ul style="margin:0">
+<li>Cost top right, attack middle left, armour centre, health middle right, keywords below. Hovering a keyword shows its rules.</li>
+<li>Used in the shop and in fights.</li>
+<li>Art: drop <code>Assets/Hommage/Art/Resources/UnitArt/&lt;Unit Name&gt;.png</code> and the card uses it; otherwise it draws a faction monogram.</li>
+<li>I didn't pull HoMM images: they're Ubisoft's copyrighted art. Use art you own or have a licence for.</li>
+</ul></td></tr>
+<tr><td>Quality</td><td>156 tests pass in .NET and Unity. <code>Builds/Windows/Hommage.exe</code> is rebuilt with the cards, AI choice and current data.</td></tr>
+</table>
+
+<h2>2. Balance at a glance</h2>
+<table>
+<tr><th>Setting</th><th class="n">H vs E</th><th class="n">O vs H</th><th class="n">E vs O</th><th class="n">H / E / O overall</th><th>Notes</th></tr>
+<tr><td>Trivial AI</td><td class="n">37%</td><td class="n">62%</td><td class="n">53%</td><td class="n">37 / 58 / 54</td><td>Worst 63%. What change 8 was tuned for.</td></tr>
+<tr><td>Trivial AI + modifiers</td><td class="n">30%</td><td class="n">71%</td><td class="n">67%</td><td class="n">29 / 68 / 52</td><td>Modifiers widen every gap.</td></tr>
+<tr><td>Value AI (values after 40 generations)</td><td class="n">98%</td><td class="n">8%</td><td class="n">82%</td><td class="n">95 / 42 / 13</td><td>Humans' values were far better tuned than the others'.</td></tr>
+<tr><td><b>Value AI (after 190 generations)</b></td><td class="n"><b>52%</b></td><td class="n"><b>16%</b></td><td class="n"><b>75%</b></td><td class="n"><b>68 / 61 / 21</b></td><td>Humans vs Elves evened out. <b>Orcs stay weak.</b></td></tr>
+<tr><td>Value AI + modifiers (40 gen)</td><td class="n">92%</td><td class="n">5%</td><td class="n">89%</td><td class="n">93 / 49 / 8</td><td>Modifiers make snowballing worse; games are 1–2 rounds shorter.</td></tr>
+<tr><td>Value AI vs Trivial AI</td><td colspan="3" class="n">98–100% for the value AI in every pairing</td><td></td><td>The Trivial AI is no longer a useful benchmark opponent.</td></tr>
+</table>
+<p>Going first in a fight still wins <b>52–64%</b> of decisive fights in every setting.</p>
+
+<h2>3. System critiques</h2>
+
+<h3>3.1 The tier-skipping rush (biggest issue) <span class="tag bad">critical</span></h3>
+<ul>
+<li><b>What happens.</b> Buildings can be built in any order (decision C2) and are cheap relative to their units. Human T4 costs 6 and T5 costs 9, so a capable player skips T2/T3 entirely.
+  <ul>
+  <li>The tuned Human AI owns a Swordsman (3/3, Armor 1, Heavy 1, Shield) by round 2–4 and a Knight (3/4, Armor 1, Mounted, Spear) by round 5.</li>
+  <li>Elves reach Dragons by round 6–7.</li>
+  <li>Orcs can't rush in the same way, because their buildings cost +(tier − 1) and their T4/T5 units aren't front-loaded. They build T4 around round 12.</li>
+  </ul></li>
+<li><b>Why it matters.</b> Every tier below the rush target becomes optional. Crossbowman and Priest are bought in 0–5% of games, and the Ogre in 0%. The cost-ordering rule doesn't help, because it orders unit costs, not access.</li>
+<li><b>Options (in order of how much they change the game):</b>
+  <ol>
+  <li>Require tiers in order, as originally recommended (T(n) needs T(n−1)).</li>
+  <li>Make building cost scale faster with tier, e.g. T4 ≥ 2 × T3.</li>
+  <li>Gate tiers by round (T4 from round 4, T5 from round 7).</li>
+  <li>Keep skipping, but require owning N units of the previous tier.</li>
+  </ol>
+  I'd test option 1 first. It's one line in <code>PlayerState.CanApply</code>, and it brings back the skeleton the trivial balance was built on.</li>
+</ul>
+
+<h3>3.2 Balance was tuned against a weak opponent <span class="tag bad">critical</span></h3>
+<ul>
+<li>The Trivial AI builds in order, never saves and doesn't value units, so the matchups it produced (worst 62–65%) describe that AI, not the game.</li>
+<li>Under the value AI, the strict-rule tuner (proposal only, on the 40-generation values) needed just five changes to get the worst matchup from 98% to 65%:
+  <ul>
+  <li>Swordsman 6 → 7 and Heavy Swordsman 10 → 11</li>
+  <li>Pikeman health 2 → 1</li>
+  <li>Wolf Rider 5 → 4</li>
+  <li>Paladin building 15 → 16</li>
+  <li>Grunt health 2 → 3</li>
+  </ul>
+  The file is <code>SimOutput/explore-20261219-0006/units-proposal-value-ai.json</code>. It's indicative only, because the AI values have moved on since.</li>
+<li><b>Recommendation:</b>
+  <ol>
+  <li>Decide the tier-order question (3.1) first.</li>
+  <li>Then alternate: tune AI values, then tune units under the value AI, and repeat 2–3 times.</li>
+  <li>Accept a change only if it holds on fresh seeds.</li>
+  </ol>
+  The tools for each step exist (<code>--tune-ai</code>, <code>--ai value --tune</code>).</li>
+</ul>
+
+<h3>3.3 The AI's skill differs between factions <span class="tag">caveat</span></h3>
+<ul>
+<li>After 190 generations the tuner's fitness was about 81% for Humans and Elves and about 66% for Orcs.</li>
+<li>Some of the Orc weakness may be the AI not having found a good Orc plan. Orc units need sequencing (Ogres behind a front line, Trolls after Grunts) that a per-turn value model expresses poorly.</li>
+<li>To separate "weak faction" from "weak Orc AI", run a few hundred more generations on Orcs alone, with restarts from different starting values. That's cheap: about 10 minutes of CPU.</li>
+</ul>
+
+<h3>3.4 Going first <span class="tag">steady</span></h3>
+<ul>
+<li>Going first wins 52–64% of decisive fights under every AI and setting.</li>
+<li>The cause is the waiting rule: the first unit played gets a free hit on the opponent's first card. It also rewards cheap front units, which is part of why the Spearman (Spear, Shield) rates so highly under the value AI.</li>
+<li>Options: drop the first unit's waiting hit, or let the second player place their Shield first.</li>
+</ul>
+
+<h3>3.5 Income and gold <span class="tag">steady</span></h3>
+<ul>
+<li>Under the Trivial AI, fixed multipliers (1.7× and 1.8×) score best (about 56%) but are knife-edge. I kept the random 1.5–1.9× default.</li>
+<li>Under the value AI, the best income is <b>higher</b>: 1.8–2.0× gives a worst of 83%, against 88–96% for others. A better player wants more gold, because it can turn gold into stronger plans.</li>
+<li>Income should be re-chosen together with unit tuning under the value AI.</li>
+<li>Late-game gold still piles up because pools run dry. A gold sink (rerolls, buying an extra pool tick, a modifier shop) would make late rounds about decisions rather than waiting.</li>
+</ul>
+
+<h3>3.6 Modifiers <span class="tag">needs design</span></h3>
+<ul>
+<li>With either AI, modifiers make the strong faction stronger: Trivial AI worst 63% → 72%, value AI 98% → 94% but with Orcs at 8%. Games are also 1–2 rounds shorter.</li>
+<li>Likely causes:
+  <ul>
+  <li>"+round gold" and "pool ticks forward" reward whoever is already converting gold into units best.</li>
+  <li>"Destroy half T1" punishes factions that lean on T1 bodies (Elves' Woodsman, Human Spearman screens) but rarely touches rushing armies.</li>
+  </ul></li>
+<li>Ideas:
+  <ul>
+  <li>Make some modifiers favour the player who is behind on points.</li>
+  <li>Split them into "both players" and "trailing player" banks.</li>
+  </ul></li>
+<li>The stats don't yet split results by modifier. Logging which modifier fired, per game, would show which ones swing results.</li>
+</ul>
+
+<h3>3.7 Look-ahead AI <span class="tag">promising</span></h3>
+<ul>
+<li>Planning for the value at the end of next turn works, and in tests it saves up for things it can't afford yet.</li>
+<li>With values tuned for one-turn play it's no better overall. In Human and Elf mirrors it beats the standard AI 59% and 61%; with Orcs it loses (24%).</li>
+<li>It needs its own value tuning, because "unspent gold" means something different when the AI looks ahead. About 7× slower, still fast enough for simulation.</li>
+</ul>
+
+<h2>4. Unit critiques</h2>
+<p class="lede">Two views per unit. <b>Trivial AI</b> shows how the unit does in an army that builds in order. <b>Value AI</b> shows whether a capable player wants it at all.</p>
+<ul class="lede">
+<li><b>"Rating"</b> is value per gold (damage + healing + ½ absorbed, per fight, per cost) relative to the median unit, weighted by matchup.</li>
+<li><b>"Bought"</b> is the share of the faction's games in which the value AI ever owns the unit.</li>
+</ul>
+
+<h3>Humans</h3>
+<table>
+<tr><th>Unit</th><th>Trivial AI</th><th>Value AI</th><th>Critique</th></tr>
+<tr><td>Spearman (3, 1/2, Spear, Shield)</td><td>rating 0.93, 4% survive</td><td>bought 100%, highest rating (4.2)</td><td>A cheap Spear body is excellent at soaking the first-player free hit and punishing melee. Strong because of the waiting rule (3.4). It's locked at cost 3, so the lever is health; 1 health would make it a pure trade piece.</td></tr>
+<tr><td>Pikeman (6, 2/2)</td><td>0.77, 0% survive</td><td>bought 98%, late (round 11)</td><td>2 health at 6 gold dies to anything. It's bought for its Spear trade, not as a body. With Swordsmen rushed, the T1.5 upgrade comes late.</td></tr>
+<tr><td>Crossbowman (4, 1/3, Ranged)</td><td>1.35 raw, the best Human early unit, 46% survive</td><td><b>never bought</b></td><td>Your 3-health buff made it a fine T2 under in-order play, but the rush skips T2 entirely. A dead unit for a capable player until tier order is enforced.</td></tr>
+<tr><td>Arbelist (7, 1/3, Attacks 2, Pierce)</td><td>0.77</td><td>bought 46%, round 15</td><td>Pierce makes it the Human answer to Armor (Ogres used to survive 60% of fights against Humans; after Pierce, 2%). Its upgrade building (6) is cheap, but T2 is skipped, so it only shows up late.</td></tr>
+<tr><td>Priest (5, 1/2, Ranged, Heal 1)</td><td>0.70</td><td><b>bought 5%</b></td><td>Heal 1 on a 1-attack, 2-health body is too little: 0.4 healing per fight. Either Heal 2, or heal everyone damaged by 1.</td></tr>
+<tr><td>Archpriest (8, 2/2, Heal 2)</td><td>0.65, 1% survive</td><td>bought 18%</td><td>Ranged protection doesn't save it once the front line falls, and 2 health dies to one hit. Consider 3 health (the tuner proposed this in change 6).</td></tr>
+<tr><td>Swordsman (6, 3/3, Armor 1, Heavy 1, Shield)</td><td>0.62, the worst Human unit</td><td>bought 100% by round 2–4, rating 3.2</td><td><b>Where the rush lands.</b> The same stats are bad in a mid-game army (Orc Heavy ignores its armour) but dominant on round 2–4, when nothing can hurt Armor 1. Fixing tier order fixes most of this.</td></tr>
+<tr><td>Heavy Swordsman (10, 3/5)</td><td>0.62</td><td>bought 100%, rating 2.9</td><td>A good wall: 4.5–5.7 absorbed per fight. Fine once the rush is gone.</td></tr>
+<tr><td>Knight (9, 3/4, Armor 1, Mounted, Spear)</td><td>0.92</td><td>bought 100% by round 5, rating 3.2</td><td>Mounted (ignores protection) plus Spear plus Armor on a T5 bought on round 5 is the rush's payoff. A building of 9 for T5 is cheap next to Orc T5 (15).</td></tr>
+<tr><td>Paladin (17, 4/5, Armor 2)</td><td>0.74</td><td>bought 99%, rating 2.7</td><td>Armor 2 shuts out every 1–2 damage attacker without Heavy or Pierce. Fine as a capstone; watch it against Elves, who have little Heavy.</td></tr>
+</table>
+
+<h3>Elves</h3>
+<table>
+<tr><th>Unit</th><th>Trivial AI</th><th>Value AI</th><th>Critique</th></tr>
+<tr><td>Woodsman (2, 1/1)</td><td>1.14</td><td>bought 100%</td><td>A pure chump-blocker, at 2 gold the cheapest way to absorb a free hit. Fine.</td></tr>
+<tr><td>Ranger (3, 1/2, Ranged)</td><td>1.24</td><td>bought 80%, late</td><td>Cheap and fine. The best candidate for Pierce if Elves need an anti-armour tool (Orc Ogres, Human Swordsmen).</td></tr>
+<tr><td>Dwarf (3, 1/4, Shield)</td><td><b>1.81, the highest-rated unit</b></td><td>bought 100%, 1.76</td><td>4 health for 3 gold, plus the Shield placement, is the most efficient body in the game (3.5–3.8 absorbed per fight). Consider 3 health, or cost 4 (cost 4 needs Ironkin ≥ 6 under the rules: fine).</td></tr>
+<tr><td>Ironkin (6, 2/6, Shield)</td><td>1.25, 4% survive</td><td>bought 100%, 1.53</td><td>A great absorber (5.9 per fight) that rarely kills (0.3–0.5). It's a wall and it does that job.</td></tr>
+<tr><td>Pegasus (5, 2/2, Flying)</td><td>1.13</td><td>bought 100%</td><td>Fine. The Flying targeting change made it a good finisher.</td></tr>
+<tr><td>Unicorn (10, 3/3, Flying, Heavy 1, Spear)</td><td>1.26</td><td>bought 100%</td><td>Solid. Three keywords is a lot for one card; consider dropping Spear to make room for identity elsewhere.</td></tr>
+<tr><td>Longbowman (6, 3/2, Ranged)</td><td>1.28</td><td>bought 100%</td><td>3 attack on a Ranged unit kills most things it targets. Efficient, but fragile (6% survive), so it's self-balancing.</td></tr>
+<tr><td>Sniper (11, 2/3, Attacks 2)</td><td>1.16</td><td>bought 55–93%, late</td><td>Two 2-damage shots are great against low-health targets. Fine.</td></tr>
+<tr><td>Dragon (14, 4/6, Armor 1, Flying, Heavy 1)</td><td>1.34, 58% survive</td><td>bought 100%, round 6–7</td><td>Still the best Elf unit and the reason Elves beat Orcs. Against Orcs it survives about 70% of fights, because Orcs can't reach flyers (Giants skip Flying, Ogres only snipe kills). Your armour change helped Humans but not Orcs. <b>Give Orcs an anti-air tool</b> (Half-Ranged may target Flying) rather than nerfing the Dragon again.</td></tr>
+<tr><td>Elder Dragon (20, 5/8)</td><td>1.31</td><td>bought 49%, round 16</td><td>Rarely matters: most games are decided before round 16.</td></tr>
+</table>
+
+<h3>Orcs</h3>
+<table>
+<tr><th>Unit</th><th>Trivial AI</th><th>Value AI</th><th>Critique</th></tr>
+<tr><td>Grunt (3, 1/2, Heavy 1)</td><td>1.16</td><td>bought 100%, rating 0.40</td><td>Heavy 1 on a 1-attack unit only matters against Armor 1, and Pierce or Heavy do it better. Under the value AI it's a weak body. The tuner proposed 3 health; consider Spear-like retaliation for identity.</td></tr>
+<tr><td>Berserker (6, 2/4, Heavy 1)</td><td>1.16</td><td>bought 100%, 0.44</td><td>Decent stats, no role. Orcs lack a "why" until T4.</td></tr>
+<tr><td>Wolf Rider (5, 2/2, Mounted)</td><td>1.04</td><td>bought 100% round 1, 0.32</td><td>Mounted (hit the front, ignoring protection) is strong early, when fronts are soft. But 2 health on a 5-gold unit trades badly against Spearmen and Dwarves. Wolf Rider 4 ↔ 5 has been flip-flopping between balance passes, which means it's on a knife-edge; a health change may be steadier.</td></tr>
+<tr><td>Warg Rider (7, 3/4)</td><td>1.13</td><td>bought 100%, 0.41</td><td>Your ordering rule forced a health buff (now 4). Still a body without a job.</td></tr>
+<tr><td>Ogre (6, 2/1, Armor 1, Ranged)</td><td>0.80</td><td><b>never bought</b></td><td>1 health with Armor 1 is all-or-nothing: immune to 1-damage hits, killed by any Pierce or 2-damage hit. With Arbelist Pierce it collapsed. <b>Make it 2/2 with no armour</b>, or 2/2 Armor 1 at cost 7.</td></tr>
+<tr><td>Ogre Rockthrower (9, 2/3, Armor 1)</td><td>0.77</td><td>bought 40%, round 17</td><td>Only bought very late. Worth more if the Ogre becomes a stepping stone.</td></tr>
+<tr><td>Cave Troll (7, 2/3, Cleave, Heavy 1)</td><td>0.81</td><td>bought 100%, 0.33</td><td>Cleave needs kills, and 2 attack rarely kills mid-game bodies (3–6 health). Consider attack 3, or Cleave that also triggers on any hit.</td></tr>
+<tr><td>Mountain Troll (11, 3/6, Cleave, Heavy)</td><td>1.14</td><td>bought 95%, 0.52</td><td>The best Orc mid-game unit. Arrives at round 12–13, after the game is decided against rushers.</td></tr>
+<tr><td>Giant (12, 3/6, Half-Ranged, Heavy)</td><td>1.06</td><td>bought 98%, 0.43</td><td>Half-Ranged skips Flying, so it can't answer Dragons, the one job Orcs need it for. <b>Let Half-Ranged target Flying.</b></td></tr>
+<tr><td>Giant Warrior (18, 4/8, Cleave)</td><td>1.17</td><td>bought 51–64%, round 15–17</td><td>Strong (3.6–4.1 kills per fight) but arrives too late to matter.</td></tr>
+</table>
+
+<h2>5. What I'd do next (in order)</h2>
+<ol>
+<li><b>Decide tier order</b> (3.1). If you want in-order building, I'll switch it on and re-run everything below.</li>
+<li><b>Give Orcs an answer to flyers</b> (Half-Ranged may target Flying) and <b>rework the Ogre</b> (2/2 with no armour).</li>
+<li><b>Re-tune with the value AI:</b> alternate value-AI tuning and unit tuning, 2–3 rounds, re-picking income each time.</li>
+<li><b>Going first:</b> try removing the first unit's free hit and measure the change.</li>
+<li><b>Pierce elsewhere:</b> the Ranger is the cleanest candidate (Elves' early anti-armour).</li>
+<li><b>Modifiers:</b> log which one fired per game, then consider a "trailing player" bank.</li>
+<li><b>Pairing</b> (M6 remainder), then <b>tune the look-ahead AI's values</b> and see whether it beats the standard AI.</li>
+</ol>
+
+<h2 id="addendum">Addendum, 09:15: your changes and the value-AI balance pass</h2>
+<div class="box key"><b>Applied (your list):</b> Swordsman building +1, Knight building +2, Sniper Pierce, Ogre and Ogre Rockthrower +1 cost and +1 health, Cave Troll building −1, and Half-Ranged can target Flying.
+<ul style="margin:.4rem 0 0">
+<li><b>Exploration:</b> each game the value AI tilts every unit and building value by a random factor, sized by a per-faction <code>explore</code> setting that the tuner learns.</li>
+<li><b>Counters:</b> unit values scale with what the opponent fielded in the last fight, by keyword (Armor, Flying, Ranged, Mounted, Spear, Cleave, Heavy, Tough). Also learned by the tuner, and visible in <code>ai-values.json</code>.</li>
+<li><b>Knock-on from your cost-ordering rule:</b> Ogre 7 = Cave Troll 7, so Cave Troll 7 → 8 and Mountain Troll 11 → 12.</li>
+</ul></div>
+<p>The balance pass ran three times: tune the AI values for 30 generations, tune units under your strict rules with the value AI playing, then benchmark.</p>
+<table>
+<tr><th>After</th><th class="n">Worst matchup</th><th>Matchups</th><th class="n">H / E / O</th><th>Unit changes that pass</th></tr>
+<tr><td>Pass 1</td><td class="n"><b>59.7%</b></td><td>H 57 vs E · O 60 vs H · E 58 vs O</td><td class="n">48 / 51 / 51</td><td>Rockthrower health 5, Archpriest health 3, Ironkin 7, Cave Troll building 6, Dragon building 15, Spearman health 1</td></tr>
+<tr><td>Pass 2</td><td class="n"><b>60.0%</b></td><td>H 57 vs E · O 55 vs H · E 60 vs O</td><td class="n">51 / 51 / 48</td><td>Arbelist health 4, Pegasus building 6</td></tr>
+<tr><td>Pass 3 (current)</td><td class="n"><b>90.5%</b></td><td>H 88 vs E · O 90 vs H · E 55 vs O</td><td class="n">48 / 34 / 68</td><td>Swordsman 7 and Heavy Swordsman 11, Warg Rider 8, Mountain Troll 13</td></tr>
+</table>
+<div class="box warn"><b>Lesson: against a learning AI the balance never settles.</b>
+<ul style="margin:.3rem 0 0">
+<li>After passes 1 and 2 every matchup was under 2:1.</li>
+<li>In pass 3 the re-tuned AI found a better Human line (Humans 100% vs Elves). Price and health tweaks couldn't undo it, so the tuner stopped at 90.5%.</li>
+<li>That's an arms race: each side's best response moves the target.</li>
+</ul></div>
+<p><b>The rush survived the building cost rises.</b> The current value AI buys:</p>
+<ul>
+<li><b>Humans:</b> T4 building in <b>round 1</b>, a Swordsman by about round 4, T5 around round 3.5, Paladin by round 9.</li>
+<li><b>Elves:</b> T5 by round 6.6.</li>
+<li><b>Orcs:</b> T4 at round 6. They skip the Ogre entirely, and the Ogre Rockthrower comes only in round 17.</li>
+<li><b>Never or almost never bought:</b> Crossbowman 0%, Priest 0%, Ogre 0%, Pegasus 6%.</li>
+</ul>
+<p>Pricing up rush targets just moves the rush to the next-best target. A tier-order rule stops it at the source.</p>
+<h3>Recommendations</h3>
+<ol>
+<li><b>Tier order (again).</b> Still the biggest lever: it removes the rush and brings back the T2/T3 units nobody buys.</li>
+<li><b>Tune units against a fixed, diverse set of opponents.</b> Freeze a "league" of AI value sets (e.g. the 40, 190 and pass 1–3 values, all saved) and tune units against all of them. Then balance doesn't chase one best response. It's a change to the tuner's opponent list, no new mechanics.</li>
+<li><b>Revert or keep pass 3?</b> Pass 2's unit state measured 60% against pass 2's AI. Pass 3 measured 90% against a stronger AI. I left pass 3 live because it was measured against the strongest AI so far. Every step's file is saved (<code>TestResults/units-balance-change-8.json</code> is the start, and each change is logged in <code>Tools/balance-pass.log</code>).</li>
+<li><b>Dead units need a role,</b> not just a price:
+  <ul>
+  <li>Crossbowman and Priest are skipped because T2/T3 are skipped.</li>
+  <li>The Ogre is skipped because the Ogre Rockthrower line is late.</li>
+  <li>The Pegasus is skipped because Elves go straight to T4/T5.</li>
+  </ul></li>
+<li><b>Exploration</b> is now learned per faction; check the <code>explore</code> values in <code>ai-values.json</code>. A wider spread makes the AI a better sparring partner for you in Unity.</li>
+</ol>
+<h2>6. Where things are</h2>
+<table>
+<tr><td>Play</td><td>Open <code>Assets/Hommage/Scenes/Hommage.unity</code> and press Play, or run <code>Builds/Windows/Hommage.exe</code>. Pick the Value AI or Trivial AI on the setup screen.</td></tr>
+<tr><td>Simulate</td><td>In <code>Tools/Sim</code>:
+<ul style="margin:0">
+<li><code>dotnet run -c Release -- --games 1000 --ai value [--modifiers]</code></li>
+<li><code>--ai lookahead</code> or <code>--ai compare</code></li>
+<li><code>--income-search 500</code>, <code>--tune 20 --rules strict</code>, <code>--tune-ai 50</code></li>
+<li><code>--explore</code>: the overnight battery</li>
+</ul></td></tr>
+<tr><td>Data</td><td><code>units.json</code> (balance change 8), <code>ai-values.json</code> (190-generation values; the 40-generation copy is in <code>TestResults/ai-values-gen40.json</code>).</td></tr>
+<tr><td>Raw results</td><td><code>SimOutput/explore-20261219-0006/</code>, which has a summary plus full HTML reports and a per-unit <code>critique.csv</code> for each setting. The latest value-AI report is <code>SimOutput/report-20261219-055115/report.html</code>.</td></tr>
+</table>
+</main></body></html>

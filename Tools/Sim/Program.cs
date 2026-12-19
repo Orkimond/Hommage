@@ -1,0 +1,414 @@
+using System.Collections.Generic;
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Sim;
+
+namespace Hommage.Tools
+{
+    public static class Program
+    {
+        public static int Main(string[] args)
+        {
+            var config = new BatchConfig();
+            string outDir = null;
+            int tuneRounds = 0;
+            int incomeSearchGames = 0;
+            string aiKind = "trivial";
+            bool explore = false;
+            int balancePasses = 0;
+            bool grand = false;
+            int tuneAiGenerations = 0, candidates = 24, gamesPerMatch = 10;
+            double target = 0.8;
+            TuningRules rules = TuningRules.Original;
+            for (int i = 0; i < args.Length; i++)
+            {
+                string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException("Missing value for " + args[i]);
+                switch (args[i])
+                {
+                    case "--games": config.GamesPerPairing = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--seed": config.Seed = ulong.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--income":
+                        string v = Next().ToLowerInvariant();
+                        config.Income = v.StartsWith("fix") ? IncomeMode.Fixed : IncomeMode.RandomShared;
+                        break;
+                    case "--out": outDir = Next(); break;
+                    case "--income-min": config.IncomeMin = double.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--income-max": config.IncomeMax = double.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--tune": tuneRounds = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--income-search": incomeSearchGames = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--ai": aiKind = Next().ToLowerInvariant(); break;
+                    case "--modifiers": config.UseModifiers = true; break;
+                    case "--units": UnitsFile = Next(); break;
+                    case "--explore": explore = true; break;
+                    case "--grand": grand = true; break;
+                    case "--full-game": GameRules.SimulateFullGame = true; config.UseModifiers = true; break;
+                    case "--balance-pass": balancePasses = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--tune-ai": tuneAiGenerations = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--candidates": candidates = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--games-per-match": gamesPerMatch = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--target": target = double.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--rules": rules = Next().ToLowerInvariant() == "strict" ? TuningRules.Strict : TuningRules.Original; break;
+                    case "-h": case "--help":
+                        Console.WriteLine("HommageSim [--games N per pairing (200)] [--seed S (1)] [--income random|fixed] [--out folder]");
+                        Console.WriteLine("HommageSim --tune ROUNDS [--target 0.8] [--rules original|strict] [--income-min A --income-max B]   guided balance tuning of units.json");
+                        Console.WriteLine("HommageSim --income-search GAMES   try every income range between 1.5x and 2x round");
+                        Console.WriteLine("HommageSim --tune-ai GENERATIONS [--candidates 24] [--games-per-match 10]   improve ai-values.json");
+                        Console.WriteLine("  add --ai value to any run to use the value AI on both sides (default: Trivial AI)");
+                        return 0;
+                    default: Console.Error.WriteLine("Unknown argument " + args[i]); return 2;
+                }
+            }
+
+            string projectRoot = FindProjectRoot();
+            var values = LoadValues(projectRoot);
+            if (explore) return Explore(projectRoot, values);
+            if (grand) return Grand(projectRoot, values);
+            if (balancePasses > 0) return BalancePass(projectRoot, values, balancePasses);
+            if (tuneAiGenerations > 0) return TuneAi(projectRoot, values, tuneAiGenerations, candidates, gamesPerMatch, config.Seed);
+            if (aiKind == "compare")
+            {
+                // Head-to-head: look-ahead value AI (seat A) vs standard value AI (seat B), then the reverse.
+                config.ControllerA = () => new Hommage.Core.AI.ValueAI(values, lookahead: true);
+                config.ControllerB = () => new Hommage.Core.AI.ValueAI(values);
+            }
+            if (aiKind == "lookahead")
+            {
+                config.ControllerA = () => new Hommage.Core.AI.ValueAI(values, lookahead: true);
+                config.ControllerB = () => new Hommage.Core.AI.ValueAI(values, lookahead: true);
+            }
+            if (aiKind == "league")
+            {
+                var members = new System.Collections.Generic.List<(string, Func<IPlayerController>)> { ("Trivial AI", () => new Hommage.Core.AI.TrivialAI()) };
+                foreach (var f in Directory.GetFiles(Path.Combine(projectRoot, "Assets/Hommage/Data/AILeague"), "*.json").OrderBy(p => p))
+                {
+                    var table = Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(f));
+                    string n = Path.GetFileNameWithoutExtension(f);
+                    members.Add((n, () => new Hommage.Core.AI.ValueAI(table, n)));
+                }
+                Console.WriteLine("League: " + string.Join(", ", members.Select(m => m.Item1)));
+                Func<IPlayerController> league = () => new Hommage.Core.AI.LeagueAI(members);
+                config.ControllerA = league;
+                config.ControllerB = league;
+                BalanceTuner.Controller = league;
+            }
+            if (aiKind == "value")
+            {
+                config.ControllerA = () => new Hommage.Core.AI.ValueAI(values);
+                config.ControllerB = () => new Hommage.Core.AI.ValueAI(values);
+                BalanceTuner.Controller = () => new Hommage.Core.AI.ValueAI(values);
+            }
+            BalanceTuner.IncomeMin = config.IncomeMin;
+            BalanceTuner.IncomeMax = config.IncomeMax;
+            if (incomeSearchGames > 0) return IncomeSearch(incomeSearchGames, config.Seed);
+            if (tuneRounds > 0) return Tune(tuneRounds, target, rules);
+            string root = FindProjectRoot();
+            var data = GameData.FromJson(File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/units.json")));
+            string template = File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/report-template.html"));
+            var now = DateTime.Now;
+            outDir ??= Path.Combine(root, "SimOutput", "report-" + now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
+
+            var sw = Stopwatch.StartNew();
+            var stats = BatchRunner.Run(data, config, (done, total) =>
+            {
+                if (done % 500 == 0 || done == total) Console.WriteLine($"  {done}/{total} games ({sw.Elapsed.TotalSeconds:0.0}s)");
+                return true;
+            });
+            string report = Report.WriteAll(stats, template, outDir, now);
+            Console.WriteLine($"{stats.Games} games in {sw.Elapsed.TotalSeconds:0.0}s");
+            Console.WriteLine("Report: " + report);
+            return 0;
+        }
+
+        /// <summary>Guided balance tuning: up to N rounds, one critique-approved change per round, written to units.json.</summary>
+        static int Tune(int maxRounds, double target, TuningRules rules)
+        {
+            string root = FindProjectRoot();
+            string path = UnitsFile ?? Path.Combine(root, "Assets/Hommage/Data/units.json");
+            string logPath = Path.Combine(root, "Tools", "balance-iterations.log");
+            string json = File.ReadAllText(path);
+            const int benchmark = 1000, quick = 300;
+            const ulong seed = 2026;
+            var log = new System.Text.StringBuilder();
+            void Say(string s) { Console.WriteLine(s); log.AppendLine(s); }
+
+            Say($"===== tuner {DateTime.Now:yyyy-MM-dd HH:mm}: income {BalanceTuner.IncomeMin:0.0}-{BalanceTuner.IncomeMax:0.0} x round, rules {rules.Name}, target worst matchup < {target:P1}, up to {maxRounds} rounds, benchmark {benchmark}/pairing, candidates tested at {quick}/pairing");
+            var (normalized, fixes) = rules.Normalize(json);
+            if (fixes.Count > 0)
+            {
+                Say("   normalised to the rules: " + string.Join(", ", fixes));
+                json = normalized;
+                File.WriteAllText(path, json);
+            }
+            for (int round = 1; round <= maxRounds; round++)
+            {
+                var sw = Stopwatch.StartNew();
+                var rr = BalanceTuner.Round(json, round, benchmark, quick, seed, rules);
+                var (worst, spread) = BalanceTuner.Objective(rr.Baseline);
+                Say($"-- round {round}: worst matchup {worst:P1} (" + string.Join(", ", BalanceTuner.CrossMatchups(rr.Baseline).Select(m => $"{m.a} {m.rate:P0} {m.b}")) + ")");
+                if (worst < target) { Say($"   all matchups under {target:P1} - stopping"); break; }
+                Say($"   candidates: {rr.Tried.Count}; quick baseline worst {rr.QuickWorst:P1}");
+                foreach (var t in rr.Tried.Take(5)) Say($"     {t.verdict.Text,-14} {t.verdict.Change,-34} -> worst {t.worst:P1}");
+                if (rr.Applied == null) { Say("   no candidate improves the worst matchup - stopping"); break; }
+                Say($"   APPLY {rr.Applied.Change} ({rr.Applied.Text}, adj {rr.Applied.Adjusted:0.00})  [{sw.Elapsed.TotalSeconds:0}s]");
+                json = rr.Json;
+                File.WriteAllText(path, json);
+            }
+            var final = BalanceTuner.Run(json, benchmark, seed);
+            var (fw, _) = BalanceTuner.Objective(final);
+            Say($"== final: worst matchup {fw:P1} (" + string.Join(", ", BalanceTuner.CrossMatchups(final).Select(m => $"{m.a} {m.rate:P1} {m.b}")) + ")");
+            File.AppendAllText(logPath, log.ToString() + Environment.NewLine);
+            return 0;
+        }
+
+        static string UnitsFile;
+
+        /// <summary>The grand run: league of strategies, main AI, neural AI, payoff network, balance passes against the league.</summary>
+        static int Grand(string root, Hommage.Core.AI.ValueTable values)
+        {
+            string unitsPath = Path.Combine(root, "Assets/Hommage/Data/units.json");
+            string leagueDir = Path.Combine(root, "Assets/Hommage/Data/AILeague");
+            string dir = Path.Combine(root, "SimOutput", "grand-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture));
+            Directory.CreateDirectory(dir);
+            var sum = new System.Text.StringBuilder();
+            void Say(string s) { Console.WriteLine(s); sum.AppendLine(s); File.WriteAllText(Path.Combine(dir, "summary.md"), sum.ToString()); }
+            var sw = Stopwatch.StartNew();
+            string T() => $"[{sw.Elapsed.TotalMinutes:0}m]";
+            GameData Data() => GameData.FromJson(File.ReadAllText(unitsPath));
+            var rng = new Hommage.Core.Sim.SeededRng(2412);
+            Say($"# Grand training {DateTime.Now:yyyy-MM-dd HH:mm} (full game: {GameRules.SimulateFullGame})");
+
+            var league = new System.Collections.Generic.List<GrandTraining.Member> { new GrandTraining.Member { Name = "trivial", Style = "fixed rules", Make = () => new Hommage.Core.AI.TrivialAI() } };
+            foreach (var f in Directory.GetFiles(leagueDir, "*.json").OrderBy(p => p))
+            {
+                var tb = Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(f));
+                string n = Path.GetFileNameWithoutExtension(f);
+                league.Add(new GrandTraining.Member { Name = n, Style = "earlier tuning", Make = () => new Hommage.Core.AI.ValueAI(tb, n) });
+            }
+            List<(string, Func<IPlayerController>)> Opp() => league.Select(m => (m.Name, m.Make)).ToList();
+            string runTag = "r" + DateTime.Now.ToString("MMddHHmm", CultureInfo.InvariantCulture);
+            void AddValueMember(string name, string style, Hommage.Core.AI.ValueTable tb, GameData d)
+            {
+                name = runTag + "-" + name;
+                File.WriteAllText(Path.Combine(leagueDir, name + ".json"), tb.ToJson(d));
+                league.Add(new GrandTraining.Member { Name = name, Style = style, Make = () => new Hommage.Core.AI.ValueAI(tb, name) });
+            }
+            Hommage.Core.AI.ValueTable Train(Hommage.Core.AI.ValueTable start, int gens, string label)
+            {
+                var t = Hommage.Core.Sim.ValueTuner.Tune(Data(), start, new Hommage.Core.Sim.ValueTuner.Settings
+                    { Generations = gens, Candidates = 24, GamesPerMatch = 2, Seed = rng.NextULong(), Opponents = Opp() },
+                    s => { if (s.StartsWith($"gen {gens} ")) Say($"   {label} {s}"); });
+                return t;
+            }
+
+            // Phase 1: exploiters with different starting styles, each trained to beat the league so far.
+            Say($"\n## Phase 1: strategy exploiters {T()}");
+            for (int k = 0; k < 12; k++)
+            {
+                string style = GrandTraining.Archetypes[k % GrandTraining.Archetypes.Length];
+                var start = GrandTraining.Archetype(Data(), Hommage.Core.AI.ValueTable.Default(Data()), style, rng);
+                AddValueMember($"x{k + 1:00}-{style}", style, Train(start, 20, $"x{k + 1:00}-{style}"), Data());
+                Say($"- added x{k + 1:00}-{style} {T()}");
+            }
+
+            // Phase 2: main AI trained against the whole league, picked at random per game.
+            Say($"\n## Phase 2: main AI vs the whole league {T()}");
+            var main = Train(values, 40, "main");
+            AddValueMember("main", "league-trained", main, Data());
+            File.WriteAllText(ValuesPath(root), main.ToJson(Data()));
+
+            // Phase 3: neural AI against the league and itself.
+            Say($"\n## Phase 3: neural AI {T()}");
+            var brain = GrandTraining.TrainNeural(Data(), main, Hommage.Core.AI.NeuralBrain.Zero(Data()), league, 150, 12, 0.05, 0.05, 2, rng.NextULong(), Say);
+            File.WriteAllText(Path.Combine(root, "Assets/Hommage/Data/ann-weights.json"), brain.ToJson());
+            var mainForNeural = main;
+            league.Add(new GrandTraining.Member { Name = runTag + "-neural", Style = "neural network", Make = () => new Hommage.Core.AI.NeuralAI(brain, mainForNeural) });
+
+            // Phase 4: payoff network before balance.
+            Say($"\n## Phase 4: who beats whom (before balance) {T()}");
+            var prints = new System.Collections.Generic.Dictionary<string, GrandTraining.Fingerprint>();
+            var pay = GrandTraining.Payoff(Data(), league, 6, 99, prints);
+            GrandTraining.WritePayoff(dir, "before", league, pay, prints, Say);
+
+            // Phase 5-6: balance passes against the league, retraining main + 3 exploiters in between.
+            for (int pass = 1; pass <= 2; pass++)
+            {
+                Say($"\n## Phase 5.{pass}: unit balance against the league {T()}");
+                var members = league.ToList();
+                BalanceTuner.Controller = () => new Hommage.Core.AI.LeagueAI(members.Select(m => (m.Name, m.Make)).ToList());
+                UnitsFile = unitsPath;
+                Tune(10, 0.6, TuningRules.Strict);
+                var s2 = BalanceTuner.Run(File.ReadAllText(unitsPath), 1000, 2026);
+                var (w, _) = BalanceTuner.Objective(s2);
+                Say($"   league after pass {pass}: worst {w:P1} · " + string.Join(" | ", BalanceTuner.CrossMatchups(s2).Select(m => $"{m.a} {m.rate:P0} vs {m.b}")));
+                if (pass == 2) break;
+                Say($"\n## Phase 6: retrain main and 3 new exploiters on the new units {T()}");
+                main = Train(main, 20, "main");
+                AddValueMember("main-2", "league-trained", main, Data());
+                File.WriteAllText(ValuesPath(root), main.ToJson(Data()));
+                foreach (var style in new[] { "rush", "tech", "swarm" })
+                    AddValueMember($"y-{style}", style, Train(GrandTraining.Archetype(Data(), Hommage.Core.AI.ValueTable.Default(Data()), style, rng), 20, "y-" + style), Data());
+            }
+
+            // Phase 7: final network and benchmarks.
+            Say($"\n## Phase 7: final network {T()}");
+            prints.Clear();
+            pay = GrandTraining.Payoff(Data(), league, 6, 199, prints);
+            GrandTraining.WritePayoff(dir, "after", league, pay, prints, Say);
+            var template = File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/report-template.html"));
+            var finalMembers = league.ToList();
+            foreach (var (label, make) in new (string, Func<IPlayerController>)[] {
+                ("league", () => new Hommage.Core.AI.LeagueAI(finalMembers.Select(m => (m.Name, m.Make)).ToList())),
+                ("main", () => new Hommage.Core.AI.ValueAI(main)),
+                ("neural", () => new Hommage.Core.AI.NeuralAI(brain, main)) })
+            {
+                var s = BatchRunner.Run(Data(), new BatchConfig { GamesPerPairing = 1000, Seed = 777, ControllerA = make, ControllerB = make });
+                Report.WriteAll(s, template, Path.Combine(dir, "final-" + label), DateTime.Now);
+                var (w, _) = BalanceTuner.Objective(s);
+                Say($"- final {label} vs {label}: worst {w:P1} · " + string.Join(" | ", BalanceTuner.CrossMatchups(s).Select(m => $"{m.a} {m.rate:P0} vs {m.b}")));
+            }
+            Say($"\nDone {DateTime.Now:HH:mm} ({sw.Elapsed.TotalMinutes:0} minutes)");
+            return 0;
+        }
+
+        /// <summary>Value-AI balance pass: repeat (tune AI values -> tune units under the value AI with the strict rules -> benchmark).</summary>
+        static int BalancePass(string root, Hommage.Core.AI.ValueTable values, int passes)
+        {
+            string unitsPath = Path.Combine(root, "Assets/Hommage/Data/units.json");
+            string logPath = Path.Combine(root, "Tools", "balance-pass.log");
+            void Say(string s) { Console.WriteLine(s); File.AppendAllText(logPath, s + Environment.NewLine); }
+            Say($"===== value-AI balance pass {DateTime.Now:yyyy-MM-dd HH:mm}: {passes} passes");
+            for (int pass = 1; pass <= passes; pass++)
+            {
+                var data = GameData.FromJson(File.ReadAllText(unitsPath));
+                Say($"-- pass {pass}: tuning AI values (30 generations) [{DateTime.Now:HH:mm}]");
+                values = Hommage.Core.Sim.ValueTuner.Tune(data, values, new Hommage.Core.Sim.ValueTuner.Settings { Generations = 30, Candidates = 24, GamesPerMatch = 20, Seed = (ulong)(100 + pass) },
+                    s => { if (s.Contains("gen 30")) Say("   " + s); });
+                File.WriteAllText(ValuesPath(root), values.ToJson(data));
+                var v = values;
+                BalanceTuner.Controller = () => new Hommage.Core.AI.ValueAI(v);
+                Say($"-- pass {pass}: tuning units under the value AI [{DateTime.Now:HH:mm}]");
+                UnitsFile = unitsPath;
+                Tune(10, 0.6, TuningRules.Strict);
+                var s2 = BalanceTuner.Run(File.ReadAllText(unitsPath), 1000, 2026);
+                var (w, _) = BalanceTuner.Objective(s2);
+                Say($"   after pass {pass}: worst {w:P1} · " + string.Join(" | ", BalanceTuner.CrossMatchups(s2).Select(m => $"{m.a} {m.rate:P0} vs {m.b}"))
+                    + " · " + string.Join(", ", s2.Factions.Values.Select(f => $"{f.Name} {(double)f.WinsVsOthers / Math.Max(1, f.GamesVsOthers):P0}")));
+            }
+            Say($"===== done {DateTime.Now:HH:mm}");
+            return 0;
+        }
+
+        /// <summary>Overnight exploration: benchmarks with both AIs, with/without modifiers, AI vs AI, income under the value AI,
+        /// and strict-rule unit tuning under the value AI written to a proposal file (units.json is not touched).</summary>
+        static int Explore(string root, Hommage.Core.AI.ValueTable values)
+        {
+            string unitsPath = Path.Combine(root, "Assets/Hommage/Data/units.json");
+            string json = File.ReadAllText(unitsPath);
+            var data = GameData.FromJson(json);
+            string dir = Path.Combine(root, "SimOutput", "explore-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture));
+            Directory.CreateDirectory(dir);
+            string template = File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/report-template.html"));
+            var sum = new System.Text.StringBuilder();
+            void Say(string s) { Console.WriteLine(s); sum.AppendLine(s); File.WriteAllText(Path.Combine(dir, "summary.md"), sum.ToString()); }
+            Func<IPlayerController> trivial = () => new Hommage.Core.AI.TrivialAI(), value = () => new Hommage.Core.AI.ValueAI(values);
+            Say($"# Exploration {DateTime.Now:yyyy-MM-dd HH:mm}");
+
+            void Bench(string label, Func<IPlayerController> a, Func<IPlayerController> b, bool mods, int games)
+            {
+                var sw = Stopwatch.StartNew();
+                var cfg = new BatchConfig { GamesPerPairing = games, Seed = 2026, ControllerA = a, ControllerB = b, UseModifiers = mods };
+                var s = BatchRunner.Run(data, cfg);
+                Report.WriteAll(s, template, Path.Combine(dir, label), DateTime.Now);
+                var (w, _) = BalanceTuner.Objective(s);
+                Say($"\n## {label} ({s.Games} games, {sw.Elapsed.TotalSeconds:0}s)");
+                Say("matchups: " + string.Join(" | ", BalanceTuner.CrossMatchups(s).Select(m => $"{m.a} {m.rate:P0} vs {m.b}")) + $" | worst {w:P1}");
+                Say("seat A wins by pairing: " + string.Join(" | ", s.Matchups.Select(m => $"{m.A}(A) v {m.B}: {(double)m.WinsA / Math.Max(1, m.Games):P0}")));
+                Say("factions: " + string.Join(" | ", s.Factions.Values.Select(f => $"{f.Name} {(double)f.WinsVsOthers / Math.Max(1, f.GamesVsOthers):P0} vs others, first-player fight wins {(double)f.FightsFirstWon / Math.Max(1, f.FightsFirstDecisive):P0}, {(double)f.Rounds / Math.Max(1, f.Games):0.0} rounds")));
+                var crit = BalanceTuner.Critique(s, json, TuningRules.Strict).OrderByDescending(v => v.Adjusted).ToList();
+                File.WriteAllLines(Path.Combine(dir, label, "critique.csv"), new[] { "unit,faction,raw,adjusted,verdict,change" }
+                    .Concat(crit.Select(v => $"{v.Unit.Name},{v.Unit.Faction},{v.Raw:0.00},{v.Adjusted:0.00},\"{v.Text}\",\"{v.Change}\"")));
+                Say("most over: " + string.Join(", ", crit.Take(4).Select(v => $"{v.Unit.Name} {v.Adjusted:0.00}")) + " · most under: " + string.Join(", ", crit.AsEnumerable().Reverse().Take(4).Select(v => $"{v.Unit.Name} {v.Adjusted:0.00}")));
+            }
+
+            Bench("trivial", trivial, trivial, false, 2000);
+            Bench("value", value, value, false, 2000);
+            Bench("trivial-modifiers", trivial, trivial, true, 2000);
+            Bench("value-modifiers", value, value, true, 2000);
+            Bench("value(A)-vs-trivial(B)", value, trivial, false, 1000);
+            Bench("trivial(A)-vs-value(B)", trivial, value, false, 1000);
+
+            BalanceTuner.Controller = value;
+            Say("\n## Income search with the value AI (500/pairing)");
+            foreach (var r in BalanceTuner.IncomeSearch(json, 500, 2026).Take(6)) Say($"income {r.min:0.0}-{r.max:0.0}: worst {r.worst:P1}");
+
+            Say("\n## Strict-rule unit tuning with the value AI (proposal only)");
+            string proposal = Path.Combine(dir, "units-proposal-value-ai.json");
+            File.WriteAllText(proposal, json);
+            UnitsFile = proposal;
+            Tune(25, 0.6, TuningRules.Strict);
+            Say(string.Join("\n", File.ReadAllLines(Path.Combine(root, "Tools", "balance-iterations.log")).Reverse().TakeWhile(l => !l.StartsWith("===== tuner")).Reverse().Where(l => l.Contains("APPLY") || l.Contains("final") || l.Contains("round 1:"))));
+            Say($"\nDone {DateTime.Now:HH:mm}");
+            return 0;
+        }
+
+        static string ValuesPath(string root) => Path.Combine(root, "Assets/Hommage/Data/ai-values.json");
+
+        /// <summary>Loads ai-values.json, creating it with starting values if it does not exist yet.</summary>
+        static Hommage.Core.AI.ValueTable LoadValues(string root)
+        {
+            var data = GameData.FromJson(File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/units.json")));
+            string path = ValuesPath(root);
+            if (!File.Exists(path))
+            {
+                File.WriteAllText(path, Hommage.Core.AI.ValueTable.Default(data).ToJson(data));
+                Console.WriteLine("Created " + path + " with starting values");
+            }
+            return Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(path));
+        }
+
+        static int TuneAi(string root, Hommage.Core.AI.ValueTable start, int generations, int candidates, int gamesPerMatch, ulong seed)
+        {
+            var data = GameData.FromJson(File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/units.json")));
+            var log = new System.Text.StringBuilder();
+            void Say(string s) { Console.WriteLine(s); log.AppendLine(s); }
+            var sw = Stopwatch.StartNew();
+            Say($"===== value AI tuner {DateTime.Now:yyyy-MM-dd HH:mm}: {generations} generations, {candidates} candidates, {gamesPerMatch} games per match-up");
+            var tuned = Hommage.Core.Sim.ValueTuner.Tune(data, start, new Hommage.Core.Sim.ValueTuner.Settings
+            {
+                Generations = generations, Candidates = candidates, GamesPerMatch = gamesPerMatch, Seed = seed,
+            }, s => Say($"   {s}  [{sw.Elapsed.TotalSeconds:0}s]"));
+            File.WriteAllText(ValuesPath(root), tuned.ToJson(data));
+            Say("   wrote " + ValuesPath(root));
+            File.AppendAllText(Path.Combine(root, "Tools", "balance-iterations.log"), log.ToString() + Environment.NewLine);
+            return 0;
+        }
+
+        static int IncomeSearch(int games, ulong seed)
+        {
+            string root = FindProjectRoot();
+            string json = File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/units.json"));
+            var sw = Stopwatch.StartNew();
+            var results = BalanceTuner.IncomeSearch(json, games, seed);
+            var log = new System.Text.StringBuilder();
+            log.AppendLine($"===== income search {DateTime.Now:yyyy-MM-dd HH:mm}: {results.Count} ranges, {games}/pairing, seed {seed} [{sw.Elapsed.TotalSeconds:0}s]");
+            foreach (var r in results)
+                log.AppendLine($"  income {r.min:0.0}-{r.max:0.0} x round -> worst matchup {r.worst:P1} (mean distance from 50%: {r.spread:P1})");
+            Console.Write(log.ToString());
+            File.AppendAllText(Path.Combine(root, "Tools", "balance-iterations.log"), log.ToString() + Environment.NewLine);
+            return 0;
+        }
+
+        static string FindProjectRoot()
+        {
+            foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+                for (var d = new DirectoryInfo(start); d != null; d = d.Parent)
+                    if (File.Exists(Path.Combine(d.FullName, "Assets/Hommage/Data/units.json"))) return d.FullName;
+            throw new DirectoryNotFoundException("Run from inside the Hommage project");
+        }
+    }
+}

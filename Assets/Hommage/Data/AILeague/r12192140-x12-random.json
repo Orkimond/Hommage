@@ -1,0 +1,126 @@
+{
+  "_comment": [
+    "Values for the value-based AI. Each turn it buys whatever leaves it with the most total value.",
+    "Every value is a ramp: [start, end, fromRound, toRound] = start until fromRound, a straight line to end at toRound, then flat.",
+    "  gold      = value of one unspent gold at the end of a turn (higher = saves more)",
+    "  units     = value of owning one of that unit (upgrading is worth upgraded value - base value)",
+    "  buildings = value of owning that building (T2 = Tier 2 building, T2.5 = its upgrade building; T1 is free)",
+    "  explore   = how much each game's strategy is randomly tilted (0 = always the same plan)",
+    "  counters  = my unit: { enemy feature: weight } - value x (1 + share of the enemy's last army with that feature x weight)",
+    "              features: Armor, Flying, Ranged, Mounted, Spear, Cleave, Heavy, Tough (health 5+)",
+    "Edit by hand, or let the tuner improve them: Tools/Sim  dotnet run -c Release -- --tune-ai 20"
+  ],
+  "factions": {
+    "Humans": {
+      "gold": [0.715, 0.276, 1, 15],
+      "explore": 0.043,
+      "counters": {
+        "Crossbowman":       { "Mounted": 0.098, "Tough": 0.365 },
+        "Arbelist":          { "Ranged": -0.079, "Tough": 0.428, "Heavy": 0.055 },
+        "Spearman":          { "Heavy": -0.106, "Flying": 0.028 },
+        "Priest":            { "Mounted": -0.116 },
+        "Knight":            { "Heavy": 0.411, "Mounted": 0.152, "Cleave": 0.214 },
+        "Archpriest":        { "Armor": -0.006 },
+        "Pikeman":           { "Armor": -0.021 }
+      },
+      "units": {
+        "Spearman":          [2.818, 0.47, 2, 2],
+        "Pikeman":           [9.004, 2.441, 2, 2],
+        "Crossbowman":       [2.573, 3.705, 1, 1],
+        "Arbelist":          [8.269, 7.395, 1, 1],
+        "Priest":            [6.172, 8.387, 7, 7],
+        "Archpriest":        [32.169, 14.465, 3, 3],
+        "Swordsman":         [14.547, 5.533, 1, 1],
+        "Heavy Swordsman":   [5.079, 9.431, 2, 2],
+        "Knight":            [11.084, 16.988, 1, 3],
+        "Paladin":           [28.276, 70.5, 3, 3]
+      },
+      "buildings": {
+        "T1.5":  [1.76, 0.692, 1, 1],
+        "T2":    [2.979, 1.691, 1, 12],
+        "T2.5":  [0.492, 0.21, 1, 1],
+        "T3":    [80.566, 4.028, 3, 12],
+        "T3.5":  [3.106, 3.91, 2, 3],
+        "T4":    [5.749, 21.394, 1, 11],
+        "T4.5":  [2.68, 3.166, 1, 1],
+        "T5":    [1.153, 1.924, 4, 12],
+        "T5.5":  [1.597, 3.522, 2, 2]
+      }
+    },
+    "Elves": {
+      "gold": [0.77, 0.019, 3, 15],
+      "explore": 0.071,
+      "counters": {
+        "Woodsman":          { "Mounted": 0.346, "Tough": -0.382, "Armor": 0.032 },
+        "Ironkin":           { "Spear": -0.064, "Armor": -0.35, "Ranged": -0.239 },
+        "Longbowman":        { "Mounted": -0.378, "Cleave": 0.05 },
+        "Pegasus":           { "Mounted": -0.123, "Flying": 0.379 },
+        "Unicorn":           { "Spear": 0.164 },
+        "Ranger":            { "Tough": -0.455, "Cleave": 0.003 },
+        "Sniper":            { "Armor": -0.208 },
+        "Dwarf":             { "Armor": -0.364 },
+        "Dragon":            { "Cleave": 0.139 }
+      },
+      "units": {
+        "Woodsman":          [2.884, 3.099, 1, 1],
+        "Ranger":            [1.494, 3.603, 1, 1],
+        "Dwarf":             [5.327, 4.472, 2, 5],
+        "Ironkin":           [1.163, 7.154, 1, 1],
+        "Pegasus":           [24.433, 2.962, 1, 3],
+        "Unicorn":           [4.804, 12.134, 2, 3],
+        "Longbowman":        [20.927, 6.922, 1, 1],
+        "Sniper":            [7.14, 10.727, 1, 1],
+        "Dragon":            [8.648, 21.663, 3, 3],
+        "Elder Dragon":      [16.455, 31.189, 1, 3]
+      },
+      "buildings": {
+        "T1.5":  [0.164, 0.276, 1, 1],
+        "T2":    [4.927, 0.715, 4, 11],
+        "T2.5":  [4.472, 1.616, 1, 1],
+        "T3":    [9.772, 4.314, 2, 12],
+        "T3.5":  [1.175, 3.505, 1, 1],
+        "T4":    [2.43, 2.876, 6, 11],
+        "T4.5":  [3.226, 4.321, 3, 3],
+        "T5":    [20.422, 3.366, 5, 14],
+        "T5.5":  [7.744, 11.152, 1, 1]
+      }
+    },
+    "Orcs": {
+      "gold": [1.03, 0.186, 1, 15],
+      "explore": 0.035,
+      "counters": {
+        "Ogre Rockthrower":  { "Tough": -0.13, "Flying": 0.241 },
+        "Grunt":             { "Flying": -0.352, "Cleave": -0.09, "Mounted": -0.089 },
+        "Wolf Rider":        { "Mounted": -0.019 },
+        "Ogre":              { "Armor": -0.066, "Mounted": 0.099, "Flying": -0.141, "Cleave": -0.096 },
+        "Giant":             { "Heavy": -0.17, "Ranged": 0.071 },
+        "Warg Rider":        { "Mounted": -0.142 },
+        "Mountain Troll":    { "Heavy": -0.039 },
+        "Cave Troll":        { "Cleave": -0.249, "Heavy": -0.337, "Tough": 0.035 }
+      },
+      "units": {
+        "Grunt":             [9.128, 2.925, 1, 3],
+        "Berserker":         [9.095, 14.812, 1, 1],
+        "Wolf Rider":        [14.027, 3.119, 1, 3],
+        "Warg Rider":        [8.975, 8.389, 1, 1],
+        "Ogre":              [7.974, 4.452, 2, 2],
+        "Ogre Rockthrower":  [3.373, 7.839, 3, 3],
+        "Cave Troll":        [6.716, 1.522, 2, 2],
+        "Mountain Troll":    [18.724, 19.262, 3, 3],
+        "Giant":             [9.586, 18.029, 6, 6],
+        "Giant Warrior":     [11.948, 76.738, 2, 2]
+      },
+      "buildings": {
+        "T1.5":  [0.303, 1.714, 1, 1],
+        "T2":    [9.159, 1.324, 1, 10],
+        "T2.5":  [2.761, 2.297, 1, 3],
+        "T3":    [2.699, 1.122, 4, 11],
+        "T3.5":  [1.623, 2.323, 2, 2],
+        "T4":    [3.908, 3.752, 7, 9],
+        "T4.5":  [4.041, 1.617, 1, 1],
+        "T5":    [27.586, 18.207, 3, 14],
+        "T5.5":  [3.371, 9.85, 1, 2]
+      }
+    }
+  }
+}

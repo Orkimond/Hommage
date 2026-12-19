@@ -1,0 +1,121 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Hommage.Core.Data
+{
+    /// <summary>
+    /// Static definition of a unit card: stats plus parsed keywords.
+    /// Keywords are written as in the rules, e.g. "Armor 1", "Heavy", "Heavy 1", "Heal 2", "Attacks 2", "Half-Ranged".
+    /// </summary>
+    public sealed class UnitDef
+    {
+        /// <summary>Value used for plain "Heavy" (ignores all armor).</summary>
+        public const int HeavyAll = 1000000;
+
+        public string Name { get; }
+        public string Faction { get; }
+        public int Tier { get; }
+        public bool IsUpgrade { get; }
+        public int Cost { get; }
+        public int Attack { get; }
+        public int Health { get; }
+
+        public int Armor { get; private set; }
+        public int Heavy { get; private set; }
+        public int Heal { get; private set; }
+        public int AttackCount { get; private set; } = 1;
+        public bool Spear { get; private set; }
+        public bool Ranged { get; private set; }
+        public bool HalfRanged { get; private set; }
+        public bool Mounted { get; private set; }
+        public bool Flying { get; private set; }
+        public bool Cleave { get; private set; }
+        public bool Shield { get; private set; }
+        /// <summary>Pierce: its hits always deal at least 1 damage, whatever the armor.</summary>
+        public bool Pierce { get; private set; }
+        /// <summary>Horde (Undead): always fights paired; triples once pairing is active for its tier.</summary>
+        public bool Horde { get; private set; }
+        /// <summary>Revive x: before attacking, heals a stack by x; healing beyond full health brings back its dead members.</summary>
+        public int Revive { get; private set; }
+        /// <summary>Reap: once per activation, if an attack kills, it attacks again.</summary>
+        public bool Reap { get; private set; }
+
+        public IReadOnlyList<string> Keywords { get; }
+
+        /// <summary>The unit line (base + upgrade) this unit belongs to; null for ad-hoc test units.</summary>
+        public UnitLine Line { get; internal set; }
+
+        /// <summary>Orders tiers including upgrades: T1 = 2, T1.5 = 3, T2 = 4 ...</summary>
+        public int TierRank => Tier * 2 + (IsUpgrade ? 1 : 0);
+
+        public string TierLabel => IsUpgrade ? Tier + ".5" : Tier.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>True if attacks aimed at this unit are redirected (Ranged and Flying units).</summary>
+        public bool GrantsProtection => Ranged || Flying;
+
+        /// <summary>True if this unit's normal attacks ignore enemy protection (Flying and Mounted).</summary>
+        public bool IgnoresProtection => Flying || Mounted;
+
+        public UnitDef(string name, string faction, int tier, bool isUpgrade, int cost, int attack, int health,
+            IEnumerable<string> keywords)
+        {
+            if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Unit needs a name");
+            if (health <= 0) throw new ArgumentException($"{name}: health must be positive");
+            Name = name;
+            Faction = faction ?? "";
+            Tier = tier;
+            IsUpgrade = isUpgrade;
+            Cost = cost;
+            Attack = attack;
+            Health = health;
+            var list = new List<string>();
+            if (keywords != null)
+                foreach (var k in keywords) { ApplyKeyword(k); list.Add(k.Trim()); }
+            Keywords = list;
+        }
+
+        void ApplyKeyword(string raw)
+        {
+            string text = (raw ?? "").Trim();
+            string word = text;
+            int? number = null;
+            int space = text.LastIndexOf(' ');
+            if (space > 0 && int.TryParse(text.Substring(space + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n))
+            {
+                word = text.Substring(0, space).Trim();
+                number = n;
+            }
+
+            switch (word.ToLowerInvariant().Replace("-", "").Replace(" ", ""))
+            {
+                case "armor": case "armour": Armor = Require(number, text); break;
+                case "heavy": Heavy = number ?? HeavyAll; break;
+                case "heal": Heal = Require(number, text); break;
+                case "attacks": AttackCount = Require(number, text); break;
+                case "spear": Spear = true; break;
+                case "ranged": Ranged = true; break;
+                case "halfranged": HalfRanged = true; break;
+                case "mounted": Mounted = true; break;
+                case "flying": Flying = true; break;
+                case "cleave": Cleave = true; break;
+                case "shield": Shield = true; break;
+                case "pierce": Pierce = true; break;
+                case "horde": Horde = true; break;
+                case "revive": Revive = Require(number, text); break;
+                case "reap": Reap = true; break;
+                default: throw new FormatException($"{Name}: unknown keyword '{text}'");
+            }
+        }
+
+        int Require(int? number, string text)
+        {
+            if (number == null) throw new FormatException($"{Name}: keyword '{text}' needs a number");
+            return number.Value;
+        }
+
+        public string StatText => $"{Attack}/{Health}" + (Keywords.Count > 0 ? " " + string.Join(", ", Keywords) : "");
+
+        public override string ToString() => Name;
+    }
+}

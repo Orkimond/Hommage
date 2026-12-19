@@ -1,0 +1,65 @@
+{
+  "_comment": "FROZEN test fixture: the unit list as confirmed in round 2 (F18), building cost = unit cost. Rule tests use this so balancing units.json never breaks them. Do not rebalance this file.",
+  "factions": [
+    {
+      "name": "Humans",
+      "lines": [
+        { "tier": 1,
+          "base":    { "name": "Spearman",        "cost": 2,  "attack": 1, "health": 2, "keywords": ["Spear", "Shield"] },
+          "upgrade": { "name": "Pikeman",         "cost": 5,  "attack": 2, "health": 2, "keywords": ["Spear", "Shield"] } },
+        { "tier": 2,
+          "base":    { "name": "Crossbowman",     "cost": 3,  "attack": 1, "health": 1, "keywords": ["Ranged"] },
+          "upgrade": { "name": "Arbelist",        "cost": 7,  "attack": 1, "health": 2, "keywords": ["Ranged", "Attacks 2"] } },
+        { "tier": 3,
+          "base":    { "name": "Priest",          "cost": 4,  "attack": 1, "health": 2, "keywords": ["Ranged", "Heal 1"] },
+          "upgrade": { "name": "Archpriest",      "cost": 8,  "attack": 2, "health": 2, "keywords": ["Ranged", "Heal 2"] } },
+        { "tier": 4,
+          "base":    { "name": "Swordsman",       "cost": 6,  "attack": 2, "health": 3, "keywords": ["Armor 1", "Shield", "Heavy 1"] },
+          "upgrade": { "name": "Heavy Swordsman", "cost": 11, "attack": 3, "health": 4, "keywords": ["Armor 1", "Shield", "Heavy 1"] } },
+        { "tier": 5,
+          "base":    { "name": "Knight",          "cost": 9,  "attack": 3, "health": 3, "keywords": ["Armor 1", "Mounted", "Spear"] },
+          "upgrade": { "name": "Paladin",         "cost": 15, "attack": 4, "health": 5, "keywords": ["Armor 2", "Mounted", "Spear"] } }
+      ]
+    },
+    {
+      "name": "Elves",
+      "lines": [
+        { "tier": 1,
+          "base":    { "name": "Woodsman",        "cost": 1,  "attack": 1, "health": 1,  "keywords": [] },
+          "upgrade": { "name": "Ranger",          "cost": 4,  "attack": 1, "health": 2,  "keywords": ["Ranged"] } },
+        { "tier": 2,
+          "base":    { "name": "Dwarf",           "cost": 3,  "attack": 1, "health": 4,  "keywords": ["Shield"] },
+          "upgrade": { "name": "Ironkin",         "cost": 7,  "attack": 2, "health": 6,  "keywords": ["Shield"] } },
+        { "tier": 3,
+          "base":    { "name": "Pegasus",         "cost": 5,  "attack": 2, "health": 2,  "keywords": ["Flying"] },
+          "upgrade": { "name": "Unicorn",         "cost": 10, "attack": 3, "health": 3,  "keywords": ["Flying", "Heavy 1", "Spear"] } },
+        { "tier": 4,
+          "base":    { "name": "Longbowman",      "cost": 7,  "attack": 3, "health": 2,  "keywords": ["Ranged"] },
+          "upgrade": { "name": "Sniper",          "cost": 12, "attack": 2, "health": 3,  "keywords": ["Ranged", "Attacks 2"] } },
+        { "tier": 5,
+          "base":    { "name": "Dragon",          "cost": 11, "attack": 4, "health": 8,  "keywords": ["Flying", "Heavy 1"] },
+          "upgrade": { "name": "Elder Dragon",    "cost": 17, "attack": 5, "health": 12, "keywords": ["Flying", "Heavy 1"] } }
+      ]
+    },
+    {
+      "name": "Orcs",
+      "lines": [
+        { "tier": 1,
+          "base":    { "name": "Grunt",           "cost": 2,  "attack": 1, "health": 2, "keywords": ["Heavy 1"] },
+          "upgrade": { "name": "Berserker",       "cost": 5,  "attack": 2, "health": 4, "keywords": ["Heavy 1"] } },
+        { "tier": 2,
+          "base":    { "name": "Wolf Rider",      "cost": 4,  "attack": 2, "health": 2, "keywords": ["Mounted"] },
+          "upgrade": { "name": "Warg Rider",      "cost": 8,  "attack": 3, "health": 3, "keywords": ["Mounted"] } },
+        { "tier": 3,
+          "base":    { "name": "Ogre",            "cost": 5,  "attack": 2, "health": 1, "keywords": ["Armor 1", "Ranged"] },
+          "upgrade": { "name": "Ogre Rockthrower","cost": 8,  "attack": 2, "health": 3, "keywords": ["Armor 1", "Ranged"] } },
+        { "tier": 4,
+          "base":    { "name": "Cave Troll",      "cost": 6,  "attack": 2, "health": 3, "keywords": ["Cleave", "Heavy 1"] },
+          "upgrade": { "name": "Mountain Troll",  "cost": 11, "attack": 3, "health": 6, "keywords": ["Cleave", "Heavy"] } },
+        { "tier": 5,
+          "base":    { "name": "Giant",           "cost": 10, "attack": 3, "health": 6, "keywords": ["Half-Ranged", "Heavy"] },
+          "upgrade": { "name": "Giant Warrior",   "cost": 16, "attack": 4, "health": 8, "keywords": ["Half-Ranged", "Heavy", "Cleave"] } }
+      ]
+    }
+  ]
+}

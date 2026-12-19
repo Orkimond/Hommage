@@ -1,0 +1,73 @@
+using System.Linq;
+using Hommage.Core.Combat;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Sim;
+using NUnit.Framework;
+using static Hommage.Core.Tests.T;
+
+namespace Hommage.Core.Tests
+{
+    public class UndeadMechanicsTests
+    {
+        [Test]
+        public void KeywordsParse()
+        {
+            var lich = U("Lich", 2, 3, "Ranged", "Revive 2");
+            Assert.That(lich.Revive, Is.EqualTo(2));
+            Assert.That(U("Skel", 1, 1, "Horde").Horde, Is.True);
+            Assert.That(U("Reaper", 3, 6, "Heavy", "Reap").Reap, Is.True);
+        }
+
+        [Test]
+        public void HordeStacksBySizeRule()
+        {
+            var skel = U("Skel", 1, 1, "Horde");
+            var f = new Fight(new[] { skel, skel, skel }, new[] { U("Wall", 0, 20) }, 0, null, stackSize: d => d.Horde ? 3 : 1);
+            f.Step();
+            Assert.That(f.A.Queue.Count, Is.EqualTo(1));
+            Assert.That(f.A.Queue[0].Stack().Count, Is.EqualTo(3), "a triple");
+        }
+
+        [Test]
+        public void ReviveHealsTheStackThenBringsTheDeadBackWithTheOverheal()
+        {
+            // Your zombie example: one of a pair dies, Revive heals the survivor and the leftover raises the dead one.
+            var z = U("Zombie", 2, 2, "Horde");
+            var lich = U("Lich", 0, 3, "Ranged", "Revive 2");
+            var f = new Fight(new[] { z, z, lich }, new[] { U("Brute", 3, 30) }, 0, null, stackSize: d => d.Horde ? 2 : 1);
+            f.Step();   // A: zombie pair, waits
+            f.Step();   // B: Brute arrives; both zombies hit it; Brute hits the top zombie for 3: it dies, 1 spills
+            var stack = f.A.Queue.Single();
+            Assert.That(stack.Health, Is.EqualTo(1));
+            Assert.That(stack.Fallen.Count, Is.EqualTo(1));
+            f.Step();   // A: Lich played to the front; Revive 2 heals the survivor +1, overheal 1 revives the dead zombie
+            var zombies = f.A.Queue.First(u => u.Def.Name == "Zombie").Stack();
+            Assert.That(zombies.Select(m => m.Health).ToArray(), Is.EqualTo(new[] { 2, 1 }));
+            Assert.That(f.Events.Count(e => e.Type == FightEventType.Revived), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ReapAttacksAgainOncePerActivation()
+        {
+            var f = F(new[] { U("Reaper", 3, 6, "Heavy", "Reap") }, new[] { U("V1", 1, 1), U("V2", 1, 1), U("V3", 1, 1) });
+            LayOut(f, 0);
+            LayOut(f, 1);
+            f.Activate(f.A.Queue[0], false);
+            Assert.That(QueueNames(f, 1), Is.EqualTo(new[] { "V3" }), "kills V1, reaps V2, stops");
+        }
+
+        [Test]
+        public void GameStackSizes()
+        {
+            var rules = new GameRules { UsePairing = true };
+            var g = new Game(RulesData.Faction("Humans"), RulesData.Faction("Orcs"), new PassController(), new PassController(), rules, new SeededRng(1));
+            var skel = U("Skel", 1, 1, "Horde");
+            Assert.That(g.StackSizeFor(skel), Is.EqualTo(2), "Horde pairs from round 1");
+            Assert.That(g.StackSizeFor(RulesData.Unit("Spearman")), Is.EqualTo(1));
+            while (g.Round < g.PairingRound[1]) g.PlayRound();
+            Assert.That(g.StackSizeFor(skel), Is.EqualTo(3), "triple once T1 pairing starts");
+            Assert.That(g.StackSizeFor(RulesData.Unit("Spearman")), Is.EqualTo(2));
+        }
+    }
+}

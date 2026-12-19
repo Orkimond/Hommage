@@ -1,0 +1,424 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Hommage.Core.Data;
+using Hommage.Core.Sim;
+
+namespace Hommage.Core.Combat
+{
+    public enum FightOutcome { InProgress, AWins, BWins, Draw }
+
+    public enum FightEndReason { None, Elimination, MutualElimination, Stalemate, ActivationCap }
+
+    public sealed class FightResult
+    {
+        public FightOutcome Outcome { get; internal set; }
+        public FightEndReason Reason { get; internal set; }
+        public int Activations { get; internal set; }
+        public int PointsA { get; internal set; }
+        public int PointsB { get; internal set; }
+
+        public override string ToString() => $"{Outcome} ({Reason}) after {Activations} activations";
+    }
+
+    /// <summary>
+    /// Resolves one auto-battle between two armies. Rules are documented in Plan/plan.html ("Locked rules").
+    /// Use <see cref="Run"/> for a whole fight or <see cref="Step"/> to advance one activation at a time.
+    /// </summary>
+    public sealed class Fight
+    {
+        public const int DefaultActivationCap = 10000;
+
+        public IReadOnlyList<FightSide> Sides => sides;
+        public FightSide A => sides[0];
+        public FightSide B => sides[1];
+
+        /// <summary>Side (0/1) that activates next.</summary>
+        public int ActiveSide { get; private set; }
+        public int Activations { get; private set; }
+        public bool IsOver => Result.Outcome != FightOutcome.InProgress;
+        public FightResult Result { get; } = new FightResult();
+        public IReadOnlyList<FightEvent> Events => events;
+        public int ActivationCap { get; }
+
+        readonly FightSide[] sides = { new FightSide(0), new FightSide(1) };
+        readonly List<FightEvent> events = new List<FightEvent>();
+        readonly HashSet<string> seenStates = new HashSet<string>();
+        int nextUid = 1;
+
+        /// <param name="armyA">Side A's units. Without an rng the list order is the deck order (index 0 played first).</param>
+        /// <param name="armyB">Side B's units.</param>
+        /// <param name="firstSide">0 if A activates first, 1 if B does.</param>
+        /// <param name="rng">Shuffles both decks; null keeps the given order (useful for tests and replays).</param>
+        /// <summary>Stack size per unit when played: 1 = alone, 2 = pair, 3 = triple (pairing and Horde).</summary>
+        public Func<UnitDef, int> StackSize { get; }
+
+        public Fight(IReadOnlyList<UnitDef> armyA, IReadOnlyList<UnitDef> armyB, int firstSide, SeededRng rng = null,
+            int activationCap = DefaultActivationCap, Func<UnitDef, int> stackSize = null)
+        {
+            StackSize = stackSize;
+            if (firstSide != 0 && firstSide != 1) throw new ArgumentOutOfRangeException(nameof(firstSide));
+            ActiveSide = firstSide;
+            ActivationCap = activationCap;
+            Setup(sides[0], armyA ?? Array.Empty<UnitDef>(), rng);
+            Setup(sides[1], armyB ?? Array.Empty<UnitDef>(), rng);
+            CheckForEnd();
+        }
+
+        public static string SideLabel(int side) => side == 0 ? "A" : "B";
+
+        void Setup(FightSide side, IReadOnlyList<UnitDef> army, SeededRng rng)
+        {
+            var units = new List<FightUnit>();
+            for (int i = 0; i < army.Count; i++)
+                units.Add(new FightUnit(nextUid++, army[i], side.Index, i + 1));
+
+            // Shield: set aside the highest-tier Shield unit, but only if another card stays in the deck.
+            if (units.Count >= 2)
+            {
+                FightUnit shield = null;
+                foreach (var u in units)
+                    if (u.Def.Shield && (shield == null || u.Def.TierRank > shield.Def.TierRank))
+                        shield = u;
+                if (shield != null)
+                {
+                    units.Remove(shield);
+                    side.SetAsideShield = shield;
+                    Emit(FightEventType.ShieldSetAside, shield);
+                }
+            }
+
+            rng?.Shuffle(units);
+            side.Deck.AddRange(units);
+        }
+
+        public FightResult Run()
+        {
+            while (!IsOver) Step();
+            return Result;
+        }
+
+        /// <summary>Performs one activation for the active side. Returns false once the fight is over.</summary>
+        public bool Step()
+        {
+            if (IsOver) return false;
+            var p = sides[ActiveSide];
+            var o = sides[1 - ActiveSide];
+            Activations++;
+
+            if (p.Deck.Count > 0)
+            {
+                var u = p.Deck[0];
+                p.Deck.RemoveAt(0);
+                p.Queue.Insert(0, u);
+                Emit(FightEventType.Played, u);
+                int size = StackSize?.Invoke(u.Def) ?? 1;
+                for (int extra = 1; extra < size; extra++)
+                {
+                    int k = p.Deck.FindIndex(d => d.Def == u.Def);
+                    if (k < 0) break;
+                    // Copies from the deck go on top of the played unit; the top takes hits first.
+                    var top = p.Deck[k];
+                    p.Deck.RemoveAt(k);
+                    top.Partner = u;
+                    p.Queue[0] = top;
+                    Emit(FightEventType.Paired, top, u);
+                    u = top;
+                }
+
+                if (!p.HasPlayedFirstCard)
+                {
+                    p.HasPlayedFirstCard = true;
+                    if (p.SetAsideShield != null)
+                    {
+                        var s = p.SetAsideShield;
+                        p.SetAsideShield = null;
+                        p.Queue.Add(s);
+                        Emit(FightEventType.ShieldPlaced, s);
+                    }
+                }
+
+                if (o.Waiting != null)
+                {
+                    // Simultaneous exchange: the waiting unit hits the new card first,
+                    // then the new card makes its own activation even if that hit killed it.
+                    var w = o.Waiting;
+                    int n = o.WaitingAttacks;
+                    o.Waiting = null;
+                    o.WaitingAttacks = 0;
+                    if (w.IsAlive)
+                    {
+                        Emit(FightEventType.WaitingStrikes, w, u);
+                        var waitingStack = w.Stack();
+                        ResolveAttacks(w, n, u);
+                        foreach (var member in waitingStack.Skip(1)) if (member.IsAlive) ResolveAttacks(member, member.Def.AttackCount, u);
+                    }
+                    Activate(u, allowDead: true);
+                }
+                else
+                {
+                    Activate(u, allowDead: false);
+                }
+            }
+            else if (p.Queue.Count > 0)
+            {
+                var u = p.Queue[p.Queue.Count - 1];
+                p.Queue.RemoveAt(p.Queue.Count - 1);
+                p.Queue.Insert(0, u);
+                Emit(FightEventType.Rotated, u);
+                Activate(u, allowDead: false);
+            }
+
+            CheckForEnd();
+            ActiveSide = 1 - ActiveSide;
+            if (!IsOver)
+            {
+                if (!seenStates.Add(StateKey()))
+                    End(FightOutcome.Draw, FightEndReason.Stalemate);
+                else if (Activations >= ActivationCap)
+                    End(FightOutcome.Draw, FightEndReason.ActivationCap);
+            }
+            return !IsOver;
+        }
+
+        /// <summary>Heal, then attack (AttackCount times).</summary>
+        internal void Activate(FightUnit u, bool allowDead)
+        {
+            if (u.IsDead && !allowDead) return;
+            var stack = u.Stack();
+            if (u.Def.Heal > 0) Heal(u);
+            if (u.Def.Revive > 0) ReviveHeal(u);
+            ResolveAttacks(u, u.Def.AttackCount, null);
+            // A pair/triple: the units underneath act too. The stack waits as one (the top is the waiter).
+            var side = sides[u.Side];
+            foreach (var member in stack.Skip(1))
+            {
+                if (!member.IsAlive) continue;
+                if (member.Def.Heal > 0) Heal(member);
+                if (member.Def.Revive > 0) ReviveHeal(member);
+                var (waiting, waitingAttacks) = (side.Waiting, side.WaitingAttacks);
+                ResolveAttacks(member, member.Def.AttackCount, null);
+                if (waiting != null && side.Waiting == member) { side.Waiting = waiting; side.WaitingAttacks = waitingAttacks; }
+            }
+        }
+
+        void Heal(FightUnit healer)
+        {
+            foreach (var ally in sides[healer.Side].Queue)
+            {
+                if (!ally.IsDamaged) continue;
+                int amount = Math.Min(healer.Def.Heal, ally.Def.Health - ally.Health);
+                ally.Health += amount;
+                Emit(FightEventType.Heal, healer, ally, amount, ally.Health);
+                return;
+            }
+        }
+
+        /// <summary>
+        /// Revive x (user rules, 19 Dec): heal the first allied stack (front first) that is damaged or has dead members.
+        /// Living members are healed top first up to full; healing left over brings dead members back with that much health.
+        /// </summary>
+        void ReviveHeal(FightUnit healer)
+        {
+            int amount = healer.Def.Revive;
+            var queue = sides[healer.Side].Queue;
+            var target = queue.FirstOrDefault(t => t.Fallen.Count > 0 || t.Stack().Any(m => m.IsAlive && m.IsDamaged));
+            if (target == null) return;
+            foreach (var m in target.Stack())
+            {
+                if (amount <= 0) break;
+                int add = Math.Min(amount, m.Def.Health - m.Health);
+                if (add <= 0) continue;
+                m.Health += add;
+                amount -= add;
+                Emit(FightEventType.Heal, healer, m, add, m.Health);
+            }
+            while (amount > 0 && target.Fallen.Count > 0)
+            {
+                var back = target.Fallen[target.Fallen.Count - 1];
+                target.Fallen.RemoveAt(target.Fallen.Count - 1);
+                back.IsDead = false;
+                back.Health = Math.Min(amount, back.Def.Health);
+                back.Partner = null;
+                amount -= back.Health;
+                target.Stack().Last().Partner = back;   // rejoins at the bottom of the stack
+                Emit(FightEventType.Revived, healer, back, back.Health, back.Health);
+            }
+        }
+
+        void ResolveAttacks(FightUnit u, int count, FightUnit forcedFirstTarget)
+        {
+            bool deadAtStart = u.IsDead;
+            bool reaped = false;
+            for (int i = 0; i < count; i++)
+            {
+                if (!deadAtStart && u.IsDead) return; // e.g. killed by a Spear strike between attacks
+
+                FightUnit target = i == 0 && forcedFirstTarget != null && forcedFirstTarget.IsAlive
+                    ? forcedFirstTarget
+                    : ChooseTarget(u);
+
+                if (target == null)
+                {
+                    if (u.IsAlive)
+                    {
+                        var side = sides[u.Side];
+                        side.Waiting = u;
+                        side.WaitingAttacks = count - i;
+                        Emit(FightEventType.Waiting, u, amount: count - i);
+                    }
+                    return;
+                }
+
+                int dmg = CombatMath.Damage(u.Def, target.Def, u.Def.Attack);
+                DealDamage(u, target, dmg, FightEventType.Attack);
+                // Reap: once per activation, a kill earns one more attack.
+                if (u.Def.Reap && !reaped && target.IsDead) { reaped = true; count++; }
+            }
+        }
+
+        /// <summary>Picks the target for one attack by <paramref name="attacker"/>, or null if the enemy queue is empty.</summary>
+        internal FightUnit ChooseTarget(FightUnit attacker)
+        {
+            var enemies = sides[1 - attacker.Side].Queue;
+            if (enemies.Count == 0) return null;
+            var a = attacker.Def;
+
+            // Ranged and Flying (balance change 2): kill something if possible, wasting the least damage;
+            // ties go to the unit nearest the front. Nothing killable: hit the front unit (no protection redirect).
+            if (a.Ranged || a.Flying)
+            {
+                FightUnit best = null;
+                int bestWaste = int.MaxValue;
+                foreach (var e in enemies)
+                {
+                    int waste = CombatMath.Damage(a, e.Def, a.Attack) - e.Health;
+                    if (waste >= 0 && waste < bestWaste) { best = e; bestWaste = waste; }
+                }
+                return best ?? enemies[0];
+            }
+
+            // Half-Ranged: the first unit from the front it can kill, skipping Ranged units (Flying allowed since 19 Dec).
+            if (a.HalfRanged)
+            {
+                foreach (var e in enemies)
+                {
+                    if (e.Def.Ranged) continue;
+                    if (CombatMath.Damage(a, e.Def, a.Attack) >= e.Health) return e;
+                }
+            }
+
+            var front = enemies[0];
+            if (a.IgnoresProtection || !front.Def.GrantsProtection) return front;
+
+            // Protection: hit the next unit that is neither Ranged nor Flying, if there is one.
+            for (int i = 1; i < enemies.Count; i++)
+                if (!enemies[i].Def.GrantsProtection) return enemies[i];
+            return front;
+        }
+
+        void DealDamage(FightUnit source, FightUnit target, int dmg, FightEventType kind)
+        {
+            int before = target.Health;
+            target.Health -= dmg;
+            Emit(kind, source, target, dmg, target.Health);
+            if (target.Health > 0) return;
+
+            var queue = sides[target.Side].Queue;
+            int index = queue.IndexOf(target);
+            target.IsDead = true;
+            var under = target.Partner;
+            if (index >= 0 && under != null && under.IsAlive)
+            {
+                // Pair: the unit underneath takes the slot, and leftover damage always spills into it.
+                queue[index] = under;
+                target.Partner = null;
+                under.Fallen.AddRange(target.Fallen);
+                under.Fallen.Add(target);
+                target.Fallen.Clear();
+                Emit(FightEventType.Death, target);
+                if (dmg - before > 0) DealDamage(source, under, dmg - before, FightEventType.PairSpill);
+                if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive && !(source.Def.Ranged || source.Def.HalfRanged))
+                    DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack), FightEventType.SpearStrike);
+                return;
+            }
+            if (index >= 0) queue.RemoveAt(index);
+            Emit(FightEventType.Death, target);
+
+            // Cleave: leftover damage carries to the unit behind, through its armor. Can chain.
+            int overflow = dmg - before;
+            if (source.Def.Cleave && kind != FightEventType.SpearStrike && overflow > 0 && index >= 0 && index < queue.Count)
+            {
+                var next = queue[index];
+                DealDamage(source, next, CombatMath.Damage(source.Def, next.Def, overflow), FightEventType.Cleave);
+            }
+
+            // Spear: only when killed by a normal attack from a non-ranged unit. Never chains.
+            if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive
+                && !(source.Def.Ranged || source.Def.HalfRanged))
+            {
+                DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack), FightEventType.SpearStrike);
+            }
+        }
+
+        void CheckForEnd()
+        {
+            if (IsOver) return;
+            bool aOut = sides[0].IsOut, bOut = sides[1].IsOut;
+            if (aOut && bOut) End(FightOutcome.Draw, FightEndReason.MutualElimination);
+            else if (aOut) End(FightOutcome.BWins, FightEndReason.Elimination);
+            else if (bOut) End(FightOutcome.AWins, FightEndReason.Elimination);
+        }
+
+        void End(FightOutcome outcome, FightEndReason reason)
+        {
+            Result.Outcome = outcome;
+            Result.Reason = reason;
+            Result.Activations = Activations;
+            Result.PointsA = outcome == FightOutcome.BWins ? 0 : 1;
+            Result.PointsB = outcome == FightOutcome.AWins ? 0 : 1;
+            string what = outcome == FightOutcome.Draw ? "Draw, both players +1 point" : $"{(outcome == FightOutcome.AWins ? "A" : "B")} wins, +1 point";
+            events.Add(new FightEvent(FightEventType.FightEnd, Activations, null,
+                note: $"Fight over after {Activations} activations ({reason}): {what}"));
+        }
+
+        /// <summary>Everything that determines the future of the fight. A repeat means it would loop forever.</summary>
+        string StateKey()
+        {
+            var sb = new StringBuilder();
+            sb.Append(ActiveSide);
+            foreach (var s in sides)
+            {
+                sb.Append('|');
+                foreach (var u in s.Deck) sb.Append(u.Uid).Append(',');
+                sb.Append('/');
+                foreach (var u in s.Queue) { foreach (var m in u.Stack()) sb.Append(m.Uid).Append(':').Append(m.Health).Append('+'); sb.Append('f').Append(u.Fallen.Count).Append(','); }
+                sb.Append('/').Append(s.Waiting?.Uid ?? 0).Append('x').Append(s.WaitingAttacks);
+                sb.Append('/').Append(s.SetAsideShield?.Uid ?? 0).Append(s.HasPlayedFirstCard ? 'p' : 'n');
+            }
+            return sb.ToString();
+        }
+
+        void Emit(FightEventType type, FightUnit actor, FightUnit target = null, int amount = 0, int healthAfter = 0)
+        {
+            events.Add(new FightEvent(type, Activations, actor, target, amount, healthAfter));
+        }
+
+        public string LogText() => FightLog.ToText(events);
+
+        public IEnumerable<FightUnit> Survivors(int side) =>
+            sides[side].Queue.SelectMany(u => u.Stack().Where(m => m.IsAlive)).Concat(sides[side].Deck);
+    }
+
+    public static class CombatMath
+    {
+        /// <summary>Damage after armor: max(0, raw − max(0, armor − heavy)); Pierce makes it at least 1.</summary>
+        public static int Damage(UnitDef attacker, UnitDef target, int raw)
+        {
+            int effectiveArmor = Math.Max(0, target.Armor - attacker.Heavy);
+            int dmg = Math.Max(0, raw - effectiveArmor);
+            return attacker.Pierce && raw > 0 ? Math.Max(1, dmg) : dmg;
+        }
+    }
+}

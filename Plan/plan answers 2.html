@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hommage – Combat Test Plan</title>
+<style>
+  :root {
+    --bg: #f6f3ec; --panel: #fffdf8; --ink: #2a2620; --muted: #6d665a; --line: #e2dccf;
+    --accent: #8a5a1f; --accent-soft: #f3e6d3; --block: #a8322d; --block-soft: #f7e0de;
+    --ok: #2f6b3a; --ok-soft: #e1efe2; --code: #f1ece2; --chg: #fff1c2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1915; --panel: #24211c; --ink: #ece6da; --muted: #a89f90; --line: #3a352d;
+      --accent: #e0a85a; --accent-soft: #3a2f20; --block: #ec7d75; --block-soft: #3d2422;
+      --ok: #8fcf98; --ok-soft: #22332a; --code: #2d2923; --chg: #4a3d14;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; line-height: 1.25; }
+  h1 { font-size: 2rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.45rem; margin: 2.5rem 0 .75rem; padding-bottom: .35rem; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.1rem; margin: 1.6rem 0 .5rem; }
+  a { color: var(--accent); }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: .88em; background: var(--code); border-radius: 4px; }
+  code { padding: 1px 5px; }
+  pre { padding: 12px 14px; overflow-x: auto; line-height: 1.45; }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; font-size: .9rem; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; }
+  td.id { font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .chg { background: var(--chg); border-radius: 3px; padding: 0 3px; }
+
+  .toolbar { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line);
+    display: flex; gap: 12px; align-items: center; padding: 10px 20px; flex-wrap: wrap; }
+  .toolbar .title { font-family: Georgia, serif; font-weight: bold; margin-right: auto; }
+  .progress { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+  .bar { width: 140px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #1b1915; } }
+  .status { font-size: .85rem; color: var(--muted); min-width: 120px; }
+
+  .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 32px; max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+  nav.toc { position: sticky; top: 70px; align-self: start; font-size: .88rem; max-height: calc(100vh - 90px); overflow: auto; }
+  nav.toc a { display: block; padding: 3px 0; color: var(--muted); text-decoration: none; }
+  nav.toc a:hover { color: var(--accent); }
+  nav.toc .sub { padding-left: 12px; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } nav.toc { display: none; } }
+
+  .lede { color: var(--muted); font-size: 1.02rem; max-width: 72ch; }
+  .callout { background: var(--accent-soft); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; margin: 1rem 0; }
+  .callout.block { background: var(--block-soft); border-color: var(--block); }
+  .callout.ok { background: var(--ok-soft); border-color: var(--ok); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+  .card h4 { margin: 0 0 6px; font-size: .98rem; }
+  .card p, .card ul { margin: 0; font-size: .92rem; }
+  .card ul { padding-left: 18px; }
+  .rules li { margin-bottom: .3rem; }
+  a.qref { font-size: .8rem; font-weight: 600; text-decoration: none; background: var(--block-soft); color: var(--block); padding: 0 6px; border-radius: 999px; white-space: nowrap; }
+
+  .milestone { display: grid; grid-template-columns: 52px 1fr; gap: 12px; margin-bottom: 12px; }
+  .milestone .tag { font-family: Georgia, serif; font-weight: bold; color: var(--accent); font-size: 1.15rem; }
+
+  /* Questions */
+  .q-filter { display: flex; gap: 14px; align-items: center; margin: .5rem 0 1rem; font-size: .9rem; color: var(--muted); flex-wrap: wrap; }
+  .q { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 0 0 14px; }
+  .q.answered { border-left: 4px solid var(--ok); }
+  .q:not(.answered).blocking { border-left: 4px solid var(--block); }
+  .q-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .q-id { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .q-title { font-weight: 600; flex: 1; }
+  .pill { font-size: .72rem; padding: 1px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; }
+  .pill.blocking { background: var(--block-soft); color: var(--block); }
+  .pill.default { background: var(--accent-soft); color: var(--accent); }
+  .pill.done { background: var(--ok-soft); color: var(--ok); }
+  .q-ctx { color: var(--muted); font-size: .92rem; margin: 6px 0 8px; }
+  .q-opts label { display: flex; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; align-items: flex-start; }
+  .q-opts label:hover { background: var(--accent-soft); }
+  .q-opts input { margin-top: 5px; accent-color: var(--accent); }
+  .rec { color: var(--ok); font-size: .8rem; font-weight: 600; margin-left: 4px; }
+  textarea { width: 100%; min-height: 54px; margin-top: 8px; padding: 8px 10px; font: inherit; font-size: .92rem; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .hide-answered .q.answered { display: none; }
+  details > summary { cursor: pointer; color: var(--accent); font-weight: 600; margin: .5rem 0; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span class="title">Hommage · Combat Test Plan</span>
+  <span class="progress"><span class="bar"><div id="bar" style="width: 100%;"></div></span><span id="progressText">18 / 18 answered</span></span>
+  <span class="status" id="status"></span>
+  <button id="copyBtn" title="Copy all answers as plain text, ready to paste into Claude">Copy answers</button>
+  <button id="saveBtn" class="primary" title="Write your answers into this file">Save to file</button>
+</div>
+
+<div class="layout">
+<nav class="toc">
+  <a href="#status-m0">M0 status</a>
+  <a href="#questions">Round 2 questions</a>
+  <div id="tocQuestions"></div>
+  <a href="#rules">Locked rules</a>
+  <a href="#rules-fight" class="sub">Fight</a>
+  <a href="#rules-targeting" class="sub">Targeting &amp; keywords</a>
+  <a href="#rules-economy" class="sub">Economy</a>
+  <a href="#rules-ai" class="sub">Trivial AI</a>
+  <a href="#combat-algo">Combat algorithm</a>
+  <a href="#architecture">Architecture</a>
+  <a href="#extensibility">Extensibility &amp; modifiers</a>
+  <a href="#milestones">Milestones</a>
+  <a href="#testing">Testing</a>
+  <a href="#decisions">Round 1 decisions</a>
+  <a href="#units">Unit data</a>
+</nav>
+
+<main>
+  <h1>Hommage: auto-battler combat test</h1>
+  <p class="lede">This is a plan for a playable and simulatable prototype of the auto-battle board game inspired by <em>Heroes of Might and Magic</em>. It covers three factions, alternating queue combat, an economy of buildings and unit pools, and a trivial AI. The goal is to stress-test the rules and leave room to add more turn choices and random modifiers later.</p>
+  <p class="lede">Unity project: <code>C:\Users\james\Hommage</code> (Unity 6000.7, URP). Last updated 18 Dec 2026 after your round 1 answers.</p>
+
+  <h2 id="status-m0">M0 status: rules almost locked</h2>
+  <div class="callout ok">
+    <p style="margin:0 0 .4rem"><strong>Round 1 is complete.</strong> All your answers, your updated rules and the new unit stats are built into this document:</p>
+    <ul style="margin:0;padding-left:18px">
+      <li>The <a href="#rules">locked rules</a> section</li>
+      <li>The <a href="#combat-algo">combat algorithm</a></li>
+      <li>The 4-step <a href="#rules-ai">AI</a></li>
+      <li>The <a href="#units">unit data</a>. The 5 stat changes are <span class="chg">highlighted</span>.</li>
+      <li>A <a href="#decisions">round 1 decisions log</a></li>
+    </ul>
+  </div>
+  <div class="callout">
+    <p style="margin:0 0 .4rem"><strong>Round 2 has 18 questions</strong>, mostly edge cases your answers opened up. The 10 marked <span class="pill blocking">blocking</span> affect how combat or the AI is coded. The rest have safe defaults. After this round, M0 is done and I start M1.</p>
+    <p style="margin:0"><strong>Saving:</strong> answers save automatically in this browser. Click <strong>Save to file</strong> (Ctrl+S) and save into the <code>Plan</code> folder. Overwriting <code>plan.html</code> is best, but any name works, like last time. Or click <strong>Copy answers</strong> and paste the text into our chat.</p>
+  </div>
+
+  <h2 id="questions">Round 2 questions</h2>
+  <div class="q-filter">
+    <label><input type="checkbox" id="hideAnswered"> Hide answered</label>
+    <span id="blockingLeft">All blocking questions answered ✓</span>
+  </div>
+  <div id="questionsRoot"></div>
+  <h3>Anything else?</h3>
+  <textarea id="generalNotes" placeholder="Other thoughts, corrections, or ideas…" style="min-height:100px"></textarea>
+
+  <h2 id="rules">Locked rules</h2>
+  <p>This is the rulebook I'll implement. Red tags like <a class="qref" href="#q-F1">F1</a> mark points that are still waiting on a round 2 answer. Until then, each one uses the recommended option.</p>
+
+  <h3 id="rules-fight">Fight</h3>
+  <ol class="rules">
+    <li><strong>Setup.</strong> Each player's whole army takes part at full health. Deaths and damage only last for one fight. If the army has any Shield unit, set aside the highest-tier one <a class="qref" href="#q-F3">F3</a>. Then shuffle the rest into a deck with the seeded RNG.</li>
+    <li><strong>First player</strong> is decided by a coin flip in the first fight, then alternates every fight.</li>
+    <li><strong>Turns alternate.</strong> On your turn you activate exactly one unit:
+      <ul>
+        <li>If your deck has cards, play the top card to the <strong>front</strong> of your queue. The newest card is always at the front. On your first card of the fight, also place your set-aside Shield unit at the <strong>back</strong>. It doesn't attack when placed.</li>
+        <li>If your deck is empty, move the unit at the <strong>back</strong> of your queue to the front. Each player switches to this independently.</li>
+      </ul>
+    </li>
+    <li><strong>Activation</strong> means Heal first (if the unit has it), then attack once, or twice for "attacks twice" units. Units only act when activated.</li>
+    <li><strong>Waiting attackers.</strong> If an activated unit has no enemy to attack, it waits. When the opponent next plays a card, the two exchange blows at the same time. The waiting unit's hit resolves first, and the new card still makes its own attack even if that hit killed it. <a class="qref" href="#q-F1">F1</a> <a class="qref" href="#q-F2">F2</a></li>
+    <li><strong>End of fight.</strong> A player with an empty queue and an empty deck is out, and the other player gains 1 point. If both are out at the same moment, both gain 1 point. If the full fight state ever repeats, the fight is a stalemate and both gain 1 point. A hard cap on activations is a safety net.</li>
+  </ol>
+
+  <h3 id="rules-targeting">Targeting &amp; keywords</h3>
+  <ol class="rules">
+    <li><strong>Normal attack:</strong> hits the enemy's front unit.</li>
+    <li><strong>Protection (Ranged and Flying units):</strong> when a normal attack would hit a Ranged or Flying unit, it hits the nearest unit behind it that is neither. If there's no such unit, it hits the original target. Protection only redirects normal front attacks, not snipes.</li>
+    <li><strong>Ranged (attacking):</strong> snipes the most recently played enemy unit it can kill with this attack, i.e. the one nearest the front <a class="qref" href="#q-F4">F4</a>. It can pick enemy Ranged units <a class="qref" href="#q-F5">F5</a>. If it can't kill anything, it makes a normal attack.</li>
+    <li><strong>Half-Ranged:</strong> snipes the same way but skips Ranged and Flying units. It has no protection itself.</li>
+    <li><strong>Flying and Mounted (attacking):</strong> ignore protection from enemy <em>Ranged</em> units <a class="qref" href="#q-F6">F6</a>. Flying units also grant protection, like Ranged.</li>
+    <li><strong>Damage</strong> = max(0, Attack − max(0, Armor − Heavy)). Plain "Heavy" ignores all armor, and "Heavy x" ignores x armor. Armor can reduce damage to 0.</li>
+    <li><strong>Heal x:</strong> heals the damaged ally nearest the front, which can be the healer itself, by x, up to max health. It happens before the attack.</li>
+    <li><strong>Spear:</strong> when killed by an attack, the unit strikes its killer with its own Attack, using the normal armor rules. No strike if the killer is Ranged or Half-Ranged. No strike if the kill came from Cleave overflow. A strike can't trigger another Spear.</li>
+    <li><strong>Cleave:</strong> when it kills, the leftover damage (damage dealt minus the target's remaining health) hits the unit <em>behind</em> the target, through that unit's armor. This can chain.</li>
+    <li><strong>Attacks twice:</strong> two separate attacks, each choosing a target fresh. If a Spear strike kills the attacker after the first attack, the second is lost.</li>
+    <li><strong>Shield:</strong> see Fight setup above.</li>
+  </ol>
+
+  <h3 id="rules-economy">Economy</h3>
+  <ol class="rules">
+    <li><strong>Start:</strong> 10 gold and your Tier 1 building. Each player picks one faction, and mirror matches are allowed.</li>
+    <li><strong>Income:</strong> from round 2, gain 2 × the round number at the start of the round (round 2: +4, round 3: +6…). Unspent gold carries over.</li>
+    <li><strong>Buildings</strong> can be built in any order. A tier building costs the same as its base unit. An upgrade building costs the same as its upgraded unit and needs the base building. These costs are stored separately in the data file so you can change them later.</li>
+    <li><strong>Pools</strong> are per player and per unit line, shared between a base unit and its upgrade. A pool starts at 1 when its building is built, except Tier 1, which starts at 2. It then gains +1 every (Tier + 1) rounds, counted from when the building was built <a class="qref" href="#q-F7">F7</a>. You can't buy from an empty pool.</li>
+    <li><strong>Buying:</strong> a base unit costs its listed cost. An upgraded unit can be bought directly at full cost once its upgrade building is owned. Either way, it takes 1 from the line's pool.</li>
+    <li><strong>Upgrading</strong> an owned unit costs the difference between the two unit costs and doesn't touch the pool.</li>
+    <li>There's no selling and no army size cap.</li>
+    <li><strong>Winning:</strong> first to 10 points. If both players are at 10 or more and tied, keep playing until one is strictly ahead.</li>
+  </ol>
+
+  <h3 id="rules-ai">Trivial AI (each buy phase, in order)</h3>
+  <ol class="rules">
+    <li><strong>Upgrade (big):</strong> for a tier where you own at least 2 base units and not yet the upgrade building: if you can afford the upgrade building <em>plus</em> upgrading 2 of those units, build it and upgrade as many as you can afford <a class="qref" href="#q-F8">F8</a>. Take the highest tier first and repeat until nothing qualifies.</li>
+    <li><strong>Expand:</strong> if you can afford a building you don't own <em>plus</em> one of its unit, build it and buy one. Take the highest tier first and repeat <a class="qref" href="#q-F11">F11</a>.</li>
+    <li><strong>Spend:</strong> buy from all pools so that the most gold is spent. When totals tie, compare purchases from most expensive down, so 6 beats 3+3. For lines where the upgrade building is owned, only buy the upgraded version <a class="qref" href="#q-F10">F10</a>.</li>
+    <li><strong>Upgrade (small):</strong> same as step 1 but needs only 1 unit. Highest tier first, repeat <a class="qref" href="#q-F9">F9</a>.</li>
+    <li>End the turn.</li>
+  </ol>
+
+  <h2 id="combat-algo">Combat algorithm</h2>
+<pre>Fight(A, B, first):
+  for each side S:
+    S.deck   = copies of S.army at full health
+    S.shield = remove highest-tier Shield unit from S.deck, if any          (F3)
+    shuffle(S.deck, rng) ; S.queue = [] ; S.waiting = none
+  P = first
+  loop:
+    O = opponent(P)
+    if P.deck not empty:
+        u = P.deck.draw() ; P.queue.addFront(u)
+        if first card of fight and P.shield: P.queue.addBack(P.shield)
+        if O.waiting:                                     # simultaneous exchange (F1, F2)
+            w = O.waiting ; O.waiting = none
+            Activate(w, forcedTarget = u)
+            Activate(u, evenIfDead = true)
+        else: Activate(u)
+    else:
+        u = P.queue.removeBack() ; P.queue.addFront(u) ; Activate(u)
+    if A out and B out: both +1 ; stop
+    if a side is out:   other +1 ; stop                  # out = empty queue and empty deck
+    if hash(state) seen before or activations &gt; cap: both +1 ; stop
+    P = O
+
+Activate(u):
+  if u.heal: heal the damaged ally nearest the front by u.heal (max = max health)
+  repeat u.attacks times (stop if u died):
+    t = ChooseTarget(u)
+    if t is none: u.side.waiting = u ; return
+    Strike(u, t, canTriggerSpear = true, canCleave = u.cleave)
+
+ChooseTarget(u):
+  enemies = opponent queue, front → back
+  if u.ranged:      t = first in enemies that u can kill now                  (F4, F5)
+  if u.halfRanged:  t = first in enemies, not Ranged/Flying, that u can kill now
+  if t found: return t
+  t = enemies.front
+  if (t.ranged and not (u.flying or u.mounted)) or t.flying:                 (F6)
+      t = first unit behind t that is neither Ranged nor Flying, else t
+  return t
+
+Strike(u, t, canTriggerSpear, canCleave):
+  dmg = max(0, u.attack − max(0, t.armor − u.heavy))
+  overflow = dmg − t.health ; t.health −= dmg
+  if t.health ≤ 0:
+      remove t
+      if canTriggerSpear and t.spear and not (u.ranged or u.halfRanged):
+          Strike(t, u, canTriggerSpear = false, canCleave = false)          # no chains
+      if canCleave and overflow &gt; 0 and unit behind t exists:
+          Strike(u, behind, canTriggerSpear = false, canCleave = true)      # no Spear from overflow</pre>
+
+  <h2 id="architecture">Architecture</h2>
+  <p>The rules engine is plain C# in its own assembly with <strong>no Unity references</strong>. Thousands of games run in seconds, every keyword can be unit-tested, and the rules never depend on scenes or frames. Unity sits on top for playback, the buy-phase UI and the simulator window.</p>
+<pre>Assets/Hommage/
+  Core/                     asmdef Hommage.Core  (noEngineReferences: true)
+    Data/                   UnitDef, Keyword(+value), FactionDef, BuildingDef, RulesConfig
+    Combat/                 FightState, FightResolver, Targeting, FightLog (event stream)
+      Abilities/            Armor, Heavy, Spear, Ranged, HalfRanged, Mounted, Flying, Heal, Cleave, Shield, MultiAttack
+    Economy/                PlayerState, UnitPools, Shop, TurnActions (Build/Buy/Upgrade/EndTurn)
+    Modifiers/              IRoundModifier + built-in modifiers (M6)
+    AI/                     IPlayerController, TrivialAI
+    Sim/                    GameRunner, BatchRunner, Stats, SeededRng
+  Data/units.json           factions, units, building costs – edit to rebalance
+  Unity/                    fight playback, buy-phase UI (human vs AI)
+  Editor/                   Simulator window: factions, N games, seed → HTML/CSV report
+  Tests/EditMode/           keyword scenarios, economy, AI, determinism</pre>
+  <p>The fight log is a stream of events (played, rotated, healed, struck, killed, Spear strike, cleave, fight end). The same events drive the text log, the Unity playback and the per-unit stats, so all three always agree.</p>
+
+  <h2 id="extensibility">Extensibility &amp; modifiers</h2>
+  <div class="grid2">
+    <div class="card"><h4>Keywords are abilities</h4><p>Each keyword is a small class that overrides hooks: <code>OnActivate</code>, <code>ChooseTarget</code>, <code>IsProtected</code>, <code>ModifyIncomingDamage</code>, <code>OnKill</code>, <code>OnDeath</code>, <code>OnFightStart</code>. A new keyword is one file plus a data entry.</p></div>
+    <div class="card"><h4>Turns are lists of actions</h4><p>The AI and a human pick from the same list of legal actions. New choices (reroll, sell, draft…) are new action types.</p></div>
+    <div class="card"><h4>Modifiers hook the same seams</h4><p>Your four examples map cleanly onto hooks:</p>
+      <ul>
+        <li>Each player gains x gold: <code>OnRoundStart</code></li>
+        <li>Pool timers tick an extra turn: <code>OnRoundStart</code> calls <code>UnitPools.Tick()</code></li>
+        <li>Destroy half of each player's T1 value: an army edit <a class="qref" href="#q-F15">F15</a></li>
+        <li>T1 units can pair: a lasting rule <a class="qref" href="#q-F13">F13</a></li>
+      </ul></div>
+  </div>
+
+  <h2 id="milestones">Milestones</h2>
+  <div class="milestone"><div class="tag">M0</div><div><strong>Lock the rules.</strong> Round 1 is done. Round 2 questions are open (this page).</div></div>
+  <div class="milestone"><div class="tag">M1</div><div><strong>Data and combat engine.</strong> Load <code>units.json</code>, resolve fights with every keyword, detect stalemates, output the event log and a text log. <em>Done when:</em> every keyword and edge case has passing scenario tests and a seeded fight replays identically.</div></div>
+  <div class="milestone"><div class="tag">M2</div><div><strong>Economy and game loop.</strong> Gold, buildings, pools and growth, buying and upgrading, rounds to 10 with the tiebreak. <em>Done when:</em> a scripted game runs to a winner with costs and pools checked every round.</div></div>
+  <div class="milestone"><div class="tag">M3</div><div><strong>Trivial AI.</strong> The 4 steps, with an exact search for "spend the most gold". <em>Done when:</em> AI-vs-AI games finish for all 9 pairings and golden tests cover each step.</div></div>
+  <div class="milestone"><div class="tag">M4</div><div><strong>Batch simulator and report.</strong> Pairing win rates, game and fight length, first-player advantage, stalemate rate, per-unit stats (bought, kills, damage, survival), gold and building timing, and win rates around the points new units come online <a class="qref" href="#q-F12">F12</a>. Output as an HTML report plus CSV.</div></div>
+  <div class="milestone"><div class="tag">M5</div><div><strong>Unity front end.</strong> Step-by-step fight playback with simple cards in two queues, and a buy phase you play against the AI <a class="qref" href="#q-F17">F17</a>.</div></div>
+  <div class="milestone"><div class="tag">M6</div><div><strong>Modifiers and more turn choices.</strong> The modifier deck plus your four modifiers <a class="qref" href="#q-F13">F13</a> <a class="qref" href="#q-F14">F14</a> <a class="qref" href="#q-F15">F15</a>.</div></div>
+
+  <h2 id="testing">Testing</h2>
+  <ul>
+    <li><strong>Keyword scenarios:</strong> hand-built decks in a fixed order, checked against the expected event log.</li>
+    <li><strong>Edge cases:</strong> both sides out at once, an all-ranged queue, heal-loop stalemates, Armor 1 vs Attack 1, Cleave chains, a Spear not triggering from overflow or from a Spear strike, a waiting exchange where the new card dies but still attacks, a Spear unit dying in that exchange, a single-unit queue rotating, a Shield as the only card.</li>
+    <li><strong>Economy:</strong> income per round, pool growth timing, upgrade cost difference, buildings in any order.</li>
+    <li><strong>AI:</strong> golden tests for every step and tie-break.</li>
+    <li><strong>Determinism:</strong> the same seed gives an identical event log.</li>
+  </ul>
+
+  <h2 id="decisions">Round 1 decisions log</h2>
+  <details open=""><summary>Show / hide decisions</summary>
+  <table id="decisionsTable"></table>
+  </details>
+
+  <h2 id="units">Unit data</h2>
+  <p>This is your updated list. <span class="chg">Highlighted</span> values changed from your original spec. Building cost = unit cost, so a tier building costs the same as its base unit and an upgrade building costs the same as its upgraded unit. "Heavy ∞" means plain Heavy (ignores all armor). <a class="qref" href="#q-F18">F18</a></p>
+  <div id="unitsRoot"></div>
+</main>
+</div>
+
+<!-- Saved answers are embedded here by the "Save to file" button. -->
+<script id="saved-answers" type="application/json">{
+  "savedAt": "2026-12-18T10:12:43.894Z",
+  "answers": {
+    "F1": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "F2": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "F3": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "F4": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "F5": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "F6": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "F7": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "F8": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "F9": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "F10": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "F11": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "F12": {
+      "sel": [
+        0,
+        1
+      ],
+      "note": ""
+    },
+    "F13": {
+      "sel": [],
+      "note": "Paired units play together, ie hold a copy of each paired unit to the side, when that unit is played from the deck play another copy on it, they both attack. When attacked, the top unit takes the damage first and can die, with damage always cleaving through within a pair. For example 2 pikemen would attack for 2x2, and if they take 3 damage one would die, the other take 1 damage, and the attacker would take 2 from Spear. Damage is not split between the pair, it is 1 or the other. For the simulations make pairing T1s come into effect on a random round between 11-15 for both players and between 16-20 for T2. It may become another building to build."
+    },
+    "F14": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "F15": {
+      "sel": [
+        2
+      ],
+      "note": "Destroy the number closest, rounded down, to half the value possible by combining upgraded and unupgraded units"
+    },
+    "F16": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "F17": {
+      "sel": [
+        1
+      ],
+      "note": "Start with PC"
+    },
+    "F18": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "_general": {
+      "note": "For the simulations, give each player both randomly 1.5-2.5x the round in gold (ie 1.5x (rounded up) -2.5x (rounded down) each round, not a number between them that applies to every round), because the AI rule is deterministic and it will hopefully avoid findings based very specifically on the specific setup"
+    }
+  }
+}</script>
+
+<script>
+const QUESTIONS = [
+  { group: "Fight" },
+  { id: "F1", blocking: true, title: "Who does a waiting attacker hit when your first card brings a Shield unit with it?",
+    ctx: "Your first card goes to the front, and your set-aside Shield unit goes to the back at the same moment. The enemy's waiting unit 'attacks the next unit the other player plays'. Example: the waiting unit is a Ranged Crossbowman that could snipe the Shield unit instead.",
+    opts: [
+      { t: "It always hits the newly played card (the front), matching your simultaneous exchange.", rec: true },
+      { t: "It chooses its target normally among the units now in the queue (snipe, protection etc.)." },
+    ] },
+  { id: "F2", blocking: true, title: "Spear in a simultaneous exchange",
+    ctx: "A Pikeman is played, and the enemy's waiting Grunt kills it. Under your rule the Pikeman still makes its own attack. Does it ALSO get its Spear strike on the Grunt?",
+    opts: [
+      { t: "Yes, both: its normal attack and its Spear strike.", rec: true },
+      { t: "Only its normal attack. Its 'dying' attack replaces the Spear strike." },
+      { t: "Only the Spear strike." },
+    ] },
+  { id: "F3", title: "Shield edge case: the Shield unit is your only card",
+    ctx: "If your army is a single Spearman, setting it aside leaves an empty deck, so no 'first card' is ever revealed.",
+    opts: [
+      { t: "Only set a Shield unit aside if at least one other card stays in the deck. Otherwise it's played normally.", rec: true },
+      { t: "It's placed at the back at the start of your first turn, and that counts as your play for the turn." },
+    ] },
+
+  { group: "Targeting" },
+  { id: "F4", blocking: true, title: "Ranged snipe order: is 'most recently played' the same as 'nearest the front'?",
+    ctx: "Played cards and rotated units both go to the front, so the queue is always in order of most recent activation. I'm treating a rotated unit as 'recently played' too. Note: this means a Ranged unit usually hits the front unit if it can kill it, and only reaches deeper when the front is too tough.",
+    opts: [
+      { t: "Yes. Search from the front backwards for the first enemy it can kill.", rec: true },
+      { t: "No. Rotated units keep their original play order (explain below if needed)." },
+      { t: "Actually I meant from the back (the oldest unit first)." },
+    ] },
+  { id: "F5", blocking: true, title: "What can a Ranged snipe pick?",
+    ctx: "Half-Ranged skips Ranged and Flying units (your B12 answer). Ranged's text says 'the latest unit… it can kill' with no exclusions.",
+    opts: [
+      { t: "Ranged can snipe ANY enemy, including Ranged and Flying units.", rec: true },
+      { t: "Ranged can't snipe Flying units, but can snipe Ranged units." },
+      { t: "Ranged skips both Ranged and Flying units (same as Half-Ranged)." },
+    ] },
+  { id: "F6", blocking: true, title: "Does 'Ignores Ranged' also ignore protection from enemy Flying units?",
+    ctx: "Flying and Mounted attackers ignore Ranged protection. But Flying units ALSO protect. Example: a Knight attacks an enemy queue with a Pegasus at the front and a Spearman behind it. Does the Knight hit the Pegasus or the Spearman?",
+    opts: [
+      { t: "It only ignores protection from Ranged units. The Knight is redirected past the Pegasus to the Spearman.", rec: true },
+      { t: "It ignores all protection. The Knight hits the Pegasus." },
+      { t: "Flying attackers ignore all protection, but Mounted attackers only ignore Ranged." },
+    ] },
+
+  { group: "Economy" },
+  { id: "F7", blocking: true, title: "Exact pool growth timing",
+    ctx: "You chose 'counted from when the building was built'. Say a building of Tier T is built during the buy phase of round r. Its pool is 1 immediately, and then:",
+    opts: [
+      { t: "+1 at the start of rounds r+(T+1), r+2(T+1)… The Tier 1 building counts as built in round 1, so T1 gets +1 on rounds 3, 5, 7…", rec: true },
+      { t: "Same, but Tier 1 counts as built 'before' round 1, so T1 gets +1 on rounds 2, 4, 6…" },
+      { t: "Other (explain below)." },
+    ] },
+
+  { group: "Trivial AI" },
+  { id: "F8", blocking: true, title: "Step 1: how many units does the AI upgrade?",
+    ctx: "The trigger is 'enough gold for the upgrade building plus upgrading at least 2 units of that tier'. Once it builds, how many does it upgrade?",
+    opts: [
+      { t: "As many base units of that tier as it can afford (at least 2).", rec: true },
+      { t: "Exactly 2. Leftover base units wait for step 4 (after buying)." },
+      { t: "All of them, and the trigger requires gold for all of them (at least 2 owned)." },
+    ] },
+  { id: "F9", blocking: true, title: "Upgrading leftovers once the upgrade building is owned",
+    ctx: "If step 1 or 4 couldn't afford to upgrade every base unit, those units remain un-upgraded. In later rounds, should the AI upgrade them (paying just the difference)?",
+    opts: [
+      { t: "Yes, in step 4: upgrade leftover base units in tiers whose upgrade building is owned, highest tier first, as gold allows.", rec: true },
+      { t: "Yes, in both step 1 (if 2 or more) and step 4 (if 1 or more)." },
+      { t: "No, only upgrade at the moment the building is built." },
+    ] },
+  { id: "F10", blocking: true, title: "Step 3 when the upgraded unit is too expensive",
+    ctx: "Once the upgrade building is owned, the AI only buys the upgraded version (your D2). If it can afford the base unit but not the upgraded one, what happens?",
+    opts: [
+      { t: "It skips that line this round (strictly upgraded-only).", rec: true },
+      { t: "It falls back to buying the base unit." },
+    ] },
+  { id: "F11", blocking: true, title: "AI skipping tiers: intended?",
+    ctx: "Buildings can be built in any order, and step 2 takes the highest affordable tier. So the AI jumps ahead. Example, Humans in round 1 with 10 gold: T5 needs 18 and T4 needs 12 (both too much), so it builds T3 for 4 and buys a Priest for 4, then spends its last 2 on a Spearman. It never builds T2 until it can't afford anything higher.",
+    opts: [
+      { t: "Yes, that's intended. Let the simulator show what happens.", rec: true },
+      { t: "No. The AI should build tiers in order (next missing tier only), even though players may skip." },
+      { t: "No. Prerequisites should be in order after all (change the rule for everyone)." },
+    ] },
+
+  { group: "Stats" },
+  { id: "F12", multi: true, title: "Win rates 'at key points where new units are built': which views do you want?",
+    opts: [
+      { t: "Game win rate by the round each building was first built (e.g. 'Elves with the Dragon building by round 7 win X%').", rec: true },
+      { t: "Fight win rate in the next 1–3 fights after a new unit or upgrade first joins the army.", rec: true },
+      { t: "A per-round timeline of fight win rates for each pairing, marked with when each side's buildings came online." },
+      { t: "Win rate by army 'snapshot' at fight time (which highest tier or upgrades each side had)." },
+    ] },
+
+  { group: "Modifiers (M6, not needed yet)" },
+  { id: "F13", title: "'T1 units can pair': how does pairing work?",
+    ctx: "Your modifier list says 'see below', but the description is missing.",
+    opts: [] },
+  { id: "F14", title: "How are modifiers chosen and applied?",
+    opts: [
+      { t: "One random modifier is revealed at the start of each buy phase. It applies to both players. One-off effects happen immediately, and lasting ones stay for the rest of the game.", rec: true },
+      { t: "Same, but only every few rounds (say how often below)." },
+      { t: "Each player draws their own (explain below)." },
+    ],
+    extra: "Also: what should x be for 'Each player gains x gold'? A fixed number, or tied to the round?" },
+  { id: "F15", title: "'Destroy half of the value worth of each player's T1 units'",
+    opts: [
+      { t: "Total the value of the player's T1-line units (base and upgraded). Remove units, cheapest first, until at least half that value (rounded down) is gone.", rec: true },
+      { t: "Same, but never remove more than half the value." },
+      { t: "Other (explain below)." },
+    ] },
+
+  { group: "Project" },
+  { id: "F16", title: "Git and Fork",
+    ctx: "You keep versions with Fork and push yourself. I'll set up the repository with a Unity .gitignore.",
+    opts: [
+      { t: "I make local commits at sensible points, only when tests pass. You review in Fork and push. I never push.", rec: true },
+      { t: "I never commit. I leave changes uncommitted for you to commit in Fork." },
+    ] },
+  { id: "F17", title: "Target platform for the playable front end",
+    opts: [
+      { t: "Windows PC with mouse: runs in the Unity editor and as a standalone build.", rec: true },
+      { t: "PC and mobile (touch). The project has a mobile renderer set up." },
+    ] },
+  { id: "F18", title: "Unit stat changes: did I read your update right?",
+    ctx: "Changes from your original: Pikeman HP 3→2. Swordsman and Heavy Swordsman Heavy → Heavy 1. Unicorn cost 8→10 and gains Spear. Warg Rider cost 7→8 and HP 4→3. Unchanged: Mountain Troll, Giant and Giant Warrior keep plain Heavy (ignores all armor). Giant Warrior HP is 8.",
+    opts: [ { t: "Correct.", rec: true }, { t: "Corrections below." } ] },
+];
+
+const DECISIONS = [
+  ["A1", "Queue front", "The newest card goes to the front. The back is the oldest surviving card."],
+  ["A2", "First player", "Alternates each fight, with a coin flip for the first fight."],
+  ["A3", "When units act", "Only when played or rotated to the front."],
+  ["A4", "Waiting attacker", "Simultaneous exchange: the waiting unit hits first, and the new card still attacks even if that hit kills it. → F1, F2"],
+  ["A5", "Deck runs out", "Each player switches to rotating independently."],
+  ["A6", "Both wiped at once", "Draw: both players +1 point."],
+  ["A7", "Stalemate", "A repeated full fight state is a draw (both +1). Activation cap as a safety net."],
+  ["A8", "Between fights", "Damage and deaths reset every fight."],
+  ["B1", "Armor minimum", "Damage can be 0."],
+  ["B2", "Plain Heavy", "Ignores all armor. Your update made Swordsman and Heavy Swordsman Heavy 1."],
+  ["B3", "Spear strike", "Uses its own Attack with the normal armor rules. No strike against Ranged or Half-Ranged killers. Flying and Mounted killers are hit."],
+  ["B4", "Spear chains", "A Spear strike can't trigger another Spear."],
+  ["B5", "Ranged snipe", "The most recently played unit it can kill. → F4"],
+  ["B6", "Flying 'Ignores Ranged'", "Flying attacks ignore Ranged protection. → F6"],
+  ["B7", "Protection scope", "Only redirects normal front attacks. Mounted was changed to 'Ignores Ranged' (no longer hits the back)."],
+  ["B8", "Heal timing", "Heal first, then attack. The healer can heal itself."],
+  ["B9", "Cleave", "Overflow hits the unit behind, through its armor, and can chain. Overflow kills don't trigger Spear."],
+  ["B10", "Shield", "One Shield unit (highest tier) is set aside and placed at the back with your first card. It doesn't attack when placed. → F3"],
+  ["B11", "Attacks twice", "Two separate attacks, each choosing a target fresh."],
+  ["B12", "Half-Ranged", "Snipes like Ranged but skips Ranged and Flying units. No protection."],
+  ["C1", "Building costs", "Tier building = its unit's cost. Upgrade building = the upgraded unit's cost. Stored separately so they can change later."],
+  ["C2", "Prerequisites", "Any order. An upgrade building needs its base. → F11"],
+  ["C3", "Pools", "Per player."],
+  ["C4", "Pool start and growth", "T1 starts at 2, others at 1. Growth counts from when the building was built. → F7"],
+  ["C5", "Tier 6", "Typo. Growth is every Tier+1 rounds (every 6 for Tier 5)."],
+  ["C6", "Buy upgraded directly", "Yes, at full cost, using the shared pool."],
+  ["C7", "Upgrading and pools", "Upgrading doesn't use pool stock."],
+  ["C8", "Gold", "Carries over."],
+  ["C9", "Factions", "One per player. Mirrors allowed. Sims run all 9 pairings."],
+  ["C10", "Army cap", "None."],
+  ["C11", "Tie at 10", "Keep playing until one player is strictly ahead."],
+  ["C12", "Selling", "Not in the trivial version."],
+  ["D1", "AI upgrade trigger", "Replaced by your updated AI: step 1 needs 2 or more units, the new step 4 needs 1 or more. → F8, F9"],
+  ["D2", "AI after upgrade building", "Only buys the upgraded version of that line. → F10"],
+  ["D3", "Spend ties", "Compare from the most expensive purchase down (6 beats 3+3)."],
+  ["D4", "Step 2 then step 3", "Step 3 can buy more of the new unit."],
+  ["E1", "Deliverables", "All four: batch sim, fight logs, visual playback, human buy phase vs AI."],
+  ["E2", "Where", "Inside this Unity project."],
+  ["E3", "Data", "JSON file."],
+  ["E4", "Stats", "All listed, plus win rates around the points new units come online. → F12"],
+  ["E5", "Modifiers", "Your examples: +x gold; pool timers tick an extra turn; destroy half the value of T1 units; T1 units can pair. → F13–F15"],
+  ["E6", "Version control", "Fork, and you push. → F16"],
+  ["E7", "Unit list", "Replaced by your updated unit list. → F18"],
+  ["—", "Your update", "Pool growth wording fixed (every 6 turns for Tier 5). Heavy without a number ignores all armor. Mounted = 'Ignores Ranged'. AI gains the 'at least 2' rule and a 4th step."],
+];
+
+// [tier, name, cost, atk, hp, keywords, changed-fields]
+const FACTIONS = {
+  Humans: [
+    ["1", "Spearman", 2, 1, 2, "Spear, Shield"],
+    ["1.5", "Pikeman", 5, 2, 2, "Spear, Shield", ["hp"]],
+    ["2", "Crossbowman", 3, 1, 1, "Ranged"],
+    ["2.5", "Arbelist", 7, 1, 2, "Ranged, Attacks twice"],
+    ["3", "Priest", 4, 1, 2, "Ranged, Heal 1"],
+    ["3.5", "Archpriest", 8, 2, 2, "Ranged, Heal 2"],
+    ["4", "Swordsman", 6, 2, 3, "Armor 1, Shield, Heavy 1", ["kw"]],
+    ["4.5", "Heavy Swordsman", 11, 3, 4, "Armor 1, Shield, Heavy 1", ["kw"]],
+    ["5", "Knight", 9, 3, 3, "Armor 1, Mounted, Spear"],
+    ["5.5", "Paladin", 15, 4, 5, "Armor 2, Mounted, Spear"],
+  ],
+  Elves: [
+    ["1", "Woodsman", 1, 1, 1, "—"],
+    ["1.5", "Ranger", 4, 1, 2, "Ranged"],
+    ["2", "Dwarf", 3, 1, 4, "Shield"],
+    ["2.5", "Ironkin", 7, 2, 6, "Shield"],
+    ["3", "Pegasus", 5, 2, 2, "Flying"],
+    ["3.5", "Unicorn", 10, 3, 3, "Flying, Heavy 1, Spear", ["cost", "kw"]],
+    ["4", "Longbowman", 7, 3, 2, "Ranged"],
+    ["4.5", "Sniper", 12, 2, 3, "Ranged, Attacks twice"],
+    ["5", "Dragon", 11, 4, 8, "Flying, Heavy 1"],
+    ["5.5", "Elder Dragon", 17, 5, 12, "Flying, Heavy 1"],
+  ],
+  Orcs: [
+    ["1", "Grunt", 2, 1, 2, "Heavy 1"],
+    ["1.5", "Berserker", 5, 2, 4, "Heavy 1"],
+    ["2", "Wolf Rider", 4, 2, 2, "Mounted"],
+    ["2.5", "Warg Rider", 8, 3, 3, "Mounted", ["cost", "hp"]],
+    ["3", "Ogre", 5, 2, 1, "Armor 1, Ranged"],
+    ["3.5", "Ogre Rockthrower", 8, 2, 3, "Armor 1, Ranged"],
+    ["4", "Cave Troll", 6, 2, 3, "Cleave, Heavy 1"],
+    ["4.5", "Mountain Troll", 11, 3, 6, "Cleave, Heavy ∞"],
+    ["5", "Giant", 10, 3, 6, "Half-Ranged, Heavy ∞"],
+    ["5.5", "Giant Warrior", 16, 4, 8, "Half-Ranged, Heavy ∞, Cleave"],
+  ],
+};
+
+const STORE_KEY = "hommage-plan-answers-round2";
+let answers = {};
+let updatedAt = null;
+let fileHandle = null;
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function renderDecisions() {
+  const t = document.getElementById("decisionsTable");
+  t.innerHTML = "<tr><th>#</th><th>Topic</th><th>Decision</th></tr>" +
+    DECISIONS.map(d => `<tr><td class="id">${d[0]}</td><td>${esc(d[1])}</td><td>${esc(d[2]).replace(/→ (F\d+)(?:, (F\d+))?(?:–(F\d+))?/, m => m.replace(/F\d+/g, f => `<a class="qref" href="#q-${f}">${f}</a>`))}</td></tr>`).join("");
+}
+
+function renderUnits() {
+  const root = document.getElementById("unitsRoot");
+  root.innerHTML = "";
+  for (const [name, rows] of Object.entries(FACTIONS)) {
+    const div = document.createElement("div");
+    const c = (r, f, v) => (r[6] || []).includes(f) ? `<span class="chg">${esc(v)}</span>` : esc(v);
+    div.innerHTML = `<h3>${name}</h3><table><tr><th>Tier</th><th>Unit</th><th>Cost</th><th>Atk</th><th>HP</th><th>Keywords</th><th>Upgrade cost</th><th>Building</th></tr>` +
+      rows.map((r, i) => {
+        const isUp = r[0].endsWith(".5");
+        const up = isUp ? (r[2] - rows[i - 1][2]) : "";
+        return `<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td class="num">${c(r, "cost", r[2])}</td><td class="num">${r[3]}</td><td class="num">${c(r, "hp", r[4])}</td><td>${c(r, "kw", r[5])}</td><td class="num">${up}</td><td class="num">${r[0] === "1" ? "owned" : r[2]}</td></tr>`;
+      }).join("") + `</table>`;
+    root.appendChild(div);
+  }
+}
+
+function renderQuestions() {
+  const root = document.getElementById("questionsRoot");
+  const toc = document.getElementById("tocQuestions");
+  root.innerHTML = ""; toc.innerHTML = "";
+  let gi = 0;
+  for (const q of QUESTIONS) {
+    if (q.group) {
+      const h = document.createElement("h3");
+      h.textContent = q.group; h.id = "grp-" + (gi++);
+      root.appendChild(h);
+      const a = document.createElement("a");
+      a.href = "#" + h.id; a.className = "sub"; a.textContent = q.group;
+      toc.appendChild(a);
+      continue;
+    }
+    const div = document.createElement("div");
+    div.className = "q" + (q.blocking ? " blocking" : "");
+    div.id = "q-" + q.id;
+    const type = q.multi ? "checkbox" : "radio";
+    div.innerHTML = `
+      <div class="q-head"><span class="q-id">${q.id}</span><span class="q-title">${esc(q.title)}</span>
+        <span class="pill ${q.blocking ? "blocking" : "default"}" data-pill>${q.blocking ? "blocking" : "has default"}</span></div>
+      ${q.ctx ? `<div class="q-ctx">${esc(q.ctx)}</div>` : ""}
+      <div class="q-opts">${q.opts.map((o, i) => `
+        <label><input type="${type}" name="${q.id}" value="${i}"><span>${esc(o.t)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span></label>`).join("")}
+      </div>
+      ${q.extra ? `<div class="q-ctx">${esc(q.extra)}</div>` : ""}
+      <textarea data-key="${q.id}" placeholder="${q.opts.length ? "Notes or a different answer…" : "Your answer…"}"></textarea>`;
+    root.appendChild(div);
+  }
+  root.addEventListener("change", onInput);
+  root.addEventListener("input", onInput);
+  document.getElementById("generalNotes").addEventListener("input", onInput);
+}
+
+function applyAnswers() {
+  for (const q of QUESTIONS) {
+    if (!q.id) continue;
+    const a = answers[q.id] || {};
+    document.querySelectorAll(`input[name="${q.id}"]`).forEach(inp => { inp.checked = (a.sel || []).includes(+inp.value); });
+    const ta = document.querySelector(`textarea[data-key="${q.id}"]`);
+    if (ta) ta.value = a.note || "";
+  }
+  document.getElementById("generalNotes").value = (answers._general || {}).note || "";
+  refreshStatus();
+}
+
+function readAnswers() {
+  const out = {};
+  for (const q of QUESTIONS) {
+    if (!q.id) continue;
+    const sel = [...document.querySelectorAll(`input[name="${q.id}"]:checked`)].map(i => +i.value);
+    const note = document.querySelector(`textarea[data-key="${q.id}"]`).value;
+    if (sel.length || note.trim()) out[q.id] = { sel, note };
+  }
+  const g = document.getElementById("generalNotes").value;
+  if (g.trim()) out._general = { note: g };
+  return out;
+}
+
+function onInput() {
+  answers = readAnswers();
+  updatedAt = new Date().toISOString();
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ updatedAt, answers })); } catch (e) {}
+  setStatus("Saved in browser");
+  refreshStatus();
+}
+
+function refreshStatus() {
+  const qs = QUESTIONS.filter(q => q.id);
+  let done = 0, blockingLeft = 0;
+  for (const q of qs) {
+    const el = document.getElementById("q-" + q.id);
+    const isDone = !!answers[q.id];
+    el.classList.toggle("answered", isDone);
+    const pill = el.querySelector("[data-pill]");
+    pill.className = "pill " + (isDone ? "done" : q.blocking ? "blocking" : "default");
+    pill.textContent = isDone ? "answered" : q.blocking ? "blocking" : "has default";
+    if (isDone) done++; else if (q.blocking) blockingLeft++;
+  }
+  document.getElementById("progressText").textContent = `${done} / ${qs.length} answered`;
+  document.getElementById("bar").style.width = (100 * done / qs.length) + "%";
+  document.getElementById("blockingLeft").textContent = blockingLeft ? `${blockingLeft} blocking question${blockingLeft > 1 ? "s" : ""} left` : "All blocking questions answered ✓";
+}
+
+function setStatus(msg) {
+  const s = document.getElementById("status");
+  s.textContent = msg;
+  clearTimeout(setStatus.t);
+  setStatus.t = setTimeout(() => { s.textContent = ""; }, 4000);
+}
+
+function answersAsText() {
+  const lines = ["Hommage plan – round 2 answers", ""];
+  for (const q of QUESTIONS) {
+    if (q.group) { lines.push("", "## " + q.group); continue; }
+    const a = answers[q.id];
+    if (!a) { lines.push(`${q.id} ${q.title}: (unanswered${q.blocking ? ", BLOCKING" : " – use default"})`); continue; }
+    const picks = (a.sel || []).map(i => q.opts[i].t).join(" | ");
+    lines.push(`${q.id} ${q.title}: ${picks || "(no option picked)"}${a.note && a.note.trim() ? "\n    Notes: " + a.note.trim().replace(/\n/g, "\n    ") : ""}`);
+  }
+  if (answers._general) lines.push("", "General notes: " + answers._general.note.trim());
+  return lines.join("\n");
+}
+
+function buildFileHtml() {
+  const clone = document.documentElement.cloneNode(true);
+  for (const id of ["questionsRoot", "tocQuestions", "unitsRoot"]) clone.querySelector("#" + id).innerHTML = "";
+  clone.querySelector("#decisionsTable").innerHTML = "";
+  clone.querySelector("#status").textContent = "";
+  clone.querySelector("#generalNotes").textContent = "";
+  clone.querySelector("main").classList.remove("hide-answered");
+  const payload = JSON.stringify({ savedAt: updatedAt || new Date().toISOString(), answers }, null, 2).replace(/</g, "\\u003c");
+  clone.querySelector("#saved-answers").textContent = payload;
+  return "<!doctype html>\n" + clone.outerHTML + "\n";
+}
+
+async function saveToFile() {
+  if (!updatedAt) updatedAt = new Date().toISOString();
+  const html = buildFileHtml();
+  if (window.showSaveFilePicker) {
+    try {
+      if (!fileHandle) {
+        fileHandle = await window.showSaveFilePicker({
+          suggestedName: "plan.html",
+          types: [{ description: "HTML file", accept: { "text/html": [".html"] } }],
+        });
+      }
+      const w = await fileHandle.createWritable();
+      await w.write(html);
+      await w.close();
+      setStatus("Saved to " + fileHandle.name);
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") { setStatus("Save cancelled"); return; }
+      console.warn(e);
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  a.download = "plan.html";
+  a.click();
+  setStatus("Downloaded – move it into Plan\\");
+}
+
+function load() {
+  let embedded = {};
+  try { embedded = JSON.parse(document.getElementById("saved-answers").textContent || "{}"); } catch (e) {}
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
+  const eTime = embedded.savedAt || "", lTime = (local && local.updatedAt) || "";
+  if (local && lTime > eTime) { answers = local.answers || {}; updatedAt = lTime; }
+  else { answers = embedded.answers || {}; updatedAt = eTime || null; }
+}
+
+renderDecisions();
+renderUnits();
+renderQuestions();
+load();
+applyAnswers();
+
+document.getElementById("saveBtn").addEventListener("click", saveToFile);
+document.getElementById("copyBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(answersAsText()); setStatus("Answers copied"); }
+  catch (e) { prompt("Copy your answers:", answersAsText()); }
+});
+document.getElementById("hideAnswered").addEventListener("change", e => {
+  document.querySelector("main").classList.toggle("hide-answered", e.target.checked);
+});
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); saveToFile(); }
+});
+</script>
+
+
+</body></html>

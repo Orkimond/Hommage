@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Hommage.Core.AI;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+
+namespace Hommage.Core.Sim
+{
+    /// <summary>
+    /// Improves the value AI's numbers automatically (round 5, I2). Per generation and faction: make several mutated copies
+    /// of that faction's values, play each against every faction (both seats) with two kinds of opponent — the current value
+    /// AI and the Trivial AI — and keep the best copy if it scores higher than the current values on the same games.
+    /// </summary>
+    static class ValueAITables
+    {
+        public static readonly string[] Features = FactionValues.Features;
+    }
+
+    public static class ValueTuner
+    {
+        public sealed class Settings
+        {
+            public int Generations = 10;
+            /// <summary>Mutated copies tried per faction per generation (run in parallel).</summary>
+            public int Candidates = 24;
+            /// <summary>Games per (opponent faction, opponent AI, seat).</summary>
+            public int GamesPerMatch = 20;
+            /// <summary>Size of value mutations (log-normal).</summary>
+            public double Sigma = 0.25;
+            public ulong Seed = 1;
+            /// <summary>Opponents to train against (e.g. a league). Null = the current value AI and the Trivial AI.</summary>
+            public List<(string name, Func<IPlayerController> make)> Opponents;
+        }
+
+        public static ValueTable Tune(GameData data, ValueTable start, Settings s, Action<string> log = null)
+        {
+            var current = start.Clone();
+            var rng = new SeededRng(s.Seed);
+            for (int gen = 1; gen <= s.Generations; gen++)
+            {
+                foreach (var f in data.Factions)
+                {
+                    ulong seed = rng.NextULong();
+                    var parent = current.For(f.Name);
+                    double parentScore = Score(data, current, f, parent, seed, s);
+
+                    var candidates = new FactionValues[s.Candidates];
+                    for (int i = 0; i < candidates.Length; i++) candidates[i] = Mutate(parent, new SeededRng(rng.NextULong()), s.Sigma);
+                    var scores = new double[candidates.Length];
+                    Parallel.For(0, candidates.Length, i => scores[i] = Score(data, current, f, candidates[i], seed, s));
+
+                    int best = 0;
+                    for (int i = 1; i < scores.Length; i++) if (scores[i] > scores[best]) best = i;
+                    bool accept = scores.Length > 0 && scores[best] > parentScore;
+                    if (accept) current.Factions[f.Name] = candidates[best];
+                    log?.Invoke($"gen {gen} {f.Name,-6}: current {parentScore:P1}, best candidate {(scores.Length > 0 ? scores[best] : 0):P1} -> {(accept ? "accepted" : "kept current")}");
+                }
+            }
+            return current;
+        }
+
+        /// <summary>Win share of <paramref name="candidate"/> (playing <paramref name="faction"/>) over a fixed set of games.</summary>
+        public static double Score(GameData data, ValueTable table, FactionDef faction, FactionValues candidate, ulong seed, Settings s)
+        {
+            var mine = table.Clone();
+            mine.Factions[faction.Name] = candidate;
+            var me = new ValueAI(mine, "candidate");
+            var opponents = s.Opponents != null
+                ? s.Opponents.Select(o => o.make).ToArray()
+                : new Func<IPlayerController>[] { () => new ValueAI(table), () => new TrivialAI() };
+            double points = 0;
+            int games = 0;
+            int k = 0;
+            foreach (var other in data.Factions)
+                foreach (var opp in opponents)
+                    for (int seat = 0; seat < 2; seat++)
+                        for (int i = 0; i < s.GamesPerMatch; i++)
+                        {
+                            var gameSeed = new SeededRng(seed ^ ((ulong)(++k) * 0x9E3779B97F4A7C15UL)).NextULong();
+                            var rules = GameRules.Simulation();
+                            rules.RoundLimit = 120;
+                            var g = seat == 0
+                                ? new Game(faction, other, me, opp(), rules, new SeededRng(gameSeed))
+                                : new Game(other, faction, opp(), me, rules, new SeededRng(gameSeed));
+                            g.Run();
+                            games++;
+                            if (g.Winner == seat) points += 1;
+                            else if (g.Winner < 0) points += 0.5;
+                        }
+            return games == 0 ? 0 : points / games;
+        }
+
+        static FactionValues Mutate(FactionValues parent, SeededRng rng, double sigma)
+        {
+            var c = parent.Clone();
+            double Gauss()
+            {
+                double u1 = 1.0 - rng.Next(1 << 30) / (double)(1 << 30), u2 = rng.Next(1 << 30) / (double)(1 << 30);
+                return Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2);
+            }
+            Ramp Jiggle(Ramp r)
+            {
+                if (rng.Next(100) < 35)
+                {
+                    r.Start = Math.Max(0, r.Start * Math.Exp(sigma * Gauss()) + (rng.Next(100) < 10 ? 0.2 * Gauss() : 0));
+                    r.End = Math.Max(0, r.End * Math.Exp(sigma * Gauss()) + (rng.Next(100) < 10 ? 0.2 * Gauss() : 0));
+                }
+                if (rng.Next(100) < 10)
+                {
+                    r.From = Math.Max(1, Math.Min(30, r.From + rng.Range(-2, 2)));
+                    r.To = Math.Max(r.From, Math.Min(30, r.To + rng.Range(-2, 2)));
+                }
+                r.Start = Math.Round(r.Start, 3);
+                r.End = Math.Round(r.End, 3);
+                return r;
+            }
+            c.Gold = Jiggle(c.Gold);
+            if (rng.Next(100) < 25) c.Explore = Math.Round(Math.Max(0, Math.Min(0.6, c.Explore * Math.Exp(0.4 * Gauss()) + (rng.Next(100) < 10 ? 0.05 * Gauss() : 0))), 3);
+            foreach (var unit in c.Units.Keys.ToList())
+                if (rng.Next(100) < 8)
+                {
+                    if (!c.Counters.TryGetValue(unit, out var w)) c.Counters[unit] = w = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                    string f = ValueAITables.Features[rng.Next(ValueAITables.Features.Length)];
+                    w[f] = Math.Round(Math.Max(-0.9, Math.Min(2.0, (w.TryGetValue(f, out var old) ? old : 0) + 0.2 * Gauss())), 3);
+                }
+            foreach (var key in c.Units.Keys.ToList()) c.Units[key] = Jiggle(c.Units[key]);
+            foreach (var key in c.Buildings.Keys.ToList()) c.Buildings[key] = Jiggle(c.Buildings[key]);
+            return c;
+        }
+    }
+}

@@ -1,0 +1,20 @@
+===== value-AI balance pass 2026-12-19 08:39: 3 passes
+-- pass 1: tuning AI values (30 generations) [08:39]
+   gen 30 Humans: current 64.2%, best candidate 65.4% -> accepted
+   gen 30 Elves : current 77.9%, best candidate 79.6% -> accepted
+   gen 30 Orcs  : current 72.9%, best candidate 75.0% -> accepted
+-- pass 1: tuning units under the value AI [08:43]
+   after pass 1: worst 59.7% · Humans 57% vs Elves | Humans 40% vs Orcs | Elves 58% vs Orcs · Humans 48%, Elves 51%, Orcs 51%
+-- pass 2: tuning AI values (30 generations) [08:51]
+   gen 30 Humans: current 62.9%, best candidate 67.9% -> accepted
+   gen 30 Elves : current 82.1%, best candidate 87.5% -> accepted
+   gen 30 Orcs  : current 80.4%, best candidate 80.0% -> kept current
+-- pass 2: tuning units under the value AI [08:54]
+   after pass 2: worst 60.0% · Humans 57% vs Elves | Humans 45% vs Orcs | Elves 60% vs Orcs · Humans 51%, Elves 51%, Orcs 48%
+-- pass 3: tuning AI values (30 generations) [08:58]
+   gen 30 Humans: current 79.2%, best candidate 80.4% -> accepted
+   gen 30 Elves : current 64.2%, best candidate 64.6% -> accepted
+   gen 30 Orcs  : current 74.2%, best candidate 76.2% -> accepted
+-- pass 3: tuning units under the value AI [09:02]
+   after pass 3: worst 90.5% · Humans 88% vs Elves | Humans 10% vs Orcs | Elves 55% vs Orcs · Humans 48%, Elves 34%, Orcs 68%
+===== done 09:09

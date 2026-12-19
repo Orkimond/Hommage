@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hommage – Combat Test Plan</title>
+<style>
+  :root {
+    --bg: #f6f3ec; --panel: #fffdf8; --ink: #2a2620; --muted: #6d665a; --line: #e2dccf;
+    --accent: #8a5a1f; --accent-soft: #f3e6d3; --block: #a8322d; --block-soft: #f7e0de;
+    --ok: #2f6b3a; --ok-soft: #e1efe2; --code: #f1ece2; --chg: #fff1c2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1915; --panel: #24211c; --ink: #ece6da; --muted: #a89f90; --line: #3a352d;
+      --accent: #e0a85a; --accent-soft: #3a2f20; --block: #ec7d75; --block-soft: #3d2422;
+      --ok: #8fcf98; --ok-soft: #22332a; --code: #2d2923; --chg: #4a3d14;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; line-height: 1.25; }
+  h1 { font-size: 2rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.45rem; margin: 2.5rem 0 .75rem; padding-bottom: .35rem; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.1rem; margin: 1.6rem 0 .5rem; }
+  a { color: var(--accent); }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: .88em; background: var(--code); border-radius: 4px; }
+  code { padding: 1px 5px; }
+  pre { padding: 12px 14px; overflow-x: auto; line-height: 1.45; }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; font-size: .9rem; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; }
+  td.id { font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .chg { background: var(--chg); border-radius: 3px; padding: 0 3px; }
+
+  .toolbar { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line);
+    display: flex; gap: 12px; align-items: center; padding: 10px 20px; flex-wrap: wrap; }
+  .toolbar .title { font-family: Georgia, serif; font-weight: bold; margin-right: auto; }
+  .progress { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+  .bar { width: 140px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #1b1915; } }
+  .status { font-size: .85rem; color: var(--muted); min-width: 120px; }
+
+  .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 32px; max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+  nav.toc { position: sticky; top: 70px; align-self: start; font-size: .88rem; max-height: calc(100vh - 90px); overflow: auto; }
+  nav.toc a { display: block; padding: 3px 0; color: var(--muted); text-decoration: none; }
+  nav.toc a:hover { color: var(--accent); }
+  nav.toc .sub { padding-left: 12px; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } nav.toc { display: none; } }
+
+  .lede { color: var(--muted); font-size: 1.02rem; max-width: 72ch; }
+  .callout { background: var(--accent-soft); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; margin: 1rem 0; }
+  .callout.block { background: var(--block-soft); border-color: var(--block); }
+  .callout.ok { background: var(--ok-soft); border-color: var(--ok); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+  .card h4 { margin: 0 0 6px; font-size: .98rem; }
+  .card p, .card ul { margin: 0; font-size: .92rem; }
+  .card ul { padding-left: 18px; }
+  .rules li { margin-bottom: .3rem; }
+  a.qref { font-size: .8rem; font-weight: 600; text-decoration: none; background: var(--block-soft); color: var(--block); padding: 0 6px; border-radius: 999px; white-space: nowrap; }
+
+  .milestone { display: grid; grid-template-columns: 52px 1fr; gap: 12px; margin-bottom: 12px; }
+  .milestone .tag { font-family: Georgia, serif; font-weight: bold; color: var(--accent); font-size: 1.15rem; }
+
+  /* Questions */
+  .q-filter { display: flex; gap: 14px; align-items: center; margin: .5rem 0 1rem; font-size: .9rem; color: var(--muted); flex-wrap: wrap; }
+  .q { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 0 0 14px; }
+  .q.answered { border-left: 4px solid var(--ok); }
+  .q:not(.answered).blocking { border-left: 4px solid var(--block); }
+  .q-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .q-id { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .q-title { font-weight: 600; flex: 1; }
+  .pill { font-size: .72rem; padding: 1px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; }
+  .pill.blocking { background: var(--block-soft); color: var(--block); }
+  .pill.default { background: var(--accent-soft); color: var(--accent); }
+  .pill.done { background: var(--ok-soft); color: var(--ok); }
+  .q-ctx { color: var(--muted); font-size: .92rem; margin: 6px 0 8px; }
+  .q-opts label { display: flex; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; align-items: flex-start; }
+  .q-opts label:hover { background: var(--accent-soft); }
+  .q-opts input { margin-top: 5px; accent-color: var(--accent); }
+  .rec { color: var(--ok); font-size: .8rem; font-weight: 600; margin-left: 4px; }
+  textarea { width: 100%; min-height: 54px; margin-top: 8px; padding: 8px 10px; font: inherit; font-size: .92rem; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .hide-answered .q.answered { display: none; }
+  details > summary { cursor: pointer; color: var(--accent); font-weight: 600; margin: .5rem 0; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span class="title">Hommage · Combat Test Plan</span>
+  <span class="progress"><span class="bar"><div id="bar"></div></span><span id="progressText">0 / 0 answered</span></span>
+  <span class="status" id="status"></span>
+  <button id="copyBtn" title="Copy all answers as plain text, ready to paste into Claude">Copy answers</button>
+  <button id="saveBtn" class="primary" title="Write your answers into this file">Save to file</button>
+</div>
+
+<div class="layout">
+<nav class="toc">
+  <a href="#status-m0">Status</a>
+  <a href="#questions">Round 6 questions (Undead)</a>
+  <div id="tocQuestions"></div>
+  <a href="#rules">Locked rules</a>
+  <a href="#rules-fight" class="sub">Fight</a>
+  <a href="#rules-targeting" class="sub">Targeting &amp; keywords</a>
+  <a href="#rules-economy" class="sub">Economy</a>
+  <a href="#rules-ai" class="sub">Trivial AI</a>
+  <a href="#combat-algo">Combat algorithm</a>
+  <a href="#architecture">Architecture</a>
+  <a href="#extensibility">Extensibility &amp; modifiers</a>
+  <a href="#milestones">Milestones</a>
+  <a href="#testing">Testing</a>
+  <a href="#balance">Balance log</a>
+  <a href="#decisions">Decisions log</a>
+  <a href="#units">Unit data</a>
+</nav>
+
+<main>
+  <h1>Hommage: auto-battler combat test</h1>
+  <p class="lede">This is a plan for a playable and simulatable prototype of the auto-battle board game inspired by <em>Heroes of Might and Magic</em>. It covers three factions, alternating queue combat, an economy of buildings and unit pools, and a trivial AI. The goal is to stress-test the rules and leave room to add more turn choices and random modifiers later.</p>
+  <p class="lede">Unity project: <code>C:\Users\james\Hommage</code> (Unity 6000.7, URP). Last updated 18 Dec 2026 after your round 1 answers.</p>
+
+  <h2 id="status-m0">Status: M0–M5 and M7 done, M6 economy modifiers done (pairing to come)</h2>
+  <div class="callout ok">
+    <p style="margin:0 0 .4rem"><strong>Overnight report (19 Dec): <a href="report-2026-12-19.html">report-2026-12-19.html</a></strong>. It covers the value-based AI (M7), economy modifiers (M6), the new cards, balance change 8 and critiques of every unit and system. Headline: under the value AI a tier-skipping rush dominates and Orcs fall to 21%; tier order is the first decision to make.</p>
+    <p style="margin:0 0 .4rem"><strong>M5 (playable Unity front end, PC) is done.</strong> Open <code>Assets/Hommage/Scenes/Hommage.unity</code> and press Play, or run <code>Builds/Windows/Hommage.exe</code> (menu <strong>Hommage → Build Windows Player</strong> rebuilds it). The screens:</p>
+    <ul style="margin:0 0 .4rem;padding-left:18px">
+      <li><b>Setup:</b> choose your faction and the AI's.</li>
+      <li><b>Buy phase:</b> one row per tier with build, buy and upgrade buttons, pool counts, your army and the opponent's last army. <b>Auto-buy</b> asks the AI to suggest your turn.</li>
+      <li><b>Fight playback:</b> both queues, front at the left. The acting unit is outlined gold, units hit red and units healed green, with health bars and a running event log. Step (Space), Auto-play (P) or Skip (S).</li>
+      <li><b>Round result and game over.</b> Enter ends your turn or starts the next round.</li>
+    </ul>
+    <p style="margin:0 0 .4rem">All rules run in the Unity-free <code>GameSession</code> (<code>Core/Play</code>), which is tested to play exactly like the simulator; the Unity layer (<code>Assets/Hommage/Unity</code>, built from code with no prefabs) only draws it. 128 tests pass in Unity and .NET. Running the player with <code>-hommageDemo &lt;folder&gt;</code> plays a scripted game and saves screenshots, which is how I checked the layout.</p>
+    <p style="margin:0 0 .4rem"><strong>Balance change 7 (current):</strong> your edited values, plus Arbelist Pierce, the Dragon change and the "at least" upgrade rule. Income is now 1.5–1.9 × round for simulations and for play. <b>Every matchup is within 46–54%</b> (worst 53.6%) on four different seeds, with no further unit tuning. See the <a href="#balance">balance log</a>.</p>
+    <p style="margin:0 0 .4rem"><strong>Balance change 6 (superseded):</strong> your edited unit file, tuned under your strict rules. Every matchup is now <b>under 2:1</b>, with a worst of 58.5% (overall 49 / 47 / 54%). That holds on fresh seeds, but <b>only with random income</b>. With fixed 2 × round income, Humans collapse. See the <a href="#suggestions">warning and suggestions</a>.</p>
+    <p style="margin:0 0 .4rem"><strong>Balance change 5:</strong> simulation income is now 1.5–2 × round, and the Wolf Rider is back to cost 4. Worst matchup 75.7% (Elves beat Orcs), so every matchup is under 4:1.</p>
+    <p style="margin:0 0 .4rem"><strong>Balance change 4 (unit tuning):</strong> every matchup is now under 4:1, and the worst is 71.4%. Humans beat Elves 71%, Orcs beat Humans 69%, Elves beat Orcs 71%, and overall win rates are 51 / 50 / 49%. 28 of 30 units changed cost or building cost. The <a href="#balance">balance log</a> explains how, and why 2:1 wasn't reachable with these levers.</p>
+    <p style="margin:0 0 .4rem"><strong>Balance change 3:</strong> Elf building costs are back to unit cost, and Humans now get the −(tier − 1) building discount. Result: Orcs 78%, Humans 61%, Elves 12% win rate against other factions. Elves are now the faction that needs help. See the <a href="#balance">balance log</a>.</p>
+    <p style="margin:0 0 .8rem"><strong>Balance change 2 (still in effect):</strong> Ranged and Flying now take the kill that wastes the least damage, and otherwise hit the front unit. Result: Elves 87%, Orcs 57%, Humans 7% win rate against other factions. Details are in the <a href="#balance">balance log</a>.</p>
+    <p style="margin:0 0 .4rem"><strong>Balance change 1 is applied</strong> (your round 4 note): Orc buildings cost +(tier − 1) and Elf buildings −(tier − 1). It applies to both the base and upgrade building of a tier, so T1 is unchanged. Building costs now sit next to each unit's stats as <code>"building"</code> in <code>units.json</code>. Re-running the same 9,000 games (seed 2026) gives:</p>
+    <table style="margin:0 0 .4rem">
+      <tr><th>Matchup (both seats)</th><th class="num">Before</th><th class="num">After</th></tr>
+      <tr><td>Orcs beat Humans</td><td class="num">100%</td><td class="num">99%</td></tr>
+      <tr><td>Elves beat Orcs</td><td class="num">4%</td><td class="num">92%</td></tr>
+      <tr><td>Humans beat Elves</td><td class="num">99%</td><td class="num">61%</td></tr>
+      <tr><td>Win rate vs other factions</td><td class="num">Orcs 98 · Humans 50 · Elves 2</td><td class="num">Elves 65 · Orcs 54 · Humans 31</td></tr>
+    </table>
+    <p style="margin:0 0 .8rem">It's now a rock-paper-scissors triangle rather than a ladder, but each matchup is still very lopsided, and Humans fell behind overall. Games got about 1–2 rounds longer. Going first still wins 49–63% of decisive fights, depending on faction. The <a href="#balance">balance log</a> records each change.</p>
+    <p style="margin:0 0 .4rem"><strong>M4 (batch simulator and report) is done.</strong> There are two ways to run it:</p>
+    <ul style="margin:0 0 .4rem;padding-left:18px">
+      <li>In Unity: <strong>Hommage → Simulator...</strong> (choose games per pairing, seed and income, then <em>Run</em>; the report opens automatically).</li>
+      <li>From a terminal: <code>dotnet run -c Release -- --games 1000</code> in <code>Tools/Sim</code>. 9,000 games take about 6 seconds.</li>
+    </ul>
+    <p style="margin:0 0 .4rem">Each run writes <code>SimOutput/report-(time)/report.html</code>, plus <code>matchups</code>, <code>factions</code>, <code>rounds</code>, <code>buildings</code> and <code>units</code> CSVs. The report covers:</p>
+    <ul style="margin:0 0 .4rem;padding-left:18px">
+      <li>A who-beats-whom heatmap</li>
+      <li>Faction summary</li>
+      <li>First-player advantage and draw rates</li>
+      <li>Per-round charts of gold, army value, army size and points</li>
+      <li>Building timing against game win rate</li>
+      <li>Per-unit kills, damage and survival, plus fight score before and after the unit arrives</li>
+      <li>Pairing details</li>
+    </ul>
+    <p style="margin:0 0 .4rem">13 new tests check the stats add up exactly (kills = deaths, damage = effective hits, buys and upgrades = actions). That makes 109, passing in Unity and .NET.</p>
+    <p style="margin:0 0 .4rem"><strong>Findings from 9,000 games, before balance change 1</strong> (seed 2026, random shared income, Trivial AI):</p>
+    <ul style="margin:0 0 .6rem;padding-left:18px">
+      <li><b>Factions:</b> Orcs win 98% of games against other factions, Humans 50%, Elves 2%. Orcs beat Humans 100%, Humans beat Elves 99%, Orcs beat Elves 96%. Mirror matches are about 50/50.</li>
+      <li><b>Going first</b> wins 58.7% of decisive fights, overall. For Orcs it's 78%. Worth watching: the first player gets a "free" hit from the waiting rule.</li>
+      <li><b>Strong units:</b>
+        <ul style="margin:0;padding-left:18px">
+          <li>The Orc Ogre (cost 5, Ranged, Armor 1) gets about 1.5 kills a fight and survives 46% of fights.</li>
+          <li>The Orc Wolf Rider (cost 4) gets about 1 kill a fight from round 1.</li>
+        </ul></li>
+      <li><b>Weak units:</b> the Elves' early line-up (Woodsman, Dwarf, Ranger, Ironkin) gets 0.36–0.50 kills a fight, and the Ironkin survives under 1% of fights.</li>
+      <li><b>Unspent gold</b> climbs steeply from about round 13, because pools run dry and the AI has nothing left to buy. Late games are capped by pools, not gold.</li>
+    </ul>
+    <p style="margin:0 0 .4rem"><strong>M3 (trivial AI) is done.</strong> <code>Assets/Hommage/Core/AI/TrivialAI.cs</code> follows the 4 steps exactly. Step 3 uses an exact bounded-knapsack search, so "spend the most gold, more expensive first" is never approximated. 18 new tests (96 total, passing in Unity and .NET) include hand-worked turns for every step. AI-vs-AI games finish for all 9 pairings, with fixed and random income. The menu <strong>Hommage → Run Sample Game (Trivial AI vs Trivial AI)</strong> writes <code>SimOutput/sample-ai-game.txt</code>.</p>
+    <p style="margin:0 0 .4rem"><strong>First balance signal</strong> (40 games per pairing, random income, AI vs AI):</p>
+    <ul style="margin:0 0 .4rem;padding-left:18px">
+      <li>Orcs beat Humans 40–0 and Elves 40–0.</li>
+      <li>Humans beat Elves 40–0.</li>
+      <li>Orcs vs Elves went 39–1 when Elves were player A.</li>
+    </ul>
+    <p style="margin:0 0 .6rem">Games last about 11–17 rounds. That's a small sample with a deliberately simple AI, so M4 will measure it properly. But the gap is big enough to start thinking about.</p>
+    <p style="margin:0 0 .4rem"><strong>M2 (economy and game loop) is done.</strong> 78 tests pass in Unity and .NET. The new parts are:</p>
+    <ul style="margin:0 0 .6rem;padding-left:18px">
+      <li>Gold, with fixed income for play and a shared random roll for simulations</li>
+      <li>Buildings in any order</li>
+      <li>Shared unit pools that grow on schedule</li>
+      <li>Buying, buying upgraded units directly, and upgrading for the cost difference</li>
+      <li>First player alternating every fight</li>
+      <li>First to 10 points, with ties playing on</li>
+    </ul>
+    <p style="margin:0 0 .4rem">A soak test played 225 games of random buyers across all 9 pairings, checking gold, pools and building requirements after every buy phase. All reached a winner. The new <strong>Hommage → Run Sample Game</strong> menu plays a full game with random buyers and saves the log, including every fight, to <code>SimOutput/sample-game.txt</code>.</p>
+    <p style="margin:0 0 .6rem">Code is in <code>Assets/Hommage/Core/Economy/</code>:</p>
+    <ul style="margin:0 0 .6rem;padding-left:18px">
+      <li><code>Game</code> runs the rounds.</li>
+      <li><code>PlayerState</code> does all the buying checks.</li>
+      <li><code>TurnAction</code> lists the choices.</li>
+      <li><code>IPlayerController</code> is what M3's AI and M5's human player plug into.</li>
+    </ul>
+    <p style="margin:0 0 .4rem"><strong>M0 (rules) is done.</strong> Your round 1–3 answers are built into the <a href="#rules">locked rules</a>, the <a href="#combat-algo">combat algorithm</a>, the <a href="#rules-ai">AI</a> and the <a href="#decisions">decisions log</a>.</p>
+    <p style="margin:0 0 .4rem"><strong>M1 (data and combat engine) is done.</strong> 60 tests pass, both in Unity 6000.7 (Test Runner, EditMode) and under <code>dotnet test</code>. A run of 2,700 random fights across all 9 faction pairings had none hit the safety cap. 2,668 ended by elimination and 32 by both sides dying at once.</p>
+    <ul style="margin:0;padding-left:18px">
+      <li><code>Assets/Hommage/Data/units.json</code> holds all units and building costs. Edit it to rebalance.</li>
+      <li><code>Assets/Hommage/Core/</code> is the rules engine (no Unity dependency). <code>Fight.Run()</code> plays a whole fight, and <code>Fight.Step()</code> plays one activation at a time for playback.</li>
+      <li>In Unity, the <strong>Hommage → Run Sample Fight</strong> menu prints a full fight log and saves it to <code>SimOutput/sample-fight.txt</code>.</li>
+      <li>To run the tests: Unity <em>Window → General → Test Runner → EditMode</em>, or <code>dotnet test</code> in <code>Tools/CoreTests</code> (about 2 seconds).</li>
+    </ul>
+  </div>
+  <div class="callout">
+    <p style="margin:0 0 .4rem"><strong>Round 6 has 7 questions about the new Undead faction</strong> (draft in <code>Assets/Hommage/Data/undead-draft.json</code>). Three are blocking: Horde, Revive and the Reaper's extra attack need rules before Undead can play.</p>
+    <p style="margin:0"><strong>Saving:</strong> click <strong>Save to file</strong> (Ctrl+S) and save into the <code>Plan</code> folder under any name. Or click <strong>Copy answers</strong> and paste the text into our chat.</p>
+  </div>
+
+  <h2 id="questions">Round 6 questions: the Undead faction</h2>
+  <div class="q-filter">
+    <label><input type="checkbox" id="hideAnswered"> Hide answered</label>
+    <span id="blockingLeft"></span>
+  </div>
+  <div id="questionsRoot"></div>
+  <h3>Anything else?</h3>
+  <textarea id="generalNotes" placeholder="Other thoughts, corrections, or ideas…" style="min-height:100px"></textarea>
+
+  <h2 id="rules">Locked rules</h2>
+  <p>This is the rulebook the code implements. Everything here is decided.</p>
+
+  <h3 id="rules-fight">Fight</h3>
+  <ol class="rules">
+    <li><strong>Setup.</strong> Each player's whole army takes part at full health. Deaths and damage only last for one fight. If the army has any Shield unit, set aside the highest-tier one, but only if at least one other card stays in the deck. Then shuffle the rest into a deck with the seeded RNG.</li>
+    <li><strong>First player</strong> is decided by a coin flip in the first fight, then alternates every fight.</li>
+    <li><strong>Turns alternate.</strong> On your turn you activate exactly one unit:
+      <ul>
+        <li>If your deck has cards, play the top card to the <strong>front</strong> of your queue. The newest card is always at the front. On your first card of the fight, also place your set-aside Shield unit at the <strong>back</strong>. It doesn't attack when placed.</li>
+        <li>If your deck is empty, move the unit at the <strong>back</strong> of your queue to the front. Each player switches to this independently.</li>
+      </ul>
+    </li>
+    <li><strong>Activation</strong> means Heal first (if the unit has it), then attack once, or twice for "attacks twice" units. Units only act when activated.</li>
+    <li><strong>Waiting attackers.</strong> If an activated unit has no enemy to attack, it waits, keeping any attacks it hasn't used. When the opponent next plays a card, the two exchange blows at the same time:
+      <ul>
+        <li>The waiting unit always hits the newly played card, never a Shield unit placed with it.</li>
+        <li>The new card then makes its own activation even if that hit killed it.</li>
+        <li>If the new card had Spear and died, it gets its Spear strike <em>and</em> its own attack.</li>
+      </ul>
+      A waiting unit with a second attack aims that one normally.</li>
+    <li><strong>End of fight.</strong> A player with an empty queue and an empty deck is out, and the other player gains 1 point. If both are out at the same moment, both gain 1 point. If the full fight state ever repeats, the fight is a stalemate and both gain 1 point. A hard cap on activations is a safety net.</li>
+  </ol>
+
+  <h3 id="rules-targeting">Targeting &amp; keywords</h3>
+  <ol class="rules">
+    <li><strong>Normal attack:</strong> hits the enemy's front unit.</li>
+    <li><strong>Protection (Ranged and Flying units):</strong> when a normal attack would hit a Ranged or Flying unit at the front, it hits the nearest unit behind it that is neither. If there's no such unit, it hits the front. Protection only redirects normal front attacks, not snipes.</li>
+    <li><strong>Ranged and Flying (attacking), balance change 2:</strong> where possible, attack an enemy this attack will kill (after armor), choosing the one that wastes the least damage. If several waste the same, choose the one nearest the front. Any unit can be picked, including Ranged and Flying ones. If it can't kill anything, it attacks the front unit; protection doesn't redirect this.</li>
+    <li><strong>Half-Ranged:</strong> attacks the first unit from the front that it can kill, skipping Ranged and Flying units. If it can't kill one, it makes a normal attack. It has no protection itself.</li>
+    <li><strong>Mounted (attacking):</strong> ignores <em>all</em> protection, from both Ranged and Flying units, so it always hits the front unit. Flying units also grant protection, like Ranged.</li>
+    <li><strong>Damage</strong> = max(0, Attack − max(0, Armor − Heavy)). Plain "Heavy" ignores all armor, and "Heavy x" ignores x armor. Armor can reduce damage to 0.</li>
+    <li><strong>Heal x:</strong> heals the damaged ally nearest the front, which can be the healer itself, by x, up to max health. It happens before the attack.</li>
+    <li><strong>Pierce</strong> (18 Dec 2026, Arbelist): its hits always deal at least 1 damage, whatever the armor.</li>
+    <li><strong>Spear:</strong> when killed by an attack, the unit strikes its killer with its own Attack, using the normal armor rules. No strike if the killer is Ranged or Half-Ranged. No strike if the kill came from Cleave overflow. A strike can't trigger another Spear.</li>
+    <li><strong>Cleave:</strong> when it kills, the leftover damage (damage dealt minus the target's remaining health) hits the unit <em>behind</em> the target, through that unit's armor. This can chain. The overflow resolves before the dead target's Spear strike.</li>
+    <li><strong>Attacks twice:</strong> two separate attacks, each choosing a target fresh. If a Spear strike kills the attacker after the first attack, the second is lost.</li>
+    <li><strong>Shield:</strong> see Fight setup above.</li>
+  </ol>
+
+  <h3 id="rules-economy">Economy</h3>
+  <ol class="rules">
+    <li><strong>Start:</strong> 10 gold and your Tier 1 building. Each player picks one faction, and mirror matches are allowed.</li>
+    <li><strong>Income:</strong> from round 2, gain 2 × the round number at the start of the round (round 2: +4, round 3: +6…). Unspent gold carries over.</li>
+    <li><strong>Income in simulations:</strong> to avoid results that only hold for one exact gold curve, each round's income is a random whole number from ⌈1.5 × round⌉ to ⌊1.9 × round⌋, rolled once per round and given to both players. (If no whole number fits, the rounded midpoint is used.) <b>The playable game uses this too</b>: balance only holds with random income. History: 2.5× → 2× (too much late gold) → 1.9× (an income search across all 1.5–2× ranges gave a worst matchup of 53% here, against 72% at 2×).</li>
+    <li><strong>Buildings</strong> can be built in any order. A tier building costs the same as its base unit. An upgrade building costs the same as its upgraded unit and needs the base building. These costs are stored separately in the data file so you can change them later.</li>
+    <li><strong>Pools</strong> are per player and per unit line, shared between a base unit and its upgrade. A pool starts at 1 when its building is built, except Tier 1, which starts at 2. A building of Tier T built in round r adds +1 at the start of rounds r+(T+1), r+2(T+1), and so on. The Tier 1 building counts as built in round 1, so it adds +1 on rounds 3, 5, 7… You can't buy from an empty pool.</li>
+    <li><strong>Buying:</strong> a base unit costs its listed cost. An upgraded unit can be bought directly at full cost once its upgrade building is owned. Either way, it takes 1 from the line's pool.</li>
+    <li><strong>Upgrading</strong> an owned unit costs the difference between the two unit costs and doesn't touch the pool.</li>
+    <li>There's no selling and no army size cap.</li>
+    <li><strong>Winning:</strong> first to 10 points. If both players are at 10 or more and tied, keep playing until one is strictly ahead.</li>
+  </ol>
+
+  <h3 id="rules-ai">Trivial AI (each buy phase, in order)</h3>
+  <ol class="rules">
+    <li><strong>Upgrade (big):</strong> for a tier where you own at least 2 un-upgraded base units, check whether you can afford the upgrade building (if not already owned) <em>plus</em> upgrading 2 of them. If so, build it if needed and upgrade as many as you can afford. Take the highest tier first and repeat until nothing qualifies.</li>
+    <li><strong>Expand:</strong> the AI builds tiers in order, so it only considers the lowest tier building it doesn't own yet. Players are still allowed to skip tiers. If it can afford that building <em>plus</em> one of its unit, it builds it, buys one, and repeats.</li>
+    <li><strong>Spend:</strong> buy from all pools so that the most gold is spent. When totals tie, compare purchases from most expensive down, so 6 beats 3+3. For lines where the upgrade building is owned, only the upgraded version is bought. If that's unaffordable, the line is skipped.</li>
+    <li><strong>Upgrade (small):</strong> same as step 1 but needs only 1 base unit. Highest tier first, repeat.</li>
+    <li>End the turn.</li>
+  </ol>
+
+  <h2 id="combat-algo">Combat algorithm</h2>
+<pre>Fight(A, B, first):
+  for each side S:
+    S.deck   = copies of S.army at full health
+    S.shield = remove highest-tier Shield unit, if any and another card remains
+    shuffle(S.deck, rng) ; S.queue = [] ; S.waiting = none
+  P = first
+  loop:
+    O = opponent(P)
+    if P.deck not empty:
+        u = P.deck.draw() ; P.queue.addFront(u)
+        if first card of fight and P.shield: P.queue.addBack(P.shield)
+        if O.waiting:                                     # simultaneous exchange
+            w = O.waiting ; O.waiting = none
+            w attacks (its remaining attacks), the first one forced onto u
+            Activate(u, evenIfDead = true)
+        else: Activate(u)
+    else:
+        u = P.queue.removeBack() ; P.queue.addFront(u) ; Activate(u)
+    if A out and B out: both +1 ; stop
+    if a side is out:   other +1 ; stop                  # out = empty queue and empty deck
+    if hash(state) seen before or activations &gt; cap: both +1 ; stop
+    P = O
+
+Activate(u):
+  if u.heal: heal the damaged ally nearest the front by u.heal (max = max health)
+  repeat u.attacks times (stop if u died during this activation):
+    t = ChooseTarget(u)
+    if t is none: u waits with its remaining attacks ; return
+    Strike(u, t, kind = Attack)
+
+ChooseTarget(u):
+  enemies = opponent queue, front → back
+  if u.ranged or u.flying:
+      t = killable enemy with least wasted damage (ties: nearest the front), else enemies.front
+      return t
+  if u.halfRanged:  t = first in enemies, not Ranged/Flying, that u can kill now
+  if t found: return t
+  t = enemies.front
+  if not (u.flying or u.mounted) and (t.ranged or t.flying):
+      t = first unit behind t that is neither Ranged nor Flying, else t
+  return t
+
+Strike(u, t, kind):            # kind = Attack | Cleave | SpearStrike
+  dmg = max(0, u.attack_or_overflow − max(0, t.armor − u.heavy))
+  overflow = dmg − t.health ; t.health −= dmg
+  if t.health ≤ 0:
+      remove t
+      if u.cleave and kind ≠ SpearStrike and overflow &gt; 0 and unit behind t exists:
+          Strike(u, behind, kind = Cleave)               # chains; through armor
+      if kind == Attack and t.spear and u alive and not (u.ranged or u.halfRanged):
+          Strike(t, u, kind = SpearStrike)               # never chains</pre>
+  <p>Implemented in <code>Assets/Hommage/Core/Combat/Fight.cs</code>.</p>
+
+  <h2 id="architecture">Architecture</h2>
+  <p>The rules engine is plain C# in its own assembly with <strong>no Unity references</strong>. Thousands of games run in seconds, every keyword can be unit-tested, and the rules never depend on scenes or frames. Unity sits on top for playback, the buy-phase UI and the simulator window.</p>
+<pre>Assets/Hommage/
+  Core/                     asmdef Hommage.Core  (noEngineReferences: true)
+    Data/        ✓ M1       UnitDef (parsed keywords), UnitLine, FactionDef, GameData (+ tiny JSON reader)
+    Combat/      ✓ M1       Fight (Run / Step), FightUnit, FightSide, FightEvent + FightLog, CombatMath
+    Sim/         ✓ M1, M4   SeededRng · BatchRunner (+BatchConfig), BatchStats, Report (JSON, CSV, HTML)
+    Economy/     ✓ M2       Game (round loop), GameRules, PlayerState (gold, buildings, pools, army), TurnAction, IPlayerController
+    AI/          ✓ M3       TrivialAI (4 steps, exact knapsack for step 3)
+    Modifiers/     M6       IRoundModifier + modifiers, pairing
+  Data/units.json  ✓ M1     factions, units, building costs – edit to rebalance
+  Editor/          ✓ M1-2   "Hommage" menu: sample fight / random game / AI game → SimOutput/*.txt
+                 ✓ M4       Simulator window: games per pairing, seed, income → HTML/CSV report
+  Unity/         ✓ M5       HommageApp + Ui helpers: setup, buy phase, fight playback (uGUI built in code); Scenes/Hommage.unity
+    (Core/Play/)  ✓ M5       GameSession: you vs AI one decision at a time (Unity-free, tested)
+  Tests/EditMode/  ✓ M1     109 tests: data, combat, keywords, economy, game loop, AI, simulator stats, determinism, soak tests
+Tools/CoreTests/   ✓ M1     .NET project that runs the same core + tests with `dotnet test` (no Unity needed)
+Tools/Sim/         ✓ M4     Command-line batch simulator (same core) for big or overnight runs
+Data/report-template.html ✓ M4  the report page; edit it to change the report without touching C#</pre>
+  <p>The fight log is a stream of events (played, rotated, healed, struck, killed, Spear strike, cleave, fight end). The same events drive the text log, the Unity playback and the per-unit stats, so all three always agree.</p>
+
+  <h2 id="extensibility">Extensibility &amp; modifiers</h2>
+  <div class="grid2">
+    <div class="card"><h4>Keywords live in one place</h4><p>Change of plan in M1: the keywords interact closely (protection depends on the attacker, Spear depends on how the kill happened), so they're handled together in <code>Fight.cs</code> (<code>ChooseTarget</code>, <code>DealDamage</code>, <code>Heal</code>). One class per keyword made this harder to follow. A new keyword is a parser entry in <code>UnitDef</code> plus a branch there. Modifier hooks get added in M6, when pairing needs them.</p></div>
+    <div class="card"><h4>Turns are lists of actions</h4><p>The AI and a human pick from the same list of legal actions. New choices (reroll, sell, draft…) are new action types.</p></div>
+    <div class="card"><h4>Modifiers hook the same seams</h4><p>Your four examples map cleanly onto hooks:</p>
+      <ul>
+        <li>Each player gains x gold: <code>OnRoundStart</code></li>
+        <li>Pool timers tick an extra turn: <code>OnRoundStart</code> calls <code>UnitPools.Tick()</code></li>
+        <li>Destroy half of each player's T1 value: an army edit</li>
+        <li>T1 units can pair (T2 later): a lasting rule, possibly a building later</li>
+      </ul></div>
+  </div>
+
+  <h2 id="milestones">Milestones</h2>
+  <div class="milestone"><div class="tag">M0 ✓</div><div><strong>Lock the rules.</strong> Done after two rounds of questions.</div></div>
+  <div class="milestone"><div class="tag">M1 ✓</div><div><strong>Data and combat engine.</strong> Load <code>units.json</code>, resolve fights with every keyword, detect stalemates, output the event log and a text log. <em>Done:</em> 60 tests pass in Unity and .NET, and a seeded fight replays identically.</div></div>
+  <div class="milestone"><div class="tag">M2 ✓</div><div><strong>Economy and game loop.</strong> Gold (fixed, or a shared random roll in simulations), buildings, pools and growth, buying and upgrading, first player alternating each fight, rounds to 10 with the tiebreak. <em>Done:</em> 18 new tests plus a 225-game soak test with random buyers.</div></div>
+  <div class="milestone"><div class="tag">M3 ✓</div><div><strong>Trivial AI.</strong> The 4 steps, with an exact search for "spend the most gold". <em>Done:</em> hand-worked tests for every step, and AI-vs-AI games finish for all 9 pairings.</div></div>
+  <div class="milestone"><div class="tag">M4 ✓</div><div><strong>Batch simulator and report.</strong> Pairing win rates, game and fight length, first-player advantage, stalemate rate, per-unit stats (bought, kills, damage, survival), gold and building timing, and win rates around the points new units come online. That means game win rate by the round each building was first built, and fight win rate in the 1–3 fights after a new unit or upgrade joins an army. Output as an HTML report plus CSV.</div></div>
+  <div class="milestone"><div class="tag">M5 ✓</div><div><strong>Unity front end.</strong> Step-by-step fight playback with cards in two queues, and a buy phase you play against the AI. <em>Done</em> for PC (mouse and keyboard); mobile/touch layout later.</div></div>
+  <div class="milestone"><div class="tag">M6</div><div><strong>Modifiers and more turn choices.</strong> One random modifier is revealed each buy phase and applies to both players. Modifiers join the pool of possible draws from a set round, so they can appear from then on but aren't guaranteed to. The first set:<ul style="margin:.3rem 0 0;padding-left:18px"><li>+x gold</li><li>An extra pool tick</li><li>Destroy half the T1 value</li><li>Remove 1 from a tier's pool, or destroy and refund a unit if it's empty</li><li>Move a tier's next pool tick forward</li><li>T1/T2 pairing, which uses up a modifier draw. In simulations, T1 pairing starts in a random round 11–15 and T2 in round 16–20.</li></ul>Per-tier modifiers become possible from round 2 (T1), 4 (T2), 7 (T3), 11 (T4) and 16 (T5).</div></div>
+  <div class="milestone"><div class="tag">M7</div><div><strong>Value-based AI</strong> (your idea, 18 Dec 2026).
+    <ul style="margin:.3rem 0 0;padding-left:18px">
+      <li>Every unit and building gets a value. Each value follows a linear ramp with a start and end round (for example 0.1 → 0.6 from round 3 to 10, then flat).</li>
+      <li>Paired and unpaired units have separate values, once pairing exists.</li>
+      <li>Each buy phase, the AI searches its possible purchases and takes the set that leaves the highest total value at the end of the turn.</li>
+      <li>Upgrade buildings are expected to be worth little; a basic building's value is mainly that its unit starts spawning.</li>
+      <li>The aim is a stronger, tunable opponent, so balancing doesn't depend on the Trivial AI's quirks.</li>
+    </ul>
+    Round 5 questions I1–I7 settle the details.</div></div>
+
+  <h2 id="testing">Testing</h2>
+  <ul>
+    <li><strong>Keyword scenarios:</strong> hand-built decks in a fixed order, checked against the expected event log.</li>
+    <li><strong>Edge cases:</strong> both sides out at once, an all-ranged queue, heal-loop stalemates, Armor 1 vs Attack 1, Cleave chains, a Spear not triggering from overflow or from a Spear strike, a waiting exchange where the new card dies but still attacks, a Spear unit dying in that exchange, a single-unit queue rotating, a Shield as the only card.</li>
+    <li><strong>Economy:</strong> income per round, pool growth timing, upgrade cost difference, buildings in any order.</li>
+    <li><strong>AI:</strong> golden tests for every step and tie-break.</li>
+    <li><strong>Determinism:</strong> the same seed gives an identical event log.</li>
+  </ul>
+
+  <h2 id="balance">Balance log</h2>
+  <p>Every balance change, with the same 9,000-game benchmark before and after (1,000 games per pairing, seed 2026, random shared income, Trivial AI on both sides). To reproduce one, run <code>dotnet run -c Release -- --games 1000 --seed 2026</code> in <code>Tools/Sim</code>.</p>
+  <table>
+    <tr><th>#</th><th>Change</th><th class="num">Win rate vs others (H / E / O)</th><th>Matchups</th></tr>
+    <tr><td class="id">0</td><td>Starting stats; building cost = unit cost</td><td class="num">50% / 2% / 98%</td><td>Orcs &gt; Humans &gt; Elves, all 96–100%</td></tr>
+    <tr><td class="id">1</td><td>Orc buildings +(tier − 1); Elf buildings −(tier − 1)</td><td class="num">31% / 65% / 54%</td><td>Orcs beat Humans 99%, Elves beat Orcs 92%, Humans beat Elves 61%</td></tr>
+    <tr><td class="id">2</td><td>Ranged and Flying target the kill that wastes the least damage (ties: nearest the front); if no kill, the front unit (protection no longer redirects a Ranged fallback)</td><td class="num">7% / 87% / 57%</td><td>Orcs beat Humans 99.9%, Elves beat Humans 87%, Elves beat Orcs 86%. Elf flyers thrive (Dragon survives 70% of fights). Enemy shooters now hit protected front units, so Human Ranged units survive far less (Archpriest 10% → 2%).</td></tr>
+    <tr><td class="id">3</td><td>Elf buildings back to unit cost (change 1's Elf discount undone); Human buildings −(tier − 1). Orcs keep +(tier − 1). Ranged/Flying targeting from change 2 kept.</td><td class="num">61% / 12% / 78%</td><td>Orcs beat Humans 79%, Humans beat Elves 99.9%, Orcs beat Elves 77%. Back to a ladder (Orcs &gt; Humans &gt; Elves), with Orcs vs Humans the closest it has been. Going first wins 45–65% of decisive fights.</td></tr>
+    <tr><td class="id">4</td><td><b>Unit tuning.</b> Each unit is critiqued on value per gold (damage + healing + ½ absorbed, per fight, per cost) against each opponent, weighted by that matchup's √odds. Massively over/under → unit cost ±1; moderately → building ±1. 28 units changed. The full list is in <code>Tools/balance-iterations.log</code>, and the appendix highlights the new values.</td><td class="num">51% / 50% / 49%</td><td>Humans beat Elves 71%, Orcs beat Humans 69%, Elves beat Orcs 71%. <b>Worst matchup 71.4%: under 4:1, not under 2:1.</b> Going first wins 56–59% of decisive fights.</td></tr>
+    <tr><td class="id">5</td><td><b>Simulation income lowered</b> to ⌈1.5 × round⌉…⌊2 × round⌋ (was up to 2.5×). On its own this pushed Elves past Orcs (92.6%). The guided tuner then made one change: <b>Wolf Rider cost 5 → 4</b> (its original cost).</td><td class="num">48% / 54% / 49%</td><td>Humans beat Elves 68%, Orcs beat Humans 73%, Elves beat Orcs 76%. <b>Worst matchup 75.7%: under 4:1.</b> Unspent gold at round 16 fell from 49 to 24, and at round 20 from 167 to 103. It still piles up late, because unit pools run dry, not because of income. Going first wins 55–60% of decisive fights.</td></tr>
+    <tr><td class="id">6</td><td><b>Your edited file + strict tuning.</b> Starting from your <code>units edited.json</code>, the rules were: Spearman 3, Woodsman 2 and Grunt 3 locked; upgrade cost = base + tier; buildings ≥ tier; health ±1 when the cost levers are blocked. Normalising upgrade costs changed 13 units. Tuning then made 3 health changes: <b>Ranger 2 → 3, Archpriest 2 → 3, Spearman 2 → 1</b>.</td><td class="num">49% / 47% / 54%</td><td><b>Worst matchup 58.5%: under 2:1.</b> Humans vs Elves 47/53, Orcs vs Humans 50/50, Elves vs Orcs 42/58. Fresh seeds 777 and 31337 give a worst of 56.9%. <b>But with fixed 2 × round income it collapses</b> (Elves beat Humans 97.5%, Orcs beat Humans 95%): see the warning below.</td></tr>
+    <tr><td class="id">7</td><td><b>Rerun from your edited values.</b> Arbelist gains <b>Pierce</b>. <b>Dragon</b> 8 → 6 health and <b>Elder Dragon</b> 12 → 8, both gaining Armor 1. Upgrade rule is now upgrade cost ≥ base + tier (so Archpriest 7 → 8, Heavy Swordsman 8 → 10, Ogre Rockthrower 8 → 9). <b>Income 1.5–1.9 × round</b>, chosen by searching every 1.5–2× range. No unit tuning was needed.</td><td class="num">52% / 51% / 48%</td><td><b>Worst matchup 53.6%</b> (Humans vs Elves 52/48, Orcs vs Humans 46/54, Elves vs Orcs 52/48). Fresh seeds 777, 31337 and 4242 all give 53.0–53.6%. Ogre survival against Humans fell from 60% to 2% (Pierce). Elder Dragon survival against Orcs fell from 73% to 50%. Still breaks with fixed 2× income (Elves beat Orcs 95%). Going first wins 58–61% of decisive fights.</td></tr>
+    <tr><td class="id">9</td><td><b>Your 19 Dec list</b> (Swordsman/Knight/Cave Troll buildings, Sniper Pierce, Ogre/Rockthrower +1 cost and health, Half-Ranged hits Flying) + <b>three value-AI balance passes</b> (AI tuning, then unit tuning under strict rules). 15 units changed in total; see the report addendum.</td><td class="num">48% / 34% / 68% (value AI)</td><td>Worst after pass 1: 59.7%, pass 2: 60.0%, <b>pass 3: 90.5%</b>. The pass-3 AI found a new Human line. The rush persists (Human T4 in round 1). Recommends tier order and tuning against a league of AIs.</td></tr>
+    <tr><td class="id">10</td><td><b>League tuning.</b> Units tuned against a frozen league (Trivial AI plus 4 saved value-AI versions, one picked at random per game per side). One change: <b>Knight building 11 → 12</b>.</td><td class="num">league: worst 56%</td><td>Against the league: Humans beat Elves 58%, Orcs beat Humans 53%, Elves beat Orcs 54%. Against the strongest single AI (pass 3) it is still 85–94%: balance holds against varied opponents but not against the best one.</td></tr>
+    <tr><td class="id">11</td><td><b>Strategy network.</b> A bank of 25 AIs (12 trained strategy AIs, main AIs, a neural AI). Units balanced against the bank: Arbelist health 4 → 3, Crossbowman building 4 → 5. Feedback document: <a href="feedback-2026-12-19.html">feedback-2026-12-19.html</a>.</td><td class="num">51% / 43% / 56% (bank)</td><td>Every matchup 38–62% across 3 seeds. Several plans are viable for Elves and Orcs; Humans are still Knight-rush centred.</td></tr>
+  </table>
+
+  <h3 id="suggestions">Balance change 6: warning and suggestions (not implemented)</h3>
+  <div class="callout block"><p style="margin:0"><b>Fixed income breaks the balance.</b> Every balance change so far was tested with random income (1.5–2 × round). With the board game's fixed 2 × round, the Trivial AI makes the same purchases in every game of a matchup, so timing is identical and one gold flips the result: Elves beat Humans 97.5% and Orcs beat Humans 95%. The Unity game uses fixed income. Options:</p>
+  <ul style="margin:.4rem 0 0;padding-left:18px">
+    <li>Use random income in the board game too (a die roll each round?).</li>
+    <li>Add fixed-income games to the tuner's benchmark, so changes must work under both.</li>
+    <li>Wait for the value-based AI (M7), which varies its play and may smooth this out.</li>
+  </ul></div>
+  <p>Changes that may be better than more price and health tweaks. All are based on the per-opponent stats, and none are implemented:</p>
+  <ol>
+    <li><b>Give Orcs a way to hit flyers.</b> Against Orcs, Dragons survive 75% of fights and deal 11–15 damage, because Orc melee is redirected past flyers and Ogres only shoot what they can kill. Options:
+      <ul style="margin:0;padding-left:18px">
+        <li>Let Half-Ranged (Giants) target Flying units (they currently skip them).</li>
+        <li>Give the Ogre Rockthrower "attacks Flying units first".</li>
+      </ul></li>
+    <li><b>Crossbows pierce armour:</b> give Crossbowman and Arbelist Heavy 1. Almost every Human attacker deals 1 damage, which Orc Armor 1 blocks completely. Ogres survive 60% of fights against Humans, and Crossbowman/Arbelist do almost nothing to them.</li>
+    <li><b>Swordsman vs Orcs:</b> Orc Heavy cancels the Swordsman's armour and Cleave chews through it (0.8 damage and a 14% fight score against Orcs, against 3.4 damage and 67% against Elves). Consider taking Heavy off the Grunt and Berserker so Human armour matters early.</li>
+    <li><b>The Ogre (1 health, Armor 1)</b> is either untouchable or one-shot. Health 2 with no armour would be steadier and easier to balance.</li>
+    <li><b>Going first still wins 52–60% of decisive fights.</b> Removing the free hit (the first unit played doesn't wait to strike the opponent's first card) would help every matchup equally.</li>
+    <li><b>The Spearman now has 1 health</b> because its cost is locked at 3. A 3-gold 1/1 Spear unit dies to anything. If that's off-theme, unlock its cost or give it a role that makes up for it.</li>
+    <li><b>Late gold still piles up</b> because pools run dry. Faster pool growth for low tiers, or something extra to spend gold on (a reroll, a pool refresh), would make late rounds matter.</li>
+  </ol>
+  <h3>How change 4 was made</h3>
+  <ol>
+    <li><b>Applying every verdict at once overshot.</b> 18 changes took Orcs from 78% to 13%. A single ±1 is a big move here, especially on Tier 1 units, which are in every army from round 1.</li>
+    <li><b>Damped rounds (2 changes per faction) oscillated.</b> Over 8 rounds the worst matchup bounced between 84% and 97%. Ratings based on overall faction win rate couldn't see that Humans were stomping Elves while losing to Orcs.</li>
+    <li><b>Guided tuning converged.</b> The critique proposes at most one change per unit, each change is tested in a quick simulation, and only the one that most lowers the worst matchup is applied. It must improve things by at least 0.5 points, so noise isn't chased.
+      <ul>
+        <li>The first guided change (Berserker cost back 7 → 6) took the worst matchup from 92.5% to 76.4%.</li>
+        <li>A few building tweaks then settled it at 71.4%.</li>
+        <li>An Elder Dragon building run (19 → 24) turned out to be noise and was reverted.</li>
+      </ul></li>
+  </ol>
+  <p><b>Why 2:1 isn't reachable with cost levers alone:</b> the factions now form a balanced rock-paper-scissors loop. Each faction wins about 50% overall, but each wins one matchup about 70% and loses the other about 70%. Making any unit cheaper or dearer shifts both of its faction's matchups together, so improving one worsens the other. The tuner confirmed it: every remaining suggested change makes the worst matchup worse. Getting under 2:1 probably needs changes to <i>how</i> units interact, not just prices. These are guesses for you to judge:</p>
+  <ul>
+    <li><b>Humans vs Elves:</b> Human shooters pick off Elves' low-health units (Woodsman 1, Pegasus 2, Longbowman 2).</li>
+    <li><b>Elves vs Orcs:</b> Orcs have little that can reach Elf flyers.</li>
+    <li><b>Orcs vs Humans:</b> Heavy and Cleave cut through Human armour and shields.</li>
+    <li><b>Going first:</b> still worth 56–59% of decisive fights. Softening the "waiting unit gets a free hit" rule would help every matchup a little.</li>
+  </ul>
+  <p><b>Things to check as a designer:</b></p>
+  <ul>
+    <li>The tuning priced Tier 1 up a lot: Spearman 2 → 4, Grunt 2 → 4, Woodsman 1 → 2. Round 1 armies are now smaller.</li>
+    <li>Heavy Swordsman (8, building 2) now costs barely more than a Swordsman (6) and is cheap to unlock.</li>
+    <li>Dragon and Elder Dragon went up to 14 and 20.</li>
+  </ul>
+
+  <h2 id="decisions">Decisions log</h2>
+  <details open><summary>Show / hide decisions (rounds 1–3)</summary>
+  <table id="decisionsTable"><tr><th>#</th><th>Topic</th><th>Decision</th></tr></table>
+  </details>
+
+  <h2 id="units">Unit data</h2>
+  <p>The live values from <code>Assets/Hommage/Data/units.json</code>, after balance change 7: your edited file, plus Arbelist Pierce, the Dragon change, and upgrade costs raised to at least base + tier.</p>
+  <ul>
+    <li>A <span class="chg">highlighted</span> cost, attack or health differs from the list you confirmed in round 2; hover a cost or attack to see the original.</li>
+    <li>A <span class="chg">highlighted</span> building cost differs from the unit's own cost.</li>
+    <li>The Building column is the cost of the building that unlocks each unit (for an upgraded unit, its upgrade building).</li>
+    <li>"Heavy ∞" means plain Heavy, which ignores all armor.</li>
+  </ul>
+  <div id="unitsRoot"></div>
+</main>
+</div>
+
+<!-- Saved answers are embedded here by the "Save to file" button. -->
+<script id="saved-answers" type="application/json">{}</script>
+
+<script>
+const QUESTIONS = [
+  { group: "Undead: new mechanics (needed before the faction can play)" },
+  { id: "U1", blocking: true, title: "What does Horde do?",
+    ctx: "Skeleton, Skeleton Warrior, Zombie and Abomination have Horde, and Revive mentions 'pairs/triples'. My guess is that Horde is the Undead's own version of pairing.",
+    opts: [
+      { t: "Horde units always fight paired (from round 1, without waiting for the pairing modifier), and form triples once pairing is active for their tier.", rec: true },
+      { t: "Horde units can stack in triples whenever pairing is active (other factions only make pairs)." },
+      { t: "Horde units always fight paired from round 1; no triples." },
+      { t: "Something else (explain below)." },
+    ] },
+  { id: "U2", blocking: true, title: "How does Revive x work?",
+    ctx: "Lich Revive 2, Demilich Revive 3, Grim Revive 3: 'can bring back dead units in a pair/triple'.",
+    opts: [
+      { t: "Each time it activates, bring back up to x of your dead Horde units from this fight at full health. Each one joins a pair/triple that has room (nearest the front first), or goes to the back as a new single if none has room.", rec: true },
+      { t: "Same, but it can revive any dead friendly unit, not only Horde units." },
+      { t: "Once per fight only, not on every activation." },
+      { t: "Something else (explain below)." },
+    ] },
+  { id: "U3", title: "Revive limits",
+    opts: [
+      { t: "A unit can be revived once per fight and comes back at full health.", rec: true },
+      { t: "Units can be revived any number of times, at full health." },
+      { t: "Revived units come back with 1 health." },
+    ] },
+  { id: "U4", blocking: true, title: "The Reaper's 'once per turn, if it kills a unit it attacks again'",
+    opts: [
+      { t: "Once per activation: if an attack kills, it makes one extra attack (choosing a new target as normal). The extra attack can't chain. I'd call the keyword Reap.", rec: true },
+      { t: "Once per round (per fight), not per activation." },
+      { t: "It keeps attacking while it keeps killing (no limit)." },
+    ] },
+  { id: "U5", title: "Does a Revive on Grim (a melee unit) work the same as on the Lich?",
+    opts: [ { t: "Yes, same rule.", rec: true }, { t: "No (explain below)." } ] },
+  { id: "U6", title: "Undead have no Armor, Spear or Pierce anywhere: intended?",
+    ctx: "Their only answer to Armor is Heavy on the Reaper and Grim (T5). Early on, armoured units (Swordsman, Knight, Ogres) will block Skeletons and Zombies completely (1-2 damage vs Armor 1).",
+    opts: [ { t: "Intended: they win by numbers and revives, not by breaking armour.", rec: true }, { t: "Not intended: give an early unit Pierce or Heavy 1 (suggest which below)." } ] },
+  { id: "U7", title: "How should I bring Undead into balance testing?",
+    opts: [
+      { t: "Build the mechanics, train AIs for Undead (the strategy bank gains a fourth faction: 16 pairings), then run balance passes. Undead stats change only if they're far out of line, so your numbers are kept as far as possible.", rec: true },
+      { t: "Build the mechanics and show me Undead's numbers before any balance changes to them." },
+    ] },
+];
+const DECISIONS = [
+  ["A1", "Queue front", "The newest card goes to the front. The back is the oldest surviving card."],
+  ["A2", "First player", "Alternates each fight, with a coin flip for the first fight."],
+  ["A3", "When units act", "Only when played or rotated to the front."],
+  ["A4", "Waiting attacker", "Simultaneous exchange: the waiting unit hits first, and the new card still attacks even if that hit kills it. see F1, F2"],
+  ["A5", "Deck runs out", "Each player switches to rotating independently."],
+  ["A6", "Both wiped at once", "Draw: both players +1 point."],
+  ["A7", "Stalemate", "A repeated full fight state is a draw (both +1). Activation cap as a safety net."],
+  ["A8", "Between fights", "Damage and deaths reset every fight."],
+  ["B1", "Armor minimum", "Damage can be 0."],
+  ["B2", "Plain Heavy", "Ignores all armor. Your update made Swordsman and Heavy Swordsman Heavy 1."],
+  ["B3", "Spear strike", "Uses its own Attack with the normal armor rules. No strike against Ranged or Half-Ranged killers. Flying and Mounted killers are hit."],
+  ["B4", "Spear chains", "A Spear strike can't trigger another Spear."],
+  ["B5", "Ranged snipe", "The most recently played unit it can kill. see F4"],
+  ["B6", "Flying 'Ignores Ranged'", "Flying attacks ignore Ranged protection. see F6"],
+  ["B7", "Protection scope", "Only redirects normal front attacks. Mounted was changed to 'Ignores Ranged' (no longer hits the back)."],
+  ["B8", "Heal timing", "Heal first, then attack. The healer can heal itself."],
+  ["B9", "Cleave", "Overflow hits the unit behind, through its armor, and can chain. Overflow kills don't trigger Spear."],
+  ["B10", "Shield", "One Shield unit (highest tier) is set aside and placed at the back with your first card. It doesn't attack when placed. see F3"],
+  ["B11", "Attacks twice", "Two separate attacks, each choosing a target fresh."],
+  ["B12", "Half-Ranged", "Snipes like Ranged but skips Ranged and Flying units. No protection."],
+  ["C1", "Building costs", "Tier building = its unit's cost. Upgrade building = the upgraded unit's cost. Stored separately so they can change later."],
+  ["C2", "Prerequisites", "Any order. An upgrade building needs its base. see F11"],
+  ["C3", "Pools", "Per player."],
+  ["C4", "Pool start and growth", "T1 starts at 2, others at 1. Growth counts from when the building was built. see F7"],
+  ["C5", "Tier 6", "Typo. Growth is every Tier+1 rounds (every 6 for Tier 5)."],
+  ["C6", "Buy upgraded directly", "Yes, at full cost, using the shared pool."],
+  ["C7", "Upgrading and pools", "Upgrading doesn't use pool stock."],
+  ["C8", "Gold", "Carries over."],
+  ["C9", "Factions", "One per player. Mirrors allowed. Sims run all 9 pairings."],
+  ["C10", "Army cap", "None."],
+  ["C11", "Tie at 10", "Keep playing until one player is strictly ahead."],
+  ["C12", "Selling", "Not in the trivial version."],
+  ["D1", "AI upgrade trigger", "Replaced by your updated AI: step 1 needs 2 or more units, the new step 4 needs 1 or more. see F8, F9"],
+  ["D2", "AI after upgrade building", "Only buys the upgraded version of that line. see F10"],
+  ["D3", "Spend ties", "Compare from the most expensive purchase down (6 beats 3+3)."],
+  ["D4", "Step 2 then step 3", "Step 3 can buy more of the new unit."],
+  ["E1", "Deliverables", "All four: batch sim, fight logs, visual playback, human buy phase vs AI."],
+  ["E2", "Where", "Inside this Unity project."],
+  ["E3", "Data", "JSON file."],
+  ["E4", "Stats", "All listed, plus win rates around the points new units come online. see F12"],
+  ["E5", "Modifiers", "Your examples: +x gold; pool timers tick an extra turn; destroy half the value of T1 units; T1 units can pair. see F13–F15"],
+  ["E6", "Version control", "Fork, and you push. see F16"],
+  ["E7", "Unit list", "Replaced by your updated unit list. see F18"],
+  ["—", "Your update", "Pool growth wording fixed (every 6 turns for Tier 5). Heavy without a number ignores all armor. Mounted = 'Ignores Ranged'. AI gains the 'at least 2' rule and a 4th step."],
+  ["F1", "Waiting attacker vs Shield", "Always hits the newly played card, not a Shield unit placed with it."],
+  ["F2", "Spear in the exchange", "A Spear card killed by the waiting unit gets its Spear strike and its own attack."],
+  ["F3", "Shield as the only card", "Only set aside if another card stays in the deck."],
+  ["F4", "Ranged snipe order", "Search from the front backwards. Rotated units count as recently played."],
+  ["F5", "Ranged snipe targets", "Any unit, including Ranged and Flying."],
+  ["F6", "'Ignores Ranged'", "Flying and Mounted attackers ignore ALL protection (from Ranged and Flying units)."],
+  ["F7", "Pool growth", "+1 at the start of rounds r+(T+1), r+2(T+1)… The T1 building counts as built in round 1 (+1 on rounds 3, 5, 7…)."],
+  ["F8", "AI step 1 amount", "Upgrade as many as affordable (at least 2)."],
+  ["F9", "AI leftover upgrades", "Upgrade leftover base units in step 1 (if 2 or more) and step 4 (if 1 or more)."],
+  ["F10", "AI upgraded-only buying", "If the upgraded unit is unaffordable, skip that line."],
+  ["F11", "AI tier order", "The AI builds tiers in order. Players may still skip."],
+  ["F12", "Key-point stats", "Game win rate by the round each building was first built, plus fight win rate in the 1–3 fights after a new unit or upgrade joins."],
+  ["F13", "Pairing (M6)", "Paired copies are played stacked and both attack. Damage hits the top unit first and always cleaves within the pair (e.g. 2 Pikemen take 3: one dies, the other takes 1, Spear hits back for 2). Sims: T1 pairing from a random round 11–15, T2 from 16–20. May become a building."],
+  ["F14", "Modifier draw", "One random modifier per buy phase, applying to both players. Lasting ones persist."],
+  ["F15", "Destroy half T1 value", "Destroy the combination of T1-line units (upgraded or not) whose value is closest to half, rounded down. see G4"],
+  ["F16", "Git", "I never commit. You commit and push with Fork."],
+  ["F17", "Platform", "PC first, mobile later."],
+  ["F18", "Unit stats", "Confirmed as in the appendix."],
+  ["—", "Your round 2 note", "Simulations randomise income every round between ⌈1.5 × round⌉ and ⌊2.5 × round⌋. see G1"],
+  ["G1", "Simulation income", "One random roll per round, the same for both players. Games against the AI use the fixed 2 × round."],
+  ["G2", "Waiting unit's 2nd attack", "Aims normally."],
+  ["G3", "Dying card in the exchange", "Does its full activation (all abilities). A dying Priest usually has no ally to heal."],
+  ["G4", "Destroy half T1 value", "Closest to half without going over. Ties destroy the cheapest units."],
+  ["—", "Your round 3 note (M6)", "Modifiers join the bank from a given round (not guaranteed to fire then). Pairing takes up a modifier slot. New: 'Remove 1 from the T bank (if 0, destroy a unit and refund)' and 'Move 1 from the T bank forward ceil(T/2)', available from T1 round 2, T2 round 4, T3 round 7, T4 round 11, T5 round 16."],
+  ["H1", "Move a pool tick forward", "The next +1 for that tier arrives ceil(T/2) rounds sooner, and the cycle continues from the new time."],
+  ["H2", "Remove 1 from a pool at 0", "Destroy a base unit of that tier if owned, otherwise an upgraded one. Refund that unit's value. Nothing happens if none are owned."],
+  ["H3", "Who tier modifiers affect", "Both players, as far as it applies. Nothing happens to a player without that building."],
+  ["—", "Balance change 7", "Your edited values + Arbelist Pierce + Dragon 6 hp / Elder Dragon 8 hp, both Armor 1. Upgrade cost ≥ base + tier (at least, not exactly). Income 1.5–1.9 × round (income search), also used in the playable game. Worst matchup 53.6%."],
+  ["—", "Balance change 6", "Base: your units edited.json. Strict rules (T1 costs locked, upgrade = base + tier, building ≥ tier, health lever). Tuned: Ranger hp 3, Archpriest hp 3, Spearman hp 1. Worst matchup 58.5% (random income)."],
+  ["—", "Balance change 5", "Simulation income 1.5–2 × round (was 2.5); Wolf Rider cost 5→4 after re-tuning."],
+  ["—", "Your value-AI idea", "Recorded as milestone M7: ramped values per unit/building, paired/unpaired sets, maximise end-of-turn value. See round 5 questions."],
+  ["—", "Balance change 3", "Elf buildings back to unit cost; Human buildings −(tier−1); Orcs +(tier−1) unchanged."],
+  ["—", "Balance change 2", "Ranged and Flying: the kill wasting the least damage, ties to the front; no kill means the front unit (no protection redirect). Half-Ranged and Mounted unchanged."],
+  ["—", "Your round 4 note","Building costs sit beside each unit as 'building' in units.json. Balance change 1: Orc buildings +(tier−1), Elf buildings −(tier−1)."],
+];
+
+// [tier, name, cost, atk, hp, keywords, changed-fields, building, confirmed cost] — generated from units.json
+const FACTIONS = {
+  Humans: [
+    ["1", "Spearman", 3, 1, 2, "Spear, Shield", ["cost","bld"], 2, 2],
+    ["1.5", "Pikeman", 6, 2, 2, "Spear, Shield", ["cost"], 6, 5],
+    ["2", "Crossbowman", 3, 1, 2, "Ranged", ["hp"], 3, 3],
+    ["2.5", "Arbelist", 6, 1, 2, "Ranged, Attacks twice, Pierce", ["cost","bld","kw"], 4, 7],
+    ["3", "Priest", 5, 1, 2, "Ranged, Heal 1", ["cost"], 5, 4],
+    ["3.5", "Archpriest", 8, 2, 2, "Ranged, Heal 2", ["bld"], 6, 8],
+    ["4", "Swordsman", 6, '<span class="chg" title="confirmed list: 2">3</span>', 3, "Armor 1, Shield, Heavy 1", [], 6, 6],
+    ["4.5", "Heavy Swordsman", 10, 3, 5, "Armor 1, Shield, Heavy 1", ["cost","bld","hp"], 8, 11],
+    ["5", "Knight", 9, 3, 4, "Armor 1, Mounted, Spear", ["hp"], 9, 9],
+    ["5.5", "Paladin", 17, 4, 5, "Armor 2, Mounted, Spear", ["cost","bld"], 15, 15],
+  ],
+  Elves: [
+    ["1", "Woodsman", 2, 1, 1, "—", ["cost","bld"], 1, 1],
+    ["1.5", "Ranger", 3, 1, 2, "Ranged", ["cost","bld"], 4, 4],
+    ["2", "Dwarf", 3, 1, 4, "Shield", [], 3, 3],
+    ["2.5", "Ironkin", 6, 2, 6, "Shield", ["cost","bld"], 7, 7],
+    ["3", "Pegasus", 5, 2, 2, "Flying", [], 5, 5],
+    ["3.5", "Unicorn", 10, 3, 3, "Flying, Heavy 1, Spear", ["bld"], 11, 10],
+    ["4", "Longbowman", 6, 3, 2, "Ranged", ["cost","bld"], 7, 7],
+    ["4.5", "Sniper", 11, 2, 3, "Ranged, Attacks twice", ["cost","bld"], 12, 12],
+    ["5", "Dragon", 14, 4, 6, "Armor 1, Flying, Heavy 1", ["cost","hp","kw"], 14, 11],
+    ["5.5", "Elder Dragon", 20, 5, 8, "Armor 1, Flying, Heavy 1", ["cost","bld","hp","kw"], 19, 17],
+  ],
+  Orcs: [
+    ["1", "Grunt", 3, 1, 2, "Heavy 1", ["cost","bld"], 2, 2],
+    ["1.5", "Berserker", 6, 2, 4, "Heavy 1", ["cost"], 6, 5],
+    ["2", "Wolf Rider", 4, 2, 2, "Mounted", ["bld"], 5, 4],
+    ["2.5", "Warg Rider", 6, 3, 3, "Mounted", ["cost","bld"], 8, 8],
+    ["3", "Ogre", 6, 2, 1, "Armor 1, Ranged", ["cost","bld"], 7, 5],
+    ["3.5", "Ogre Rockthrower", 9, 2, 3, "Armor 1, Ranged", ["cost"], 9, 8],
+    ["4", "Cave Troll", 6, 2, 3, "Cleave, Heavy 1", ["bld"], 8, 6],
+    ["4.5", "Mountain Troll", 11, 3, 6, "Cleave, Heavy ∞", ["bld"], 15, 11],
+    ["5", "Giant", 12, 3, 6, "Half-Ranged, Heavy ∞", ["cost","bld"], 15, 10],
+    ["5.5", "Giant Warrior", 18, 4, 8, "Half-Ranged, Heavy ∞, Cleave", ["cost","bld"], 21, 16],
+  ],
+};
+
+const STORE_KEY = "hommage-plan-answers-round7";
+let answers = {};
+let updatedAt = null;
+let fileHandle = null;
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function renderDecisions() {
+  const t = document.getElementById("decisionsTable");
+  t.innerHTML = "<tr><th>#</th><th>Topic</th><th>Decision</th></tr>" +
+    DECISIONS.map(d => `<tr><td class="id">${d[0]}</td><td>${esc(d[1])}</td><td>${esc(d[2]).replace(/→ (H\d+)/, m => m.replace(/H\d+/g, f => `<a class="qref" href="#q-${f}">${f}</a>`))}</td></tr>`).join("");
+}
+
+function renderUnits() {
+  const root = document.getElementById("unitsRoot");
+  root.innerHTML = "";
+  for (const [name, rows] of Object.entries(FACTIONS)) {
+    const div = document.createElement("div");
+    const c = (r, f, v) => (r[6] || []).includes(f) ? `<span class="chg">${esc(v)}</span>` : esc(v);
+    div.innerHTML = `<h3>${name}</h3><table><tr><th>Tier</th><th>Unit</th><th>Cost</th><th>Atk</th><th>HP</th><th>Keywords</th><th>Upgrade cost</th><th>Building</th></tr>` +
+      rows.map((r, i) => {
+        const isUp = r[0].endsWith(".5");
+        const up = isUp ? (r[2] - rows[i - 1][2]) : "";
+        const bld = r[0] === "1" ? "owned" : ((r[6] || []).includes("bld") ? `<span class="chg" title="unit cost ${r[2]}">${r[7]}</span>` : r[7]);
+        return `<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td class="num">${(r[6] || []).includes("cost") ? `<span class="chg" title="confirmed list: ${r[8]}">${r[2]}</span>` : r[2]}</td><td class="num">${r[3]}</td><td class="num">${c(r, "hp", r[4])}</td><td>${c(r, "kw", r[5])}</td><td class="num">${up}</td><td class="num">${bld}</td></tr>`;
+      }).join("") + `</table>`;
+    root.appendChild(div);
+  }
+}
+
+function renderQuestions() {
+  const root = document.getElementById("questionsRoot");
+  const toc = document.getElementById("tocQuestions");
+  root.innerHTML = ""; toc.innerHTML = "";
+  let gi = 0;
+  for (const q of QUESTIONS) {
+    if (q.group) {
+      const h = document.createElement("h3");
+      h.textContent = q.group; h.id = "grp-" + (gi++);
+      root.appendChild(h);
+      const a = document.createElement("a");
+      a.href = "#" + h.id; a.className = "sub"; a.textContent = q.group;
+      toc.appendChild(a);
+      continue;
+    }
+    const div = document.createElement("div");
+    div.className = "q" + (q.blocking ? " blocking" : "");
+    div.id = "q-" + q.id;
+    const type = q.multi ? "checkbox" : "radio";
+    div.innerHTML = `
+      <div class="q-head"><span class="q-id">${q.id}</span><span class="q-title">${esc(q.title)}</span>
+        <span class="pill ${q.blocking ? "blocking" : "default"}" data-pill>${q.blocking ? "blocking" : "has default"}</span></div>
+      ${q.ctx ? `<div class="q-ctx">${esc(q.ctx)}</div>` : ""}
+      <div class="q-opts">${q.opts.map((o, i) => `
+        <label><input type="${type}" name="${q.id}" value="${i}"><span>${esc(o.t)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span></label>`).join("")}
+      </div>
+      ${q.extra ? `<div class="q-ctx">${esc(q.extra)}</div>` : ""}
+      <textarea data-key="${q.id}" placeholder="${q.opts.length ? "Notes or a different answer…" : "Your answer…"}"></textarea>`;
+    root.appendChild(div);
+  }
+  root.addEventListener("change", onInput);
+  root.addEventListener("input", onInput);
+  document.getElementById("generalNotes").addEventListener("input", onInput);
+}
+
+function applyAnswers() {
+  for (const q of QUESTIONS) {
+    if (!q.id) continue;
+    const a = answers[q.id] || {};
+    document.querySelectorAll(`input[name="${q.id}"]`).forEach(inp => { inp.checked = (a.sel || []).includes(+inp.value); });
+    const ta = document.querySelector(`textarea[data-key="${q.id}"]`);
+    if (ta) ta.value = a.note || "";
+  }
+  document.getElementById("generalNotes").value = (answers._general || {}).note || "";
+  refreshStatus();
+}
+
+function readAnswers() {
+  const out = {};
+  for (const q of QUESTIONS) {
+    if (!q.id) continue;
+    const sel = [...document.querySelectorAll(`input[name="${q.id}"]:checked`)].map(i => +i.value);
+    const note = document.querySelector(`textarea[data-key="${q.id}"]`).value;
+    if (sel.length || note.trim()) out[q.id] = { sel, note };
+  }
+  const g = document.getElementById("generalNotes").value;
+  if (g.trim()) out._general = { note: g };
+  return out;
+}
+
+function onInput() {
+  answers = readAnswers();
+  updatedAt = new Date().toISOString();
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ updatedAt, answers })); } catch (e) {}
+  setStatus("Saved in browser");
+  refreshStatus();
+}
+
+function refreshStatus() {
+  const qs = QUESTIONS.filter(q => q.id);
+  let done = 0, blockingLeft = 0;
+  for (const q of qs) {
+    const el = document.getElementById("q-" + q.id);
+    const isDone = !!answers[q.id];
+    el.classList.toggle("answered", isDone);
+    const pill = el.querySelector("[data-pill]");
+    pill.className = "pill " + (isDone ? "done" : q.blocking ? "blocking" : "default");
+    pill.textContent = isDone ? "answered" : q.blocking ? "blocking" : "has default";
+    if (isDone) done++; else if (q.blocking) blockingLeft++;
+  }
+  document.getElementById("progressText").textContent = `${done} / ${qs.length} answered`;
+  document.getElementById("bar").style.width = (qs.length ? 100 * done / qs.length : 100) + "%";
+  document.getElementById("blockingLeft").textContent = blockingLeft ? `${blockingLeft} blocking question${blockingLeft > 1 ? "s" : ""} left` : "All blocking questions answered ✓";
+}
+
+function setStatus(msg) {
+  const s = document.getElementById("status");
+  s.textContent = msg;
+  clearTimeout(setStatus.t);
+  setStatus.t = setTimeout(() => { s.textContent = ""; }, 4000);
+}
+
+function answersAsText() {
+  const lines = ["Hommage plan – round 6 answers", ""];
+  for (const q of QUESTIONS) {
+    if (q.group) { lines.push("", "## " + q.group); continue; }
+    const a = answers[q.id];
+    if (!a) { lines.push(`${q.id} ${q.title}: (unanswered${q.blocking ? ", BLOCKING" : " – use default"})`); continue; }
+    const picks = (a.sel || []).map(i => q.opts[i].t).join(" | ");
+    lines.push(`${q.id} ${q.title}: ${picks || "(no option picked)"}${a.note && a.note.trim() ? "\n    Notes: " + a.note.trim().replace(/\n/g, "\n    ") : ""}`);
+  }
+  if (answers._general) lines.push("", "General notes: " + answers._general.note.trim());
+  return lines.join("\n");
+}
+
+function buildFileHtml() {
+  const clone = document.documentElement.cloneNode(true);
+  for (const id of ["questionsRoot", "tocQuestions", "unitsRoot"]) clone.querySelector("#" + id).innerHTML = "";
+  clone.querySelector("#decisionsTable").innerHTML = "";
+  clone.querySelector("#status").textContent = "";
+  clone.querySelector("#generalNotes").textContent = "";
+  clone.querySelector("main").classList.remove("hide-answered");
+  const payload = JSON.stringify({ savedAt: updatedAt || new Date().toISOString(), answers }, null, 2).replace(/</g, "\\u003c");
+  clone.querySelector("#saved-answers").textContent = payload;
+  return "<!doctype html>\n" + clone.outerHTML + "\n";
+}
+
+async function saveToFile() {
+  if (!updatedAt) updatedAt = new Date().toISOString();
+  const html = buildFileHtml();
+  if (window.showSaveFilePicker) {
+    try {
+      if (!fileHandle) {
+        fileHandle = await window.showSaveFilePicker({
+          suggestedName: "plan.html",
+          types: [{ description: "HTML file", accept: { "text/html": [".html"] } }],
+        });
+      }
+      const w = await fileHandle.createWritable();
+      await w.write(html);
+      await w.close();
+      setStatus("Saved to " + fileHandle.name);
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") { setStatus("Save cancelled"); return; }
+      console.warn(e);
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  a.download = "plan.html";
+  a.click();
+  setStatus("Downloaded – move it into Plan\\");
+}
+
+function load() {
+  let embedded = {};
+  try { embedded = JSON.parse(document.getElementById("saved-answers").textContent || "{}"); } catch (e) {}
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
+  const eTime = embedded.savedAt || "", lTime = (local && local.updatedAt) || "";
+  if (local && lTime > eTime) { answers = local.answers || {}; updatedAt = lTime; }
+  else { answers = embedded.answers || {}; updatedAt = eTime || null; }
+}
+
+renderDecisions();
+renderUnits();
+renderQuestions();
+load();
+applyAnswers();
+
+document.getElementById("saveBtn").addEventListener("click", saveToFile);
+document.getElementById("copyBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(answersAsText()); setStatus("Answers copied"); }
+  catch (e) { prompt("Copy your answers:", answersAsText()); }
+});
+document.getElementById("hideAnswered").addEventListener("change", e => {
+  document.querySelector("main").classList.toggle("hide-answered", e.target.checked);
+});
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); saveToFile(); }
+});
+</script>
+</body>
+</html>

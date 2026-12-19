@@ -1,0 +1,201 @@
+using System.Collections.Generic;
+using System.Linq;
+using Hommage.Core.Data;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace Hommage.UnityUI
+{
+    /// <summary>
+    /// A unit card: name top left, cost top right, art in the middle, attack middle-left, armour middle-centre (if any),
+    /// health middle-right, keywords below (hover a keyword for its rules text).
+    /// Art: put Assets/Hommage/Art/Resources/UnitArt/&lt;Unit Name&gt;.png to use your own image; otherwise a faction-coloured monogram is drawn.
+    /// </summary>
+    public static class CardView
+    {
+        static readonly Color AttackColor = Ui.Hex("#b9473f"), HealthColor = Ui.Hex("#3f8f4f"), ArmorColor = Ui.Hex("#6b7380"), CostColor = Ui.Hex("#d9a441");
+        static readonly Dictionary<string, Texture2D> art = new Dictionary<string, Texture2D>();
+
+        public static readonly Dictionary<string, string> KeywordText = new Dictionary<string, string>
+        {
+            ["Armor"] = "Armor x: takes x less damage from every hit.",
+            ["Heavy"] = "Heavy: its hits ignore all armor. Heavy x: ignores x armor.",
+            ["Pierce"] = "Pierce: its hits always deal at least 1 damage, whatever the armor.",
+            ["Spear"] = "Spear: when killed by a non-ranged attack, it strikes its killer back.",
+            ["Shield"] = "Shield: one Shield unit waits aside and is placed at the back of your queue when you play your first card.",
+            ["Ranged"] = "Ranged: attacks the enemy it can kill wasting the least damage (else the front). Enemies attack past it to the next unit that is neither Ranged nor Flying.",
+            ["Half-Ranged"] = "Half-Ranged: attacks the first enemy from the front it can kill that is not Ranged (Flying units included); otherwise attacks normally.",
+            ["Flying"] = "Flying: targets like Ranged and ignores protection. Enemies attack past it, like Ranged.",
+            ["Mounted"] = "Mounted: ignores protection - always attacks the front unit.",
+            ["Cleave"] = "Cleave: when it kills, the leftover damage carries into the unit behind.",
+            ["Heal"] = "Heal x: before attacking, heals the damaged ally nearest the front by x.",
+            ["Attacks"] = "Attacks x: attacks x times each time it activates.",
+            ["Horde"] = "Horde: always fights paired with another copy (a triple once pairing starts for its tier). Hits land on the top unit and spill into the ones below.",
+            ["Revive"] = "Revive x: before attacking, heals the first damaged stack by x (top first); healing beyond full health brings dead members of that stack back with the leftover.",
+            ["Reap"] = "Reap: once per activation, if an attack kills, it attacks again.",
+        };
+
+        public static string Explain(string keyword)
+        {
+            string word = keyword.Split(' ')[0];
+            return KeywordText.TryGetValue(word, out var t) ? t : keyword;
+        }
+
+        static Texture2D Art(string unit)
+        {
+            if (!art.TryGetValue(unit, out var t)) art[unit] = t = Resources.Load<Texture2D>("UnitArt/" + unit);
+            return t;
+        }
+
+        static string Monogram(string name)
+        {
+            var words = name.Split(' ');
+            return words.Length > 1 ? string.Concat(words.Select(w => char.ToUpperInvariant(w[0]))) : name.Substring(0, System.Math.Min(2, name.Length));
+        }
+
+        /// <param name="hp">Current health in a fight (null in the shop).</param>
+        public static RectTransform Build(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge = null)
+        {
+            var outer = Ui.Box(parent, border, u.Name);
+            Ui.Layout(outer, prefW: width, minW: width, prefH: height, minH: height);
+            var card = Ui.Box(outer.transform, Color.Lerp(Ui.Panel2, Ui.FactionColor(u.Faction), 0.18f), "Card").rectTransform;
+            Ui.Stretch(card, 3, 3, 3, 3);
+            bool small = width < 110;
+
+            // Top: name (left) and cost (right).
+            var name = Ui.Label(card, $"<b>{u.Name}</b>", small || u.Name.Length > 11 ? 10 : 13, Ui.Ink);
+            name.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Ui.Place(name.rectTransform, 0, 0.82f, 1, 1, 5, 0, small ? 24 : 30, 1);
+            var cost = Ui.Box(card, CostColor, "Cost");
+            Ui.Place(cost.rectTransform, 1, 1, 1, 1, small ? -22 : -28, small ? -22 : -28, 2, 2);
+            Ui.Stretch(Ui.Label(cost.transform, $"<b>{u.Cost}</b>", small ? 12 : 15, Ui.Page, TextAnchor.MiddleCenter).rectTransform);
+
+            // Art.
+            var tex = Art(u.Name);
+            RectTransform artRect;
+            if (tex != null)
+            {
+                var raw = Ui.Node("Art", card).gameObject.AddComponent<RawImage>();
+                raw.texture = tex;
+                raw.raycastTarget = false;
+                artRect = raw.rectTransform;
+            }
+            else
+            {
+                var box = Ui.Box(card, Color.Lerp(Ui.Page, Ui.FactionColor(u.Faction), 0.45f), "Art");
+                artRect = box.rectTransform;
+                Ui.Stretch(Ui.Label(box.transform, $"<b>{Monogram(u.Name)}</b>", small ? 20 : 28, Color.Lerp(Ui.Ink, Ui.FactionColor(u.Faction), 0.25f), TextAnchor.MiddleCenter).rectTransform);
+                var tier = Ui.Label(box.transform, "T" + u.TierLabel, 10, Ui.Muted, TextAnchor.LowerRight);
+                Ui.Stretch(tier.rectTransform, 2, 2, 4, 2);
+            }
+            Ui.Place(artRect, 0, 0.5f, 1, 0.82f, 4, 2, 4, 2);
+
+            // Stats: attack left, armour centre, health right.
+            bool labels = width >= 130;   // narrow cards show just the numbers (colour says which is which)
+            Stat(card, 0f, 0.34f, AttackColor, labels ? "ATK" : "", u.Attack.ToString(), small);
+            if (u.Armor > 0) Stat(card, 0.34f, 0.66f, ArmorColor, labels ? "ARM" : "", u.Armor.ToString(), small);
+            string health = hp.HasValue ? $"{System.Math.Max(0, hp.Value)}/{u.Health}" : u.Health.ToString();
+            Stat(card, 0.66f, 1f, HealthColor, labels ? "HP" : "", health, small);
+            if (hp.HasValue && hp.Value < u.Health)
+            {
+                float ratio = Mathf.Clamp01(hp.Value / (float)u.Health);
+                var bar = Ui.Box(card, Ui.Page, "Health bar");
+                Ui.Place(bar.rectTransform, 0, 0.3f, 1, 0.3f, 4, -2, 4, -3);
+                var fill = Ui.Box(bar.transform, ratio > 0.6f ? Ui.Good : ratio > 0.3f ? Ui.Accent : Ui.Bad, "Fill");
+                Ui.Place(fill.rectTransform, 0, 0, ratio, 1);
+            }
+
+            // Keywords (hover for rules text).
+            var kwArea = Ui.Node("Keywords", card);
+            Ui.Place(kwArea, 0, 0, 1, 0.29f, 3, 2, 3, 1);
+            var grid = kwArea.gameObject.AddComponent<GridLayoutGroup>();
+            grid.cellSize = new Vector2((width - 20) / 2f, small ? 12 : 13);
+            grid.spacing = new Vector2(2, 1);
+            grid.childAlignment = TextAnchor.UpperLeft;
+            foreach (var k in u.Keywords)
+            {
+                var chip = Ui.Label(kwArea, k, small ? 9 : 11, Ui.Ink, TextAnchor.MiddleLeft);
+                chip.raycastTarget = true;
+                chip.gameObject.AddComponent<KeywordHover>().Text = Explain(k);
+            }
+
+            if (!string.IsNullOrEmpty(badge))
+            {
+                var b = Ui.Box(card, Ui.Accent, "Badge");
+                Ui.Place(b.rectTransform, 0.15f, 0.5f, 0.85f, 0.5f, 0, -9, 0, -9);
+                Ui.Stretch(Ui.Label(b.transform, $"<b>{badge}</b>", 10, Ui.Page, TextAnchor.MiddleCenter).rectTransform);
+            }
+            return outer.rectTransform;
+        }
+
+        static void Stat(RectTransform card, float x0, float x1, Color color, string label, string value, bool small)
+        {
+            var box = Ui.Box(card, color, label);
+            Ui.Place(box.rectTransform, x0, 0.31f, x1, 0.49f, 3, 1, 3, 1);
+            string text = label.Length > 0 ? $"<size={(small ? 8 : 9)}>{label}</size> <b>{value}</b>" : $"<b>{value}</b>";
+            Ui.Stretch(Ui.Label(box.transform, text, small ? 12 : 15, Ui.Ink, TextAnchor.MiddleCenter).rectTransform);
+        }
+    }
+
+    /// <summary>Shows a keyword's rules text while the pointer is over it.</summary>
+    public sealed class KeywordHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        public string Text;
+        public void OnPointerEnter(PointerEventData e) => Tooltip.Show(Text);
+        public void OnPointerExit(PointerEventData e) => Tooltip.Hide();
+        void OnDisable() => Tooltip.Hide();
+    }
+
+    /// <summary>One tooltip box for the whole UI, following the mouse.</summary>
+    public sealed class Tooltip : MonoBehaviour
+    {
+        static Tooltip instance;
+        RectTransform rect;
+        UnityEngine.UI.Text text;
+        Canvas canvas;
+
+        public static void Create(Canvas canvas)
+        {
+            var box = Ui.Box(canvas.transform, new Color(0.08f, 0.09f, 0.11f, 0.97f), "Tooltip");
+            instance = box.gameObject.AddComponent<Tooltip>();
+            instance.canvas = canvas;
+            instance.rect = box.rectTransform;
+            instance.rect.anchorMin = instance.rect.anchorMax = Vector2.zero;
+            instance.rect.pivot = new Vector2(0, 1);
+            instance.rect.sizeDelta = new Vector2(300, 60);
+            instance.text = Ui.Label(box.transform, "", 14, Ui.Ink, TextAnchor.UpperLeft);
+            Ui.Stretch(instance.text.rectTransform, 10, 8, 10, 8);
+            box.gameObject.SetActive(false);
+        }
+
+        public static void Show(string s)
+        {
+            if (instance == null) return;
+            instance.text.text = s;
+            instance.rect.sizeDelta = new Vector2(300, instance.text.cachedTextGeneratorForLayout.GetPreferredHeight(s,
+                instance.text.GetGenerationSettings(new Vector2(280, 0))) / instance.canvas.scaleFactor + 18);
+            instance.gameObject.SetActive(true);
+            instance.transform.SetAsLastSibling();
+            instance.Follow();
+        }
+
+        public static void Hide()
+        {
+            if (instance != null) instance.gameObject.SetActive(false);
+        }
+
+        void Update() => Follow();
+
+        void Follow()
+        {
+            if (Mouse.current == null || canvas == null) return;
+            var canvasRect = (RectTransform)canvas.transform;
+            Vector2 pos = Mouse.current.position.ReadValue() / canvas.scaleFactor + new Vector2(16, -16);
+            pos.x = Mathf.Min(pos.x, canvasRect.rect.width - rect.sizeDelta.x - 4);
+            pos.y = Mathf.Max(pos.y, rect.sizeDelta.y + 4);
+            rect.anchoredPosition = pos;
+        }
+    }
+}

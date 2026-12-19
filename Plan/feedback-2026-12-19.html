@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hommage – strategy network & balance feedback, 19 Dec 2026</title>
+<style>
+:root{--bg:#f6f3ec;--panel:#fffdf8;--ink:#2a2620;--muted:#6d665a;--line:#e2dccf;--accent:#8a5a1f;--soft:#f3e6d3;--bad:#a8322d;--badsoft:#f7e0de;--good:#2f6b3a;--goodsoft:#e1efe2}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1915;--panel:#24211c;--ink:#ece6da;--muted:#a89f90;--line:#3a352d;--accent:#e0a85a;--soft:#3a2f20;--bad:#ec7d75;--badsoft:#3d2422;--good:#8fcf98;--goodsoft:#22332a}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Segoe UI",system-ui,sans-serif}main{max-width:1000px;margin:0 auto;padding:28px 20px 80px}
+h1,h2,h3{font-family:Georgia,serif;line-height:1.25}h1{font-size:1.9rem;margin:0 0 4px}h2{font-size:1.4rem;margin:2.2rem 0 .6rem;padding-bottom:.3rem;border-bottom:2px solid var(--line)}h3{font-size:1.08rem;margin:1.3rem 0 .4rem}
+.lede{color:var(--muted);max-width:78ch}table{border-collapse:collapse;width:100%;font-size:.88rem;margin:.4rem 0 1rem}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted)}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:.8rem 0}.key{border-left:4px solid var(--accent);background:var(--soft)}.warn{border-left:4px solid var(--bad);background:var(--badsoft)}.ok{border-left:4px solid var(--good);background:var(--goodsoft)}
+code{font-family:Consolas,monospace;font-size:.88em;background:var(--soft);padding:1px 5px;border-radius:4px}li{margin-bottom:.3rem}
+.v{font-weight:600}.v.good{color:var(--good)}.v.bad{color:var(--bad)}.v.mid{color:var(--accent)}
+</style></head><body><main>
+<h1>Strategy network & balance feedback</h1>
+<p class="lede">19 Dec 2026, about 11:45. I built a bank of 25 AIs that beat each other in different ways, trained a "main" AI and a neural-network AI against all of them, mapped who beats whom, and ran balance passes against the whole bank. Numbers below come from about 60,000 games: random income of 1.5–1.9 × round, both seats, all 9 faction pairings. Run folder: <code>SimOutput/grand-20261219-1036/</code>.</p>
+
+<div class="box ok"><b>Headline: balance now holds against a varied field.</b>
+<ul style="margin:.3rem 0 0">
+<li><b>Against the whole bank</b>, every matchup is within 38–62% on three seeds: Humans 51%, Elves 43%, Orcs 56% against other factions.</li>
+<li><b>Two unit changes</b> got it there: Arbelist health 4 → 3 and Crossbowman building 4 → 5.</li>
+<li><b>Rushes exist but aren't the only plan.</b>
+  <ul>
+  <li>For Orcs and Elves, the top 5 strategies come from different starting styles (saver, tech, balanced, rush, the main AI), and their best win rates sit within about 10 points of each other.</li>
+  <li><b>Humans are the exception:</b> all five top Human strategies build T5 by round 4–5 and win 72–83%. That's the one place a rush still clearly wins.</li>
+  </ul></li>
+</ul></div>
+
+<h2>1. What was built</h2>
+<table>
+<tr><th>Piece</th><th>What it is</th></tr>
+<tr><td>Strategy bank (25 AIs)</td><td>
+<ul style="margin:0">
+<li>The Trivial AI, the 4 earlier value-AI versions, and <b>12 strategy AIs</b>, each started from a style (rush, tech, swarm, saver, balanced, random) and trained to beat the bank so far.</li>
+<li>The <b>main</b> AI and <b>main-2</b>, trained against the whole bank with a random opponent per game.</li>
+<li><b>3 more strategy AIs</b> (y-rush, y-tech, y-swarm) trained after the first balance pass.</li>
+<li>The <b>neural</b> AI.</li>
+<li>All value sets are saved in <code>Assets/Hommage/Data/AILeague/</code>, where <code>--ai league</code> picks them up.</li>
+</ul></td></tr>
+<tr><td>Neural AI</td><td>
+<ul style="margin:0">
+<li>A network with one hidden layer of 16 per faction.</li>
+<li>Inputs: round, gold, points, your army by tier, and the keyword make-up and size of the enemy's last army.</li>
+<li>Outputs: a multiplier on every unit, building and gold value for this turn. The exact value planner then buys.</li>
+<li>Trained by evolution (12 antithetic pairs, 150 generations per faction) against the bank and itself.</li>
+<li>Weights: <code>Assets/Hommage/Data/ann-weights.json</code>. Code: <code>Core/AI/NeuralAI.cs</code>.</li>
+</ul></td></tr>
+<tr><td>Who-beats-whom map</td><td><code>before-payoff.csv</code> and <code>after-payoff.csv</code> (each AI against each other AI), plus <code>*-fingerprints.csv</code> (each AI's style per faction: T4/T5 timing, army size at round 10, share of tier 1–2 buys, win rate).</td></tr>
+<tr><td>Balance passes</td><td>Unit tuning under your strict rules, against the bank (one random member per side per game), twice, with the main AI and 3 new strategy AIs retrained in between.</td></tr>
+<tr><td>Command line</td><td><code>dotnet run -c Release -- --grand</code> in <code>Tools/Sim</code> repeats the whole thing (about 1 hour). It adds to the bank each time, so the field keeps growing.</td></tr>
+</table>
+
+<h2>2. The strategy network</h2>
+<table>
+<tr><th>AI (start style)</th><th class="n">Avg win vs bank</th><th>Notes</th></tr>
+<tr><td>y-tech (tech, trained after balance)</td><td class="n">72%</td><td>Beats every other AI. Upgrade-heavy: T5 by round 5, T4 late.</td></tr>
+<tr><td>main-2 / main (bank-trained)</td><td class="n">71% / 69%</td><td>The generalists. Lose only to y-tech.</td></tr>
+<tr><td>x10-saver</td><td class="n">67%</td><td>Saves gold and buys big. Beats the rushers (x01, x07, y-rush) and loses only to y-tech.</td></tr>
+<tr><td>x11-balanced</td><td class="n">66%</td><td>Steady all-rounder.</td></tr>
+<tr><td>neural</td><td class="n">63%</td><td>6th of 25. Beats the rushers and swarms, loses to main-2. Strong for Humans and Orcs, poor for Elves (its Elf training stalled around 34%).</td></tr>
+<tr><td>y-rush, x01-rush, x07-rush</td><td class="n">53–60%</td><td>Rushes are middle of the pack: they beat swarms and tech, and lose to savers, balanced and main.</td></tr>
+<tr><td>Swarm AIs (x03, x09, y-swarm)</td><td class="n">32–45%</td><td>Wide armies of cheap units are the weakest plan for every faction. Cheap bodies trade badly against anything with Armor, Cleave or Ranged sniping.</td></tr>
+<tr><td>Earlier versions (gen40, gen190, pass3)</td><td class="n">38–58%</td><td>Overtaken by the new bank, as expected.</td></tr>
+<tr><td>Trivial AI / untuned</td><td class="n">11% / 4%</td><td>Baselines.</td></tr>
+</table>
+<ul>
+<li><b>Is there a real rock-paper-scissors?</b> Mostly a hierarchy with some cycles. The map found 2 non-transitive triangles before balancing and 1 after (A beats B beats C beats A, each by more than 55%).</li>
+<li><b>The clearest counter relationship:</b> rush beats swarm, saver/balanced beats rush, and tech beats everything at the top.</li>
+<li><b>For more cycles</b> (more decisions that depend on the opponent), the game needs counters strong enough that the best plan changes with the opponent. The counter values the AI now learns are ready for that, but most counter weights stayed small. The unit keywords don't yet create sharp counters.</li>
+</ul>
+
+<h2>3. Faction balance</h2>
+<table>
+<tr><th>Faction</th><th class="n">vs bank</th><th>Best plans (from fingerprints)</th><th>Verdict</th></tr>
+<tr><td>Humans</td><td class="n">51%</td><td>All top 5 (72–83%): T5 Knight by round 4–5, T4 late or skipped, with Priest/Archpriest support. Swarm Humans 29%.</td><td><span class="v mid">Balanced overall, one-dimensional.</span> The Knight rush is the Human game. Your Knight building rises (9 → 11 → 12) slowed it but didn't change the plan.</td></tr>
+<tr><td>Elves</td><td class="n">43%</td><td>Top plans (61–70%) differ in origin: saver, tech, rush, main, balanced. T5 Dragon by round 5–6.</td><td><span class="v mid">Slightly weak; loses 59–62% to Orcs.</span> But several plans work, which is the variety you want.</td></tr>
+<tr><td>Orcs</td><td class="n">56%</td><td>Top plans (66–72%): mixes of tech, main, older values and neural. T5 Giant around round 7.5, T4 at 6–11.</td><td><span class="v good">Healthy</span> since Half-Ranged can hit Flying: Giants now answer Dragons. Several plans work.</td></tr>
+</table>
+<p><b>Going first</b> now wins 52–57% of decisive fights against the bank, down from 58–64% with single AIs. That's still an edge, but a small one.</p>
+
+<h2>4. Unit feedback</h2>
+<p class="lede">The "bank" columns pool all 25 AIs:</p>
+<ul class="lede">
+<li><b>In %</b>: share of games where a side owns the unit at some point.</li>
+<li><b>Round</b>: average round it's first owned.</li>
+<li><b>Kills, absorbed:</b> per fight.</li>
+<li><b>Survives:</b> share of fights it lives through.</li>
+</ul>
+<p class="lede">Verdicts: <span class="v good">good</span> (works and is wanted), <span class="v mid">watch</span>, <span class="v bad">problem</span>.</p>
+
+<h3>Humans</h3>
+<table>
+<tr><th>Unit (cost)</th><th class="n">In %</th><th class="n">Round</th><th class="n">Kills</th><th class="n">Absorbed</th><th class="n">Survives</th><th>Feedback</th></tr>
+<tr><td>Spearman (3)</td><td class="n">74%</td><td class="n">5.6</td><td class="n">0.30</td><td class="n">1.0</td><td class="n">2%</td><td><span class="v mid">watch</span> Now 1 health (tuner, with its cost locked at 3), so it's a pure Spear-trade piece that dies to anything. Bought for its retaliation, not as a body. If Spearmen should hold a line, unlock the cost and give it back 2 health.</td></tr>
+<tr><td>Pikeman (6)</td><td class="n">72%</td><td class="n">10.7</td><td class="n">0.58</td><td class="n">2.1</td><td class="n">1%</td><td><span class="v mid">watch</span> 2 health at 6 gold rarely survives. It's an expensive Spear piece that comes late, after the Knight. Consider 3 health.</td></tr>
+<tr><td>Crossbowman (4, building 5)</td><td class="n">36%</td><td class="n">5.1</td><td class="n">0.67</td><td class="n">2.7</td><td class="n">30%</td><td><span class="v mid">watch</span> Good when bought (30% survive) but skipped by Knight-rush plans. Building 5 now. Its role is early ranged damage behind a wall, which matters only if Humans don't rush.</td></tr>
+<tr><td>Arbelist (7, health 3)</td><td class="n">82%</td><td class="n">9.6</td><td class="n">0.97</td><td class="n">3.1</td><td class="n">10%</td><td><span class="v good">good</span> Pierce gives Humans their answer to Armor. Back to 3 health this pass, which still sees heavy use.</td></tr>
+<tr><td>Priest (5)</td><td class="n">80%</td><td class="n">2.4</td><td class="n">0.92</td><td class="n">2.5</td><td class="n">46%</td><td><span class="v good">good</span> A big change: the bank buys it by round 2–3, and it's the most durable Human unit (46% survive). It's the support layer of the Knight plan.</td></tr>
+<tr><td>Archpriest (8, health 3)</td><td class="n">93%</td><td class="n">6.9</td><td class="n">1.39</td><td class="n">3.6</td><td class="n">21%</td><td><span class="v good">good</span> Wanted in nearly every game. 3 health was the right call.</td></tr>
+<tr><td>Swordsman (7, building 7)</td><td class="n">69%</td><td class="n">7.5</td><td class="n">0.92</td><td class="n">3.0</td><td class="n">19%</td><td><span class="v good">good</span> No longer the rush target. A solid mid-game body now.</td></tr>
+<tr><td>Heavy Swordsman (11)</td><td class="n">60%</td><td class="n">12.7</td><td class="n">0.78</td><td class="n">6.0</td><td class="n">7%</td><td><span class="v mid">watch</span> A great wall (6 absorbed) but late and rarely kills. Fine as a late upgrade.</td></tr>
+<tr><td>Knight (9, building 12)</td><td class="n">95%</td><td class="n">7.7</td><td class="n">1.44</td><td class="n">4.4</td><td class="n">18%</td><td><span class="v bad">problem</span> <b>The centre of the Human game.</b> The top Human plans own a Knight by round 4–5. Mounted (ignores protection) plus Spear plus Armor at T5 is too complete a package to price out without making Humans weak. Options: drop Spear from the Knight (the Paladin keeps it) or drop its Armor, so early Knights can be traded down.</td></tr>
+<tr><td>Paladin (17)</td><td class="n">83%</td><td class="n">10.9</td><td class="n">2.71</td><td class="n">5.7</td><td class="n">28%</td><td><span class="v good">good</span> A capstone that does its job.</td></tr>
+</table>
+
+<h3>Elves</h3>
+<table>
+<tr><th>Unit (cost)</th><th class="n">In %</th><th class="n">Round</th><th class="n">Kills</th><th class="n">Absorbed</th><th class="n">Survives</th><th>Feedback</th></tr>
+<tr><td>Woodsman (2)</td><td class="n">80%</td><td class="n">2.8</td><td class="n">0.19</td><td class="n">1.0</td><td class="n">2%</td><td><span class="v good">good</span> A chump body. Fine at 2.</td></tr>
+<tr><td>Ranger (3)</td><td class="n">41%</td><td class="n">11.3</td><td class="n">0.37</td><td class="n">1.9</td><td class="n">3%</td><td><span class="v bad">problem</span> Skipped or late, with low impact. It's a 1-attack shooter in a faction whose T4 shooter is much better. <b>The best Pierce candidate:</b> it would give Elves an early answer to Armor (Knights, Swordsmen, Ogres) and a reason to upgrade T1.</td></tr>
+<tr><td>Dwarf (3)</td><td class="n">100%</td><td class="n">2</td><td class="n">0.28</td><td class="n">3.7</td><td class="n">9%</td><td><span class="v mid">watch</span> Bought in every game: the most efficient wall per gold. Not a problem on its own, but it means Elves' T2 is always "Dwarf, then go up". Consider 3 health or cost 4 if Elves get stronger elsewhere.</td></tr>
+<tr><td>Ironkin (7)</td><td class="n">87%</td><td class="n">10.3</td><td class="n">0.46</td><td class="n">5.9</td><td class="n">3%</td><td><span class="v good">good</span> A wall. It does its job.</td></tr>
+<tr><td>Pegasus (5, building 6)</td><td class="n">81%</td><td class="n">5.8</td><td class="n">0.98</td><td class="n">1.8</td><td class="n">10%</td><td><span class="v good">good</span> Back in use (it was 6% under the single AI). The Flying targeting makes it a cheap finisher.</td></tr>
+<tr><td>Unicorn (10)</td><td class="n">91%</td><td class="n">10.1</td><td class="n">1.43</td><td class="n">2.9</td><td class="n">4%</td><td><span class="v mid">watch</span> Bought but fragile (4% survive). Three keywords on 3 health. Consider 4 health and dropping Spear.</td></tr>
+<tr><td>Longbowman (6)</td><td class="n">90%</td><td class="n">7.7</td><td class="n">1.29</td><td class="n">1.9</td><td class="n">8%</td><td><span class="v good">good</span> Efficient, and fragile enough to balance itself.</td></tr>
+<tr><td>Sniper (11, Pierce)</td><td class="n">62%</td><td class="n">14.0</td><td class="n">2.03</td><td class="n">2.8</td><td class="n">9%</td><td><span class="v good">good</span> Pierce on two shots makes it the late anti-armour tool. Comes late.</td></tr>
+<tr><td>Dragon (14, building 15)</td><td class="n">97%</td><td class="n">8.0</td><td class="n">2.83</td><td class="n">4.3</td><td class="n">49%</td><td><span class="v mid">watch</span> Still the Elves' main plan (survives half its fights). Giants hitting Flying keeps it in check against Orcs. Against Humans it's the Elves' best tool, so leave it.</td></tr>
+<tr><td>Elder Dragon (20)</td><td class="n">70%</td><td class="n">14.2</td><td class="n">3.10</td><td class="n">6.3</td><td class="n">38%</td><td><span class="v good">good</span> A late capstone.</td></tr>
+</table>
+
+<h3>Orcs</h3>
+<table>
+<tr><th>Unit (cost)</th><th class="n">In %</th><th class="n">Round</th><th class="n">Kills</th><th class="n">Absorbed</th><th class="n">Survives</th><th>Feedback</th></tr>
+<tr><td>Grunt (3)</td><td class="n">95%</td><td class="n">1.8</td><td class="n">0.35</td><td class="n">1.7</td><td class="n">16%</td><td><span class="v good">good</span> The opening body.</td></tr>
+<tr><td>Berserker (6)</td><td class="n">99%</td><td class="n">4.5</td><td class="n">0.69</td><td class="n">3.8</td><td class="n">10%</td><td><span class="v good">good</span> Bought in every game, a solid T1.5. Needs no change.</td></tr>
+<tr><td>Wolf Rider (5)</td><td class="n">80%</td><td class="n">5.5</td><td class="n">0.58</td><td class="n">1.8</td><td class="n">17%</td><td><span class="v mid">watch</span> Fine, but 2 health on a Mounted unit is fragile. It has flip-flopped between 4 and 5 gold for many passes, so it's on a knife-edge. A health change (3) would be steadier than more price changes.</td></tr>
+<tr><td>Warg Rider (8)</td><td class="n">84%</td><td class="n">10.7</td><td class="n">0.90</td><td class="n">3.9</td><td class="n">5%</td><td><span class="v mid">watch</span> A body without a job. Mounted on a 3-attack unit matters little once fronts are armoured.</td></tr>
+<tr><td>Ogre (7, 2 health)</td><td class="n">23%</td><td class="n">12.2</td><td class="n">1.35</td><td class="n">1.8</td><td class="n">9%</td><td><span class="v bad">problem</span> Rarely bought, and late. Your +1 health helped (it used to be never bought) but its cost of 7 puts it level with T4 bodies. Consider cost 6 with 2 health and Armor 1, or turning it into a cheap Half-Ranged rock-thrower.</td></tr>
+<tr><td>Ogre Rockthrower (10)</td><td class="n">47%</td><td class="n">15.9</td><td class="n">1.93</td><td class="n">4.6</td><td class="n">14%</td><td><span class="v mid">watch</span> Late. The Ogre line has no early hook, so its upgrade waits for round 16.</td></tr>
+<tr><td>Cave Troll (8, building 6)</td><td class="n">91%</td><td class="n">9.6</td><td class="n">0.64</td><td class="n">2.9</td><td class="n">6%</td><td><span class="v mid">watch</span> Cleave rarely fires on 2 attack. Bought for the T4.5 path. Consider attack 3.</td></tr>
+<tr><td>Mountain Troll (13)</td><td class="n">76%</td><td class="n">12.9</td><td class="n">1.48</td><td class="n">5.6</td><td class="n">15%</td><td><span class="v good">good</span> A good mid-to-late wall.</td></tr>
+<tr><td>Giant (12, Half-Ranged)</td><td class="n">88%</td><td class="n">10.0</td><td class="n">2.27</td><td class="n">5.2</td><td class="n">27%</td><td><span class="v good">good</span> Hitting Flying fixed the Orc–Elf matchup. Now a strong T5.</td></tr>
+<tr><td>Giant Warrior (18)</td><td class="n">74%</td><td class="n">13.2</td><td class="n">3.73</td><td class="n">6.3</td><td class="n">43%</td><td><span class="v good">good</span> The best capstone by kills (3.7 per fight).</td></tr>
+</table>
+
+<h2>5. Systems</h2>
+<ul>
+<li><b>Rushes: allowed, but no longer the only plan</b>, except for Humans (the Knight).
+  <ul>
+  <li>Elves and Orcs win with saver, tech, balanced and mixed plans.</li>
+  <li>The leading plan in the whole bank is <b>tech</b> (y-tech, 72%): upgrade buildings plus T5.</li>
+  <li><b>Swarm plans are weak everywhere.</b> If you want a viable "go wide" plan, cheap units need something that scales with numbers (e.g. "+1 attack per other copy", or the pairing mechanic from M6).</li>
+  </ul></li>
+<li><b>T2/T3 matter again,</b> for Humans and Elves at least. The Priest (round 2–3, 80%) and the Pegasus (round 6, 81%) are now core purchases. The Crossbowman, Ranger and Ogre are the remaining low-use units.</li>
+<li><b>Tuning against a bank of AIs works.</b> Bank balance held across three seeds and two balance passes. Against a single AI it breaks: <code>main</code> against itself has a worst matchup of 69%. That's acceptable, since a real opponent isn't one fixed AI.</li>
+<li><b>The neural AI</b> learned well for Humans and Orcs but not for Elves. Its self-play mirror is lopsided: Humans beat Elves 98% when both are neural. Its Elf network stalled (fitness 19–41% during training). It needs more generations or a larger network for Elves before it can serve as a balance reference.</li>
+<li><b>Going first:</b> a 52–57% edge against the bank. That's small enough to leave, or to try "no free hit for the first unit" later.</li>
+</ul>
+
+<h2>6. Recommendations</h2>
+<ol>
+<li><b>Knight:</b> remove Spear or Armor from the base Knight (keep both on the Paladin). That's the one change most likely to diversify Human play.</li>
+<li><b>Ranger gets Pierce:</b> an early anti-armour tool for Elves and a reason to upgrade T1.</li>
+<li><b>Ogre: cost 6</b>, keeping 2 health and Armor 1, to give the Ogre line an early hook.</li>
+<li><b>Cave Troll attack 3,</b> so Cleave actually happens.</li>
+<li><b>Swarm needs a mechanic</b> (pairing, or numbers-based bonuses) if "go wide" should be a real plan.</li>
+<li><b>Keep growing the bank:</b> each <code>--grand</code> run adds strategy AIs. After design changes, run it again so balance is re-measured against a field that has adapted.</li>
+<li><b>Neural Elves:</b> train longer (300+ generations) or with 32 hidden units before relying on the neural AI for balance.</li>
+</ol>
+
+<h2>7. Data state</h2>
+<ul>
+<li><code>units.json</code> now has two changes from the bank balance: <b>Arbelist health 4 → 3</b> and <b>Crossbowman building 4 → 5</b>. The previous state is saved as <code>TestResults/units-balance-change-10.json</code>.</li>
+<li><code>ai-values.json</code> is <code>main-2</code>, the bank-trained AI. The Unity game's "Value AI" uses it.</li>
+<li>163 tests pass.</li>
+</ul>
+</main></body></html>

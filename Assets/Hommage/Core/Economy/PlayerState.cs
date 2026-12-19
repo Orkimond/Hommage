@@ -1,0 +1,190 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hommage.Core.Data;
+
+namespace Hommage.Core.Economy
+{
+    /// <summary>One player's gold, points, buildings, unit pools and army. All rule checks for buying live here.</summary>
+    /// <summary>What the value AI's planner needs to know about a player (real state or an imagined next turn).</summary>
+    public interface IPlanState
+    {
+        FactionDef Faction { get; }
+        int Gold { get; }
+        bool HasBuilding(int tier);
+        bool HasUpgradeBuilding(int tier);
+        int Pool(int tier);
+        int Count(UnitDef unit);
+    }
+
+    public sealed class PlayerState : IPlanState
+    {
+        public int Index { get; }
+        public FactionDef Faction { get; }
+        public int Gold { get; internal set; }
+        public int Points { get; internal set; }
+
+        /// <summary>Owned unit cards. Every one fights in every fight.</summary>
+        public IReadOnlyList<UnitDef> Army => army;
+
+        readonly List<UnitDef> army = new List<UnitDef>();
+        readonly bool[] building;
+        readonly bool[] upgradeBuilding;
+        readonly int[] builtRound;
+        readonly int[] upgradeBuiltRound;
+        readonly int[] pool;
+        readonly GameRules rules;
+
+        internal PlayerState(int index, FactionDef faction, GameRules rules)
+        {
+            Index = index;
+            Faction = faction ?? throw new ArgumentNullException(nameof(faction));
+            this.rules = rules;
+            int size = faction.Lines.Max(l => l.Tier) + 1;
+            building = new bool[size];
+            upgradeBuilding = new bool[size];
+            builtRound = new int[size];
+            upgradeBuiltRound = new int[size];
+            pool = new int[size];
+
+            Gold = rules.StartingGold;
+            int t1 = faction.Lines[0].Tier;
+            building[t1] = true;
+            builtRound[t1] = 1;
+            pool[t1] = rules.Tier1StartingPool;
+        }
+
+        public IEnumerable<int> Tiers => Faction.Lines.Select(l => l.Tier);
+        public UnitLine Line(int tier) => Faction.LineForTier(tier) ?? throw new ArgumentOutOfRangeException(nameof(tier));
+        public bool HasBuilding(int tier) => InRange(tier) && building[tier];
+        public bool HasUpgradeBuilding(int tier) => InRange(tier) && upgradeBuilding[tier];
+        /// <summary>Round the building was built (the Tier 1 building counts as round 1); 0 if not built.</summary>
+        public int BuiltRound(int tier) => InRange(tier) ? builtRound[tier] : 0;
+        public int UpgradeBuiltRound(int tier) => InRange(tier) ? upgradeBuiltRound[tier] : 0;
+        /// <summary>Units left to buy in this tier's line (shared by base and upgrade).</summary>
+        public int Pool(int tier) => InRange(tier) ? pool[tier] : 0;
+        public int Count(UnitDef unit) => army.Count(u => u == unit);
+        public int ArmyValue => army.Sum(u => u.Cost);
+
+        bool InRange(int tier) => tier >= 0 && tier < building.Length;
+
+        /// <summary>Start of round: +1 pool for each building whose (Tier+1)-round cycle comes up.</summary>
+        internal void GrowPools(int round)
+        {
+            foreach (var tier in Tiers)
+            {
+                if (!building[tier]) continue;
+                int since = round - builtRound[tier];
+                if (since > 0 && since % (tier + 1) == 0) pool[tier]++;
+            }
+        }
+
+        // ---------- modifiers (M6) ----------
+
+        internal void AddPool(int tier, int delta) { if (InRange(tier)) pool[tier] = Math.Max(0, pool[tier] + delta); }
+        internal void RemoveUnit(UnitDef u) { army.Remove(u); }
+
+        /// <summary>Moves a built tier's pool timer <paramref name="rounds"/> earlier; ticks that become due by now happen now.</summary>
+        internal void ShiftPoolTimer(int tier, int rounds, int currentRound)
+        {
+            if (!InRange(tier) || !building[tier] || rounds <= 0) return;
+            int cycle = tier + 1, oldStart = builtRound[tier], newStart = oldStart - rounds;
+            for (int k = 1; newStart + k * cycle <= currentRound; k++)
+                if (oldStart + k * cycle > currentRound) pool[tier]++;
+            builtRound[tier] = newStart;
+        }
+
+        // ---------- legal actions ----------
+
+        public IEnumerable<TurnAction> LegalActions()
+        {
+            foreach (var line in Faction.Lines)
+            {
+                int t = line.Tier;
+                if (CanApply(TurnAction.Build(t), out _)) yield return TurnAction.Build(t);
+                if (CanApply(TurnAction.BuildUpgrade(t), out _)) yield return TurnAction.BuildUpgrade(t);
+                if (CanApply(TurnAction.Buy(line.Base), out _)) yield return TurnAction.Buy(line.Base);
+                if (CanApply(TurnAction.Buy(line.Upgrade), out _)) yield return TurnAction.Buy(line.Upgrade);
+                if (CanApply(TurnAction.Upgrade(line.Base), out _)) yield return TurnAction.Upgrade(line.Base);
+            }
+        }
+
+        /// <summary>Gold this action costs (whether or not it is currently legal).</summary>
+        public int CostOf(TurnAction a)
+        {
+            var line = Line(a.Tier);
+            switch (a.Kind)
+            {
+                case TurnActionKind.Build: return line.BuildingCost;
+                case TurnActionKind.BuildUpgrade: return line.UpgradeBuildingCost;
+                case TurnActionKind.Buy: return a.Unit.Cost;
+                default: return line.UpgradeCost;
+            }
+        }
+
+        public bool CanApply(TurnAction a, out string reason)
+        {
+            reason = null;
+            var line = Faction.LineForTier(a.Tier);
+            if (line == null) { reason = $"{Faction.Name} has no tier {a.Tier}"; return false; }
+            if (a.Unit != null && a.Unit.Line != line) { reason = $"{a.Unit.Name} is not a {Faction.Name} T{a.Tier} unit"; return false; }
+
+            switch (a.Kind)
+            {
+                case TurnActionKind.Build:
+                    if (building[a.Tier]) { reason = $"T{a.Tier} building already built"; return false; }
+                    break;
+                case TurnActionKind.BuildUpgrade:
+                    if (!building[a.Tier]) { reason = $"T{a.Tier}.5 needs the T{a.Tier} building first"; return false; }
+                    if (upgradeBuilding[a.Tier]) { reason = $"T{a.Tier}.5 building already built"; return false; }
+                    break;
+                case TurnActionKind.Buy:
+                    if (a.Unit.IsUpgrade ? !upgradeBuilding[a.Tier] : !building[a.Tier])
+                    { reason = $"{a.Unit.Name} needs its building"; return false; }
+                    if (pool[a.Tier] <= 0) { reason = $"T{a.Tier} pool is empty"; return false; }
+                    break;
+                case TurnActionKind.Upgrade:
+                    if (a.Unit.IsUpgrade) { reason = $"{a.Unit.Name} is already upgraded"; return false; }
+                    if (!upgradeBuilding[a.Tier]) { reason = $"needs the T{a.Tier}.5 building"; return false; }
+                    if (!army.Contains(a.Unit)) { reason = $"no {a.Unit.Name} to upgrade"; return false; }
+                    break;
+            }
+
+            int cost = CostOf(a);
+            if (cost > Gold) { reason = $"{a} costs {cost}, only {Gold} gold"; return false; }
+            return true;
+        }
+
+        internal void Apply(TurnAction a, int round)
+        {
+            if (!CanApply(a, out string reason)) throw new InvalidOperationException($"Illegal action '{a}': {reason}");
+            Gold -= CostOf(a);
+            switch (a.Kind)
+            {
+                case TurnActionKind.Build:
+                    building[a.Tier] = true;
+                    builtRound[a.Tier] = round;
+                    pool[a.Tier] += a.Tier == Faction.Lines[0].Tier ? rules.Tier1StartingPool : rules.NewBuildingPool;
+                    break;
+                case TurnActionKind.BuildUpgrade:
+                    upgradeBuilding[a.Tier] = true;
+                    upgradeBuiltRound[a.Tier] = round;
+                    break;
+                case TurnActionKind.Buy:
+                    pool[a.Tier]--;
+                    army.Add(a.Unit);
+                    break;
+                case TurnActionKind.Upgrade:
+                    army[army.IndexOf(a.Unit)] = a.Unit.Line.Upgrade;
+                    break;
+            }
+        }
+
+        public string Summary()
+        {
+            var b = string.Join(" ", Tiers.Where(t => building[t]).Select(t => upgradeBuilding[t] ? $"T{t}+" : $"T{t}"));
+            var units = string.Join(", ", army.GroupBy(u => u.Name).Select(g => g.Count() > 1 ? $"{g.Count()}x {g.Key}" : g.Key));
+            return $"{Gold}g, buildings [{b}], army [{units}]";
+        }
+    }
+}

@@ -1,0 +1,192 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hommage.Core.AI;
+using Hommage.Core.Combat;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Sim;
+
+namespace Hommage.Core.Play
+{
+    public enum SessionPhase { Setup, Buying, Fighting, FightOver, GameOver }
+
+    /// <summary>
+    /// A game of you (seat A) against an AI (seat B), driven one decision at a time.
+    /// Setup → Buying → Fighting (step through the fight) → FightOver → Buying of the next round … → GameOver.
+    /// The Unity front end only reads this and calls its methods, so the whole flow is testable without Unity.
+    /// </summary>
+    public sealed class GameSession
+    {
+        public const int You = 0;
+        public const int Opponent = 1;
+
+        public GameData Data { get; }
+        public Game Game { get; private set; }
+        public SessionPhase Phase { get; private set; } = SessionPhase.Setup;
+        /// <summary>The fight being shown (current round while Fighting / FightOver, the last one at GameOver).</summary>
+        public Fight Fight { get; private set; }
+        public IPlayerController OpponentController { get; private set; }
+        /// <summary>Feedback for the last thing you tried (e.g. why a purchase is not allowed).</summary>
+        public string Message { get; private set; } = "";
+        public ulong Seed { get; private set; }
+
+        /// <summary>Raised after every change, so a view can redraw.</summary>
+        public event Action Changed;
+
+        public GameSession(GameData data, IPlayerController opponent = null)
+        {
+            Data = data ?? throw new ArgumentNullException(nameof(data));
+            OpponentController = opponent ?? new TrivialAI();
+        }
+
+        public PlayerState Player(int seat) => Game?.Players[seat];
+        public int Round => Game?.Round ?? 0;
+        public RoundRecord LastRound => Game == null || Game.History.Count == 0 ? null : Game.History[Game.History.Count - 1];
+
+        /// <summary>Income at the start of the next round (fixed rules), for display.</summary>
+        public int NextIncome => Game == null ? 0 : Game.Rules.IncomeRange(Game.Round + 1).max;
+
+        /// <summary>Rules for a game against the AI: random shared income (the balance has only been tuned with it).</summary>
+        public static GameRules DefaultRules() => new GameRules { Income = IncomeMode.RandomShared, UseModifiers = true, UsePairing = true };
+
+        public void StartGame(string yourFaction, string opponentFaction, ulong seed, GameRules rules = null, IPlayerController opponent = null)
+        {
+            Seed = seed;
+            if (opponent != null) OpponentController = opponent;
+            Game = new Game(Data.Faction(yourFaction), Data.Faction(opponentFaction), new HumanSeat(), OpponentController,
+                rules ?? DefaultRules(), new SeededRng(seed));
+            Fight = null;
+            Message = $"Round 1: you start with {Game.Players[You].Gold} gold and your Tier 1 building.";
+            Game.BeginRound();
+            Phase = SessionPhase.Buying;
+            Notify();
+        }
+
+        /// <summary>Back to the faction choice.</summary>
+        public void Reset()
+        {
+            Game = null;
+            Fight = null;
+            Phase = SessionPhase.Setup;
+            Message = "";
+            Notify();
+        }
+
+        // ---------- buy phase ----------
+
+        public bool CanApply(TurnAction action, out string reason)
+        {
+            if (Phase != SessionPhase.Buying) { reason = "Not your buy phase"; return false; }
+            return Game.Players[You].CanApply(action, out reason);
+        }
+
+        public bool CanApply(TurnAction action) => CanApply(action, out _);
+
+        /// <summary>Applies one of your actions; on failure <see cref="Message"/> says why.</summary>
+        public bool Apply(TurnAction action)
+        {
+            if (!CanApply(action, out string reason))
+            {
+                Message = reason;
+                Notify();
+                return false;
+            }
+            int cost = Game.Players[You].CostOf(action);
+            Game.BuyTurn(You).Apply(action);
+            Message = $"You {Describe(action)} for {cost} gold.";
+            Notify();
+            return true;
+        }
+
+        /// <summary>Your actions so far this buy phase.</summary>
+        public IReadOnlyList<TurnAction> TakenThisTurn => Phase == SessionPhase.Buying ? Game.BuyTurn(You).Taken : Array.Empty<TurnAction>();
+
+        /// <summary>Lets an AI make your purchases (a suggestion / quick play).</summary>
+        public void AutoBuy(IPlayerController helper = null)
+        {
+            if (Phase != SessionPhase.Buying) return;
+            int before = Game.BuyTurn(You).Taken.Count;
+            (helper ?? new TrivialAI()).TakeTurn(Game.BuyTurn(You));
+            var added = Game.BuyTurn(You).Taken.Skip(before).ToList();
+            Message = added.Count == 0 ? "Auto-buy found nothing worth buying." : "Auto-buy: " + string.Join(", ", added.Select(Describe)) + ".";
+            Notify();
+        }
+
+        /// <summary>Ends your buy phase: the opponent buys, then the fight is set up (step it, or skip).</summary>
+        public void EndTurn()
+        {
+            if (Phase != SessionPhase.Buying) return;
+            Game.RunController(Opponent);
+            Fight = Game.BeginFight();
+            Phase = SessionPhase.Fighting;
+            Message = "";
+            if (Fight.IsOver) FinishFight();
+            Notify();
+        }
+
+        // ---------- fight ----------
+
+        /// <summary>Plays one activation. Returns false when there is nothing left to play.</summary>
+        public bool StepFight()
+        {
+            if (Phase != SessionPhase.Fighting) return false;
+            Fight.Step();
+            if (Fight.IsOver) FinishFight();
+            Notify();
+            return true;
+        }
+
+        public void SkipFight()
+        {
+            if (Phase != SessionPhase.Fighting) return;
+            while (!Fight.IsOver) Fight.Step();
+            FinishFight();
+            Notify();
+        }
+
+        void FinishFight()
+        {
+            Game.EndRound();
+            var r = Fight.Result;
+            string what = r.Outcome == FightOutcome.Draw ? "Draw: both players score a point"
+                : r.Outcome == FightOutcome.AWins ? "You win the fight: +1 point" : "You lose the fight: the opponent scores";
+            Message = $"{what}. Score {Game.Players[You].Points}–{Game.Players[Opponent].Points}.";
+            Phase = Game.IsOver ? SessionPhase.GameOver : SessionPhase.FightOver;
+        }
+
+        public void NextRound()
+        {
+            if (Phase != SessionPhase.FightOver) return;
+            Game.BeginRound();
+            Fight = null;
+            Phase = SessionPhase.Buying;
+            Message = $"Round {Game.Round}: both players get +{Game.CurrentIncome} gold." + (Game.CurrentModifier != null ? $" Modifier: {Game.CurrentModifier}." : "");
+            Notify();
+        }
+
+        /// <summary>Events of the most recent activation (what just happened).</summary>
+        public IEnumerable<FightEvent> LastStepEvents =>
+            Fight == null ? Enumerable.Empty<FightEvent>() : Fight.Events.Where(e => e.Turn == Fight.Activations || e.Type == FightEventType.FightEnd && e.Turn == Fight.Activations);
+
+        public static string Describe(TurnAction a)
+        {
+            switch (a.Kind)
+            {
+                case TurnActionKind.Build: return $"build the T{a.Tier} building";
+                case TurnActionKind.BuildUpgrade: return $"build the T{a.Tier}.5 building";
+                case TurnActionKind.Buy: return $"buy a {a.Unit.Name}";
+                default: return $"upgrade a {a.Unit.Name} to {a.Unit.Line.Upgrade.Name}";
+            }
+        }
+
+        void Notify() => Changed?.Invoke();
+
+        /// <summary>Your seat: decisions come from the UI, not from TakeTurn.</summary>
+        sealed class HumanSeat : IPlayerController
+        {
+            public string Name => "You";
+            public void TakeTurn(TurnContext turn) { }
+        }
+    }
+}

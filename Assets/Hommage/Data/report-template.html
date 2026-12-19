@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hommage – simulation report</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #6a4ce2;
+    --div-neg: #c9302f; --div-mid: #efefef; --div-pos: #1757ac;
+    --muted-cell: #f3f3f3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #9887ef;
+      --div-neg: #eb6263; --div-mid: #383838; --div-pos: #338ced;
+      --muted-cell: #222222;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #9887ef;
+    --div-neg: #eb6263; --div-mid: #383838; --div-pos: #338ced;
+    --muted-cell: #222222;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viz-root { background: var(--page); color: var(--text-primary); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 36px 0 4px; }
+  h3 { font-size: 1rem; margin: 20px 0 6px; }
+  .sub { color: var(--text-secondary); margin: 0 0 12px; max-width: 80ch; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin: 10px 0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 16px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .tile .label { color: var(--text-secondary); font-size: .85rem; }
+  .tile .value { font-size: 1.9rem; font-weight: 600; line-height: 1.2; margin: 2px 0; }
+  .tile .note { color: var(--text-secondary); font-size: .8rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+  th { color: var(--text-secondary); font-weight: 600; vertical-align: bottom; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.heat { text-align: center; font-variant-numeric: tabular-nums; border: 2px solid var(--surface-1); border-radius: 6px; min-width: 58px; }
+  td.heat small { display: block; font-size: .72rem; opacity: .85; }
+  .matrix td.heat { height: 64px; font-size: 1.05rem; font-weight: 600; }
+  .matrix th { text-align: center; }
+  .matrix th.rowh { text-align: right; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--text-secondary); font-size: .85rem; margin: 4px 0 8px; align-items: center; }
+  .legend .sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .legend .ramp { display: inline-block; width: 140px; height: 10px; border-radius: 3px; vertical-align: middle; margin: 0 6px; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 12px; }
+  .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .chart .ctitle { font-weight: 600; margin-bottom: 2px; }
+  .chart .csub { color: var(--text-secondary); font-size: .8rem; margin-bottom: 4px; }
+  svg text { fill: var(--text-secondary); font-size: 11px; font-family: inherit; }
+  svg .dlabel { fill: var(--text-primary); font-size: 11px; font-weight: 600; }
+  .faction-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; }
+  details > summary { cursor: pointer; color: var(--text-secondary); font-size: .85rem; margin-top: 6px; }
+  .tip { position: fixed; pointer-events: none; z-index: 50; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+         border-radius: 8px; padding: 8px 10px; font-size: .82rem; box-shadow: 0 4px 16px rgba(0,0,0,.18); max-width: 300px; display: none; white-space: nowrap; }
+  .tip b { font-weight: 600; }
+  .tip .row { display: flex; gap: 8px; align-items: center; }
+  .delta-up { color: #006c10; } .delta-down { color: #c9302f; }
+  @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .delta-up { color: #53c556; } :root:where(:not([data-theme="light"])) .delta-down { color: #eb6263; } }
+  .scroll { overflow-x: auto; }
+  .warn { border-left: 4px solid var(--axis); padding-left: 10px; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main id="app"></main>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const D = /*__REPORT_DATA__*/null;
+const app = document.getElementById("app");
+const tip = document.getElementById("tip");
+const FACTION_VAR = {};
+(D ? D.factions : []).forEach((f, i) => FACTION_VAR[f] = `var(--series-${Math.min(i, 3) + 1})`);
+
+const pct = (x, d = 0) => x == null || isNaN(x) ? "—" : (100 * x).toFixed(d) + "%";
+const fmt = (x, d = 1) => x == null || isNaN(x) ? "—" : Number(x).toFixed(d);
+const rate = (n, d) => d > 0 ? n / d : null;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const dot = f => `<span class="faction-dot" style="background:${FACTION_VAR[f]}"></span>`;
+const MIN_N = 20; // cells with fewer games are shown muted
+
+// ---------- diverging colour (blue above 50%, red below, grey midpoint) ----------
+function cssColor(v) { return getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim(); }
+function hexRgb(h) { h = h.replace("#", ""); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); }
+function mix(a, b, t) { return a.map((x, i) => Math.round(x + (b[i] - x) * t)); }
+function lum([r, g, b]) { const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); }
+function heat(value, n, center = 0.5, span = 0.35) {
+  if (value == null || n < MIN_N) return `background:var(--muted-cell);color:var(--text-secondary)`;
+  const t = Math.max(-1, Math.min(1, (value - center) / span));
+  const mid = hexRgb(cssColor("--div-mid")), pole = hexRgb(cssColor(t >= 0 ? "--div-pos" : "--div-neg"));
+  const rgb = mix(mid, pole, Math.abs(t));
+  const ink = lum(rgb) > 0.4 ? "#191919" : "#ffffff";
+  return `background:rgb(${rgb.join(",")});color:${ink}`;
+}
+function rampLegend(lowLabel, highLabel) {
+  const neg = cssColor("--div-neg"), mid = cssColor("--div-mid"), pos = cssColor("--div-pos");
+  return `<span>${lowLabel}</span><span class="ramp" style="background:linear-gradient(90deg,${neg},${mid},${pos})"></span><span>${highLabel}</span>`;
+}
+
+// ---------- tooltips: any element with data-tip ----------
+document.addEventListener("mousemove", e => {
+  const el = e.target.closest && e.target.closest("[data-tip]");
+  if (!el) { if (!tip.dataset.chart) tip.style.display = "none"; return; }
+  tip.innerHTML = el.dataset.tip;
+  placeTip(e.clientX, e.clientY);
+});
+function placeTip(x, y) {
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(window.innerWidth - w - 8, x + 14) + "px";
+  tip.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, y + 14)) + "px";
+}
+
+function render() {
+  if (!D) { app.innerHTML = "<h1>No data</h1><p>This template is filled in by the Hommage simulator.</p>"; return; }
+  const F = D.factions;
+  const fs = Object.fromEntries(D.factionStats.map(f => [f.name, f]));
+  const totalRounds = D.factionStats.reduce((s, f) => s + f.rounds, 0) / 2;
+  const ends = D.fightEnds;
+  let h = "";
+
+  h += `<h1>Hommage simulation report</h1>
+    <p class="sub">${D.games.toLocaleString()} games (${D.config.gamesPerPairing} per pairing, both seats), ${esc(D.config.controllerA)} vs ${esc(D.config.controllerB)},
+    income ${D.config.income === "RandomShared" ? `random ${D.config.incomeMin ?? 1.5}–${D.config.incomeMax ?? 2.5} × round per round (shared roll)` : "fixed 2 × round"}, seed ${esc(D.config.seed)}. Generated ${esc(D.generated)}.
+    ${D.config.cancelled ? "<b>Run was cancelled early – partial results.</b>" : ""}</p>`;
+
+  // Tiles
+  const draws = (ends.MutualElimination || 0) + (ends.Stalemate || 0) + (ends.ActivationCap || 0);
+  h += `<div class="tiles">
+    <div class="tile"><div class="label">Average game length</div><div class="value">${fmt(totalRounds / D.games, 1)} rounds</div><div class="note">${D.fights.toLocaleString()} fights in total</div></div>
+    <div class="tile"><div class="label">Fights won by the side that went first</div><div class="value">${pct(rate(D.fightsWonByFirst, D.fightsDecisive), 1)}</div><div class="note">of ${D.fightsDecisive.toLocaleString()} decisive fights (50% = no advantage)</div></div>
+    <div class="tile"><div class="label">Fights ending in a draw</div><div class="value">${pct(rate(draws, D.fights), 1)}</div><div class="note">both wiped ${pct(rate(ends.MutualElimination || 0, D.fights), 1)} · stalemate ${pct(rate(ends.Stalemate || 0, D.fights), 1)}${ends.ActivationCap ? " · cap " + ends.ActivationCap : ""}</div></div>
+    <div class="tile"><div class="label">Games hitting the round limit</div><div class="value">${(D.gameEnds.RoundLimit || 0).toLocaleString()}</div><div class="note">counted as draws; should be 0</div></div>
+  </div>`;
+
+  // Matchup matrix
+  h += `<h2>Who beats whom</h2><p class="sub">Game win rate of the row faction against the column faction, combining both seats. Mirror cells show how often seat A wins (50% means seats are fair).</p>`;
+  h += `<div class="card"><div class="legend">${rampLegend("row loses", "row wins")}<span>· cells under ${MIN_N} games are grey</span></div><div class="scroll"><table class="matrix"><tr><th></th>${F.map(f => `<th>vs ${dot(f)}${esc(f)}</th>`).join("")}</tr>`;
+  for (const r of F) {
+    h += `<tr><th class="rowh">${dot(r)}${esc(r)}</th>`;
+    for (const c of F) {
+      let wins = 0, games = 0, detail = "";
+      if (r === c) {
+        const m = D.matchups.find(m => m.a === r && m.b === c);
+        if (m) { wins = m.winsA; games = m.games; detail = `Seat A won ${m.winsA}, seat B won ${m.winsB}${m.draws ? `, ${m.draws} drawn` : ""}`; }
+      } else {
+        const ab = D.matchups.find(m => m.a === r && m.b === c), ba = D.matchups.find(m => m.a === c && m.b === r);
+        if (ab) { wins += ab.winsA; games += ab.games; }
+        if (ba) { wins += ba.winsB; games += ba.games; }
+        detail = `As seat A: ${ab ? `${ab.winsA}/${ab.games}` : "–"} · as seat B: ${ba ? `${ba.winsB}/${ba.games}` : "–"}`;
+      }
+      const v = rate(wins, games);
+      const tipText = `<b>${esc(r)} vs ${esc(c)}</b><br>${pct(v, 1)} of ${games} games<br>${detail}`;
+      h += `<td class="heat" style="${heat(v, games)}" data-tip="${esc(tipText)}">${pct(v)}<small>${r === c ? "seat A · " : ""}n=${games}</small></td>`;
+    }
+    h += `</tr>`;
+  }
+  h += `</table></div></div>`;
+
+  // Faction summary
+  h += `<h3>Faction summary</h3><div class="card scroll"><table><tr><th>Faction</th><th class="num">Games</th><th class="num">Win rate vs other factions</th><th class="num">Fight win rate</th><th class="num">Fight draws</th><th class="num">Wins when going first</th><th class="num">Avg game length</th></tr>`;
+  for (const f of F) {
+    const x = fs[f];
+    h += `<tr><td>${dot(f)}${esc(f)}</td><td class="num">${x.games}</td><td class="num">${pct(rate(x.winsVsOthers, x.gamesVsOthers), 1)}</td><td class="num">${pct(rate(x.fightWins, x.fights), 1)}</td>
+      <td class="num">${pct(rate(x.fightDraws, x.fights), 1)}</td><td class="num">${pct(rate(x.fightsFirstWon, x.fightsFirstDecisive), 1)}</td><td class="num">${fmt(x.rounds / x.games, 1)} rounds</td></tr>`;
+  }
+  h += `</table></div>`;
+
+  // Curves
+  h += `<h2>How games unfold</h2><p class="sub">Averages per round over games still running. A round is shown while at least 10% of that faction's games are still going.</p>`;
+  h += `<div class="legend">${F.map(f => `<span><span class="sw" style="background:${FACTION_VAR[f]}"></span>${esc(f)}</span>`).join("")}</div>`;
+  h += `<div class="charts">
+    <div class="card chart" id="c-gold"></div>
+    <div class="card chart" id="c-army"></div>
+    <div class="card chart" id="c-points"></div>
+    <div class="card chart" id="c-size"></div></div>`;
+  h += `<details><summary>Table view of these charts</summary><div class="card scroll">${curveTable()}</div></details>`;
+
+  // Buildings
+  h += `<h2>Buildings: when they arrive and what that means</h2><p class="sub">Win rate of the whole game, split by the round the building was first built. "never" = the game ended without it. Colours compare each cell with that faction's overall win rate (shown next to its name), so blue means "better than this faction usually does". Hover a cell for counts.</p><p class="sub warn">Read the late columns and "never" with care: games won quickly end before late buildings appear, so "never built it" partly means "won (or lost) fast". The early columns are the cleanest comparison.</p>`;
+  h += `<div class="legend">${rampLegend("loses more", "wins more")}<span>· centred on the faction's overall win rate · grey = under ${MIN_N} games</span></div>`;
+  for (const f of F) {
+    const rows = D.buildings.filter(b => b.faction === f);
+    const base = rate(rows[0].byRound.reduce((s, c) => s + c.wins, 0), rows[0].games);
+    h += `<h3>${dot(f)}${esc(f)} <span class="sub" style="font-weight:400">· wins ${pct(base, 1)} of all its games</span></h3><div class="card scroll"><table><tr><th>Building</th><th>Unlocks</th><th class="num">Built in</th><th class="num">Avg round</th>${rows[0].byRound.map(b => `<th class="num">${esc(b.bucket)}</th>`).join("")}</tr>`;
+    for (const b of rows) {
+      h += `<tr><td>${esc(b.key)}</td><td>${esc(b.name)}</td><td class="num">${pct(rate(b.built, b.games))}</td><td class="num">${b.built ? fmt(b.avgRound, 1) : "—"}</td>`;
+      for (const c of b.byRound) {
+        const v = rate(c.wins, c.games);
+        const t = `<b>${esc(f)} ${esc(b.key)} (${esc(b.name)})</b><br>built in round ${esc(c.bucket)}: ${c.games} games<br>won ${c.wins} (${pct(v, 1)})`;
+        h += `<td class="heat" style="${heat(v, c.games, base, 0.3)}" data-tip="${esc(t + `<br>faction overall: ${pct(base, 1)}`)}">${c.games ? pct(v) : ""}<small>${c.games ? "n=" + c.games : ""}</small></td>`;
+      }
+      h += `</tr>`;
+    }
+    h += `</table></div>`;
+  }
+
+  // Units
+  h += `<h2>Units</h2><p class="sub">Per unit across all games of its faction. "Before → after" compares the faction's fight score (win 1, draw ½) in the up-to-3 fights before the unit first joined the army with the first 3 fights it took part in.</p>`;
+  for (const f of F) {
+    const rows = D.units.filter(u => u.faction === f);
+    h += `<h3>${dot(f)}${esc(f)}</h3><div class="card scroll"><table><tr><th>Tier</th><th>Unit</th><th class="num">Cost</th><th class="num">In % of games</th><th class="num">Avg round joined</th><th class="num">Bought</th><th class="num">Upgraded into</th><th class="num">Kills / fight</th><th class="num">Damage / fight</th><th class="num">Absorbed / fight</th><th class="num">Healed / fight</th><th class="num">Survives</th><th class="num">Fight score when fielded</th><th class="num">Before → after</th></tr>`;
+    for (const u of rows) {
+      const before = rate(u.beforeScore, u.beforeFights), after = rate(u.afterScore, u.afterFights);
+      const delta = before != null && after != null ? after - before : null;
+      const dcls = delta == null ? "" : delta > 0.005 ? "delta-up" : delta < -0.005 ? "delta-down" : "";
+      const arrow = delta == null ? "" : delta > 0.005 ? "▲" : delta < -0.005 ? "▼" : "";
+      const t = `<b>${esc(u.name)}</b> (${esc(u.stats)})<br>before: ${pct(before, 1)} over ${u.beforeFights} fights<br>after: ${pct(after, 1)} over ${u.afterFights} fights`;
+      h += `<tr><td>${esc(u.tier)}</td><td>${esc(u.name)}</td><td class="num">${u.cost}</td><td class="num">${pct(rate(u.gamesAcquired, u.gamesOfFaction))}</td><td class="num">${u.gamesAcquired ? fmt(u.avgAcquiredRound, 1) : "—"}</td>
+        <td class="num">${u.bought.toLocaleString()}</td><td class="num">${u.upgradedInto ? u.upgradedInto.toLocaleString() : "—"}</td>
+        <td class="num">${u.fielded ? fmt(u.kills / u.fielded, 2) : "—"}</td><td class="num">${u.fielded ? fmt(u.damage / u.fielded, 2) : "—"}</td><td class="num">${u.fielded ? fmt(u.damageTaken / u.fielded, 2) : "—"}</td><td class="num">${u.fielded && u.healing ? fmt(u.healing / u.fielded, 2) : "—"}</td>
+        <td class="num">${pct(rate(u.survived, u.fielded))}</td><td class="num">${pct(rate(u.fieldedScore, u.fielded))}</td>
+        <td class="num ${dcls}" data-tip="${esc(t)}">${before == null || after == null ? "—" : `${pct(before)} → ${pct(after)} ${arrow}`}</td></tr>`;
+    }
+    h += `</table></div>`;
+  }
+
+  // Pairings
+  h += `<h2>Pairing details</h2><div class="card scroll"><table><tr><th>Seat A</th><th>Seat B</th><th class="num">Games</th><th class="num">A wins</th><th class="num">B wins</th><th class="num">Round-limit draws</th><th class="num">Rounds (avg, min–max)</th><th class="num">Activations per fight</th></tr>`;
+  for (const m of D.matchups)
+    h += `<tr><td>${dot(m.a)}${esc(m.a)}</td><td>${dot(m.b)}${esc(m.b)}</td><td class="num">${m.games}</td><td class="num">${m.winsA} (${pct(rate(m.winsA, m.games))})</td><td class="num">${m.winsB} (${pct(rate(m.winsB, m.games))})</td><td class="num">${m.draws}</td>
+      <td class="num">${fmt(m.rounds / m.games, 1)} (${m.minRounds}–${m.maxRounds})</td><td class="num">${fmt(m.activations / m.fights, 1)}</td></tr>`;
+  h += `</table></div><p class="sub">The same numbers are in the CSV files next to this report: matchups, factions, rounds, buildings, units.</p>`;
+
+  app.innerHTML = h;
+  lineChart("c-gold", "Unspent gold after buying", "gold", "gold", v => fmt(v, 1));
+  lineChart("c-army", "Army value", "total cost of owned units", "armyValue", v => fmt(v, 1));
+  lineChart("c-points", "Points", "after each round's fight", "points", v => fmt(v, 2));
+  lineChart("c-size", "Army size", "units owned", "armySize", v => fmt(v, 1));
+}
+
+function curveSeries(key) {
+  return D.factions.map(f => {
+    const pts = D.curves[f] || [];
+    const total = (D.factionStats.find(x => x.name === f) || {}).games || 0;
+    return { f, pts: pts.filter(p => p.n >= Math.max(5, total * 0.1)).map(p => ({ x: p.round, y: p[key], n: p.n })) };
+  });
+}
+
+function curveTable() {
+  let h = `<table><tr><th>Faction</th><th class="num">Round</th><th class="num">Games running</th><th class="num">Unspent gold</th><th class="num">Army value</th><th class="num">Army size</th><th class="num">Points</th></tr>`;
+  for (const f of D.factions) for (const p of (D.curves[f] || []))
+    h += `<tr><td>${esc(f)}</td><td class="num">${p.round}</td><td class="num">${p.n}</td><td class="num">${fmt(p.gold, 2)}</td><td class="num">${fmt(p.armyValue, 2)}</td><td class="num">${fmt(p.armySize, 2)}</td><td class="num">${fmt(p.points, 2)}</td></tr>`;
+  return h + `</table>`;
+}
+
+function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p; return 10 * p; }
+
+function lineChart(id, title, subtitle, key, fmtV) {
+  const host = document.getElementById(id);
+  const series = curveSeries(key);
+  const W = 520, H = 230, L = 40, R = 78, T = 10, B = 26;
+  const xs = series.flatMap(s => s.pts.map(p => p.x)), ys = series.flatMap(s => s.pts.map(p => p.y));
+  if (!xs.length) { host.innerHTML = `<div class="ctitle">${esc(title)}</div><p class="sub">No data</p>`; return; }
+  const x0 = 1, x1 = Math.max(...xs), y1 = niceMax(Math.max(...ys));
+  const sx = x => L + (x - x0) / Math.max(1, x1 - x0) * (W - L - R), sy = y => T + (1 - y / y1) * (H - T - B);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)} by round for each faction">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = y1 * i / 4, y = sy(v);
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--${i === 0 ? "axis" : "grid"})" stroke-width="1"/>`;
+    svg += `<text x="${L - 6}" y="${y + 4}" text-anchor="end">${+v.toFixed(2)}</text>`;
+  }
+  const step = Math.max(1, Math.ceil((x1 - x0) / 8));
+  for (let x = x0; x <= x1; x += step) svg += `<text x="${sx(x)}" y="${H - 8}" text-anchor="middle">${x}</text>`;
+  svg += `<text x="${W - R}" y="${H - 8}" text-anchor="start" dx="6">round</text>`;
+  // lines
+  const labels = [];
+  series.forEach(s => {
+    if (!s.pts.length) return;
+    svg += `<path d="${s.pts.map((p, i) => (i ? "L" : "M") + sx(p.x).toFixed(1) + "," + sy(p.y).toFixed(1)).join("")}" fill="none" stroke="${FACTION_VAR[s.f]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const last = s.pts[s.pts.length - 1];
+    labels.push({ f: s.f, x: sx(last.x), y: sy(last.y) });
+  });
+  // direct labels at line ends, nudged apart
+  labels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 13) labels[i].y = labels[i - 1].y + 13;
+  labels.forEach(l => svg += `<text class="dlabel" x="${l.x + 6}" y="${l.y + 4}">${esc(l.f)}</text>`);
+  svg += `<g class="hover" style="display:none"><line class="cross" y1="${T}" y2="${H - B}" stroke="var(--axis)" stroke-width="1"/>${series.map(s => `<circle r="4" fill="${FACTION_VAR[s.f]}" stroke="var(--surface-1)" stroke-width="2" data-f="${esc(s.f)}"/>`).join("")}</g>`;
+  svg += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" class="hit"/></svg>`;
+  host.innerHTML = `<div class="ctitle">${esc(title)}</div><div class="csub">${esc(subtitle)} · per round</div>${svg}`;
+
+  const el = host.querySelector("svg"), g = el.querySelector(".hover"), cross = el.querySelector(".cross"), hit = el.querySelector(".hit");
+  hit.addEventListener("mousemove", e => {
+    const pt = el.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const loc = pt.matrixTransform(el.getScreenCTM().inverse());
+    const round = Math.max(x0, Math.min(x1, Math.round(x0 + (loc.x - L) / (W - L - R) * Math.max(1, x1 - x0))));
+    g.style.display = ""; cross.setAttribute("x1", sx(round)); cross.setAttribute("x2", sx(round));
+    let rows = "";
+    series.forEach(s => {
+      const c = g.querySelector(`circle[data-f="${CSS.escape(s.f)}"]`), p = s.pts.find(p => p.x === round);
+      if (p) { c.style.display = ""; c.setAttribute("cx", sx(p.x)); c.setAttribute("cy", sy(p.y)); rows += `<div class="row"><span class="faction-dot" style="background:${FACTION_VAR[s.f]}"></span>${esc(s.f)} <b style="margin-left:auto">${fmtV(p.y)}</b></div>`; }
+      else c.style.display = "none";
+    });
+    tip.dataset.chart = "1";
+    tip.innerHTML = `<b>Round ${round}</b>${rows}`;
+    placeTip(e.clientX, e.clientY);
+  });
+  hit.addEventListener("mouseleave", () => { g.style.display = "none"; delete tip.dataset.chart; tip.style.display = "none"; });
+}
+
+render();
+</script>
+</body>
+</html>

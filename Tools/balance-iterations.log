@@ -1,0 +1,1752 @@
+===== 2026-12-18 22:18 iteration 1 review (start = balance change 3)
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-221838\report.html
+FACTIONS vs others: Elves 11.7% | Humans 60.6% | Orcs 77.8%
+  Humans 100.0% - 0.0% Elves   [OVER 4:1]
+  Humans 21.2% - 78.9% Orcs   [under 4:1]
+  Elves 23.3% - 76.7% Orcs   [under 4:1]
+  WORST MATCHUP 100.0%
+UNITS (median value per gold 0.762; adjusted = raw x (0.5 + faction win rate))
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             2    2   1.70   1.95   0.00   11%  1.75  1.94  MASSIVE over: cost 2->3
+  Humans  1.5  Pikeman              5    5   2.85   1.99   0.00    2%  1.01  1.12  ok
+  Humans  2    Crossbowman          3    2   1.16   0.84   0.00   16%  0.69  0.77  under: building 2->1
+  Humans  2.5  Arbelist             7    6   2.34   1.90   0.00    7%  0.62  0.68  under: building 6->5
+  Humans  3    Priest               4    2   1.58   1.92   0.96   23%  1.15  1.27  over: building 2->3
+  Humans  3.5  Archpriest           8    6   2.52   1.95   1.46    5%  0.81  0.90  ok
+  Humans  4    Swordsman            6    3   2.05   2.70   0.00   35%  0.74  0.82  under: building 3->2
+  Humans  4.5  Heavy Swordsman     11    8   3.17   4.91   0.00   10%  0.67  0.74  under: building 8->7
+  Humans  5    Knight               9    5   4.64   3.24   0.00   18%  0.91  1.01  ok
+  Humans  5.5  Paladin             15   11   8.53   6.00   0.00   24%  1.01  1.12  ok
+  Elves   1    Woodsman             1    1   1.00   0.92   0.00    8%  1.91  1.18  ok
+  Elves   1.5  Ranger               4    4   1.48   1.98   0.00    1%  0.81  0.50  MASSIVE under: cost 4->3
+  Elves   2    Dwarf                3    3   1.68   3.79   0.00   12%  1.56  0.96  ok
+  Elves   2.5  Ironkin              7    7   2.57   5.94   0.00    2%  1.04  0.64  MASSIVE under: cost 7->6
+  Elves   3    Pegasus              5    5   2.84   1.94   0.00    4%  1.00  0.62  MASSIVE under: cost 5->4
+  Elves   3.5  Unicorn             10   10   5.73   2.94   0.00    4%  0.95  0.58  MASSIVE under: cost 10->9
+  Elves   4    Longbowman           7    7   3.69   1.96   0.00    2%  0.88  0.54  MASSIVE under: cost 7->6
+  Elves   4.5  Sniper              12   12   6.22   2.91   0.00    5%  0.84  0.52  MASSIVE under: cost 12->11
+  Elves   5    Dragon              11   11  12.32   6.02   0.00   50%  1.83  1.13  ok
+  Elves   5.5  Elder Dragon        17   17  16.79   9.24   0.00   50%  1.65  1.02  ok
+  Orcs    1    Grunt                2    2   1.45   1.86   0.00   12%  1.56  1.99  MASSIVE over: cost 2->3
+  Orcs    1.5  Berserker            5    5   2.82   3.74   0.00   10%  1.23  1.57  MASSIVE over: cost 5->6
+  Orcs    2    Wolf Rider           4    5   2.09   1.90   0.00    8%  1.00  1.27  over: building 5->6
+  Orcs    2.5  Warg Rider           8    9   2.98   2.96   0.00    2%  0.73  0.93  ok
+  Orcs    3    Ogre                 5    7   3.19   0.71   0.00   29%  0.93  1.19  ok
+  Orcs    3.5  Ogre Rockthrower     8   10   4.14   2.53   0.00   19%  0.89  1.13  ok
+  Orcs    4    Cave Troll           6    9   2.70   2.93   0.00    4%  0.91  1.16  ok
+  Orcs    4.5  Mountain Troll      11   14   5.68   5.77   0.00    8%  1.02  1.31  over: building 14->15
+  Orcs    5    Giant               10   14   5.47   5.51   0.00   17%  1.08  1.38  over: building 14->15
+  Orcs    5.5  Giant Warrior       16   20  10.96   6.51   0.00   37%  1.17  1.49  over: building 20->21
+
+===== 2026-12-18 22:19 iteration 1 apply
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-221857\report.html
+FACTIONS vs others: Elves 11.7% | Humans 60.6% | Orcs 77.8%
+  Humans 100.0% - 0.0% Elves   [OVER 4:1]
+  Humans 21.2% - 78.9% Orcs   [under 4:1]
+  Elves 23.3% - 76.7% Orcs   [under 4:1]
+  WORST MATCHUP 100.0%
+UNITS (median value per gold 0.762; adjusted = raw x (0.5 + faction win rate))
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             2    2   1.70   1.95   0.00   11%  1.75  1.94  MASSIVE over: cost 2->3
+  Humans  1.5  Pikeman              5    5   2.85   1.99   0.00    2%  1.01  1.12  ok
+  Humans  2    Crossbowman          3    2   1.16   0.84   0.00   16%  0.69  0.77  under: building 2->1
+  Humans  2.5  Arbelist             7    6   2.34   1.90   0.00    7%  0.62  0.68  under: building 6->5
+  Humans  3    Priest               4    2   1.58   1.92   0.96   23%  1.15  1.27  over: building 2->3
+  Humans  3.5  Archpriest           8    6   2.52   1.95   1.46    5%  0.81  0.90  ok
+  Humans  4    Swordsman            6    3   2.05   2.70   0.00   35%  0.74  0.82  under: building 3->2
+  Humans  4.5  Heavy Swordsman     11    8   3.17   4.91   0.00   10%  0.67  0.74  under: building 8->7
+  Humans  5    Knight               9    5   4.64   3.24   0.00   18%  0.91  1.01  ok
+  Humans  5.5  Paladin             15   11   8.53   6.00   0.00   24%  1.01  1.12  ok
+  Elves   1    Woodsman             1    1   1.00   0.92   0.00    8%  1.91  1.18  ok
+  Elves   1.5  Ranger               4    4   1.48   1.98   0.00    1%  0.81  0.50  MASSIVE under: cost 4->3
+  Elves   2    Dwarf                3    3   1.68   3.79   0.00   12%  1.56  0.96  ok
+  Elves   2.5  Ironkin              7    7   2.57   5.94   0.00    2%  1.04  0.64  MASSIVE under: cost 7->6
+  Elves   3    Pegasus              5    5   2.84   1.94   0.00    4%  1.00  0.62  MASSIVE under: cost 5->4
+  Elves   3.5  Unicorn             10   10   5.73   2.94   0.00    4%  0.95  0.58  MASSIVE under: cost 10->9
+  Elves   4    Longbowman           7    7   3.69   1.96   0.00    2%  0.88  0.54  MASSIVE under: cost 7->6
+  Elves   4.5  Sniper              12   12   6.22   2.91   0.00    5%  0.84  0.52  MASSIVE under: cost 12->11
+  Elves   5    Dragon              11   11  12.32   6.02   0.00   50%  1.83  1.13  ok
+  Elves   5.5  Elder Dragon        17   17  16.79   9.24   0.00   50%  1.65  1.02  ok
+  Orcs    1    Grunt                2    2   1.45   1.86   0.00   12%  1.56  1.99  MASSIVE over: cost 2->3
+  Orcs    1.5  Berserker            5    5   2.82   3.74   0.00   10%  1.23  1.57  MASSIVE over: cost 5->6
+  Orcs    2    Wolf Rider           4    5   2.09   1.90   0.00    8%  1.00  1.27  over: building 5->6
+  Orcs    2.5  Warg Rider           8    9   2.98   2.96   0.00    2%  0.73  0.93  ok
+  Orcs    3    Ogre                 5    7   3.19   0.71   0.00   29%  0.93  1.19  ok
+  Orcs    3.5  Ogre Rockthrower     8   10   4.14   2.53   0.00   19%  0.89  1.13  ok
+  Orcs    4    Cave Troll           6    9   2.70   2.93   0.00    4%  0.91  1.16  ok
+  Orcs    4.5  Mountain Troll      11   14   5.68   5.77   0.00    8%  1.02  1.31  over: building 14->15
+  Orcs    5    Giant               10   14   5.47   5.51   0.00   17%  1.08  1.38  over: building 14->15
+  Orcs    5.5  Giant Warrior       16   20  10.96   6.51   0.00   37%  1.17  1.49  over: building 20->21
+APPLIED 18 changes: Spearman cost=3, Crossbowman building=1, Arbelist building=5, Priest building=3, Swordsman building=2, Heavy Swordsman building=7, Ranger cost=3, Ironkin cost=6, Pegasus cost=4, Unicorn cost=9, Longbowman cost=6, Sniper cost=11, Grunt cost=3, Berserker cost=6, Wolf Rider building=6, Mountain Troll building=15, Giant building=15, Giant Warrior building=21
+
+===== 2026-12-18 22:19 iteration 2 review
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-221907\report.html
+FACTIONS vs others: Elves 52.3% | Humans 85.1% | Orcs 12.7%
+  Humans 93.2% - 6.8% Elves   [OVER 4:1]
+  Humans 77.0% - 23.1% Orcs   [under 4:1]
+  Elves 97.7% - 2.3% Orcs   [OVER 4:1]
+  WORST MATCHUP 97.7%
+UNITS (median value per gold 0.796; adjusted = raw x (0.5 + faction win rate))
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             3    2   1.64   1.75   0.00   18%  1.05  1.42  over: building +1 (no effect on T1 base; skipped)
+  Humans  1.5  Pikeman              5    5   2.89   2.00   0.00    2%  0.98  1.32  over: building 5->6
+  Humans  2    Crossbowman          3    1   1.12   0.81   0.00   19%  0.64  0.86  ok
+  Humans  2.5  Arbelist             7    5   2.39   1.89   0.00    8%  0.60  0.81  under: building 5->4
+  Humans  3    Priest               4    3   1.40   1.92   0.87   19%  1.01  1.37  over: building 3->4
+  Humans  3.5  Archpriest           8    6   2.49   1.95   1.34    5%  0.76  1.02  ok
+  Humans  4    Swordsman            6    2   1.95   2.69   0.00   34%  0.69  0.93  ok
+  Humans  4.5  Heavy Swordsman     11    7   2.92   4.68   0.00   10%  0.60  0.81  under: building 7->6
+  Humans  5    Knight               9    5   4.66   3.14   0.00   18%  0.87  1.17  ok
+  Humans  5.5  Paladin             15   11   9.52   5.29   0.00   30%  1.02  1.38  over: building 11->12
+  Elves   1    Woodsman             1    1   1.00   0.90   0.00   10%  1.82  1.86  MASSIVE over: cost 1->2
+  Elves   1.5  Ranger               3    4   1.43   1.95   0.00    3%  1.01  1.03  ok
+  Elves   2    Dwarf                3    3   1.67   3.61   0.00   22%  1.45  1.49  over: building 3->4
+  Elves   2.5  Ironkin              6    7   2.40   5.93   0.00    3%  1.12  1.15  ok
+  Elves   3    Pegasus              4    5   2.84   1.89   0.00    6%  1.19  1.21  over: building 5->6
+  Elves   3.5  Unicorn              9   10   5.11   2.86   0.00    8%  0.91  0.93  ok
+  Elves   4    Longbowman           6    7   3.52   1.92   0.00    4%  0.94  0.96  ok
+  Elves   4.5  Sniper              11   12   5.98   2.81   0.00   10%  0.84  0.86  ok
+  Elves   5    Dragon              11   11  10.58   5.36   0.00   59%  1.51  1.55  MASSIVE over: cost 11->12
+  Elves   5.5  Elder Dragon        17   17  15.50   9.00   0.00   50%  1.48  1.51  MASSIVE over: cost 17->18
+  Orcs    1    Grunt                3    2   1.41   1.95   0.00    5%  1.00  0.63  MASSIVE under: cost 3->2
+  Orcs    1.5  Berserker            6    5   2.95   3.86   0.00    6%  1.02  0.64  MASSIVE under: cost 6->5
+  Orcs    2    Wolf Rider           4    6   2.15   1.93   0.00    6%  0.98  0.61  MASSIVE under: cost 4->3
+  Orcs    2.5  Warg Rider           8    9   3.07   2.98   0.00    2%  0.72  0.45  MASSIVE under: cost 8->7
+  Orcs    3    Ogre                 5    7   3.57   0.83   0.00   17%  1.00  0.63  MASSIVE under: cost 5->4
+  Orcs    3.5  Ogre Rockthrower     8   10   4.28   2.64   0.00   15%  0.88  0.55  MASSIVE under: cost 8->7
+  Orcs    4    Cave Troll           6    9   2.71   2.97   0.00    2%  0.88  0.55  MASSIVE under: cost 6->5
+  Orcs    4.5  Mountain Troll      11   15   5.87   5.80   0.00    7%  1.00  0.63  MASSIVE under: cost 11->10
+  Orcs    5    Giant               10   15   5.46   5.77   0.00    9%  1.05  0.66  MASSIVE under: cost 10->9
+  Orcs    5.5  Giant Warrior       16   21  10.63   6.72   0.00   33%  1.10  0.69  under: building 21->20
+
+===== 2026-12-18 22:19 iteration 2 review (damped)
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-221947\report.html
+FACTIONS vs others: Elves 52.3% | Humans 85.1% | Orcs 12.7%
+  Humans 93.2% - 6.8% Elves   [OVER 4:1]
+  Humans 77.0% - 23.1% Orcs   [under 4:1]
+  Elves 97.7% - 2.3% Orcs   [OVER 4:1]
+  WORST MATCHUP 97.7%
+UNITS (median value per gold 0.796; adjusted = raw x (0.5 + faction win rate))
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             3    2   1.64   1.75   0.00   18%  1.05  1.42  over: building +1 (no effect on T1 base; skipped)
+  Humans  1.5  Pikeman              5    5   2.89   2.00   0.00    2%  0.98  1.32  over: building 5->6
+  Humans  2    Crossbowman          3    1   1.12   0.81   0.00   19%  0.64  0.86  ok
+  Humans  2.5  Arbelist             7    5   2.39   1.89   0.00    8%  0.60  0.81  under: building 5->4
+  Humans  3    Priest               4    3   1.40   1.92   0.87   19%  1.01  1.37  over: building 3->4
+  Humans  3.5  Archpriest           8    6   2.49   1.95   1.34    5%  0.76  1.02  ok
+  Humans  4    Swordsman            6    2   1.95   2.69   0.00   34%  0.69  0.93  ok
+  Humans  4.5  Heavy Swordsman     11    7   2.92   4.68   0.00   10%  0.60  0.81  under: building 7->6
+  Humans  5    Knight               9    5   4.66   3.14   0.00   18%  0.87  1.17  ok
+  Humans  5.5  Paladin             15   11   9.52   5.29   0.00   30%  1.02  1.38  over: building 11->12
+  Elves   1    Woodsman             1    1   1.00   0.90   0.00   10%  1.82  1.86  MASSIVE over: cost 1->2
+  Elves   1.5  Ranger               3    4   1.43   1.95   0.00    3%  1.01  1.03  ok
+  Elves   2    Dwarf                3    3   1.67   3.61   0.00   22%  1.45  1.49  over: building 3->4
+  Elves   2.5  Ironkin              6    7   2.40   5.93   0.00    3%  1.12  1.15  ok
+  Elves   3    Pegasus              4    5   2.84   1.89   0.00    6%  1.19  1.21  over: building 5->6
+  Elves   3.5  Unicorn              9   10   5.11   2.86   0.00    8%  0.91  0.93  ok
+  Elves   4    Longbowman           6    7   3.52   1.92   0.00    4%  0.94  0.96  ok
+  Elves   4.5  Sniper              11   12   5.98   2.81   0.00   10%  0.84  0.86  ok
+  Elves   5    Dragon              11   11  10.58   5.36   0.00   59%  1.51  1.55  MASSIVE over: cost 11->12
+  Elves   5.5  Elder Dragon        17   17  15.50   9.00   0.00   50%  1.48  1.51  MASSIVE over: cost 17->18
+  Orcs    1    Grunt                3    2   1.41   1.95   0.00    5%  1.00  0.63  MASSIVE under: cost 3->2
+  Orcs    1.5  Berserker            6    5   2.95   3.86   0.00    6%  1.02  0.64  MASSIVE under: cost 6->5
+  Orcs    2    Wolf Rider           4    6   2.15   1.93   0.00    6%  0.98  0.61  MASSIVE under: cost 4->3
+  Orcs    2.5  Warg Rider           8    9   3.07   2.98   0.00    2%  0.72  0.45  MASSIVE under: cost 8->7
+  Orcs    3    Ogre                 5    7   3.57   0.83   0.00   17%  1.00  0.63  MASSIVE under: cost 5->4
+  Orcs    3.5  Ogre Rockthrower     8   10   4.28   2.64   0.00   15%  0.88  0.55  MASSIVE under: cost 8->7
+  Orcs    4    Cave Troll           6    9   2.71   2.97   0.00    2%  0.88  0.55  MASSIVE under: cost 6->5
+  Orcs    4.5  Mountain Troll      11   15   5.87   5.80   0.00    7%  1.00  0.63  MASSIVE under: cost 11->10
+  Orcs    5    Giant               10   15   5.46   5.77   0.00    9%  1.05  0.66  MASSIVE under: cost 10->9
+  Orcs    5.5  Giant Warrior       16   21  10.63   6.72   0.00   33%  1.10  0.69  under: building 21->20
+CHOSEN (max 2 per faction): Paladin building=12, Priest building=4, Woodsman cost=2, Dragon cost=12, Warg Rider cost=7, Cave Troll cost=5
+
+===== 2026-12-18 22:20 round 2 apply
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222005\report.html
+FACTIONS vs others: Elves 52.3% | Humans 85.1% | Orcs 12.7%
+  Humans 93.2% - 6.8% Elves   [OVER 4:1]
+  Humans 77.0% - 23.1% Orcs   [under 4:1]
+  Elves 97.7% - 2.3% Orcs   [OVER 4:1]
+  WORST MATCHUP 97.7%
+UNITS (median value per gold 0.796; adjusted = raw x (0.5 + faction win rate))
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             3    2   1.64   1.75   0.00   18%  1.05  1.42  over: building +1 (no effect on T1 base; skipped)
+  Humans  1.5  Pikeman              5    5   2.89   2.00   0.00    2%  0.98  1.32  over: building 5->6
+  Humans  2    Crossbowman          3    1   1.12   0.81   0.00   19%  0.64  0.86  ok
+  Humans  2.5  Arbelist             7    5   2.39   1.89   0.00    8%  0.60  0.81  under: building 5->4
+  Humans  3    Priest               4    3   1.40   1.92   0.87   19%  1.01  1.37  over: building 3->4
+  Humans  3.5  Archpriest           8    6   2.49   1.95   1.34    5%  0.76  1.02  ok
+  Humans  4    Swordsman            6    2   1.95   2.69   0.00   34%  0.69  0.93  ok
+  Humans  4.5  Heavy Swordsman     11    7   2.92   4.68   0.00   10%  0.60  0.81  under: building 7->6
+  Humans  5    Knight               9    5   4.66   3.14   0.00   18%  0.87  1.17  ok
+  Humans  5.5  Paladin             15   11   9.52   5.29   0.00   30%  1.02  1.38  over: building 11->12
+  Elves   1    Woodsman             1    1   1.00   0.90   0.00   10%  1.82  1.86  MASSIVE over: cost 1->2
+  Elves   1.5  Ranger               3    4   1.43   1.95   0.00    3%  1.01  1.03  ok
+  Elves   2    Dwarf                3    3   1.67   3.61   0.00   22%  1.45  1.49  over: building 3->4
+  Elves   2.5  Ironkin              6    7   2.40   5.93   0.00    3%  1.12  1.15  ok
+  Elves   3    Pegasus              4    5   2.84   1.89   0.00    6%  1.19  1.21  over: building 5->6
+  Elves   3.5  Unicorn              9   10   5.11   2.86   0.00    8%  0.91  0.93  ok
+  Elves   4    Longbowman           6    7   3.52   1.92   0.00    4%  0.94  0.96  ok
+  Elves   4.5  Sniper              11   12   5.98   2.81   0.00   10%  0.84  0.86  ok
+  Elves   5    Dragon              11   11  10.58   5.36   0.00   59%  1.51  1.55  MASSIVE over: cost 11->12
+  Elves   5.5  Elder Dragon        17   17  15.50   9.00   0.00   50%  1.48  1.51  MASSIVE over: cost 17->18
+  Orcs    1    Grunt                3    2   1.41   1.95   0.00    5%  1.00  0.63  MASSIVE under: cost 3->2
+  Orcs    1.5  Berserker            6    5   2.95   3.86   0.00    6%  1.02  0.64  MASSIVE under: cost 6->5
+  Orcs    2    Wolf Rider           4    6   2.15   1.93   0.00    6%  0.98  0.61  MASSIVE under: cost 4->3
+  Orcs    2.5  Warg Rider           8    9   3.07   2.98   0.00    2%  0.72  0.45  MASSIVE under: cost 8->7
+  Orcs    3    Ogre                 5    7   3.57   0.83   0.00   17%  1.00  0.63  MASSIVE under: cost 5->4
+  Orcs    3.5  Ogre Rockthrower     8   10   4.28   2.64   0.00   15%  0.88  0.55  MASSIVE under: cost 8->7
+  Orcs    4    Cave Troll           6    9   2.71   2.97   0.00    2%  0.88  0.55  MASSIVE under: cost 6->5
+  Orcs    4.5  Mountain Troll      11   15   5.87   5.80   0.00    7%  1.00  0.63  MASSIVE under: cost 11->10
+  Orcs    5    Giant               10   15   5.46   5.77   0.00    9%  1.05  0.66  MASSIVE under: cost 10->9
+  Orcs    5.5  Giant Warrior       16   21  10.63   6.72   0.00   33%  1.10  0.69  under: building 21->20
+CHOSEN (max 2 per faction): Paladin building=12, Priest building=4, Woodsman cost=2, Dragon cost=12, Warg Rider cost=7, Cave Troll cost=5
+APPLIED 6 changes: Paladin building=12, Priest building=4, Woodsman cost=2, Dragon cost=12, Warg Rider cost=7, Cave Troll cost=5
+
+===== 2026-12-18 22:20 round 3 apply
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222015\report.html
+FACTIONS vs others: Elves 52.0% | Humans 78.7% | Orcs 19.3%
+  Humans 91.5% - 8.6% Elves   [OVER 4:1]
+  Humans 66.0% - 34.1% Orcs   [under 2:1]
+  Elves 95.4% - 4.6% Orcs   [OVER 4:1]
+  WORST MATCHUP 95.4%
+UNITS (median value per gold 0.790; adjusted = raw x (0.5 + faction win rate))
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             3    2   1.65   1.76   0.00   18%  1.07  1.37  over: building +1 (no effect on T1 base; skipped)
+  Humans  1.5  Pikeman              5    5   2.90   2.00   0.00    2%  0.99  1.27  over: building 5->6
+  Humans  2    Crossbowman          3    1   1.12   0.79   0.00   21%  0.64  0.82  under but building already 1
+  Humans  2.5  Arbelist             7    5   2.42   1.91   0.00    7%  0.61  0.78  under: building 5->4
+  Humans  3    Priest               4    4   1.39   1.91   0.87   19%  1.01  1.31  over: building 4->5
+  Humans  3.5  Archpriest           8    6   2.52   1.97   1.35    4%  0.77  0.99  ok
+  Humans  4    Swordsman            6    2   1.97   2.67   0.00   35%  0.70  0.90  ok
+  Humans  4.5  Heavy Swordsman     11    7   2.87   4.71   0.00    8%  0.60  0.77  under: building 7->6
+  Humans  5    Knight               9    5   4.68   3.17   0.00   17%  0.88  1.13  ok
+  Humans  5.5  Paladin             15   12   9.49   5.42   0.00   27%  1.03  1.33  over: building 12->13
+  Elves   1    Woodsman             2    1   1.00   0.91   0.00    9%  0.92  0.94  ok
+  Elves   1.5  Ranger               3    4   1.43   1.95   0.00    3%  1.01  1.03  ok
+  Elves   2    Dwarf                3    3   1.71   3.61   0.00   21%  1.48  1.51  MASSIVE over: cost 3->4
+  Elves   2.5  Ironkin              6    7   2.41   5.93   0.00    3%  1.13  1.16  ok
+  Elves   3    Pegasus              4    5   2.85   1.88   0.00    7%  1.20  1.22  over: building 5->6
+  Elves   3.5  Unicorn              9   10   5.17   2.89   0.00    7%  0.93  0.95  ok
+  Elves   4    Longbowman           6    7   3.52   1.92   0.00    4%  0.95  0.96  ok
+  Elves   4.5  Sniper              11   12   6.04   2.83   0.00    9%  0.86  0.88  ok
+  Elves   5    Dragon              12   11  10.82   5.50   0.00   58%  1.43  1.46  over: building 11->12
+  Elves   5.5  Elder Dragon        17   17  15.52   9.09   0.00   50%  1.49  1.52  MASSIVE over: cost 17->18
+  Orcs    1    Grunt                3    2   1.40   1.95   0.00    5%  1.00  0.69  under: building -1 (no effect on T1 base; skipped)
+  Orcs    1.5  Berserker            6    5   2.92   3.88   0.00    6%  1.03  0.71  under: building 5->4
+  Orcs    2    Wolf Rider           4    6   2.20   1.91   0.00    8%  1.00  0.69  under: building 6->5
+  Orcs    2.5  Warg Rider           7    9   3.06   2.97   0.00    2%  0.82  0.57  MASSIVE under: cost 7->6
+  Orcs    3    Ogre                 5    7   3.61   0.82   0.00   18%  1.02  0.71  under: building 7->6
+  Orcs    3.5  Ogre Rockthrower     8   10   4.22   2.58   0.00   18%  0.87  0.60  MASSIVE under: cost 8->7
+  Orcs    4    Cave Troll           5    9   2.68   2.97   0.00    2%  1.06  0.73  under: building 9->8
+  Orcs    4.5  Mountain Troll      11   15   5.76   5.79   0.00    7%  1.00  0.69  under: building 15->14
+  Orcs    5    Giant               10   15   5.57   5.68   0.00   13%  1.06  0.74  under: building 15->14
+  Orcs    5.5  Giant Warrior       16   21  10.69   6.59   0.00   36%  1.11  0.77  under: building 21->20
+CHOSEN (max 2 per faction): Paladin building=13, Priest building=5, Elder Dragon cost=18, Dwarf cost=4, Warg Rider cost=6, Ogre Rockthrower cost=7
+APPLIED 6 changes: Paladin building=13, Priest building=5, Elder Dragon cost=18, Dwarf cost=4, Warg Rider cost=6, Ogre Rockthrower cost=7
+
+===== 2026-12-18 22:20 round 4 apply
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222025\report.html
+FACTIONS vs others: Elves 49.4% | Humans 67.4% | Orcs 33.2%
+  Humans 90.7% - 9.3% Elves   [OVER 4:1]
+  Humans 44.2% - 55.9% Orcs   [under 2:1]
+  Elves 89.4% - 10.6% Orcs   [OVER 4:1]
+  WORST MATCHUP 90.7%
+UNITS (median value per gold 0.785; adjusted = raw x (0.5 + faction win rate))
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             3    2   1.60   1.66   0.00   24%  1.03  1.21  over: building +1 (no effect on T1 base; skipped)
+  Humans  1.5  Pikeman              5    5   2.92   2.00   0.00    2%  1.00  1.17  ok
+  Humans  2    Crossbowman          3    1   1.11   0.76   0.00   24%  0.63  0.74  under but building already 1
+  Humans  2.5  Arbelist             7    5   2.44   1.93   0.00    6%  0.62  0.73  under: building 5->4
+  Humans  3    Priest               4    5   1.33   1.90   0.82   17%  0.99  1.16  ok
+  Humans  3.5  Archpriest           8    6   2.54   1.99   1.39    3%  0.78  0.92  ok
+  Humans  4    Swordsman            6    2   1.92   2.71   0.00   32%  0.70  0.82  under: building 2->1
+  Humans  4.5  Heavy Swordsman     11    7   2.82   4.74   0.00    7%  0.60  0.71  under: building 7->6
+  Humans  5    Knight               9    5   4.73   3.19   0.00   15%  0.89  1.05  ok
+  Humans  5.5  Paladin             15   13   9.31   5.63   0.00   22%  1.03  1.21  over: building 13->14
+  Elves   1    Woodsman             2    1   1.00   1.00   0.00    0%  0.96  0.95  ok
+  Elves   1.5  Ranger               3    4   1.42   1.96   0.00    3%  1.02  1.01  ok
+  Elves   2    Dwarf                4    3   1.81   3.60   0.00   22%  1.15  1.14  ok
+  Elves   2.5  Ironkin              6    7   2.40   5.93   0.00    3%  1.14  1.13  ok
+  Elves   3    Pegasus              4    5   2.83   1.90   0.00    6%  1.21  1.20  ok
+  Elves   3.5  Unicorn              9   10   5.31   2.91   0.00    6%  0.96  0.95  ok
+  Elves   4    Longbowman           6    7   3.57   1.93   0.00    4%  0.96  0.96  ok
+  Elves   4.5  Sniper              11   12   6.11   2.84   0.00    8%  0.87  0.87  ok
+  Elves   5    Dragon              12   11  10.93   5.59   0.00   58%  1.46  1.45  over: building 11->12
+  Elves   5.5  Elder Dragon        18   17  15.59   9.25   0.00   49%  1.43  1.42  over: building 17->18
+  Orcs    1    Grunt                3    2   1.39   1.94   0.00    5%  1.00  0.83  ok
+  Orcs    1.5  Berserker            6    5   2.87   3.88   0.00    6%  1.02  0.85  ok
+  Orcs    2    Wolf Rider           4    6   2.22   1.89   0.00    9%  1.01  0.84  ok
+  Orcs    2.5  Warg Rider           6    9   3.01   2.96   0.00    3%  0.95  0.79  under: building 9->8
+  Orcs    3    Ogre                 5    7   3.53   0.79   0.00   21%  1.00  0.83  ok
+  Orcs    3.5  Ogre Rockthrower     7   10   4.09   2.48   0.00   21%  0.97  0.81  under: building 10->9
+  Orcs    4    Cave Troll           5    9   2.67   2.97   0.00    2%  1.06  0.88  ok
+  Orcs    4.5  Mountain Troll      11   15   5.66   5.75   0.00    8%  0.99  0.82  under: building 15->14
+  Orcs    5    Giant               10   15   5.56   5.58   0.00   16%  1.06  0.89  ok
+  Orcs    5.5  Giant Warrior       16   21  10.76   6.42   0.00   40%  1.11  0.93  ok
+CHOSEN (max 2 per faction): Heavy Swordsman building=6, Arbelist building=4, Dragon building=12, Elder Dragon building=18, Warg Rider building=8, Ogre Rockthrower building=9
+APPLIED 6 changes: Heavy Swordsman building=6, Arbelist building=4, Dragon building=12, Elder Dragon building=18, Warg Rider building=8, Ogre Rockthrower building=9
+
+===== 2026-12-18 22:20 after round 4
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222035\report.html
+FACTIONS vs others: Elves 45.1% | Humans 68.2% | Orcs 36.7%
+  Humans 93.8% - 6.2% Elves   [OVER 4:1]
+  Humans 42.6% - 57.5% Orcs   [under 2:1]
+  Elves 84.1% - 16.0% Orcs   [OVER 4:1]
+  WORST MATCHUP 93.8%
+UNITS (median value per gold 0.782; adjusted = raw x (0.5 + faction win rate))
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             3    2   1.60   1.66   0.00   24%  1.04  1.22  over: building +1 (no effect on T1 base; skipped)
+  Humans  1.5  Pikeman              5    5   2.91   2.00   0.00    2%  1.00  1.18  ok
+  Humans  2    Crossbowman          3    1   1.12   0.75   0.00   25%  0.64  0.75  under but building already 1
+  Humans  2.5  Arbelist             7    4   2.43   1.93   0.00    6%  0.62  0.73  under: building 4->3
+  Humans  3    Priest               4    5   1.33   1.91   0.82   16%  0.99  1.17  ok
+  Humans  3.5  Archpriest           8    6   2.54   1.99   1.40    3%  0.79  0.93  ok
+  Humans  4    Swordsman            6    2   1.94   2.69   0.00   33%  0.70  0.83  under: building 2->1
+  Humans  4.5  Heavy Swordsman     11    6   2.81   4.74   0.00    7%  0.60  0.71  under: building 6->5
+  Humans  5    Knight               9    5   4.72   3.19   0.00   15%  0.90  1.06  ok
+  Humans  5.5  Paladin             15   13   9.16   5.62   0.00   23%  1.02  1.21  over: building 13->14
+  Elves   1    Woodsman             2    1   1.00   1.00   0.00    0%  0.96  0.91  ok
+  Elves   1.5  Ranger               3    4   1.43   1.96   0.00    3%  1.03  0.98  ok
+  Elves   2    Dwarf                4    3   1.81   3.61   0.00   21%  1.15  1.10  ok
+  Elves   2.5  Ironkin              6    7   2.40   5.93   0.00    3%  1.14  1.09  ok
+  Elves   3    Pegasus              4    5   2.85   1.91   0.00    5%  1.22  1.16  ok
+  Elves   3.5  Unicorn              9   10   5.39   2.92   0.00    5%  0.97  0.93  ok
+  Elves   4    Longbowman           6    7   3.60   1.93   0.00    4%  0.97  0.93  ok
+  Elves   4.5  Sniper              11   12   6.18   2.85   0.00    8%  0.88  0.84  ok
+  Elves   5    Dragon              12   12  11.11   5.67   0.00   56%  1.49  1.41  over: building 12->13
+  Elves   5.5  Elder Dragon        18   18  15.78   9.35   0.00   49%  1.45  1.38  over: building 18->19
+  Orcs    1    Grunt                3    2   1.39   1.94   0.00    5%  1.00  0.87  ok
+  Orcs    1.5  Berserker            6    5   2.86   3.88   0.00    6%  1.02  0.89  ok
+  Orcs    2    Wolf Rider           4    6   2.23   1.89   0.00   10%  1.02  0.88  ok
+  Orcs    2.5  Warg Rider           6    8   3.01   2.96   0.00    3%  0.96  0.83  under: building 8->7
+  Orcs    3    Ogre                 5    7   3.52   0.78   0.00   22%  1.00  0.87  ok
+  Orcs    3.5  Ogre Rockthrower     7    9   4.09   2.48   0.00   21%  0.97  0.84  ok
+  Orcs    4    Cave Troll           5    9   2.66   2.97   0.00    2%  1.06  0.92  ok
+  Orcs    4.5  Mountain Troll      11   15   5.66   5.75   0.00    8%  0.99  0.86  ok
+  Orcs    5    Giant               10   15   5.62   5.56   0.00   17%  1.07  0.93  ok
+  Orcs    5.5  Giant Warrior       16   21  10.83   6.39   0.00   39%  1.12  0.97  ok
+CHOSEN (max 2 per faction): Heavy Swordsman building=5, Arbelist building=3, Dragon building=13, Elder Dragon building=19, W a=r, b u=i, 7 =, O r=c, 0.187085670291843 =
+
+===== 2026-12-18 22:22 round 5 review (per-matchup ratings)
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222246\report.html
+FACTIONS vs others: Elves 45.1% | Humans 68.2% | Orcs 36.7%
+  Humans 93.8% - 6.2% Elves   [OVER 4:1]
+  Humans 42.6% - 57.5% Orcs   [under 2:1]
+  Elves 84.1% - 16.0% Orcs   [OVER 4:1]
+  WORST MATCHUP 93.8%
+UNITS (median value per gold 0.782; Adj = per-matchup rating x sqrt(odds), averaged over opponents)
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             3    2   1.60   1.66   0.00   24%  1.04  2.26  MASSIVE over: cost 3->4
+  Humans  1.5  Pikeman              5    5   2.91   2.00   0.00    2%  1.00  2.14  MASSIVE over: cost 5->6
+  Humans  2    Crossbowman          3    1   1.12   0.75   0.00   25%  0.64  1.36  over: building 1->2
+  Humans  2.5  Arbelist             7    4   2.43   1.93   0.00    6%  0.62  1.28  over: building 4->5
+  Humans  3    Priest               4    5   1.33   1.91   0.82   16%  0.99  2.15  MASSIVE over: cost 4->5
+  Humans  3.5  Archpriest           8    6   2.54   1.99   1.40    3%  0.79  1.34  over: building 6->7
+  Humans  4    Swordsman            6    2   1.94   2.69   0.00   33%  0.70  1.62  MASSIVE over: cost 6->7
+  Humans  4.5  Heavy Swordsman     11    6   2.81   4.74   0.00    7%  0.60  0.88  ok
+  Humans  5    Knight               9    5   4.72   3.19   0.00   15%  0.90  1.89  MASSIVE over: cost 9->10
+  Humans  5.5  Paladin             15   13   9.16   5.62   0.00   23%  1.02  1.84  MASSIVE over: cost 15->16
+  Elves   1    Woodsman             2    1   1.00   1.00   0.00    0%  0.96  0.99  ok
+  Elves   1.5  Ranger               3    4   1.43   1.96   0.00    3%  1.03  1.21  over: building 4->5
+  Elves   2    Dwarf                4    3   1.81   3.61   0.00   21%  1.15  0.92  ok
+  Elves   2.5  Ironkin              6    7   2.40   5.93   0.00    3%  1.14  1.27  over: building 7->8
+  Elves   3    Pegasus              4    5   2.85   1.91   0.00    5%  1.22  1.28  over: building 5->6
+  Elves   3.5  Unicorn              9   10   5.39   2.92   0.00    5%  0.97  1.61  MASSIVE over: cost 9->10
+  Elves   4    Longbowman           6    7   3.60   1.93   0.00    4%  0.97  1.16  ok
+  Elves   4.5  Sniper              11   12   6.18   2.85   0.00    8%  0.88  1.40  over: building 12->13
+  Elves   5    Dragon              12   12  11.11   5.67   0.00   56%  1.49  1.54  MASSIVE over: cost 12->13
+  Elves   5.5  Elder Dragon        18   18  15.78   9.35   0.00   49%  1.45  1.94  MASSIVE over: cost 18->19
+  Orcs    1    Grunt                3    2   1.39   1.94   0.00    5%  1.00  0.46  MASSIVE under: cost 3->2
+  Orcs    1.5  Berserker            6    5   2.86   3.88   0.00    6%  1.02  0.46  MASSIVE under: cost 6->5
+  Orcs    2    Wolf Rider           4    6   2.23   1.89   0.00   10%  1.02  0.45  MASSIVE under: cost 4->3
+  Orcs    2.5  Warg Rider           6    8   3.01   2.96   0.00    3%  0.96  0.39  MASSIVE under: cost 6->5
+  Orcs    3    Ogre                 5    7   3.52   0.78   0.00   22%  1.00  0.53  MASSIVE under: cost 5->4
+  Orcs    3.5  Ogre Rockthrower     7    9   4.09   2.48   0.00   21%  0.97  0.52  MASSIVE under: cost 7->6
+  Orcs    4    Cave Troll           5    9   2.66   2.97   0.00    2%  1.06  0.46  MASSIVE under: cost 5->4
+  Orcs    4.5  Mountain Troll      11   15   5.66   5.75   0.00    8%  0.99  0.46  MASSIVE under: cost 11->10
+  Orcs    5    Giant               10   15   5.62   5.56   0.00   17%  1.07  0.50  MASSIVE under: cost 10->9
+  Orcs    5.5  Giant Warrior       16   21  10.83   6.39   0.00   39%  1.12  0.47  MASSIVE under: cost 16->15
+CHOSEN (max 2 per faction): Spearman cost=4, Priest cost=5, Elder Dragon cost=19, Unicorn cost=10, Warg Rider cost=5, Wolf Rider cost=3
+
+===== 2026-12-18 22:23 round 5 apply
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222305\report.html
+FACTIONS vs others: Elves 45.1% | Humans 68.2% | Orcs 36.7%
+  Humans 93.8% - 6.2% Elves   [OVER 4:1]
+  Humans 42.6% - 57.5% Orcs   [under 2:1]
+  Elves 84.1% - 16.0% Orcs   [OVER 4:1]
+  WORST MATCHUP 93.8%
+UNITS (median value per gold 0.782; Adj = per-matchup rating x sqrt(odds), averaged over opponents)
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             3    2   1.60   1.66   0.00   24%  1.04  2.26  MASSIVE over: cost 3->4
+  Humans  1.5  Pikeman              5    5   2.91   2.00   0.00    2%  1.00  2.14  MASSIVE over: cost 5->6
+  Humans  2    Crossbowman          3    1   1.12   0.75   0.00   25%  0.64  1.36  over: building 1->2
+  Humans  2.5  Arbelist             7    4   2.43   1.93   0.00    6%  0.62  1.28  over: building 4->5
+  Humans  3    Priest               4    5   1.33   1.91   0.82   16%  0.99  2.15  MASSIVE over: cost 4->5
+  Humans  3.5  Archpriest           8    6   2.54   1.99   1.40    3%  0.79  1.34  over: building 6->7
+  Humans  4    Swordsman            6    2   1.94   2.69   0.00   33%  0.70  1.62  MASSIVE over: cost 6->7
+  Humans  4.5  Heavy Swordsman     11    6   2.81   4.74   0.00    7%  0.60  0.88  ok
+  Humans  5    Knight               9    5   4.72   3.19   0.00   15%  0.90  1.89  MASSIVE over: cost 9->10
+  Humans  5.5  Paladin             15   13   9.16   5.62   0.00   23%  1.02  1.84  MASSIVE over: cost 15->16
+  Elves   1    Woodsman             2    1   1.00   1.00   0.00    0%  0.96  0.99  ok
+  Elves   1.5  Ranger               3    4   1.43   1.96   0.00    3%  1.03  1.21  over: building 4->5
+  Elves   2    Dwarf                4    3   1.81   3.61   0.00   21%  1.15  0.92  ok
+  Elves   2.5  Ironkin              6    7   2.40   5.93   0.00    3%  1.14  1.27  over: building 7->8
+  Elves   3    Pegasus              4    5   2.85   1.91   0.00    5%  1.22  1.28  over: building 5->6
+  Elves   3.5  Unicorn              9   10   5.39   2.92   0.00    5%  0.97  1.61  MASSIVE over: cost 9->10
+  Elves   4    Longbowman           6    7   3.60   1.93   0.00    4%  0.97  1.16  ok
+  Elves   4.5  Sniper              11   12   6.18   2.85   0.00    8%  0.88  1.40  over: building 12->13
+  Elves   5    Dragon              12   12  11.11   5.67   0.00   56%  1.49  1.54  MASSIVE over: cost 12->13
+  Elves   5.5  Elder Dragon        18   18  15.78   9.35   0.00   49%  1.45  1.94  MASSIVE over: cost 18->19
+  Orcs    1    Grunt                3    2   1.39   1.94   0.00    5%  1.00  0.46  MASSIVE under: cost 3->2
+  Orcs    1.5  Berserker            6    5   2.86   3.88   0.00    6%  1.02  0.46  MASSIVE under: cost 6->5
+  Orcs    2    Wolf Rider           4    6   2.23   1.89   0.00   10%  1.02  0.45  MASSIVE under: cost 4->3
+  Orcs    2.5  Warg Rider           6    8   3.01   2.96   0.00    3%  0.96  0.39  MASSIVE under: cost 6->5
+  Orcs    3    Ogre                 5    7   3.52   0.78   0.00   22%  1.00  0.53  MASSIVE under: cost 5->4
+  Orcs    3.5  Ogre Rockthrower     7    9   4.09   2.48   0.00   21%  0.97  0.52  MASSIVE under: cost 7->6
+  Orcs    4    Cave Troll           5    9   2.66   2.97   0.00    2%  1.06  0.46  MASSIVE under: cost 5->4
+  Orcs    4.5  Mountain Troll      11   15   5.66   5.75   0.00    8%  0.99  0.46  MASSIVE under: cost 11->10
+  Orcs    5    Giant               10   15   5.62   5.56   0.00   17%  1.07  0.50  MASSIVE under: cost 10->9
+  Orcs    5.5  Giant Warrior       16   21  10.83   6.39   0.00   39%  1.12  0.47  MASSIVE under: cost 16->15
+CHOSEN (max 2 per faction): Spearman cost=4, Priest cost=5, Elder Dragon cost=19, Unicorn cost=10, Warg Rider cost=5, Wolf Rider cost=3
+APPLIED 6 changes: Spearman cost=4, Priest cost=5, Elder Dragon cost=19, Unicorn cost=10, Warg Rider cost=5, Wolf Rider cost=3
+
+===== 2026-12-18 22:23 round 6 apply
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222317\report.html
+FACTIONS vs others: Elves 40.3% | Humans 45.8% | Orcs 63.9%
+  Humans 77.7% - 22.3% Elves   [under 4:1]
+  Humans 14.0% - 86.1% Orcs   [OVER 4:1]
+  Elves 58.3% - 41.7% Orcs   [under 2:1]
+  WORST MATCHUP 86.1%
+UNITS (median value per gold 0.777; Adj = per-matchup rating x sqrt(odds), averaged over opponents)
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             4    2   1.80   1.82   0.00   13%  0.87  1.03  ok
+  Humans  1.5  Pikeman              5    5   2.95   2.00   0.00    2%  1.02  1.12  ok
+  Humans  2    Crossbowman          3    1   1.15   0.83   0.00   17%  0.67  0.73  under but building already 1
+  Humans  2.5  Arbelist             7    4   2.49   1.95   0.00    5%  0.64  0.71  under: building 4->3
+  Humans  3    Priest               5    5   1.33   1.97   0.78   12%  0.80  0.89  ok
+  Humans  3.5  Archpriest           8    6   2.54   2.01   1.31    3%  0.78  0.67  MASSIVE under: cost 8->7
+  Humans  4    Swordsman            6    2   1.94   2.79   0.00   29%  0.71  0.91  ok
+  Humans  4.5  Heavy Swordsman     11    6   2.65   4.66   0.00    6%  0.58  0.45  MASSIVE under: cost 11->10
+  Humans  5    Knight               9    5   4.83   3.20   0.00   15%  0.92  1.00  ok
+  Humans  5.5  Paladin             15   13   9.95   5.40   0.00   23%  1.08  1.22  over: building 13->14
+  Elves   1    Woodsman             2    1   1.00   1.00   0.00    0%  0.96  1.00  ok
+  Elves   1.5  Ranger               3    4   1.40   1.96   0.00    2%  1.02  1.03  ok
+  Elves   2    Dwarf                4    3   1.78   3.55   0.00   26%  1.14  0.96  ok
+  Elves   2.5  Ironkin              6    7   2.33   5.94   0.00    3%  1.13  1.04  ok
+  Elves   3    Pegasus              4    5   2.85   1.93   0.00    4%  1.23  1.22  over: building 5->6
+  Elves   3.5  Unicorn             10   10   5.39   2.94   0.00    4%  0.88  0.98  ok
+  Elves   4    Longbowman           6    7   3.62   1.94   0.00    3%  0.98  1.02  ok
+  Elves   4.5  Sniper              11   12   6.21   2.87   0.00    7%  0.89  0.98  ok
+  Elves   5    Dragon              12   12  11.26   5.94   0.00   52%  1.52  1.44  over: building 12->13
+  Elves   5.5  Elder Dragon        19   18  15.08   9.59   0.00   47%  1.35  1.24  over: building 18->19
+  Orcs    1    Grunt                3    2   1.37   1.93   0.00    7%  1.00  1.49  over: building +1 (no effect on T1 base; skipped)
+  Orcs    1.5  Berserker            6    5   2.85   3.84   0.00    7%  1.02  1.48  over: building 5->6
+  Orcs    2    Wolf Rider           3    6   2.20   1.88   0.00   10%  1.35  1.98  MASSIVE over: cost 3->4
+  Orcs    2.5  Warg Rider           5    8   3.00   2.95   0.00    3%  1.15  1.56  MASSIVE over: cost 5->6
+  Orcs    3    Ogre                 5    7   3.32   0.72   0.00   28%  0.95  1.57  MASSIVE over: cost 5->6
+  Orcs    3.5  Ogre Rockthrower     7    9   4.00   2.50   0.00   20%  0.96  1.43  over: building 9->10
+  Orcs    4    Cave Troll           5    9   2.66   2.96   0.00    3%  1.06  1.52  MASSIVE over: cost 5->6
+  Orcs    4.5  Mountain Troll      11   15   5.67   5.76   0.00    8%  1.00  1.41  over: building 15->16
+  Orcs    5    Giant               10   15   5.57   5.42   0.00   21%  1.06  1.66  MASSIVE over: cost 10->11
+  Orcs    5.5  Giant Warrior       16   21  11.21   6.44   0.00   38%  1.16  1.63  MASSIVE over: cost 16->17
+CHOSEN (max 2 per faction): Heavy Swordsman cost=10, Archpriest cost=7, Dragon building=13, Elder Dragon building=19, Wolf Rider cost=4, Giant cost=11
+APPLIED 6 changes: Heavy Swordsman cost=10, Archpriest cost=7, Dragon building=13, Elder Dragon building=19, Wolf Rider cost=4, Giant cost=11
+
+===== 2026-12-18 22:23 round 7 apply
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222327\report.html
+FACTIONS vs others: Elves 39.1% | Humans 54.1% | Orcs 56.9%
+  Humans 83.9% - 16.1% Elves   [OVER 4:1]
+  Humans 24.2% - 75.8% Orcs   [under 4:1]
+  Elves 62.1% - 37.9% Orcs   [under 2:1]
+  WORST MATCHUP 83.9%
+UNITS (median value per gold 0.776; Adj = per-matchup rating x sqrt(odds), averaged over opponents)
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             4    2   1.74   1.78   0.00   17%  0.85  1.37  over: building +1 (no effect on T1 base; skipped)
+  Humans  1.5  Pikeman              5    5   2.95   2.00   0.00    2%  1.02  1.71  MASSIVE over: cost 5->6
+  Humans  2    Crossbowman          3    1   1.14   0.82   0.00   18%  0.67  1.09  ok
+  Humans  2.5  Arbelist             7    4   2.47   1.94   0.00    6%  0.63  1.03  ok
+  Humans  3    Priest               5    5   1.33   1.95   0.79   13%  0.80  1.27  over: building 5->6
+  Humans  3.5  Archpriest           7    6   2.54   2.00   1.35    3%  0.90  1.29  over: building 6->7
+  Humans  4    Swordsman            6    2   1.96   2.76   0.00   31%  0.72  1.21  over: building 2->3
+  Humans  4.5  Heavy Swordsman     10    6   2.67   4.65   0.00    7%  0.64  0.84  ok
+  Humans  5    Knight               9    5   4.86   3.16   0.00   16%  0.92  1.48  over: building 5->6
+  Humans  5.5  Paladin             15   13   9.70   5.43   0.00   24%  1.07  1.67  MASSIVE over: cost 15->16
+  Elves   1    Woodsman             2    1   1.00   1.00   0.00    0%  0.97  0.50  MASSIVE under: cost 2->1
+  Elves   1.5  Ranger               3    4   1.41   1.96   0.00    2%  1.03  0.59  MASSIVE under: cost 3->2
+  Elves   2    Dwarf                4    3   1.77   3.52   0.00   27%  1.14  0.47  MASSIVE under: cost 4->3
+  Elves   2.5  Ironkin              6    7   2.35   5.93   0.00    3%  1.14  0.61  MASSIVE under: cost 6->5
+  Elves   3    Pegasus              4    5   2.86   1.92   0.00    5%  1.23  0.67  MASSIVE under: cost 4->3
+  Elves   3.5  Unicorn             10   10   5.43   2.94   0.00    4%  0.89  0.71  under: building 10->9
+  Elves   4    Longbowman           6    7   3.62   1.94   0.00    3%  0.99  0.59  MASSIVE under: cost 6->5
+  Elves   4.5  Sniper              11   12   6.25   2.87   0.00    7%  0.90  0.66  MASSIVE under: cost 11->10
+  Elves   5    Dragon              12   13  11.34   6.05   0.00   50%  1.54  0.79  under: building 13->12
+  Elves   5.5  Elder Dragon        19   19  15.31   9.61   0.00   46%  1.36  0.89  ok
+  Orcs    1    Grunt                3    2   1.38   1.95   0.00    5%  1.01  1.50  MASSIVE over: cost 3->4
+  Orcs    1.5  Berserker            6    5   2.84   3.85   0.00    7%  1.02  1.49  over: building 5->6
+  Orcs    2    Wolf Rider           4    6   2.22   1.89   0.00   10%  1.02  1.50  MASSIVE over: cost 4->5
+  Orcs    2.5  Warg Rider           5    8   3.00   2.95   0.00    3%  1.15  1.56  MASSIVE over: cost 5->6
+  Orcs    3    Ogre                 5    7   3.35   0.72   0.00   28%  0.96  1.58  MASSIVE over: cost 5->6
+  Orcs    3.5  Ogre Rockthrower     7    9   4.04   2.51   0.00   20%  0.97  1.47  over: building 9->10
+  Orcs    4    Cave Troll           5    9   2.65   2.96   0.00    3%  1.06  1.51  MASSIVE over: cost 5->6
+  Orcs    4.5  Mountain Troll      11   15   5.66   5.76   0.00    8%  1.00  1.43  over: building 15->16
+  Orcs    5    Giant               11   15   5.66   5.49   0.00   18%  0.98  1.55  MASSIVE over: cost 11->12
+  Orcs    5.5  Giant Warrior       16   21  11.10   6.40   0.00   40%  1.15  1.65  MASSIVE over: cost 16->17
+CHOSEN (max 2 per faction): Pikeman cost=6, Paladin cost=16, Dwarf cost=3, Woodsman cost=1, Giant Warrior cost=17, Ogre cost=6
+APPLIED 6 changes: Pikeman cost=6, Paladin cost=16, Dwarf cost=3, Woodsman cost=1, Giant Warrior cost=17, Ogre cost=6
+
+===== 2026-12-18 22:23 round 8 apply
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222339\report.html
+FACTIONS vs others: Elves 62.6% | Humans 27.8% | Orcs 59.7%
+  Humans 47.5% - 52.5% Elves   [under 2:1]
+  Humans 8.0% - 92.0% Orcs   [OVER 4:1]
+  Elves 72.6% - 27.4% Orcs   [under 4:1]
+  WORST MATCHUP 92.0%
+UNITS (median value per gold 0.779; Adj = per-matchup rating x sqrt(odds), averaged over opponents)
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             4    2   1.79   1.86   0.00   12%  0.87  0.50  MASSIVE under: cost 4->3
+  Humans  1.5  Pikeman              6    5   2.97   2.01   0.00    2%  0.85  0.51  MASSIVE under: cost 6->5
+  Humans  2    Crossbowman          3    1   1.16   0.85   0.00   15%  0.68  0.37  MASSIVE under: cost 3->2
+  Humans  2.5  Arbelist             7    4   2.51   1.97   0.00    4%  0.64  0.39  MASSIVE under: cost 7->6
+  Humans  3    Priest               5    5   1.36   2.00   0.80   10%  0.81  0.49  MASSIVE under: cost 5->4
+  Humans  3.5  Archpriest           7    6   2.53   2.03   1.29    2%  0.89  0.43  MASSIVE under: cost 7->6
+  Humans  4    Swordsman            6    2   1.96   2.81   0.00   27%  0.72  0.50  MASSIVE under: cost 6->5
+  Humans  4.5  Heavy Swordsman     10    6   2.60   4.62   0.00    6%  0.63  0.30  MASSIVE under: cost 10->9
+  Humans  5    Knight               9    5   4.91   3.18   0.00   12%  0.93  0.53  MASSIVE under: cost 9->8
+  Humans  5.5  Paladin             16   13  10.40   5.31   0.00   23%  1.05  0.70  under: building 13->12
+  Elves   1    Woodsman             1    1   1.00   0.90   0.00   10%  1.86  2.85  MASSIVE over: cost 1->2
+  Elves   1.5  Ranger               3    4   1.41   1.94   0.00    4%  1.02  1.60  MASSIVE over: cost 3->4
+  Elves   2    Dwarf                3    3   1.63   3.47   0.00   27%  1.44  1.78  MASSIVE over: cost 3->4
+  Elves   2.5  Ironkin              6    7   2.28   5.93   0.00    3%  1.12  1.61  MASSIVE over: cost 6->7
+  Elves   3    Pegasus              4    5   2.87   1.91   0.00    5%  1.23  1.91  MASSIVE over: cost 4->5
+  Elves   3.5  Unicorn             10   10   5.25   2.93   0.00    4%  0.86  1.57  MASSIVE over: cost 10->11
+  Elves   4    Longbowman           6    7   3.62   1.92   0.00    5%  0.98  1.63  MASSIVE over: cost 6->7
+  Elves   4.5  Sniper              11   12   6.16   2.86   0.00    8%  0.89  1.54  MASSIVE over: cost 11->12
+  Elves   5    Dragon              12   13  11.00   5.78   0.00   56%  1.49  2.20  MASSIVE over: cost 12->13
+  Elves   5.5  Elder Dragon        19   19  14.65   9.67   0.00   45%  1.32  1.94  MASSIVE over: cost 19->20
+  Orcs    1    Grunt                3    2   1.41   1.96   0.00    4%  1.02  2.05  MASSIVE over: cost 3->4
+  Orcs    1.5  Berserker            6    5   2.86   3.83   0.00    7%  1.02  1.95  MASSIVE over: cost 6->7
+  Orcs    2    Wolf Rider           4    6   2.27   1.90   0.00    9%  1.03  2.03  MASSIVE over: cost 4->5
+  Orcs    2.5  Warg Rider           5    8   3.01   2.94   0.00    3%  1.15  2.04  MASSIVE over: cost 5->6
+  Orcs    3    Ogre                 6    7   3.34   0.69   0.00   31%  0.79  1.71  MASSIVE over: cost 6->7
+  Orcs    3.5  Ogre Rockthrower     7    9   4.02   2.45   0.00   22%  0.96  1.92  MASSIVE over: cost 7->8
+  Orcs    4    Cave Troll           5    9   2.65   2.95   0.00    3%  1.06  2.01  MASSIVE over: cost 5->6
+  Orcs    4.5  Mountain Troll      11   15   5.69   5.75   0.00    8%  1.00  1.84  MASSIVE over: cost 11->12
+  Orcs    5    Giant               11   15   5.53   5.38   0.00   22%  0.96  1.93  MASSIVE over: cost 11->12
+  Orcs    5.5  Giant Warrior       17   21  11.19   6.46   0.00   39%  1.09  1.96  MASSIVE over: cost 17->18
+CHOSEN (max 2 per faction): Heavy Swordsman cost=9, Crossbowman cost=2, Woodsman cost=2, Dragon cost=13, Grunt cost=4, Warg Rider cost=6
+APPLIED 6 changes: Heavy Swordsman cost=9, Crossbowman cost=2, Woodsman cost=2, Dragon cost=13, Grunt cost=4, Warg Rider cost=6
+
+===== 2026-12-18 22:23 round 9 apply
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222350\report.html
+FACTIONS vs others: Elves 57.3% | Humans 37.4% | Orcs 55.4%
+  Humans 61.9% - 38.2% Elves   [under 2:1]
+  Humans 12.9% - 87.2% Orcs   [OVER 4:1]
+  Elves 76.4% - 23.6% Orcs   [under 4:1]
+  WORST MATCHUP 87.2%
+UNITS (median value per gold 0.751; Adj = per-matchup rating x sqrt(odds), averaged over opponents)
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             4    2   1.70   1.76   0.00   17%  0.86  0.51  MASSIVE under: cost 4->3
+  Humans  1.5  Pikeman              6    5   2.95   2.00   0.00    2%  0.88  0.50  MASSIVE under: cost 6->5
+  Humans  2    Crossbowman          2    1   1.08   0.84   0.00   16%  1.00  0.55  MASSIVE under: cost 2->1
+  Humans  2.5  Arbelist             7    4   2.48   1.97   0.00    4%  0.66  0.38  MASSIVE under: cost 7->6
+  Humans  3    Priest               5    5   1.30   2.00   0.76   10%  0.81  0.48  MASSIVE under: cost 5->4
+  Humans  3.5  Archpriest           7    6   2.53   2.03   1.31    2%  0.92  0.41  MASSIVE under: cost 7->6
+  Humans  4    Swordsman            6    2   2.01   2.76   0.00   29%  0.75  0.52  MASSIVE under: cost 6->5
+  Humans  4.5  Heavy Swordsman      9    6   2.65   4.62   0.00    7%  0.73  0.32  MASSIVE under: cost 9->8
+  Humans  5    Knight               9    5   4.88   3.19   0.00   13%  0.96  0.52  MASSIVE under: cost 9->8
+  Humans  5.5  Paladin             16   13  10.34   5.31   0.00   24%  1.08  0.65  MASSIVE under: cost 16->15
+  Elves   1    Woodsman             2    1   1.00   0.88   0.00   12%  0.96  1.40  over: building +1 (no effect on T1 base; skipped)
+  Elves   1.5  Ranger               3    4   1.39   1.95   0.00    3%  1.05  1.57  MASSIVE over: cost 3->4
+  Elves   2    Dwarf                3    3   1.53   3.44   0.00   28%  1.44  1.62  MASSIVE over: cost 3->4
+  Elves   2.5  Ironkin              6    7   2.31   5.93   0.00    3%  1.17  1.62  MASSIVE over: cost 6->7
+  Elves   3    Pegasus              4    5   2.79   1.91   0.00    5%  1.25  1.84  MASSIVE over: cost 4->5
+  Elves   3.5  Unicorn             10   10   5.28   2.92   0.00    5%  0.90  1.59  MASSIVE over: cost 10->11
+  Elves   4    Longbowman           6    7   3.56   1.91   0.00    5%  1.00  1.58  MASSIVE over: cost 6->7
+  Elves   4.5  Sniper              11   12   6.20   2.84   0.00    9%  0.92  1.55  MASSIVE over: cost 11->12
+  Elves   5    Dragon              13   13  10.97   5.68   0.00   57%  1.42  2.00  MASSIVE over: cost 13->14
+  Elves   5.5  Elder Dragon        19   19  14.81   9.55   0.00   46%  1.37  1.95  MASSIVE over: cost 19->20
+  Orcs    1    Grunt                4    2   1.44   1.95   0.00    5%  0.81  1.56  MASSIVE over: cost 4->5
+  Orcs    1.5  Berserker            6    5   2.89   3.83   0.00    8%  1.07  1.97  MASSIVE over: cost 6->7
+  Orcs    2    Wolf Rider           4    6   2.14   1.93   0.00    6%  1.04  2.00  MASSIVE over: cost 4->5
+  Orcs    2.5  Warg Rider           6    8   2.98   2.96   0.00    2%  0.99  1.71  MASSIVE over: cost 6->7
+  Orcs    3    Ogre                 6    7   3.38   0.71   0.00   29%  0.83  1.79  MASSIVE over: cost 6->7
+  Orcs    3.5  Ogre Rockthrower     7    9   4.01   2.48   0.00   21%  1.00  1.95  MASSIVE over: cost 7->8
+  Orcs    4    Cave Troll           5    9   2.65   2.96   0.00    3%  1.10  2.01  MASSIVE over: cost 5->6
+  Orcs    4.5  Mountain Troll      11   15   5.69   5.75   0.00    8%  1.04  1.88  MASSIVE over: cost 11->12
+  Orcs    5    Giant               11   15   5.55   5.49   0.00   19%  1.00  2.00  MASSIVE over: cost 11->12
+  Orcs    5.5  Giant Warrior       17   21  11.02   6.35   0.00   40%  1.11  1.95  MASSIVE over: cost 17->18
+CHOSEN (max 2 per faction): Heavy Swordsman cost=8, Arbelist cost=6, Dragon cost=14, Elder Dragon cost=20, Cave Troll cost=6, Wolf Rider cost=5
+APPLIED 6 changes: Heavy Swordsman cost=8, Arbelist cost=6, Dragon cost=14, Elder Dragon cost=20, Cave Troll cost=6, Wolf Rider cost=5
+
+===== 2026-12-18 22:24 round 10 apply
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222401\report.html
+FACTIONS vs others: Elves 41.9% | Humans 39.2% | Orcs 68.9%
+  Humans 75.8% - 24.3% Elves   [under 4:1]
+  Humans 2.7% - 97.4% Orcs   [OVER 4:1]
+  Elves 59.5% - 40.5% Orcs   [under 2:1]
+  WORST MATCHUP 97.4%
+UNITS (median value per gold 0.756; Adj = per-matchup rating x sqrt(odds), averaged over opponents)
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             4    2   1.84   1.93   0.00    6%  0.93  1.03  ok
+  Humans  1.5  Pikeman              6    5   2.91   2.00   0.00    2%  0.86  1.01  ok
+  Humans  2    Crossbowman          2    1   1.16   0.82   0.00   18%  1.04  1.12  ok
+  Humans  2.5  Arbelist             6    4   2.42   1.95   0.00    5%  0.75  0.90  ok
+  Humans  3    Priest               5    5   1.27   1.99   0.73    9%  0.79  0.94  ok
+  Humans  3.5  Archpriest           7    6   2.51   2.03   1.30    2%  0.91  0.85  ok
+  Humans  4    Swordsman            6    2   1.99   2.69   0.00   31%  0.74  1.06  ok
+  Humans  4.5  Heavy Swordsman      8    6   2.61   4.52   0.00    9%  0.81  0.73  under: building 6->5
+  Humans  5    Knight               9    5   4.85   3.11   0.00   15%  0.94  1.04  ok
+  Humans  5.5  Paladin             16   13  10.12   5.16   0.00   28%  1.05  1.33  over: building 13->14
+  Elves   1    Woodsman             2    1   1.00   1.00   0.00    0%  0.99  1.02  ok
+  Elves   1.5  Ranger               3    4   1.38   1.96   0.00    2%  1.04  1.04  ok
+  Elves   2    Dwarf                3    3   1.56   3.52   0.00   25%  1.47  1.16  ok
+  Elves   2.5  Ironkin              6    7   2.28   5.94   0.00    2%  1.16  1.04  ok
+  Elves   3    Pegasus              4    5   2.82   1.92   0.00    4%  1.25  1.22  over: building 5->6
+  Elves   3.5  Unicorn             10   10   5.37   2.90   0.00    6%  0.90  0.99  ok
+  Elves   4    Longbowman           6    7   3.62   1.92   0.00    5%  1.01  1.03  ok
+  Elves   4.5  Sniper              11   12   6.32   2.84   0.00    9%  0.93  1.01  ok
+  Elves   5    Dragon              14   13  10.93   5.68   0.00   56%  1.30  1.21  over: building 13->14
+  Elves   5.5  Elder Dragon        20   19  14.81   9.29   0.00   49%  1.29  1.16  ok
+  Orcs    1    Grunt                4    2   1.56   1.87   0.00   13%  0.83  1.61  MASSIVE over: cost 4->5
+  Orcs    1.5  Berserker            6    5   2.97   3.83   0.00    8%  1.08  1.94  MASSIVE over: cost 6->7
+  Orcs    2    Wolf Rider           5    6   1.99   1.98   0.00    1%  0.79  1.61  MASSIVE over: cost 5->6
+  Orcs    2.5  Warg Rider           6    8   3.04   2.99   0.00    1%  1.00  1.61  MASSIVE over: cost 6->7
+  Orcs    3    Ogre                 6    7   3.50   0.69   0.00   31%  0.85  1.81  MASSIVE over: cost 6->7
+  Orcs    3.5  Ogre Rockthrower     7    9   4.23   2.57   0.00   19%  1.04  1.95  MASSIVE over: cost 7->8
+  Orcs    4    Cave Troll           6    9   2.74   2.96   0.00    3%  0.93  1.69  MASSIVE over: cost 6->7
+  Orcs    4.5  Mountain Troll      11   15   5.89   5.81   0.00    6%  1.06  1.76  MASSIVE over: cost 11->12
+  Orcs    5    Giant               11   15   5.63   5.61   0.00   14%  1.01  2.01  MASSIVE over: cost 11->12
+  Orcs    5.5  Giant Warrior       17   21  11.42   6.83   0.00   30%  1.15  1.85  MASSIVE over: cost 17->18
+CHOSEN (max 2 per faction): Heavy Swordsman building=5, Paladin building=14, Pegasus building=6, Dragon building=14, Giant cost=12, Ogre Rockthrower cost=8
+APPLIED 6 changes: Heavy Swordsman building=5, Paladin building=14, Pegasus building=6, Dragon building=14, Giant cost=12, Ogre Rockthrower cost=8
+
+===== 2026-12-18 22:24 round 11 apply
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222412\report.html
+FACTIONS vs others: Elves 37.1% | Humans 41.7% | Orcs 71.3%
+  Humans 80.0% - 20.0% Elves   [OVER 4:1]
+  Humans 3.4% - 96.7% Orcs   [OVER 4:1]
+  Elves 54.2% - 45.9% Orcs   [under 2:1]
+  WORST MATCHUP 96.7%
+UNITS (median value per gold 0.712; Adj = per-matchup rating x sqrt(odds), averaged over opponents)
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             4    2   1.84   1.93   0.00    6%  0.98  1.03  ok
+  Humans  1.5  Pikeman              6    5   2.91   2.00   0.00    2%  0.91  0.98  ok
+  Humans  2    Crossbowman          2    1   1.16   0.82   0.00   18%  1.10  1.12  ok
+  Humans  2.5  Arbelist             6    4   2.41   1.95   0.00    6%  0.79  0.87  ok
+  Humans  3    Priest               5    5   1.25   1.98   0.72    9%  0.83  0.92  ok
+  Humans  3.5  Archpriest           7    6   2.52   2.02   1.32    2%  0.97  0.81  under: building 6->5
+  Humans  4    Swordsman            6    2   2.01   2.64   0.00   33%  0.78  1.07  ok
+  Humans  4.5  Heavy Swordsman      8    5   2.61   4.51   0.00   10%  0.85  0.68  under: building 5->4
+  Humans  5    Knight               9    5   4.86   3.08   0.00   17%  1.00  1.03  ok
+  Humans  5.5  Paladin             16   14   9.93   5.18   0.00   28%  1.10  1.24  over: building 14->15
+  Elves   1    Woodsman             2    1   1.00   1.00   0.00    0%  1.05  0.51  MASSIVE under: cost 2->1
+  Elves   1.5  Ranger               3    4   1.39   1.96   0.00    2%  1.11  0.59  MASSIVE under: cost 3->2
+  Elves   2    Dwarf                3    3   1.59   3.50   0.00   26%  1.56  0.56  MASSIVE under: cost 3->2
+  Elves   2.5  Ironkin              6    7   2.30   5.94   0.00    2%  1.23  0.61  MASSIVE under: cost 6->5
+  Elves   3    Pegasus              4    6   2.82   1.94   0.00    4%  1.33  0.66  MASSIVE under: cost 4->3
+  Elves   3.5  Unicorn             10   10   5.42   2.91   0.00    6%  0.96  0.70  under: building 10->9
+  Elves   4    Longbowman           6    7   3.63   1.93   0.00    4%  1.08  0.59  MASSIVE under: cost 6->5
+  Elves   4.5  Sniper              11   12   6.42   2.84   0.00    9%  1.00  0.66  MASSIVE under: cost 11->10
+  Elves   5    Dragon              14   14  11.20   5.77   0.00   53%  1.41  0.63  MASSIVE under: cost 14->13
+  Elves   5.5  Elder Dragon        20   19  14.94   9.24   0.00   50%  1.37  0.81  under: building 19->18
+  Orcs    1    Grunt                4    2   1.56   1.87   0.00   13%  0.88  1.61  MASSIVE over: cost 4->5
+  Orcs    1.5  Berserker            6    5   2.96   3.82   0.00    8%  1.14  1.96  MASSIVE over: cost 6->7
+  Orcs    2    Wolf Rider           5    6   1.99   1.98   0.00    1%  0.84  1.60  MASSIVE over: cost 5->6
+  Orcs    2.5  Warg Rider           6    8   3.03   2.98   0.00    1%  1.06  1.63  MASSIVE over: cost 6->7
+  Orcs    3    Ogre                 6    7   3.49   0.69   0.00   31%  0.90  1.81  MASSIVE over: cost 6->7
+  Orcs    3.5  Ogre Rockthrower     8    9   4.28   2.57   0.00   18%  0.98  1.75  MASSIVE over: cost 8->9
+  Orcs    4    Cave Troll           6    9   2.74   2.96   0.00    3%  0.99  1.69  MASSIVE over: cost 6->7
+  Orcs    4.5  Mountain Troll      11   15   5.90   5.81   0.00    6%  1.12  1.80  MASSIVE over: cost 11->12
+  Orcs    5    Giant               12   15   5.54   5.64   0.00   13%  0.98  1.85  MASSIVE over: cost 12->13
+  Orcs    5.5  Giant Warrior       17   21  11.44   6.82   0.00   30%  1.23  1.91  MASSIVE over: cost 17->18
+CHOSEN (max 2 per faction): Heavy Swordsman building=4, Paladin building=15, Woodsman cost=1, Dwarf cost=2, Berserker cost=7, Giant Warrior cost=18
+APPLIED 6 changes: Heavy Swordsman building=4, Paladin building=15, Woodsman cost=1, Dwarf cost=2, Berserker cost=7, Giant Warrior cost=18
+
+===== 2026-12-18 22:24 round 12 apply
+Report: C:\Users\james\Hommage\SimOutput\report-20261218-222423\report.html
+FACTIONS vs others: Elves 56.5% | Humans 48.1% | Orcs 45.5%
+  Humans 74.2% - 25.9% Elves   [under 4:1]
+  Humans 22.1% - 78.0% Orcs   [under 4:1]
+  Elves 87.1% - 13.0% Orcs   [OVER 4:1]
+  WORST MATCHUP 87.1%
+UNITS (median value per gold 0.706; Adj = per-matchup rating x sqrt(odds), averaged over opponents)
+  Faction Tier Unit              Cost Bldg    Dmg Absorb   Heal  Surv   Raw   Adj  Verdict
+  Humans  1    Spearman             4    2   1.79   1.88   0.00   10%  0.97  1.43  over: building +1 (no effect on T1 base; skipped)
+  Humans  1.5  Pikeman              6    5   2.94   2.01   0.00    1%  0.93  1.47  over: building 5->6
+  Humans  2    Crossbowman          2    1   1.14   0.83   0.00   17%  1.10  1.66  MASSIVE over: cost 2->3
+  Humans  2.5  Arbelist             6    4   2.38   1.93   0.00    6%  0.79  1.22  over: building 4->5
+  Humans  3    Priest               5    5   1.28   1.98   0.76   11%  0.86  1.33  over: building 5->6
+  Humans  3.5  Archpriest           7    6   2.51   2.01   1.33    3%  0.98  1.33  over: building 6->7
+  Humans  4    Swordsman            6    2   2.04   2.61   0.00   34%  0.79  1.33  over: building 2->3
+  Humans  4.5  Heavy Swordsman      8    4   2.59   4.47   0.00   11%  0.85  1.09  ok
+  Humans  5    Knight               9    5   4.80   3.05   0.00   18%  0.99  1.50  over: building 5->6
+  Humans  5.5  Paladin             16   15   9.82   5.12   0.00   29%  1.10  1.66  MASSIVE over: cost 16->17
+  Elves   1    Woodsman             1    1   1.00   1.00   0.00    0%  2.12  4.09  MASSIVE over: cost 1->2
+  Elves   1.5  Ranger               3    4   1.40   1.94   0.00    4%  1.12  2.14  MASSIVE over: cost 3->4
+  Elves   2    Dwarf                2    3   1.51   3.52   0.00   27%  2.31  3.36  MASSIVE over: cost 2->3
+  Elves   2.5  Ironkin              6    7   2.28   5.94   0.00    2%  1.24  2.18  MASSIVE over: cost 6->7
+  Elves   3    Pegasus              4    6   2.82   1.91   0.00    5%  1.34  2.53  MASSIVE over: cost 4->5
+  Elves   3.5  Unicorn             10   10   5.25   2.87   0.00    8%  0.95  2.21  MASSIVE over: cost 10->11
+  Elves   4    Longbowman           6    7   3.62   1.90   0.00    5%  1.08  2.20  MASSIVE over: cost 6->7
+  Elves   4.5  Sniper              11   12   6.31   2.80   0.00   11%  0.99  2.19  MASSIVE over: cost 11->12
+  Elves   5    Dragon              14   14  10.74   5.47   0.00   57%  1.36  2.27  MASSIVE over: cost 14->15
+  Elves   5.5  Elder Dragon        20   19  14.60   9.09   0.00   50%  1.36  2.46  MASSIVE over: cost 20->21
+  Orcs    1    Grunt                4    2   1.62   1.88   0.00   12%  0.91  0.79  under: building -1 (no effect on T1 base; skipped)
+  Orcs    1.5  Berserker            7    5   2.97   3.86   0.00    7%  0.99  0.81  under: building 5->4
+  Orcs    2    Wolf Rider           5    6   2.00   1.99   0.00    1%  0.85  0.78  under: building 6->5
+  Orcs    2.5  Warg Rider           6    8   3.00   2.99   0.00    1%  1.06  0.81  under: building 8->7
+  Orcs    3    Ogre                 6    7   3.69   0.73   0.00   27%  0.96  0.98  ok
+  Orcs    3.5  Ogre Rockthrower     8    9   4.42   2.57   0.00   18%  1.01  1.02  ok
+  Orcs    4    Cave Troll           6    9   2.74   2.97   0.00    2%  1.00  0.80  under: building 9->8
+  Orcs    4.5  Mountain Troll      11   15   5.87   5.82   0.00    6%  1.13  0.95  ok
+  Orcs    5    Giant               12   15   5.59   5.76   0.00    9%  1.00  0.87  ok
+  Orcs    5.5  Giant Warrior       18   21  10.95   6.69   0.00   33%  1.12  0.87  ok
+CHOSEN (max 2 per faction): Crossbowman cost=3, Paladin cost=17, Woodsman cost=2, Dwarf cost=3, Wolf Rider building=5, Cave Troll building=8
+APPLIED 6 changes: Crossbowman cost=3, Paladin cost=17, Woodsman cost=2, Dwarf cost=3, Wolf Rider building=5, Cave Troll building=8
+
+===== tuner 2026-12-18 22:25: up to 1 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 92.5% (Humans 74% Elves, Humans 63% Orcs, Elves 93% Orcs)
+   candidates: 25; quick baseline worst 93.2%
+     MASSIVE under  Berserker cost 7->6                -> worst 77.3%
+     MASSIVE over   Ironkin cost 6->7                  -> worst 86.5%
+     MASSIVE under  Wolf Rider cost 5->4               -> worst 87.2%
+     MASSIVE over   Dwarf cost 3->4                    -> worst 88.3%
+     MASSIVE under  Cave Troll cost 6->5               -> worst 89.7%
+   APPLY Berserker cost 7->6 (MASSIVE under, adj 0.50)  [71s]
+== final: worst matchup 76.4% (Humans 73.8% Elves, Humans 23.5% Orcs, Elves 68.9% Orcs)
+
+===== tuner 2026-12-18 22:27: target worst matchup < 66.7%, up to 15 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 76.4% (Humans 74% Elves, Humans 24% Orcs, Elves 69% Orcs)
+   candidates: 8; quick baseline worst 77.3%
+     over           Berserker building 5->6            -> worst 77.3%
+     over           Mountain Troll building 15->16     -> worst 77.3%
+     over           Elder Dragon building 19->20       -> worst 77.5%
+     over           Paladin building 15->16            -> worst 77.5%
+     over           Pegasus building 6->7              -> worst 77.7%
+   APPLY Berserker building 5->6 (over, adj 1.26)  [16s]
+-- round 2: worst matchup 78.1% (Humans 74% Elves, Humans 36% Orcs, Elves 78% Orcs)
+   candidates: 14; quick baseline worst 77.3%
+     over           Pikeman building 5->6              -> worst 75.0%
+     over           Knight building 5->6               -> worst 75.0%
+     MASSIVE over   Pegasus cost 4->5                  -> worst 75.7%
+     over           Paladin building 15->16            -> worst 77.2%
+     under          Wolf Rider building 5->4           -> worst 77.3%
+   APPLY Pikeman building 5->6 (over, adj 1.23)  [23s]
+-- round 3: worst matchup 78.1% (Humans 69% Elves, Humans 28% Orcs, Elves 78% Orcs)
+   candidates: 11; quick baseline worst 75.0%
+     under          Heavy Swordsman building 4->3      -> worst 74.5%
+     over           Unicorn building 10->11            -> worst 75.0%
+     over           Longbowman building 7->8           -> worst 75.0%
+     MASSIVE over   Pegasus cost 4->5                  -> worst 75.0%
+     over           Ironkin building 7->8              -> worst 75.0%
+   APPLY Heavy Swordsman building 4->3 (under, adj 0.80)  [18s]
+-- round 4: worst matchup 78.1% (Humans 71% Elves, Humans 29% Orcs, Elves 78% Orcs)
+   candidates: 10; quick baseline worst 74.5%
+     over           Unicorn building 10->11            -> worst 72.0%
+     over           Longbowman building 7->8           -> worst 72.0%
+     MASSIVE over   Pegasus cost 4->5                  -> worst 72.3%
+     MASSIVE over   Dragon cost 14->15                 -> worst 74.2%
+     MASSIVE over   Elder Dragon cost 20->21           -> worst 74.3%
+   APPLY Unicorn building 10->11 (over, adj 1.48)  [17s]
+-- round 5: worst matchup 74.2% (Humans 71% Elves, Humans 29% Orcs, Elves 74% Orcs)
+   candidates: 10; quick baseline worst 72.0%
+     over           Pegasus building 6->7              -> worst 72.0%
+     over           Unicorn building 11->12            -> worst 72.0%
+     over           Sniper building 12->13             -> worst 72.0%
+     MASSIVE over   Elder Dragon cost 20->21           -> worst 72.0%
+     over           Longbowman building 7->8           -> worst 72.5%
+   APPLY Pegasus building 6->7 (over, adj 1.49)  [16s]
+-- round 6: worst matchup 71.4% (Humans 70% Elves, Humans 29% Orcs, Elves 71% Orcs)
+   candidates: 11; quick baseline worst 72.0%
+     under          Heavy Swordsman building 3->2      -> worst 71.5%
+     over           Pegasus building 7->8              -> worst 72.0%
+     over           Elder Dragon building 19->20       -> worst 72.0%
+     over           Unicorn building 11->12            -> worst 72.0%
+     over           Sniper building 12->13             -> worst 72.0%
+   APPLY Heavy Swordsman building 3->2 (under, adj 0.80)  [18s]
+-- round 7: worst matchup 71.4% (Humans 71% Elves, Humans 31% Orcs, Elves 71% Orcs)
+   candidates: 11; quick baseline worst 71.5%
+     over           Elder Dragon building 19->20       -> worst 71.2%
+     over           Paladin building 15->16            -> worst 71.5%
+     over           Sniper building 12->13             -> worst 72.0%
+     under          Heavy Swordsman building 2->1      -> worst 72.3%
+     over           Unicorn building 11->12            -> worst 72.5%
+   APPLY Elder Dragon building 19->20 (over, adj 1.49)  [17s]
+-- round 8: worst matchup 71.3% (Humans 71% Elves, Humans 31% Orcs, Elves 71% Orcs)
+   candidates: 10; quick baseline worst 71.2%
+     over           Elder Dragon building 20->21       -> worst 71.2%
+     over           Paladin building 15->16            -> worst 71.2%
+     over           Sniper building 12->13             -> worst 71.5%
+     over           Unicorn building 11->12            -> worst 72.5%
+     over           Pegasus building 7->8              -> worst 73.2%
+   APPLY Elder Dragon building 20->21 (over, adj 1.49)  [16s]
+-- round 9: worst matchup 71.1% (Humans 71% Elves, Humans 31% Orcs, Elves 71% Orcs)
+   candidates: 10; quick baseline worst 71.2%
+     over           Elder Dragon building 21->22       -> worst 70.7%
+     over           Paladin building 15->16            -> worst 71.2%
+     over           Sniper building 12->13             -> worst 71.5%
+     over           Unicorn building 11->12            -> worst 72.7%
+     over           Pegasus building 7->8              -> worst 73.0%
+   APPLY Elder Dragon building 21->22 (over, adj 1.49)  [16s]
+-- round 10: worst matchup 71.2% (Humans 71% Elves, Humans 31% Orcs, Elves 71% Orcs)
+   candidates: 10; quick baseline worst 70.7%
+     over           Elder Dragon building 22->23       -> worst 70.7%
+     over           Paladin building 15->16            -> worst 71.0%
+     over           Sniper building 12->13             -> worst 72.0%
+     over           Pegasus building 7->8              -> worst 72.8%
+     over           Unicorn building 11->12            -> worst 72.8%
+   APPLY Elder Dragon building 22->23 (over, adj 1.49)  [17s]
+-- round 11: worst matchup 71.3% (Humans 71% Elves, Humans 31% Orcs, Elves 70% Orcs)
+   candidates: 9; quick baseline worst 70.7%
+     over           Elder Dragon building 23->24       -> worst 70.7%
+     over           Paladin building 15->16            -> worst 71.0%
+     over           Sniper building 12->13             -> worst 71.8%
+     over           Unicorn building 11->12            -> worst 73.0%
+     over           Pegasus building 7->8              -> worst 73.7%
+   APPLY Elder Dragon building 23->24 (over, adj 1.48)  [16s]
+-- round 12: worst matchup 71.1% (Humans 71% Elves, Humans 31% Orcs, Elves 70% Orcs)
+   candidates: 9; quick baseline worst 70.7%
+     over           Elder Dragon building 24->25       -> worst 70.7%
+     over           Paladin building 15->16            -> worst 71.0%
+     over           Sniper building 12->13             -> worst 72.0%
+     over           Unicorn building 11->12            -> worst 73.0%
+     over           Pegasus building 7->8              -> worst 73.8%
+   no candidate improves the worst matchup - stopping
+== final: worst matchup 71.1% (Humans 71.1% Elves, Humans 30.8% Orcs, Elves 70.2% Orcs)
+
+===== tuner 2026-12-18 22:31: target worst matchup < 66.7%, up to 3 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 71.4% (Humans 71% Elves, Humans 31% Orcs, Elves 71% Orcs)
+   candidates: 11; quick baseline worst 71.5%
+     over           Elder Dragon building 19->20       -> worst 71.2%
+     over           Paladin building 15->16            -> worst 71.5%
+     over           Sniper building 12->13             -> worst 72.0%
+     under          Heavy Swordsman building 2->1      -> worst 72.3%
+     over           Unicorn building 11->12            -> worst 72.5%
+   no candidate improves the worst matchup - stopping
+== final: worst matchup 71.4% (Humans 70.8% Elves, Humans 30.8% Orcs, Elves 71.4% Orcs)
+
+===== tuner 2026-12-18 22:39: target worst matchup < 80.0%, up to 15 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 92.6% (Humans 68% Elves, Humans 58% Orcs, Elves 93% Orcs)
+   candidates: 22; quick baseline worst 93.3%
+     MASSIVE under  Wolf Rider cost 5->4               -> worst 76.3%
+     MASSIVE under  Grunt cost 4->3                    -> worst 85.8%
+     MASSIVE over   Dwarf cost 3->4                    -> worst 89.0%
+     MASSIVE under  Berserker cost 6->5                -> worst 90.2%
+     MASSIVE over   Unicorn cost 10->11                -> worst 90.3%
+   APPLY Wolf Rider cost 5->4 (MASSIVE under, adj 0.51)  [48s]
+-- round 2: worst matchup 75.7% (Humans 68% Elves, Humans 27% Orcs, Elves 76% Orcs)
+   all matchups under 80.0% - stopping
+== final: worst matchup 75.7% (Humans 68.2% Elves, Humans 26.9% Orcs, Elves 75.7% Orcs)
+
+===== tuner 2026-12-18 22:59: rules strict, target worst matchup < 66.7%, up to 25 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+   normalised to the rules: Pikeman cost 6->4, Arbelist cost 6->5, Archpriest cost 7->8, Heavy Swordsman cost 8->10, Paladin cost 17->14, Ironkin cost 6->5, Unicorn cost 10->8, Sniper cost 11->10, Elder Dragon cost 20->19, Berserker cost 6->4, Ogre Rockthrower cost 8->9, Mountain Troll cost 11->10, Giant Warrior cost 18->17
+-- round 1: worst matchup 94.2% (Humans 94% Elves, Humans 8% Orcs, Elves 24% Orcs)
+   candidates: 29; quick baseline worst 95.5%
+     MASSIVE under (cost = base + tier) -> health Ranger health 2->3                 -> worst 91.3%
+     MASSIVE under  Dwarf cost 3->2 + Ironkin cost 5->4 -> worst 91.3%
+     MASSIVE under (cost = base + tier) -> health Sniper health 3->4                 -> worst 91.3%
+     MASSIVE under (cost = base + tier) -> health Ironkin health 6->7                -> worst 91.3%
+     MASSIVE under  Pegasus cost 5->4 + Unicorn cost 8->7 -> worst 91.3%
+   APPLY Ranger health 2->3 (MASSIVE under (cost = base + tier) -> health, adj 0.47)  [82s]
+-- round 2: worst matchup 92.2% (Humans 68% Elves, Humans 8% Orcs, Elves 41% Orcs)
+   candidates: 18; quick baseline worst 91.3%
+     MASSIVE under (cost = base + tier) -> health Archpriest health 2->3             -> worst 71.5%
+     MASSIVE over (cost = base + tier) -> health Warg Rider health 3->2             -> worst 82.0%
+     MASSIVE over   Wolf Rider cost 4->5 + Warg Rider cost 6->7 -> worst 82.7%
+     MASSIVE over (cost = base + tier) -> health Mountain Troll health 6->5         -> worst 87.2%
+     under          Priest building 5->4               -> worst 88.2%
+   APPLY Archpriest health 2->3 (MASSIVE under (cost = base + tier) -> health, adj 0.63)  [47s]
+-- round 3: worst matchup 69.7% (Humans 70% Elves, Humans 63% Orcs, Elves 41% Orcs)
+   candidates: 17; quick baseline worst 71.5%
+     MASSIVE over (cost locked) -> health Spearman health 2->1               -> worst 61.3%
+     MASSIVE over   Crossbowman cost 3->4 + Arbelist cost 5->6 -> worst 61.3%
+     over           Swordsman building 6->7            -> worst 62.8%
+     MASSIVE over (cost = base + tier) -> health Paladin health 5->4                -> worst 64.2%
+     over           Arbelist building 4->5             -> worst 66.8%
+   APPLY Spearman health 2->1 (MASSIVE over (cost locked) -> health, adj 1.54)  [43s]
+-- round 4: worst matchup 58.5% (Humans 47% Elves, Humans 51% Orcs, Elves 41% Orcs)
+   all matchups under 66.7% - stopping
+== final: worst matchup 58.5% (Humans 47.4% Elves, Humans 50.5% Orcs, Elves 41.5% Orcs)
+
+===== income search 2026-12-18 23:25: 21 ranges, 1000/pairing, seed 2026 [134s]
+  income 1.5-1.9 x round -> worst matchup 53.6% (mean distance from 50%: 1.8%)
+  income 1.5-1.8 x round -> worst matchup 64.2% (mean distance from 50%: 9.9%)
+  income 1.6-1.8 x round -> worst matchup 64.7% (mean distance from 50%: 5.3%)
+  income 1.5-1.6 x round -> worst matchup 68.1% (mean distance from 50%: 10.9%)
+  income 1.5-2.0 x round -> worst matchup 69.9% (mean distance from 50%: 12.2%)
+  income 1.6-2.0 x round -> worst matchup 71.2% (mean distance from 50%: 17.6%)
+  income 1.5-1.7 x round -> worst matchup 71.7% (mean distance from 50%: 18.3%)
+  income 1.7-1.7 x round -> worst matchup 73.5% (mean distance from 50%: 15.0%)
+  income 1.6-1.7 x round -> worst matchup 74.1% (mean distance from 50%: 15.0%)
+  income 1.5-1.5 x round -> worst matchup 78.4% (mean distance from 50%: 23.2%)
+  income 1.7-2.0 x round -> worst matchup 78.6% (mean distance from 50%: 12.6%)
+  income 1.6-1.6 x round -> worst matchup 80.0% (mean distance from 50%: 28.4%)
+  income 1.6-1.9 x round -> worst matchup 81.5% (mean distance from 50%: 22.6%)
+  income 1.8-2.0 x round -> worst matchup 82.6% (mean distance from 50%: 25.3%)
+  income 1.7-1.9 x round -> worst matchup 82.7% (mean distance from 50%: 16.1%)
+  income 1.8-1.8 x round -> worst matchup 85.0% (mean distance from 50%: 24.0%)
+  income 1.9-1.9 x round -> worst matchup 88.8% (mean distance from 50%: 33.8%)
+  income 1.9-2.0 x round -> worst matchup 89.1% (mean distance from 50%: 25.1%)
+  income 1.8-1.9 x round -> worst matchup 89.3% (mean distance from 50%: 34.8%)
+  income 2.0-2.0 x round -> worst matchup 94.9% (mean distance from 50%: 31.6%)
+  income 1.7-1.8 x round -> worst matchup 98.3% (mean distance from 50%: 35.5%)
+
+===== income search 2026-12-18 23:49: 21 ranges, 1000/pairing, seed 2026 [134s]
+  income 1.6-1.9 x round -> worst matchup 76.9% (mean distance from 50%: 21.1%)
+  income 1.7-1.9 x round -> worst matchup 82.2% (mean distance from 50%: 18.9%)
+  income 1.5-2.0 x round -> worst matchup 85.6% (mean distance from 50%: 24.5%)
+  income 1.8-1.8 x round -> worst matchup 86.6% (mean distance from 50%: 21.7%)
+  income 1.6-2.0 x round -> worst matchup 88.8% (mean distance from 50%: 26.2%)
+  income 1.8-1.9 x round -> worst matchup 93.4% (mean distance from 50%: 39.6%)
+  income 1.7-1.8 x round -> worst matchup 94.8% (mean distance from 50%: 27.7%)
+  income 1.7-2.0 x round -> worst matchup 95.2% (mean distance from 50%: 28.5%)
+  income 1.5-1.9 x round -> worst matchup 95.7% (mean distance from 50%: 29.5%)
+  income 1.6-1.8 x round -> worst matchup 96.0% (mean distance from 50%: 28.8%)
+  income 1.5-1.8 x round -> worst matchup 96.2% (mean distance from 50%: 29.7%)
+  income 1.9-2.0 x round -> worst matchup 96.4% (mean distance from 50%: 44.7%)
+  income 1.8-2.0 x round -> worst matchup 96.5% (mean distance from 50%: 28.7%)
+  income 1.7-1.7 x round -> worst matchup 97.0% (mean distance from 50%: 23.1%)
+  income 1.5-1.6 x round -> worst matchup 97.1% (mean distance from 50%: 38.5%)
+  income 2.0-2.0 x round -> worst matchup 97.8% (mean distance from 50%: 46.0%)
+  income 1.5-1.5 x round -> worst matchup 98.2% (mean distance from 50%: 33.9%)
+  income 1.9-1.9 x round -> worst matchup 98.3% (mean distance from 50%: 35.3%)
+  income 1.5-1.7 x round -> worst matchup 99.1% (mean distance from 50%: 36.3%)
+  income 1.6-1.7 x round -> worst matchup 99.7% (mean distance from 50%: 43.7%)
+  income 1.6-1.6 x round -> worst matchup 99.9% (mean distance from 50%: 32.0%)
+
+===== tuner 2026-12-18 23:50: income 1.5-1.9 x round, rules strict, target worst matchup < 66.7%, up to 30 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 95.7% (Humans 35% Elves, Humans 96% Orcs, Elves 78% Orcs)
+   candidates: 25; quick baseline worst 94.8%
+     MASSIVE under (blocked: Warg Rider must cost more than Berserker) -> health Warg Rider health 3->4             -> worst 69.8%
+     MASSIVE under (cost locked) -> health Grunt health 2->3                  -> worst 76.2%
+     MASSIVE under (blocked: Wolf Rider must cost more than Grunt) -> health Wolf Rider health 2->3             -> worst 77.0%
+     MASSIVE over (blocked: Priest must cost more than Crossbowman) -> health Crossbowman health 3->2            -> worst 87.3%
+     MASSIVE under (upgrade must cost at least Cave Troll + 4) -> health Mountain Troll health 6->7         -> worst 88.5%
+   APPLY Warg Rider health 3->4 (MASSIVE under (blocked: Warg Rider must cost more than Berserker) -> health, adj 0.38)  [73s]
+-- round 2: worst matchup 68.5% (Humans 35% Elves, Humans 35% Orcs, Elves 31% Orcs)
+   candidates: 15; quick baseline worst 69.8%
+     MASSIVE over   Wolf Rider cost 4->5               -> worst 61.2%
+     over           Warg Rider building 8->9           -> worst 65.2%
+     over           Mountain Troll building 15->16     -> worst 65.3%
+     over           Giant building 15->16              -> worst 66.0%
+     MASSIVE over   Giant Warrior cost 18->19          -> worst 68.0%
+   APPLY Wolf Rider cost 4->5 (MASSIVE over, adj 1.61)  [29s]
+-- round 3: worst matchup 64.7% (Humans 35% Elves, Humans 39% Orcs, Elves 54% Orcs)
+   all matchups under 66.7% - stopping
+== final: worst matchup 64.7% (Humans 35.3% Elves, Humans 38.7% Orcs, Elves 53.5% Orcs)
+
+===== income search 2026-12-18 23:56: 21 ranges, 1000/pairing, seed 2026 [166s]
+  income 1.8-1.8 x round -> worst matchup 56.8% (mean distance from 50%: 5.1%)
+  income 1.7-1.7 x round -> worst matchup 58.6% (mean distance from 50%: 3.2%)
+  income 1.5-1.8 x round -> worst matchup 61.7% (mean distance from 50%: 7.9%)
+  income 1.7-1.9 x round -> worst matchup 62.1% (mean distance from 50%: 7.2%)
+  income 1.6-1.8 x round -> worst matchup 64.5% (mean distance from 50%: 11.9%)
+  income 1.5-1.9 x round -> worst matchup 64.7% (mean distance from 50%: 9.8%)
+  income 1.6-1.6 x round -> worst matchup 65.6% (mean distance from 50%: 10.8%)
+  income 1.6-2.0 x round -> worst matchup 65.7% (mean distance from 50%: 12.1%)
+  income 1.5-2.0 x round -> worst matchup 67.1% (mean distance from 50%: 14.5%)
+  income 1.9-1.9 x round -> worst matchup 69.4% (mean distance from 50%: 15.1%)
+  income 1.5-1.7 x round -> worst matchup 73.3% (mean distance from 50%: 18.2%)
+  income 1.8-2.0 x round -> worst matchup 74.4% (mean distance from 50%: 13.8%)
+  income 1.6-1.9 x round -> worst matchup 74.8% (mean distance from 50%: 17.1%)
+  income 1.7-2.0 x round -> worst matchup 76.2% (mean distance from 50%: 15.5%)
+  income 1.8-1.9 x round -> worst matchup 83.3% (mean distance from 50%: 22.0%)
+  income 1.5-1.6 x round -> worst matchup 85.3% (mean distance from 50%: 31.5%)
+  income 1.5-1.5 x round -> worst matchup 85.5% (mean distance from 50%: 30.4%)
+  income 1.6-1.7 x round -> worst matchup 88.3% (mean distance from 50%: 24.5%)
+  income 1.7-1.8 x round -> worst matchup 94.8% (mean distance from 50%: 26.4%)
+  income 1.9-2.0 x round -> worst matchup 95.4% (mean distance from 50%: 28.7%)
+  income 2.0-2.0 x round -> worst matchup 95.8% (mean distance from 50%: 26.4%)
+
+===== value AI tuner 2026-12-19 00:00: 40 generations, 24 candidates, 20 games per match-up
+   gen 1 Humans: current 46.7%, best candidate 100.0% -> accepted  [4s]
+   gen 1 Elves : current 42.9%, best candidate 76.2% -> accepted  [8s]
+   gen 1 Orcs  : current 11.7%, best candidate 48.3% -> accepted  [11s]
+   gen 2 Humans: current 90.4%, best candidate 99.6% -> accepted  [15s]
+   gen 2 Elves : current 60.4%, best candidate 64.6% -> accepted  [18s]
+   gen 2 Orcs  : current 40.4%, best candidate 51.2% -> accepted  [20s]
+   gen 3 Humans: current 92.9%, best candidate 92.9% -> kept current  [22s]
+   gen 3 Elves : current 66.2%, best candidate 75.8% -> accepted  [25s]
+   gen 3 Orcs  : current 42.5%, best candidate 60.4% -> accepted  [27s]
+   gen 4 Humans: current 92.5%, best candidate 97.9% -> accepted  [30s]
+   gen 4 Elves : current 69.2%, best candidate 67.1% -> kept current  [33s]
+   gen 4 Orcs  : current 52.9%, best candidate 71.3% -> accepted  [35s]
+   gen 5 Humans: current 90.0%, best candidate 95.0% -> accepted  [37s]
+   gen 5 Elves : current 64.6%, best candidate 70.4% -> accepted  [39s]
+   gen 5 Orcs  : current 61.7%, best candidate 62.1% -> accepted  [41s]
+   gen 6 Humans: current 86.3%, best candidate 91.7% -> accepted  [44s]
+   gen 6 Elves : current 71.3%, best candidate 71.3% -> kept current  [46s]
+   gen 6 Orcs  : current 62.1%, best candidate 65.0% -> accepted  [48s]
+   gen 7 Humans: current 90.8%, best candidate 86.7% -> kept current  [50s]
+   gen 7 Elves : current 72.5%, best candidate 75.8% -> accepted  [53s]
+   gen 7 Orcs  : current 60.8%, best candidate 62.1% -> accepted  [55s]
+   gen 8 Humans: current 88.7%, best candidate 88.3% -> kept current  [58s]
+   gen 8 Elves : current 71.7%, best candidate 72.9% -> accepted  [60s]
+   gen 8 Orcs  : current 59.6%, best candidate 61.7% -> accepted  [62s]
+   gen 9 Humans: current 88.3%, best candidate 88.3% -> kept current  [65s]
+   gen 9 Elves : current 75.0%, best candidate 78.3% -> accepted  [68s]
+   gen 9 Orcs  : current 57.9%, best candidate 54.6% -> kept current  [70s]
+   gen 10 Humans: current 85.4%, best candidate 85.0% -> kept current  [73s]
+   gen 10 Elves : current 78.3%, best candidate 72.1% -> kept current  [75s]
+   gen 10 Orcs  : current 57.9%, best candidate 58.3% -> accepted  [78s]
+   gen 11 Humans: current 87.1%, best candidate 87.9% -> accepted  [80s]
+   gen 11 Elves : current 78.3%, best candidate 75.8% -> kept current  [83s]
+   gen 11 Orcs  : current 58.8%, best candidate 64.2% -> accepted  [85s]
+   gen 12 Humans: current 85.0%, best candidate 85.0% -> kept current  [88s]
+   gen 12 Elves : current 73.8%, best candidate 74.2% -> accepted  [90s]
+   gen 12 Orcs  : current 58.8%, best candidate 65.0% -> accepted  [92s]
+   gen 13 Humans: current 89.6%, best candidate 89.2% -> kept current  [95s]
+   gen 13 Elves : current 72.1%, best candidate 75.4% -> accepted  [98s]
+   gen 13 Orcs  : current 55.8%, best candidate 58.8% -> accepted  [100s]
+   gen 14 Humans: current 87.5%, best candidate 87.5% -> kept current  [103s]
+   gen 14 Elves : current 75.4%, best candidate 77.5% -> accepted  [105s]
+   gen 14 Orcs  : current 57.9%, best candidate 59.2% -> accepted  [107s]
+   gen 15 Humans: current 85.8%, best candidate 91.7% -> accepted  [110s]
+   gen 15 Elves : current 74.6%, best candidate 78.7% -> accepted  [112s]
+   gen 15 Orcs  : current 56.7%, best candidate 60.0% -> accepted  [114s]
+   gen 16 Humans: current 86.7%, best candidate 86.3% -> kept current  [117s]
+   gen 16 Elves : current 72.9%, best candidate 76.7% -> accepted  [119s]
+   gen 16 Orcs  : current 57.5%, best candidate 59.2% -> accepted  [122s]
+   gen 17 Humans: current 88.7%, best candidate 87.1% -> kept current  [124s]
+   gen 17 Elves : current 76.7%, best candidate 77.5% -> accepted  [127s]
+   gen 17 Orcs  : current 59.2%, best candidate 60.4% -> accepted  [129s]
+   gen 18 Humans: current 84.6%, best candidate 88.3% -> accepted  [131s]
+   gen 18 Elves : current 79.6%, best candidate 78.7% -> kept current  [133s]
+   gen 18 Orcs  : current 60.4%, best candidate 63.3% -> accepted  [136s]
+   gen 19 Humans: current 86.3%, best candidate 88.3% -> accepted  [138s]
+   gen 19 Elves : current 80.4%, best candidate 82.1% -> accepted  [140s]
+   gen 19 Orcs  : current 66.2%, best candidate 67.9% -> accepted  [142s]
+   gen 20 Humans: current 86.7%, best candidate 89.2% -> accepted  [145s]
+   gen 20 Elves : current 74.2%, best candidate 74.6% -> accepted  [147s]
+   gen 20 Orcs  : current 65.8%, best candidate 65.8% -> kept current  [149s]
+   gen 21 Humans: current 84.2%, best candidate 87.9% -> accepted  [151s]
+   gen 21 Elves : current 71.7%, best candidate 74.6% -> accepted  [153s]
+   gen 21 Orcs  : current 59.6%, best candidate 62.1% -> accepted  [155s]
+   gen 22 Humans: current 88.7%, best candidate 91.7% -> accepted  [157s]
+   gen 22 Elves : current 76.7%, best candidate 76.7% -> kept current  [159s]
+   gen 22 Orcs  : current 59.6%, best candidate 60.4% -> accepted  [161s]
+   gen 23 Humans: current 91.2%, best candidate 92.9% -> accepted  [163s]
+   gen 23 Elves : current 72.9%, best candidate 74.2% -> accepted  [166s]
+   gen 23 Orcs  : current 64.2%, best candidate 64.2% -> kept current  [167s]
+   gen 24 Humans: current 89.6%, best candidate 90.0% -> accepted  [169s]
+   gen 24 Elves : current 70.4%, best candidate 72.5% -> accepted  [172s]
+   gen 24 Orcs  : current 60.0%, best candidate 61.3% -> accepted  [174s]
+   gen 25 Humans: current 85.4%, best candidate 88.3% -> accepted  [175s]
+   gen 25 Elves : current 72.5%, best candidate 72.5% -> kept current  [177s]
+   gen 25 Orcs  : current 64.6%, best candidate 64.6% -> kept current  [179s]
+   gen 26 Humans: current 91.7%, best candidate 91.7% -> kept current  [181s]
+   gen 26 Elves : current 73.3%, best candidate 69.2% -> kept current  [184s]
+   gen 26 Orcs  : current 63.7%, best candidate 64.2% -> accepted  [185s]
+   gen 27 Humans: current 90.4%, best candidate 93.8% -> accepted  [187s]
+   gen 27 Elves : current 72.1%, best candidate 70.0% -> kept current  [189s]
+   gen 27 Orcs  : current 64.2%, best candidate 63.3% -> kept current  [191s]
+   gen 28 Humans: current 88.7%, best candidate 92.9% -> accepted  [193s]
+   gen 28 Elves : current 70.0%, best candidate 72.5% -> accepted  [195s]
+   gen 28 Orcs  : current 64.6%, best candidate 65.0% -> accepted  [197s]
+   gen 29 Humans: current 91.2%, best candidate 90.8% -> kept current  [198s]
+   gen 29 Elves : current 71.3%, best candidate 73.3% -> accepted  [199s]
+   gen 29 Orcs  : current 64.6%, best candidate 67.1% -> accepted  [200s]
+   gen 30 Humans: current 91.7%, best candidate 90.4% -> kept current  [201s]
+   gen 30 Elves : current 73.3%, best candidate 73.3% -> kept current  [202s]
+   gen 30 Orcs  : current 63.3%, best candidate 64.6% -> accepted  [204s]
+   gen 31 Humans: current 89.6%, best candidate 94.6% -> accepted  [205s]
+   gen 31 Elves : current 71.3%, best candidate 73.8% -> accepted  [207s]
+   gen 31 Orcs  : current 57.9%, best candidate 66.2% -> accepted  [209s]
+   gen 32 Humans: current 88.7%, best candidate 90.8% -> accepted  [211s]
+   gen 32 Elves : current 72.5%, best candidate 73.3% -> accepted  [213s]
+   gen 32 Orcs  : current 66.2%, best candidate 66.2% -> kept current  [216s]
+   gen 33 Humans: current 88.7%, best candidate 90.8% -> accepted  [218s]
+   gen 33 Elves : current 66.2%, best candidate 75.0% -> accepted  [220s]
+   gen 33 Orcs  : current 67.9%, best candidate 68.8% -> accepted  [223s]
+   gen 34 Humans: current 78.7%, best candidate 86.7% -> accepted  [225s]
+   gen 34 Elves : current 67.1%, best candidate 70.8% -> accepted  [228s]
+   gen 34 Orcs  : current 64.2%, best candidate 69.2% -> accepted  [230s]
+   gen 35 Humans: current 88.3%, best candidate 92.5% -> accepted  [232s]
+   gen 35 Elves : current 69.2%, best candidate 75.8% -> accepted  [235s]
+   gen 35 Orcs  : current 65.0%, best candidate 67.9% -> accepted  [237s]
+   gen 36 Humans: current 88.7%, best candidate 91.7% -> accepted  [239s]
+   gen 36 Elves : current 68.3%, best candidate 73.8% -> accepted  [242s]
+   gen 36 Orcs  : current 64.2%, best candidate 67.1% -> accepted  [244s]
+   gen 37 Humans: current 88.7%, best candidate 93.8% -> accepted  [246s]
+   gen 37 Elves : current 72.5%, best candidate 77.1% -> accepted  [249s]
+   gen 37 Orcs  : current 59.6%, best candidate 61.3% -> accepted  [251s]
+   gen 38 Humans: current 93.3%, best candidate 91.7% -> kept current  [253s]
+   gen 38 Elves : current 70.0%, best candidate 69.6% -> kept current  [255s]
+   gen 38 Orcs  : current 60.0%, best candidate 60.8% -> accepted  [257s]
+   gen 39 Humans: current 92.5%, best candidate 92.9% -> accepted  [260s]
+   gen 39 Elves : current 73.8%, best candidate 75.0% -> accepted  [262s]
+   gen 39 Orcs  : current 62.9%, best candidate 62.1% -> kept current  [264s]
+   gen 40 Humans: current 88.3%, best candidate 95.8% -> accepted  [267s]
+   gen 40 Elves : current 76.2%, best candidate 75.4% -> kept current  [270s]
+   gen 40 Orcs  : current 66.2%, best candidate 66.2% -> kept current  [272s]
+   wrote C:\Users\james\Hommage\Assets/Hommage/Data/ai-values.json
+
+===== tuner 2026-12-19 00:09: income 1.5-1.9 x round, rules strict, target worst matchup < 60.0%, up to 25 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 98.0% (Humans 98% Elves, Humans 93% Orcs, Elves 82% Orcs)
+   candidates: 26; quick baseline worst 97.7%
+     MASSIVE over   Swordsman cost 6->7 + Heavy Swordsman cost 10->11 -> worst 90.7%
+     MASSIVE over (blocked: Arbelist must cost more than Pikeman) -> health Pikeman health 2->1                -> worst 93.2%
+     MASSIVE over (cost locked) -> health Spearman health 2->1               -> worst 96.2%
+     over           Sniper building 12->13             -> worst 97.2%
+     MASSIVE over   Paladin cost 17->18                -> worst 97.3%
+   APPLY Swordsman cost 6->7 + Heavy Swordsman cost 10->11 (MASSIVE over, adj 3.24)  [125s]
+-- round 2: worst matchup 90.7% (Humans 91% Elves, Humans 82% Orcs, Elves 82% Orcs)
+   candidates: 26; quick baseline worst 90.7%
+     MASSIVE over (blocked: Arbelist must cost more than Pikeman) -> health Pikeman health 2->1                -> worst 81.5%
+     MASSIVE over   Swordsman cost 7->8 + Heavy Swordsman cost 11->12 -> worst 85.2%
+     MASSIVE over   Heavy Swordsman cost 11->12        -> worst 86.7%
+     over           Sniper building 12->13             -> worst 89.7%
+     over           Elder Dragon building 19->20       -> worst 90.5%
+   APPLY Pikeman health 2->1 (MASSIVE over (blocked: Arbelist must cost more than Pikeman) -> health, adj 2.70)  [133s]
+-- round 3: worst matchup 82.4% (Humans 68% Elves, Humans 72% Orcs, Elves 82% Orcs)
+   candidates: 26; quick baseline worst 81.5%
+     MASSIVE under  Wolf Rider cost 5->4               -> worst 67.2%
+     MASSIVE under (cost locked) -> health Grunt health 2->3                  -> worst 68.0%
+     MASSIVE under (upgrade must cost at least Cave Troll + 4) -> health Mountain Troll health 6->7         -> worst 70.2%
+     MASSIVE under (upgrade must cost at least Wolf Rider + 2) -> health Warg Rider health 4->5             -> worst 76.5%
+     MASSIVE over   Longbowman cost 6->7               -> worst 77.8%
+   APPLY Wolf Rider cost 5->4 (MASSIVE under, adj 0.44)  [133s]
+-- round 4: worst matchup 70.2% (Humans 68% Elves, Humans 59% Orcs, Elves 70% Orcs)
+   candidates: 18; quick baseline worst 67.2%
+     over           Paladin building 15->16            -> worst 66.0%
+     over           Arbelist building 6->7             -> worst 66.3%
+     over           Ranger building 4->5               -> worst 66.8%
+     MASSIVE under (cost locked) -> health Grunt health 2->3                  -> worst 67.2%
+     under          Warg Rider building 8->7           -> worst 67.2%
+   APPLY Paladin building 15->16 (over, adj 1.31)  [83s]
+-- round 5: worst matchup 70.2% (Humans 65% Elves, Humans 52% Orcs, Elves 70% Orcs)
+   candidates: 17; quick baseline worst 66.0%
+     under (T1 building is free) -> health Grunt health 2->3                  -> worst 64.7%
+     under          Warg Rider building 8->7           -> worst 64.7%
+     MASSIVE under (blocked: Cave Troll must cost more than Ogre) -> health Cave Troll health 3->4             -> worst 64.7%
+     over           Longbowman building 7->8           -> worst 65.5%
+     over           Pegasus building 5->6              -> worst 65.7%
+   APPLY Grunt health 2->3 (under (T1 building is free) -> health, adj 0.68)  [70s]
+-- round 6: worst matchup 65.0% (Humans 65% Elves, Humans 49% Orcs, Elves 54% Orcs)
+   candidates: 6; quick baseline worst 64.7%
+     MASSIVE under (upgrade must cost at least Ogre + 3) -> health Ogre Rockthrower health 3->4       -> worst 64.7%
+     under          Cave Troll building 8->7           -> worst 64.7%
+     under          Sniper building 12->11             -> worst 66.5%
+     MASSIVE over (cost locked) -> health Spearman health 2->1               -> worst 73.0%
+     over           Knight building 9->10              -> worst 78.8%
+   no candidate improves the worst matchup - stopping
+== final: worst matchup 65.0% (Humans 65.0% Elves, Humans 48.6% Orcs, Elves 54.2% Orcs)
+
+===== value AI tuner 2026-12-19 05:27: 150 generations, 24 candidates, 30 games per match-up
+   gen 1 Humans: current 91.1%, best candidate 93.3% -> accepted  [5s]
+   gen 1 Elves : current 70.6%, best candidate 67.2% -> kept current  [9s]
+   gen 1 Orcs  : current 61.7%, best candidate 66.1% -> accepted  [12s]
+   gen 2 Humans: current 89.2%, best candidate 89.2% -> kept current  [16s]
+   gen 2 Elves : current 67.2%, best candidate 69.7% -> accepted  [20s]
+   gen 2 Orcs  : current 65.3%, best candidate 66.4% -> accepted  [24s]
+   gen 3 Humans: current 86.9%, best candidate 89.4% -> accepted  [28s]
+   gen 3 Elves : current 71.7%, best candidate 71.9% -> accepted  [32s]
+   gen 3 Orcs  : current 60.0%, best candidate 61.1% -> accepted  [35s]
+   gen 4 Humans: current 87.8%, best candidate 89.2% -> accepted  [39s]
+   gen 4 Elves : current 73.1%, best candidate 74.7% -> accepted  [43s]
+   gen 4 Orcs  : current 60.6%, best candidate 62.2% -> accepted  [46s]
+   gen 5 Humans: current 85.6%, best candidate 87.2% -> accepted  [50s]
+   gen 5 Elves : current 74.2%, best candidate 74.2% -> kept current  [54s]
+   gen 5 Orcs  : current 60.6%, best candidate 61.1% -> accepted  [58s]
+   gen 6 Humans: current 86.9%, best candidate 89.7% -> accepted  [62s]
+   gen 6 Elves : current 75.8%, best candidate 76.1% -> accepted  [65s]
+   gen 6 Orcs  : current 63.6%, best candidate 64.4% -> accepted  [69s]
+   gen 7 Humans: current 86.4%, best candidate 87.2% -> accepted  [73s]
+   gen 7 Elves : current 74.4%, best candidate 76.7% -> accepted  [77s]
+   gen 7 Orcs  : current 65.3%, best candidate 66.1% -> accepted  [80s]
+   gen 8 Humans: current 86.1%, best candidate 86.7% -> accepted  [85s]
+   gen 8 Elves : current 74.7%, best candidate 72.2% -> kept current  [88s]
+   gen 8 Orcs  : current 68.6%, best candidate 68.3% -> kept current  [92s]
+   gen 9 Humans: current 84.7%, best candidate 87.8% -> accepted  [96s]
+   gen 9 Elves : current 71.1%, best candidate 75.6% -> accepted  [100s]
+   gen 9 Orcs  : current 63.1%, best candidate 65.3% -> accepted  [104s]
+   gen 10 Humans: current 87.5%, best candidate 87.2% -> kept current  [108s]
+   gen 10 Elves : current 73.3%, best candidate 74.7% -> accepted  [111s]
+   gen 10 Orcs  : current 65.3%, best candidate 67.8% -> accepted  [115s]
+   gen 11 Humans: current 82.2%, best candidate 83.1% -> accepted  [119s]
+   gen 11 Elves : current 72.5%, best candidate 75.6% -> accepted  [122s]
+   gen 11 Orcs  : current 65.6%, best candidate 65.8% -> accepted  [126s]
+   gen 12 Humans: current 88.6%, best candidate 88.9% -> accepted  [130s]
+   gen 12 Elves : current 73.9%, best candidate 73.9% -> kept current  [133s]
+   gen 12 Orcs  : current 63.1%, best candidate 63.6% -> accepted  [136s]
+   gen 13 Humans: current 88.1%, best candidate 89.4% -> accepted  [140s]
+   gen 13 Elves : current 73.1%, best candidate 74.7% -> accepted  [143s]
+   gen 13 Orcs  : current 61.7%, best candidate 64.7% -> accepted  [147s]
+   gen 14 Humans: current 86.4%, best candidate 88.3% -> accepted  [151s]
+   gen 14 Elves : current 73.6%, best candidate 74.2% -> accepted  [154s]
+   gen 14 Orcs  : current 67.2%, best candidate 68.9% -> accepted  [157s]
+   gen 15 Humans: current 84.2%, best candidate 85.8% -> accepted  [161s]
+   gen 15 Elves : current 68.1%, best candidate 70.3% -> accepted  [165s]
+   gen 15 Orcs  : current 63.6%, best candidate 66.4% -> accepted  [168s]
+   gen 16 Humans: current 86.1%, best candidate 86.7% -> accepted  [172s]
+   gen 16 Elves : current 71.4%, best candidate 71.4% -> kept current  [176s]
+   gen 16 Orcs  : current 67.2%, best candidate 69.7% -> accepted  [179s]
+   gen 17 Humans: current 86.9%, best candidate 86.9% -> kept current  [184s]
+   gen 17 Elves : current 71.1%, best candidate 72.2% -> accepted  [187s]
+   gen 17 Orcs  : current 65.3%, best candidate 66.9% -> accepted  [191s]
+   gen 18 Humans: current 84.2%, best candidate 88.1% -> accepted  [194s]
+   gen 18 Elves : current 76.7%, best candidate 76.7% -> kept current  [198s]
+   gen 18 Orcs  : current 61.9%, best candidate 65.8% -> accepted  [201s]
+   gen 19 Humans: current 85.8%, best candidate 87.5% -> accepted  [204s]
+   gen 19 Elves : current 74.4%, best candidate 75.8% -> accepted  [208s]
+   gen 19 Orcs  : current 62.8%, best candidate 64.4% -> accepted  [211s]
+   gen 20 Humans: current 86.4%, best candidate 89.4% -> accepted  [214s]
+   gen 20 Elves : current 73.3%, best candidate 70.8% -> kept current  [217s]
+   gen 20 Orcs  : current 63.9%, best candidate 64.7% -> accepted  [220s]
+   gen 21 Humans: current 89.4%, best candidate 91.1% -> accepted  [224s]
+   gen 21 Elves : current 74.7%, best candidate 75.6% -> accepted  [227s]
+   gen 21 Orcs  : current 68.3%, best candidate 68.1% -> kept current  [230s]
+   gen 22 Humans: current 85.3%, best candidate 87.8% -> accepted  [233s]
+   gen 22 Elves : current 74.2%, best candidate 76.9% -> accepted  [236s]
+   gen 22 Orcs  : current 62.8%, best candidate 63.6% -> accepted  [239s]
+   gen 23 Humans: current 83.9%, best candidate 84.4% -> accepted  [242s]
+   gen 23 Elves : current 73.9%, best candidate 74.4% -> accepted  [245s]
+   gen 23 Orcs  : current 62.5%, best candidate 62.8% -> accepted  [248s]
+   gen 24 Humans: current 87.5%, best candidate 88.9% -> accepted  [251s]
+   gen 24 Elves : current 76.7%, best candidate 77.8% -> accepted  [254s]
+   gen 24 Orcs  : current 62.2%, best candidate 63.9% -> accepted  [257s]
+   gen 25 Humans: current 84.7%, best candidate 86.4% -> accepted  [261s]
+   gen 25 Elves : current 73.6%, best candidate 73.3% -> kept current  [264s]
+   gen 25 Orcs  : current 58.9%, best candidate 61.9% -> accepted  [267s]
+   gen 26 Humans: current 88.3%, best candidate 90.0% -> accepted  [270s]
+   gen 26 Elves : current 72.2%, best candidate 78.1% -> accepted  [273s]
+   gen 26 Orcs  : current 60.0%, best candidate 61.9% -> accepted  [276s]
+   gen 27 Humans: current 87.5%, best candidate 89.2% -> accepted  [279s]
+   gen 27 Elves : current 78.3%, best candidate 78.1% -> kept current  [282s]
+   gen 27 Orcs  : current 61.1%, best candidate 62.2% -> accepted  [285s]
+   gen 28 Humans: current 87.5%, best candidate 92.2% -> accepted  [289s]
+   gen 28 Elves : current 71.4%, best candidate 70.8% -> kept current  [292s]
+   gen 28 Orcs  : current 62.2%, best candidate 61.9% -> kept current  [295s]
+   gen 29 Humans: current 87.5%, best candidate 90.0% -> accepted  [298s]
+   gen 29 Elves : current 76.7%, best candidate 79.2% -> accepted  [302s]
+   gen 29 Orcs  : current 61.1%, best candidate 61.9% -> accepted  [305s]
+   gen 30 Humans: current 85.6%, best candidate 87.8% -> accepted  [308s]
+   gen 30 Elves : current 78.3%, best candidate 80.3% -> accepted  [311s]
+   gen 30 Orcs  : current 61.1%, best candidate 60.8% -> kept current  [314s]
+   gen 31 Humans: current 85.8%, best candidate 89.4% -> accepted  [317s]
+   gen 31 Elves : current 74.7%, best candidate 79.2% -> accepted  [320s]
+   gen 31 Orcs  : current 58.1%, best candidate 59.7% -> accepted  [323s]
+   gen 32 Humans: current 79.2%, best candidate 81.9% -> accepted  [325s]
+   gen 32 Elves : current 85.8%, best candidate 85.8% -> kept current  [329s]
+   gen 32 Orcs  : current 60.8%, best candidate 61.9% -> accepted  [332s]
+   gen 33 Humans: current 81.4%, best candidate 83.1% -> accepted  [334s]
+   gen 33 Elves : current 82.2%, best candidate 83.3% -> accepted  [338s]
+   gen 33 Orcs  : current 61.4%, best candidate 61.7% -> accepted  [341s]
+   gen 34 Humans: current 83.3%, best candidate 83.6% -> accepted  [344s]
+   gen 34 Elves : current 83.3%, best candidate 82.8% -> kept current  [347s]
+   gen 34 Orcs  : current 60.0%, best candidate 61.1% -> accepted  [350s]
+   gen 35 Humans: current 79.7%, best candidate 79.7% -> kept current  [353s]
+   gen 35 Elves : current 81.9%, best candidate 84.2% -> accepted  [356s]
+   gen 35 Orcs  : current 61.7%, best candidate 61.7% -> kept current  [359s]
+   gen 36 Humans: current 79.7%, best candidate 82.2% -> accepted  [362s]
+   gen 36 Elves : current 83.3%, best candidate 86.4% -> accepted  [365s]
+   gen 36 Orcs  : current 62.2%, best candidate 65.0% -> accepted  [368s]
+   gen 37 Humans: current 78.9%, best candidate 82.8% -> accepted  [371s]
+   gen 37 Elves : current 78.1%, best candidate 85.0% -> accepted  [375s]
+   gen 37 Orcs  : current 61.4%, best candidate 62.2% -> accepted  [378s]
+   gen 38 Humans: current 78.3%, best candidate 85.0% -> accepted  [381s]
+   gen 38 Elves : current 84.4%, best candidate 87.5% -> accepted  [384s]
+   gen 38 Orcs  : current 63.3%, best candidate 64.4% -> accepted  [387s]
+   gen 39 Humans: current 81.9%, best candidate 83.1% -> accepted  [391s]
+   gen 39 Elves : current 80.6%, best candidate 86.9% -> accepted  [394s]
+   gen 39 Orcs  : current 63.9%, best candidate 64.2% -> accepted  [397s]
+   gen 40 Humans: current 77.5%, best candidate 81.9% -> accepted  [400s]
+   gen 40 Elves : current 83.6%, best candidate 83.6% -> kept current  [404s]
+   gen 40 Orcs  : current 62.5%, best candidate 66.4% -> accepted  [407s]
+   gen 41 Humans: current 78.9%, best candidate 80.3% -> accepted  [410s]
+   gen 41 Elves : current 81.1%, best candidate 81.4% -> accepted  [414s]
+   gen 41 Orcs  : current 61.9%, best candidate 63.9% -> accepted  [417s]
+   gen 42 Humans: current 83.9%, best candidate 86.9% -> accepted  [420s]
+   gen 42 Elves : current 77.2%, best candidate 78.3% -> accepted  [424s]
+   gen 42 Orcs  : current 60.0%, best candidate 60.6% -> accepted  [427s]
+   gen 43 Humans: current 83.1%, best candidate 86.1% -> accepted  [430s]
+   gen 43 Elves : current 74.4%, best candidate 78.3% -> accepted  [434s]
+   gen 43 Orcs  : current 61.9%, best candidate 63.3% -> accepted  [436s]
+   gen 44 Humans: current 84.2%, best candidate 84.4% -> accepted  [439s]
+   gen 44 Elves : current 75.8%, best candidate 80.6% -> accepted  [442s]
+   gen 44 Orcs  : current 59.4%, best candidate 62.2% -> accepted  [445s]
+   gen 45 Humans: current 85.0%, best candidate 86.1% -> accepted  [448s]
+   gen 45 Elves : current 76.7%, best candidate 77.5% -> accepted  [451s]
+   gen 45 Orcs  : current 61.9%, best candidate 63.1% -> accepted  [454s]
+   gen 46 Humans: current 87.5%, best candidate 87.5% -> kept current  [457s]
+   gen 46 Elves : current 78.3%, best candidate 78.3% -> kept current  [460s]
+   gen 46 Orcs  : current 60.3%, best candidate 63.1% -> accepted  [463s]
+   gen 47 Humans: current 86.7%, best candidate 86.7% -> kept current  [466s]
+   gen 47 Elves : current 76.1%, best candidate 75.8% -> kept current  [468s]
+   gen 47 Orcs  : current 61.1%, best candidate 63.1% -> accepted  [471s]
+   gen 48 Humans: current 84.7%, best candidate 84.7% -> kept current  [474s]
+   gen 48 Elves : current 76.7%, best candidate 76.4% -> kept current  [477s]
+   gen 48 Orcs  : current 62.2%, best candidate 62.5% -> accepted  [480s]
+   gen 49 Humans: current 86.7%, best candidate 86.9% -> accepted  [482s]
+   gen 49 Elves : current 79.4%, best candidate 79.4% -> kept current  [485s]
+   gen 49 Orcs  : current 62.2%, best candidate 65.3% -> accepted  [488s]
+   gen 50 Humans: current 83.6%, best candidate 88.1% -> accepted  [491s]
+   gen 50 Elves : current 76.7%, best candidate 76.9% -> accepted  [494s]
+   gen 50 Orcs  : current 65.0%, best candidate 65.0% -> kept current  [497s]
+   gen 51 Humans: current 84.2%, best candidate 87.8% -> accepted  [500s]
+   gen 51 Elves : current 72.5%, best candidate 75.3% -> accepted  [503s]
+   gen 51 Orcs  : current 66.9%, best candidate 67.2% -> accepted  [506s]
+   gen 52 Humans: current 85.0%, best candidate 85.8% -> accepted  [509s]
+   gen 52 Elves : current 73.3%, best candidate 74.4% -> accepted  [512s]
+   gen 52 Orcs  : current 60.6%, best candidate 63.1% -> accepted  [515s]
+   gen 53 Humans: current 84.2%, best candidate 85.3% -> accepted  [518s]
+   gen 53 Elves : current 74.2%, best candidate 76.4% -> accepted  [522s]
+   gen 53 Orcs  : current 63.6%, best candidate 68.3% -> accepted  [525s]
+   gen 54 Humans: current 82.2%, best candidate 84.7% -> accepted  [527s]
+   gen 54 Elves : current 74.2%, best candidate 76.1% -> accepted  [531s]
+   gen 54 Orcs  : current 65.3%, best candidate 65.6% -> accepted  [534s]
+   gen 55 Humans: current 88.1%, best candidate 88.6% -> accepted  [537s]
+   gen 55 Elves : current 74.7%, best candidate 76.9% -> accepted  [541s]
+   gen 55 Orcs  : current 66.9%, best candidate 66.1% -> kept current  [544s]
+   gen 56 Humans: current 83.3%, best candidate 84.4% -> accepted  [547s]
+   gen 56 Elves : current 70.8%, best candidate 75.0% -> accepted  [550s]
+   gen 56 Orcs  : current 60.0%, best candidate 61.9% -> accepted  [553s]
+   gen 57 Humans: current 82.2%, best candidate 84.7% -> accepted  [556s]
+   gen 57 Elves : current 80.0%, best candidate 80.6% -> accepted  [560s]
+   gen 57 Orcs  : current 60.8%, best candidate 65.0% -> accepted  [563s]
+   gen 58 Humans: current 87.2%, best candidate 88.3% -> accepted  [566s]
+   gen 58 Elves : current 75.8%, best candidate 79.4% -> accepted  [569s]
+   gen 58 Orcs  : current 62.8%, best candidate 64.2% -> accepted  [572s]
+   gen 59 Humans: current 86.7%, best candidate 89.2% -> accepted  [575s]
+   gen 59 Elves : current 76.7%, best candidate 78.1% -> accepted  [578s]
+   gen 59 Orcs  : current 61.4%, best candidate 62.8% -> accepted  [581s]
+   gen 60 Humans: current 84.7%, best candidate 86.7% -> accepted  [584s]
+   gen 60 Elves : current 81.4%, best candidate 79.2% -> kept current  [588s]
+   gen 60 Orcs  : current 60.0%, best candidate 61.1% -> accepted  [591s]
+   gen 61 Humans: current 83.9%, best candidate 86.7% -> accepted  [594s]
+   gen 61 Elves : current 73.9%, best candidate 76.4% -> accepted  [597s]
+   gen 61 Orcs  : current 65.8%, best candidate 66.9% -> accepted  [600s]
+   gen 62 Humans: current 85.6%, best candidate 87.8% -> accepted  [603s]
+   gen 62 Elves : current 72.5%, best candidate 73.3% -> accepted  [607s]
+   gen 62 Orcs  : current 66.4%, best candidate 68.6% -> accepted  [610s]
+   gen 63 Humans: current 85.8%, best candidate 86.9% -> accepted  [613s]
+   gen 63 Elves : current 70.6%, best candidate 73.6% -> accepted  [617s]
+   gen 63 Orcs  : current 65.6%, best candidate 67.5% -> accepted  [619s]
+   gen 64 Humans: current 85.3%, best candidate 84.7% -> kept current  [623s]
+   gen 64 Elves : current 73.6%, best candidate 71.1% -> kept current  [627s]
+   gen 64 Orcs  : current 70.0%, best candidate 70.6% -> accepted  [630s]
+   gen 65 Humans: current 83.6%, best candidate 85.8% -> accepted  [633s]
+   gen 65 Elves : current 77.5%, best candidate 78.9% -> accepted  [636s]
+   gen 65 Orcs  : current 65.6%, best candidate 67.8% -> accepted  [639s]
+   gen 66 Humans: current 83.6%, best candidate 89.2% -> accepted  [642s]
+   gen 66 Elves : current 72.8%, best candidate 76.9% -> accepted  [646s]
+   gen 66 Orcs  : current 63.3%, best candidate 66.1% -> accepted  [649s]
+   gen 67 Humans: current 84.4%, best candidate 85.0% -> accepted  [652s]
+   gen 67 Elves : current 76.9%, best candidate 78.3% -> accepted  [655s]
+   gen 67 Orcs  : current 61.4%, best candidate 64.2% -> accepted  [658s]
+   gen 68 Humans: current 86.1%, best candidate 88.1% -> accepted  [661s]
+   gen 68 Elves : current 75.6%, best candidate 76.7% -> accepted  [665s]
+   gen 68 Orcs  : current 63.1%, best candidate 65.6% -> accepted  [668s]
+   gen 69 Humans: current 90.0%, best candidate 90.6% -> accepted  [670s]
+   gen 69 Elves : current 78.3%, best candidate 78.3% -> kept current  [674s]
+   gen 69 Orcs  : current 64.7%, best candidate 64.4% -> kept current  [677s]
+   gen 70 Humans: current 88.3%, best candidate 88.3% -> kept current  [680s]
+   gen 70 Elves : current 75.6%, best candidate 78.6% -> accepted  [684s]
+   gen 70 Orcs  : current 61.7%, best candidate 63.1% -> accepted  [686s]
+   gen 71 Humans: current 86.9%, best candidate 88.3% -> accepted  [689s]
+   gen 71 Elves : current 77.5%, best candidate 78.3% -> accepted  [694s]
+   gen 71 Orcs  : current 63.1%, best candidate 63.1% -> kept current  [697s]
+   gen 72 Humans: current 87.5%, best candidate 87.5% -> kept current  [700s]
+   gen 72 Elves : current 79.2%, best candidate 80.3% -> accepted  [703s]
+   gen 72 Orcs  : current 62.2%, best candidate 63.6% -> accepted  [706s]
+   gen 73 Humans: current 84.4%, best candidate 86.7% -> accepted  [709s]
+   gen 73 Elves : current 80.3%, best candidate 79.7% -> kept current  [713s]
+   gen 73 Orcs  : current 62.2%, best candidate 63.3% -> accepted  [716s]
+   gen 74 Humans: current 83.1%, best candidate 84.7% -> accepted  [719s]
+   gen 74 Elves : current 79.2%, best candidate 79.2% -> kept current  [723s]
+   gen 74 Orcs  : current 65.0%, best candidate 65.8% -> accepted  [726s]
+   gen 75 Humans: current 81.4%, best candidate 83.1% -> accepted  [729s]
+   gen 75 Elves : current 75.8%, best candidate 76.4% -> accepted  [733s]
+   gen 75 Orcs  : current 64.7%, best candidate 65.8% -> accepted  [737s]
+   gen 76 Humans: current 86.4%, best candidate 86.4% -> kept current  [740s]
+   gen 76 Elves : current 75.0%, best candidate 75.3% -> accepted  [743s]
+   gen 76 Orcs  : current 66.1%, best candidate 67.5% -> accepted  [746s]
+   gen 77 Humans: current 85.6%, best candidate 86.4% -> accepted  [750s]
+   gen 77 Elves : current 76.7%, best candidate 76.9% -> accepted  [753s]
+   gen 77 Orcs  : current 61.7%, best candidate 65.3% -> accepted  [756s]
+   gen 78 Humans: current 77.5%, best candidate 88.9% -> accepted  [760s]
+   gen 78 Elves : current 76.1%, best candidate 78.3% -> accepted  [763s]
+   gen 78 Orcs  : current 64.2%, best candidate 64.4% -> accepted  [766s]
+   gen 79 Humans: current 85.6%, best candidate 86.4% -> accepted  [769s]
+   gen 79 Elves : current 81.4%, best candidate 80.3% -> kept current  [773s]
+   gen 79 Orcs  : current 62.8%, best candidate 64.7% -> accepted  [776s]
+   gen 80 Humans: current 82.2%, best candidate 84.4% -> accepted  [779s]
+   gen 80 Elves : current 79.2%, best candidate 81.7% -> accepted  [782s]
+   gen 80 Orcs  : current 58.1%, best candidate 61.7% -> accepted  [785s]
+   gen 81 Humans: current 85.0%, best candidate 87.2% -> accepted  [788s]
+   gen 81 Elves : current 78.3%, best candidate 79.4% -> accepted  [792s]
+   gen 81 Orcs  : current 62.2%, best candidate 63.3% -> accepted  [795s]
+   gen 82 Humans: current 82.2%, best candidate 86.9% -> accepted  [798s]
+   gen 82 Elves : current 82.2%, best candidate 82.2% -> kept current  [801s]
+   gen 82 Orcs  : current 59.2%, best candidate 60.6% -> accepted  [804s]
+   gen 83 Humans: current 85.3%, best candidate 85.6% -> accepted  [807s]
+   gen 83 Elves : current 78.3%, best candidate 79.7% -> accepted  [811s]
+   gen 83 Orcs  : current 60.6%, best candidate 61.9% -> accepted  [814s]
+   gen 84 Humans: current 83.6%, best candidate 87.2% -> accepted  [816s]
+   gen 84 Elves : current 78.9%, best candidate 81.1% -> accepted  [820s]
+   gen 84 Orcs  : current 61.7%, best candidate 62.8% -> accepted  [824s]
+   gen 85 Humans: current 83.1%, best candidate 86.9% -> accepted  [826s]
+   gen 85 Elves : current 77.2%, best candidate 77.8% -> accepted  [830s]
+   gen 85 Orcs  : current 58.9%, best candidate 63.3% -> accepted  [833s]
+   gen 86 Humans: current 86.1%, best candidate 87.5% -> accepted  [836s]
+   gen 86 Elves : current 77.5%, best candidate 81.1% -> accepted  [840s]
+   gen 86 Orcs  : current 60.0%, best candidate 61.9% -> accepted  [843s]
+   gen 87 Humans: current 83.9%, best candidate 86.4% -> accepted  [845s]
+   gen 87 Elves : current 80.3%, best candidate 80.6% -> accepted  [849s]
+   gen 87 Orcs  : current 58.1%, best candidate 60.8% -> accepted  [851s]
+   gen 88 Humans: current 85.6%, best candidate 88.6% -> accepted  [854s]
+   gen 88 Elves : current 77.8%, best candidate 80.6% -> accepted  [857s]
+   gen 88 Orcs  : current 63.9%, best candidate 64.4% -> accepted  [860s]
+   gen 89 Humans: current 83.9%, best candidate 85.6% -> accepted  [863s]
+   gen 89 Elves : current 79.7%, best candidate 79.7% -> kept current  [866s]
+   gen 89 Orcs  : current 61.4%, best candidate 62.8% -> accepted  [869s]
+   gen 90 Humans: current 81.9%, best candidate 85.0% -> accepted  [872s]
+   gen 90 Elves : current 79.4%, best candidate 79.2% -> kept current  [875s]
+   gen 90 Orcs  : current 59.2%, best candidate 63.9% -> accepted  [878s]
+   gen 91 Humans: current 85.3%, best candidate 85.3% -> kept current  [881s]
+   gen 91 Elves : current 77.8%, best candidate 79.2% -> accepted  [884s]
+   gen 91 Orcs  : current 60.8%, best candidate 62.5% -> accepted  [887s]
+   gen 92 Humans: current 83.6%, best candidate 84.7% -> accepted  [890s]
+   gen 92 Elves : current 81.4%, best candidate 80.3% -> kept current  [893s]
+   gen 92 Orcs  : current 60.3%, best candidate 61.1% -> accepted  [896s]
+   gen 93 Humans: current 81.7%, best candidate 84.7% -> accepted  [899s]
+   gen 93 Elves : current 80.0%, best candidate 80.3% -> accepted  [903s]
+   gen 93 Orcs  : current 61.9%, best candidate 64.7% -> accepted  [906s]
+   gen 94 Humans: current 84.2%, best candidate 86.4% -> accepted  [908s]
+   gen 94 Elves : current 81.4%, best candidate 81.9% -> accepted  [912s]
+   gen 94 Orcs  : current 61.1%, best candidate 62.8% -> accepted  [914s]
+   gen 95 Humans: current 84.7%, best candidate 84.7% -> kept current  [917s]
+   gen 95 Elves : current 78.1%, best candidate 78.9% -> accepted  [920s]
+   gen 95 Orcs  : current 61.7%, best candidate 62.5% -> accepted  [923s]
+   gen 96 Humans: current 83.1%, best candidate 84.7% -> accepted  [925s]
+   gen 96 Elves : current 81.4%, best candidate 80.8% -> kept current  [928s]
+   gen 96 Orcs  : current 63.1%, best candidate 63.3% -> accepted  [931s]
+   gen 97 Humans: current 84.2%, best candidate 86.1% -> accepted  [934s]
+   gen 97 Elves : current 78.6%, best candidate 80.8% -> accepted  [937s]
+   gen 97 Orcs  : current 63.1%, best candidate 63.3% -> accepted  [940s]
+   gen 98 Humans: current 84.4%, best candidate 86.1% -> accepted  [942s]
+   gen 98 Elves : current 81.9%, best candidate 82.2% -> accepted  [946s]
+   gen 98 Orcs  : current 59.2%, best candidate 61.7% -> accepted  [948s]
+   gen 99 Humans: current 84.7%, best candidate 87.8% -> accepted  [951s]
+   gen 99 Elves : current 80.6%, best candidate 80.0% -> kept current  [954s]
+   gen 99 Orcs  : current 59.7%, best candidate 60.8% -> accepted  [957s]
+   gen 100 Humans: current 85.0%, best candidate 86.1% -> accepted  [959s]
+   gen 100 Elves : current 77.8%, best candidate 80.0% -> accepted  [963s]
+   gen 100 Orcs  : current 61.1%, best candidate 62.2% -> accepted  [965s]
+   gen 101 Humans: current 88.9%, best candidate 89.7% -> accepted  [968s]
+   gen 101 Elves : current 79.2%, best candidate 79.2% -> kept current  [971s]
+   gen 101 Orcs  : current 60.0%, best candidate 61.1% -> accepted  [974s]
+   gen 102 Humans: current 82.5%, best candidate 85.3% -> accepted  [976s]
+   gen 102 Elves : current 79.4%, best candidate 78.1% -> kept current  [979s]
+   gen 102 Orcs  : current 58.9%, best candidate 60.8% -> accepted  [982s]
+   gen 103 Humans: current 86.1%, best candidate 86.1% -> kept current  [985s]
+   gen 103 Elves : current 77.8%, best candidate 76.4% -> kept current  [988s]
+   gen 103 Orcs  : current 60.3%, best candidate 60.6% -> accepted  [991s]
+   gen 104 Humans: current 85.8%, best candidate 86.1% -> accepted  [993s]
+   gen 104 Elves : current 79.4%, best candidate 79.7% -> accepted  [997s]
+   gen 104 Orcs  : current 58.3%, best candidate 59.2% -> accepted  [999s]
+   gen 105 Humans: current 86.4%, best candidate 86.9% -> accepted  [1002s]
+   gen 105 Elves : current 82.8%, best candidate 82.8% -> kept current  [1005s]
+   gen 105 Orcs  : current 61.4%, best candidate 62.2% -> accepted  [1008s]
+   gen 106 Humans: current 83.3%, best candidate 84.2% -> accepted  [1010s]
+   gen 106 Elves : current 80.6%, best candidate 80.0% -> kept current  [1014s]
+   gen 106 Orcs  : current 58.1%, best candidate 58.3% -> accepted  [1016s]
+   gen 107 Humans: current 80.6%, best candidate 82.5% -> accepted  [1019s]
+   gen 107 Elves : current 75.3%, best candidate 75.8% -> accepted  [1022s]
+   gen 107 Orcs  : current 63.3%, best candidate 63.6% -> accepted  [1025s]
+   gen 108 Humans: current 83.1%, best candidate 83.3% -> accepted  [1028s]
+   gen 108 Elves : current 79.7%, best candidate 79.7% -> kept current  [1032s]
+   gen 108 Orcs  : current 63.1%, best candidate 63.3% -> accepted  [1035s]
+   gen 109 Humans: current 80.6%, best candidate 80.8% -> accepted  [1038s]
+   gen 109 Elves : current 80.0%, best candidate 78.6% -> kept current  [1041s]
+   gen 109 Orcs  : current 67.5%, best candidate 67.5% -> kept current  [1044s]
+   gen 110 Humans: current 83.9%, best candidate 85.6% -> accepted  [1047s]
+   gen 110 Elves : current 84.4%, best candidate 86.7% -> accepted  [1050s]
+   gen 110 Orcs  : current 61.7%, best candidate 61.7% -> kept current  [1053s]
+   gen 111 Humans: current 80.0%, best candidate 81.9% -> accepted  [1056s]
+   gen 111 Elves : current 76.9%, best candidate 77.8% -> accepted  [1059s]
+   gen 111 Orcs  : current 60.3%, best candidate 63.3% -> accepted  [1062s]
+   gen 112 Humans: current 83.6%, best candidate 86.1% -> accepted  [1064s]
+   gen 112 Elves : current 76.4%, best candidate 78.1% -> accepted  [1068s]
+   gen 112 Orcs  : current 62.8%, best candidate 63.3% -> accepted  [1071s]
+   gen 113 Humans: current 86.1%, best candidate 88.1% -> accepted  [1073s]
+   gen 113 Elves : current 73.9%, best candidate 75.0% -> accepted  [1077s]
+   gen 113 Orcs  : current 61.9%, best candidate 64.4% -> accepted  [1080s]
+   gen 114 Humans: current 86.1%, best candidate 88.6% -> accepted  [1083s]
+   gen 114 Elves : current 72.8%, best candidate 74.7% -> accepted  [1087s]
+   gen 114 Orcs  : current 63.6%, best candidate 63.6% -> kept current  [1090s]
+   gen 115 Humans: current 85.3%, best candidate 87.2% -> accepted  [1092s]
+   gen 115 Elves : current 73.9%, best candidate 77.8% -> accepted  [1096s]
+   gen 115 Orcs  : current 62.2%, best candidate 62.8% -> accepted  [1099s]
+   gen 116 Humans: current 85.0%, best candidate 86.7% -> accepted  [1102s]
+   gen 116 Elves : current 76.9%, best candidate 75.3% -> kept current  [1106s]
+   gen 116 Orcs  : current 62.8%, best candidate 63.1% -> accepted  [1108s]
+   gen 117 Humans: current 81.1%, best candidate 90.3% -> accepted  [1111s]
+   gen 117 Elves : current 82.5%, best candidate 81.7% -> kept current  [1114s]
+   gen 117 Orcs  : current 59.7%, best candidate 61.1% -> accepted  [1117s]
+   gen 118 Humans: current 84.4%, best candidate 85.8% -> accepted  [1120s]
+   gen 118 Elves : current 74.7%, best candidate 82.2% -> accepted  [1123s]
+   gen 118 Orcs  : current 59.4%, best candidate 59.7% -> accepted  [1126s]
+   gen 119 Humans: current 85.0%, best candidate 86.7% -> accepted  [1128s]
+   gen 119 Elves : current 82.5%, best candidate 82.2% -> kept current  [1132s]
+   gen 119 Orcs  : current 60.3%, best candidate 60.3% -> kept current  [1134s]
+   gen 120 Humans: current 81.7%, best candidate 87.2% -> accepted  [1137s]
+   gen 120 Elves : current 78.9%, best candidate 78.9% -> kept current  [1140s]
+   gen 120 Orcs  : current 58.3%, best candidate 60.3% -> accepted  [1143s]
+   gen 121 Humans: current 88.6%, best candidate 89.4% -> accepted  [1146s]
+   gen 121 Elves : current 80.3%, best candidate 78.9% -> kept current  [1150s]
+   gen 121 Orcs  : current 61.1%, best candidate 61.4% -> accepted  [1153s]
+   gen 122 Humans: current 84.2%, best candidate 84.7% -> accepted  [1155s]
+   gen 122 Elves : current 78.6%, best candidate 81.4% -> accepted  [1159s]
+   gen 122 Orcs  : current 64.4%, best candidate 64.7% -> accepted  [1162s]
+   gen 123 Humans: current 75.8%, best candidate 79.4% -> accepted  [1165s]
+   gen 123 Elves : current 77.2%, best candidate 79.4% -> accepted  [1169s]
+   gen 123 Orcs  : current 59.7%, best candidate 60.3% -> accepted  [1173s]
+   gen 124 Humans: current 85.6%, best candidate 88.6% -> accepted  [1175s]
+   gen 124 Elves : current 76.1%, best candidate 83.3% -> accepted  [1179s]
+   gen 124 Orcs  : current 57.8%, best candidate 62.5% -> accepted  [1182s]
+   gen 125 Humans: current 84.4%, best candidate 84.7% -> accepted  [1185s]
+   gen 125 Elves : current 78.3%, best candidate 81.7% -> accepted  [1188s]
+   gen 125 Orcs  : current 60.0%, best candidate 60.8% -> accepted  [1191s]
+   gen 126 Humans: current 84.4%, best candidate 86.7% -> accepted  [1194s]
+   gen 126 Elves : current 81.9%, best candidate 84.7% -> accepted  [1198s]
+   gen 126 Orcs  : current 60.6%, best candidate 61.4% -> accepted  [1201s]
+   gen 127 Humans: current 83.6%, best candidate 86.4% -> accepted  [1204s]
+   gen 127 Elves : current 82.8%, best candidate 83.3% -> accepted  [1208s]
+   gen 127 Orcs  : current 61.4%, best candidate 62.5% -> accepted  [1210s]
+   gen 128 Humans: current 82.2%, best candidate 83.6% -> accepted  [1213s]
+   gen 128 Elves : current 82.5%, best candidate 83.3% -> accepted  [1217s]
+   gen 128 Orcs  : current 61.7%, best candidate 62.5% -> accepted  [1220s]
+   gen 129 Humans: current 80.3%, best candidate 81.1% -> accepted  [1222s]
+   gen 129 Elves : current 81.9%, best candidate 81.4% -> kept current  [1226s]
+   gen 129 Orcs  : current 60.3%, best candidate 61.1% -> accepted  [1229s]
+   gen 130 Humans: current 84.4%, best candidate 85.0% -> accepted  [1231s]
+   gen 130 Elves : current 85.0%, best candidate 83.6% -> kept current  [1235s]
+   gen 130 Orcs  : current 60.6%, best candidate 60.8% -> accepted  [1238s]
+   gen 131 Humans: current 79.2%, best candidate 83.9% -> accepted  [1241s]
+   gen 131 Elves : current 82.5%, best candidate 80.3% -> kept current  [1244s]
+   gen 131 Orcs  : current 64.7%, best candidate 65.3% -> accepted  [1247s]
+   gen 132 Humans: current 83.1%, best candidate 82.8% -> kept current  [1250s]
+   gen 132 Elves : current 80.3%, best candidate 80.0% -> kept current  [1253s]
+   gen 132 Orcs  : current 61.1%, best candidate 62.5% -> accepted  [1256s]
+   gen 133 Humans: current 81.7%, best candidate 83.3% -> accepted  [1259s]
+   gen 133 Elves : current 79.7%, best candidate 80.8% -> accepted  [1262s]
+   gen 133 Orcs  : current 61.7%, best candidate 63.1% -> accepted  [1265s]
+   gen 134 Humans: current 84.2%, best candidate 84.2% -> kept current  [1268s]
+   gen 134 Elves : current 83.3%, best candidate 84.2% -> accepted  [1271s]
+   gen 134 Orcs  : current 61.9%, best candidate 62.8% -> accepted  [1274s]
+   gen 135 Humans: current 80.0%, best candidate 81.4% -> accepted  [1277s]
+   gen 135 Elves : current 77.8%, best candidate 78.3% -> accepted  [1281s]
+   gen 135 Orcs  : current 61.1%, best candidate 64.7% -> accepted  [1284s]
+   gen 136 Humans: current 83.6%, best candidate 83.6% -> kept current  [1287s]
+   gen 136 Elves : current 76.4%, best candidate 76.4% -> kept current  [1290s]
+   gen 136 Orcs  : current 62.2%, best candidate 63.1% -> accepted  [1293s]
+   gen 137 Humans: current 84.2%, best candidate 85.8% -> accepted  [1296s]
+   gen 137 Elves : current 77.8%, best candidate 79.2% -> accepted  [1300s]
+   gen 137 Orcs  : current 61.9%, best candidate 64.7% -> accepted  [1303s]
+   gen 138 Humans: current 83.9%, best candidate 85.6% -> accepted  [1305s]
+   gen 138 Elves : current 78.9%, best candidate 78.9% -> kept current  [1309s]
+   gen 138 Orcs  : current 61.1%, best candidate 63.6% -> accepted  [1312s]
+   gen 139 Humans: current 82.8%, best candidate 83.6% -> accepted  [1315s]
+   gen 139 Elves : current 79.2%, best candidate 78.9% -> kept current  [1318s]
+   gen 139 Orcs  : current 64.7%, best candidate 66.1% -> accepted  [1321s]
+   gen 140 Humans: current 81.4%, best candidate 82.5% -> accepted  [1324s]
+   gen 140 Elves : current 80.3%, best candidate 80.6% -> accepted  [1327s]
+   gen 140 Orcs  : current 65.3%, best candidate 66.7% -> accepted  [1330s]
+   gen 141 Humans: current 82.2%, best candidate 83.3% -> accepted  [1333s]
+   gen 141 Elves : current 78.9%, best candidate 80.3% -> accepted  [1336s]
+   gen 141 Orcs  : current 61.9%, best candidate 64.4% -> accepted  [1339s]
+   gen 142 Humans: current 82.5%, best candidate 83.3% -> accepted  [1342s]
+   gen 142 Elves : current 80.6%, best candidate 80.6% -> kept current  [1345s]
+   gen 142 Orcs  : current 63.3%, best candidate 63.1% -> kept current  [1348s]
+   gen 143 Humans: current 83.9%, best candidate 85.0% -> accepted  [1350s]
+   gen 143 Elves : current 75.8%, best candidate 76.9% -> accepted  [1353s]
+   gen 143 Orcs  : current 61.4%, best candidate 62.2% -> accepted  [1356s]
+   gen 144 Humans: current 81.4%, best candidate 83.3% -> accepted  [1358s]
+   gen 144 Elves : current 79.7%, best candidate 80.8% -> accepted  [1362s]
+   gen 144 Orcs  : current 65.8%, best candidate 66.1% -> accepted  [1364s]
+   gen 145 Humans: current 78.6%, best candidate 83.9% -> accepted  [1367s]
+   gen 145 Elves : current 80.0%, best candidate 80.0% -> kept current  [1370s]
+   gen 145 Orcs  : current 60.0%, best candidate 63.9% -> accepted  [1372s]
+   gen 146 Humans: current 81.4%, best candidate 81.9% -> accepted  [1375s]
+   gen 146 Elves : current 77.8%, best candidate 80.8% -> accepted  [1378s]
+   gen 146 Orcs  : current 62.8%, best candidate 63.3% -> accepted  [1381s]
+   gen 147 Humans: current 81.9%, best candidate 82.5% -> accepted  [1383s]
+   gen 147 Elves : current 79.2%, best candidate 83.9% -> accepted  [1386s]
+   gen 147 Orcs  : current 61.4%, best candidate 64.4% -> accepted  [1389s]
+   gen 148 Humans: current 76.4%, best candidate 81.1% -> accepted  [1392s]
+   gen 148 Elves : current 81.4%, best candidate 84.4% -> accepted  [1395s]
+   gen 148 Orcs  : current 65.0%, best candidate 66.1% -> accepted  [1397s]
+   gen 149 Humans: current 80.0%, best candidate 83.1% -> accepted  [1400s]
+   gen 149 Elves : current 78.3%, best candidate 81.1% -> accepted  [1403s]
+   gen 149 Orcs  : current 70.6%, best candidate 70.8% -> accepted  [1406s]
+   gen 150 Humans: current 80.8%, best candidate 81.9% -> accepted  [1409s]
+   gen 150 Elves : current 79.4%, best candidate 79.7% -> accepted  [1412s]
+   gen 150 Orcs  : current 65.3%, best candidate 67.8% -> accepted  [1415s]
+   wrote C:\Users\james\Hommage\Assets/Hommage/Data/ai-values.json
+
+===== tuner 2026-12-19 08:43: income 1.5-1.9 x round, rules strict, target worst matchup < 60.0%, up to 10 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+   normalised to the rules: Cave Troll cost 7->8, Mountain Troll cost 11->12
+-- round 1: worst matchup 84.1% (Humans 48% Elves, Humans 24% Orcs, Elves 84% Orcs)
+   candidates: 19; quick baseline worst 83.7%
+     MASSIVE under (upgrade must cost at least Ogre + 3) -> health Ogre Rockthrower health 4->5       -> worst 80.8%
+     MASSIVE over   Ironkin cost 6->7                  -> worst 80.8%
+     MASSIVE over   Sniper cost 11->12                 -> worst 80.8%
+     MASSIVE over   Dwarf cost 3->4                    -> worst 80.8%
+     MASSIVE over   Elder Dragon cost 20->21           -> worst 82.8%
+   APPLY Ogre Rockthrower health 4->5 (MASSIVE under (upgrade must cost at least Ogre + 3) -> health, adj 0.36)  [90s]
+-- round 2: worst matchup 81.4% (Humans 48% Elves, Humans 24% Orcs, Elves 81% Orcs)
+   candidates: 19; quick baseline worst 80.8%
+     MASSIVE under (upgrade must cost at least Priest + 3) -> health Archpriest health 2->3             -> worst 78.7%
+     under          Crossbowman building 4->3          -> worst 78.7%
+     under          Knight building 11->10             -> worst 78.7%
+     MASSIVE under (upgrade must cost at least Swordsman + 4) -> health Heavy Swordsman health 5->6        -> worst 78.7%
+     under          Pikeman building 6->5              -> worst 78.7%
+   APPLY Archpriest health 2->3 (MASSIVE under (upgrade must cost at least Priest + 3) -> health, adj 0.65)  [90s]
+-- round 3: worst matchup 81.4% (Humans 48% Elves, Humans 27% Orcs, Elves 81% Orcs)
+   candidates: 18; quick baseline worst 78.7%
+     MASSIVE over   Ironkin cost 6->7                  -> worst 76.3%
+     MASSIVE over   Dwarf cost 3->4                    -> worst 76.3%
+     MASSIVE over   Sniper cost 11->12                 -> worst 77.5%
+     under          Knight building 11->10             -> worst 78.7%
+     under          Crossbowman building 4->3          -> worst 78.7%
+   APPLY Ironkin cost 6->7 (MASSIVE over, adj 1.87)  [84s]
+-- round 4: worst matchup 73.8% (Humans 55% Elves, Humans 27% Orcs, Elves 74% Orcs)
+   candidates: 15; quick baseline worst 76.3%
+     under          Cave Troll building 7->6           -> worst 66.5%
+     under          Knight building 11->10             -> worst 73.2%
+     MASSIVE under (upgrade must cost at least Swordsman + 4) -> health Heavy Swordsman health 5->6        -> worst 73.5%
+     MASSIVE under (blocked: Swordsman must cost more than Priest) -> health Swordsman health 3->4              -> worst 75.3%
+     MASSIVE over   Dwarf cost 3->4                    -> worst 76.3%
+   APPLY Cave Troll building 7->6 (under, adj 0.68)  [64s]
+-- round 5: worst matchup 68.1% (Humans 55% Elves, Humans 44% Orcs, Elves 68% Orcs)
+   candidates: 14; quick baseline worst 66.5%
+     over           Dragon building 14->15             -> worst 62.8%
+     over           Sniper building 12->13             -> worst 64.5%
+     MASSIVE under (blocked: Swordsman must cost more than Priest) -> health Swordsman health 3->4              -> worst 66.5%
+     over (T1 building is free) -> health Spearman health 2->1               -> worst 66.5%
+     MASSIVE under (upgrade must cost at least Swordsman + 4) -> health Heavy Swordsman health 5->6        -> worst 66.5%
+   APPLY Dragon building 14->15 (over, adj 1.44)  [56s]
+-- round 6: worst matchup 60.3% (Humans 60% Elves, Humans 44% Orcs, Elves 58% Orcs)
+   candidates: 8; quick baseline worst 62.8%
+     over (T1 building is free) -> health Spearman health 2->1               -> worst 57.5%
+     MASSIVE under (blocked: Swordsman must cost more than Priest) -> health Swordsman health 3->4              -> worst 62.7%
+     MASSIVE under (upgrade must cost at least Ogre + 3) -> health Ogre Rockthrower health 5->6       -> worst 62.8%
+     over           Longbowman building 7->8           -> worst 65.0%
+     MASSIVE under (blocked: Cave Troll must cost more than Ogre) -> health Cave Troll health 3->4             -> worst 67.2%
+   APPLY Spearman health 2->1 (over (T1 building is free) -> health, adj 1.30)  [26s]
+-- round 7: worst matchup 59.7% (Humans 57% Elves, Humans 40% Orcs, Elves 58% Orcs)
+   all matchups under 60.0% - stopping
+== final: worst matchup 59.7% (Humans 56.6% Elves, Humans 40.3% Orcs, Elves 58.4% Orcs)
+
+===== tuner 2026-12-19 08:54: income 1.5-1.9 x round, rules strict, target worst matchup < 60.0%, up to 10 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 84.5% (Humans 15% Elves, Humans 24% Orcs, Elves 74% Orcs)
+   candidates: 21; quick baseline worst 84.8%
+     MASSIVE under (blocked: Arbelist must cost more than Pikeman) -> health Arbelist health 3->4               -> worst 71.8%
+     MASSIVE under (upgrade must cost at least Swordsman + 4) -> health Heavy Swordsman health 5->6        -> worst 71.8%
+     MASSIVE under (cost locked) -> health Spearman health 1->2               -> worst 71.8%
+     MASSIVE over (blocked: Sniper must cost more than Unicorn) -> health Unicorn health 3->2                -> worst 75.2%
+     MASSIVE over   Dwarf cost 3->4                    -> worst 75.2%
+   APPLY Arbelist health 3->4 (MASSIVE under (blocked: Arbelist must cost more than Pikeman) -> health, adj 0.46)  [93s]
+-- round 2: worst matchup 74.3% (Humans 41% Elves, Humans 45% Orcs, Elves 74% Orcs)
+   candidates: 19; quick baseline worst 71.8%
+     over           Pegasus building 5->6              -> worst 59.3%
+     under          Giant building 15->14              -> worst 59.8%
+     MASSIVE over   Sniper cost 11->12                 -> worst 63.7%
+     MASSIVE over   Dragon cost 14->15                 -> worst 64.8%
+     over           Ironkin building 7->8              -> worst 67.7%
+   APPLY Pegasus building 5->6 (over, adj 1.40)  [85s]
+-- round 3: worst matchup 60.0% (Humans 57% Elves, Humans 45% Orcs, Elves 60% Orcs)
+   candidates: 9; quick baseline worst 59.3%
+     under          Heavy Swordsman building 8->7      -> worst 59.2%
+     over           Ranger building 4->5               -> worst 59.3%
+     over           Elder Dragon building 19->20       -> worst 59.5%
+     under          Cave Troll building 6->5           -> worst 61.8%
+     MASSIVE under (upgrade must cost at least Ogre + 3) -> health Ogre Rockthrower health 5->6       -> worst 65.7%
+   no candidate improves the worst matchup - stopping
+== final: worst matchup 60.0% (Humans 57.1% Elves, Humans 44.5% Orcs, Elves 60.0% Orcs)
+
+===== tuner 2026-12-19 09:02: income 1.5-1.9 x round, rules strict, target worst matchup < 60.0%, up to 10 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 100.0% (Humans 100% Elves, Humans 17% Orcs, Elves 42% Orcs)
+   candidates: 19; quick baseline worst 100.0%
+     MASSIVE over   Swordsman cost 6->7 + Heavy Swordsman cost 10->11 -> worst 96.0%
+     under          Dragon building 15->14             -> worst 99.2%
+     MASSIVE under  Unicorn cost 10->9                 -> worst 99.3%
+     MASSIVE over   Knight cost 9->10                  -> worst 99.5%
+     MASSIVE under (cost locked) -> health Woodsman health 1->2               -> worst 99.7%
+   APPLY Swordsman cost 6->7 + Heavy Swordsman cost 10->11 (MASSIVE over, adj 2.13)  [91s]
+-- round 2: worst matchup 96.4% (Humans 88% Elves, Humans 4% Orcs, Elves 42% Orcs)
+   candidates: 25; quick baseline worst 96.0%
+     MASSIVE over   Warg Rider cost 7->8               -> worst 90.0%
+     over           Wolf Rider building 5->6           -> worst 92.3%
+     over           Cave Troll building 6->7           -> worst 92.7%
+     MASSIVE over   Giant Warrior cost 18->19          -> worst 93.7%
+     MASSIVE over   Mountain Troll cost 12->13         -> worst 94.3%
+   APPLY Warg Rider cost 7->8 (MASSIVE over, adj 1.78)  [126s]
+-- round 3: worst matchup 91.9% (Humans 88% Elves, Humans 8% Orcs, Elves 50% Orcs)
+   candidates: 21; quick baseline worst 90.0%
+     MASSIVE over   Mountain Troll cost 12->13         -> worst 87.2%
+     over           Cave Troll building 6->7           -> worst 87.2%
+     over           Wolf Rider building 5->6           -> worst 87.2%
+     MASSIVE over   Giant Warrior cost 18->19          -> worst 88.2%
+     MASSIVE over   Warg Rider cost 8->9               -> worst 88.3%
+   APPLY Mountain Troll cost 12->13 (MASSIVE over, adj 1.69)  [94s]
+-- round 4: worst matchup 90.5% (Humans 88% Elves, Humans 10% Orcs, Elves 55% Orcs)
+   candidates: 19; quick baseline worst 87.2%
+     under          Unicorn building 11->10            -> worst 86.7%
+     under          Pegasus building 6->5              -> worst 86.7%
+     under (T1 building is free) -> health Woodsman health 1->2               -> worst 86.7%
+     MASSIVE under (blocked: Priest must cost more than Crossbowman) -> health Priest health 2->3                 -> worst 87.2%
+     over           Wolf Rider building 5->6           -> worst 87.2%
+   no candidate improves the worst matchup - stopping
+== final: worst matchup 90.5% (Humans 87.5% Elves, Humans 9.5% Orcs, Elves 55.2% Orcs)
+
+===== tuner 2026-12-19 10:01: income 1.5-1.9 x round, rules strict, target worst matchup < 60.0%, up to 15 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 61.6% (Humans 62% Elves, Humans 58% Orcs, Elves 47% Orcs)
+   candidates: 13; quick baseline worst 61.7%
+     over           Knight building 11->12             -> worst 57.5%
+     under          Pegasus building 6->5              -> worst 59.5%
+     under (T1 building is free) -> health Woodsman health 1->2               -> worst 59.5%
+     over           Crossbowman building 4->5          -> worst 59.5%
+     over           Arbelist building 6->7             -> worst 60.0%
+   APPLY Knight building 11->12 (over, adj 1.46)  [47s]
+-- round 2: worst matchup 56.4% (Humans 56% Elves, Humans 54% Orcs, Elves 47% Orcs)
+   all matchups under 60.0% - stopping
+== final: worst matchup 56.4% (Humans 56.4% Elves, Humans 53.6% Orcs, Elves 46.6% Orcs)
+
+===== tuner 2026-12-19 11:19: income 1.5-1.9 x round, rules strict, target worst matchup < 60.0%, up to 10 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 76.6% (Humans 77% Elves, Humans 65% Orcs, Elves 42% Orcs)
+   candidates: 20; quick baseline worst 75.2%
+     MASSIVE over (blocked: Archpriest must cost more than Arbelist) -> health Arbelist health 4->3               -> worst 60.8%
+     MASSIVE over   Priest cost 5->6 + Archpriest cost 8->9 -> worst 64.5%
+     MASSIVE over (blocked: Arbelist must cost more than Pikeman) -> health Pikeman health 2->1                -> worst 68.0%
+     MASSIVE under (cost locked) -> health Woodsman health 1->2               -> worst 69.3%
+     under          Dragon building 15->14             -> worst 70.8%
+   APPLY Arbelist health 4->3 (MASSIVE over (blocked: Archpriest must cost more than Arbelist) -> health, adj 1.83)  [78s]
+-- round 2: worst matchup 62.3% (Humans 62% Elves, Humans 46% Orcs, Elves 42% Orcs)
+   candidates: 12; quick baseline worst 60.8%
+     over           Crossbowman building 4->5          -> worst 57.2%
+     under (T1 building is free) -> health Woodsman health 1->2               -> worst 57.3%
+     under          Unicorn building 11->10            -> worst 57.3%
+     over           Knight building 12->13             -> worst 59.3%
+     over           Giant Warrior building 21->22      -> worst 60.8%
+   APPLY Crossbowman building 4->5 (over, adj 1.28)  [38s]
+-- round 3: worst matchup 58.3% (Humans 57% Elves, Humans 45% Orcs, Elves 42% Orcs)
+   all matchups under 60.0% - stopping
+== final: worst matchup 58.3% (Humans 56.8% Elves, Humans 44.7% Orcs, Elves 41.7% Orcs)
+
+===== tuner 2026-12-19 11:33: income 1.5-1.9 x round, rules strict, target worst matchup < 60.0%, up to 10 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 59.7% (Humans 53% Elves, Humans 48% Orcs, Elves 40% Orcs)
+   all matchups under 60.0% - stopping
+== final: worst matchup 59.7% (Humans 52.8% Elves, Humans 48.0% Orcs, Elves 40.3% Orcs)
+
+===== tuner 2026-12-19 23:33: income 1.5-1.9 x round, rules strict, target worst matchup < 60.0%, up to 10 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 59.6% (Humans 60% Elves, Humans 48% Orcs, Elves 47% Orcs)
+   all matchups under 60.0% - stopping
+== final: worst matchup 59.6% (Humans 59.6% Elves, Humans 48.0% Orcs, Elves 47.0% Orcs)
+
+===== tuner 2026-12-19 23:58: income 1.5-1.9 x round, rules strict, target worst matchup < 60.0%, up to 10 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 57.1% (Humans 57% Elves, Humans 45% Orcs, Elves 46% Orcs)
+   all matchups under 60.0% - stopping
+== final: worst matchup 57.1% (Humans 57.1% Elves, Humans 45.3% Orcs, Elves 46.5% Orcs)
+

@@ -1,0 +1,1 @@
+Put unit art here, named exactly like the unit: e.g. Pikeman.png, Heavy Swordsman.png. Cards use it automatically; without an image they draw a faction-coloured monogram. Use art you own or have a licence for.
