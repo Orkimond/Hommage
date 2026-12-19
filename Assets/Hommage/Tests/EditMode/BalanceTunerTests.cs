@@ -34,7 +34,7 @@ namespace Hommage.Core.Tests
             string json = File.ReadAllText(FindUnits());
             var stats = BalanceTuner.Run(json, 5, 1);
             var verdicts = BalanceTuner.Critique(stats, json);
-            Assert.That(verdicts.Count, Is.EqualTo(30));
+            Assert.That(verdicts.Count, Is.EqualTo(GameData.FromJson(json).Factions.Sum(f => f.Units.Count())));
             foreach (var v in verdicts.Where(v => v.Actionable))
             {
                 Assert.That(System.Math.Abs(v.To - v.From), Is.EqualTo(1), v.Change);
@@ -57,7 +57,8 @@ namespace Hommage.Core.Tests
             var stats = BalanceTuner.Run(json, 10, 3);
             var (worst, spread) = BalanceTuner.Objective(stats);
             var rates = BalanceTuner.CrossMatchups(stats).ToList();
-            Assert.That(rates.Count, Is.EqualTo(3));
+            int nf = GameData.FromJson(json).Factions.Count;
+            Assert.That(rates.Count, Is.EqualTo(nf * (nf - 1) / 2));
             Assert.That(worst, Is.EqualTo(rates.Max(r => System.Math.Max(r.rate, 1 - r.rate))));
             Assert.That(worst, Is.InRange(0.5, 1.0));
             Assert.That(spread, Is.InRange(0.0, 0.5));

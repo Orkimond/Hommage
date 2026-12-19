@@ -11,7 +11,7 @@
     "Tuning rules: Spearman 3, Woodsman 2, Grunt 3 fixed; upgrade cost >= base cost + tier; building >= tier;",
     "  costs rise strictly with tier (base units vs base units, upgrades vs upgrades).",
     "History: Plan/plan.html, Balance log.",
-    "Current values: your units edited 2, normalised to the rules (balance change 8)."
+    "Current values: balance change 11 + Undead as designed (20 Dec 2026)."
   ],
   "factions": [
     {
@@ -72,6 +72,26 @@
         { "tier": 5,
           "base":    { "name": "Giant",             "cost": 12, "building": 15, "attack": 3, "health":  6, "keywords": ["Half-Ranged", "Heavy"] },
           "upgrade": { "name": "Giant Warrior",     "cost": 18, "building": 21, "attack": 4, "health":  8, "keywords": ["Half-Ranged", "Heavy", "Cleave"] } }
+      ]
+    },
+    {
+      "name": "Undead",
+      "lines": [
+        { "tier": 1,
+          "base":    { "name": "Skeleton",          "cost":  2,                 "attack": 1, "health":  1, "keywords": ["Horde"] },
+          "upgrade": { "name": "Skeleton Warrior",  "cost":  5, "building":  6, "attack": 2, "health":  2, "keywords": ["Horde", "Shield"] } },
+        { "tier": 2,
+          "base":    { "name": "Zombie",            "cost":  4, "building":  5, "attack": 2, "health":  2, "keywords": ["Horde"] },
+          "upgrade": { "name": "Abomination",       "cost":  7, "building":  7, "attack": 2, "health":  3, "keywords": ["Horde", "Heavy 1"] } },
+        { "tier": 3,
+          "base":    { "name": "Wight",             "cost":  6, "building":  6, "attack": 3, "health":  2, "keywords": ["Flying"] },
+          "upgrade": { "name": "Banshee",           "cost":  9, "building": 10, "attack": 4, "health":  3, "keywords": ["Flying"] } },
+        { "tier": 4,
+          "base":    { "name": "Lich",              "cost":  8, "building":  9, "attack": 2, "health":  3, "keywords": ["Ranged", "Revive 2"] },
+          "upgrade": { "name": "Demilich",          "cost": 13, "building": 13, "attack": 2, "health":  5, "keywords": ["Ranged", "Revive 3"] } },
+        { "tier": 5,
+          "base":    { "name": "Reaper",            "cost": 10, "building": 14, "attack": 3, "health":  6, "keywords": ["Heavy", "Reap"] },
+          "upgrade": { "name": "Grim",              "cost": 20, "building": 19, "attack": 4, "health":  8, "keywords": ["Heavy", "Reap", "Revive 2"] } }
       ]
     }
   ]

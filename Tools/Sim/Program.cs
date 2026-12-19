@@ -170,7 +170,7 @@ namespace Hommage.Tools
         /// <summary>The grand run: league of strategies, main AI, neural AI, payoff network, balance passes against the league.</summary>
         static int Grand(string root, Hommage.Core.AI.ValueTable values)
         {
-            string unitsPath = Path.Combine(root, "Assets/Hommage/Data/units.json");
+            string unitsPath = UnitsFile ?? Path.Combine(root, "Assets/Hommage/Data/units.json");   // --units runs on a copy (a proposal)
             string leagueDir = Path.Combine(root, "Assets/Hommage/Data/AILeague");
             string dir = Path.Combine(root, "SimOutput", "grand-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture));
             Directory.CreateDirectory(dir);
@@ -180,7 +180,7 @@ namespace Hommage.Tools
             string T() => $"[{sw.Elapsed.TotalMinutes:0}m]";
             GameData Data() => GameData.FromJson(File.ReadAllText(unitsPath));
             var rng = new Hommage.Core.Sim.SeededRng(2412);
-            Say($"# Grand training {DateTime.Now:yyyy-MM-dd HH:mm} (full game: {GameRules.SimulateFullGame})");
+            Say($"# Grand training {DateTime.Now:yyyy-MM-dd HH:mm} (full game: {GameRules.SimulateFullGame}; units: {unitsPath})");
 
             var league = new System.Collections.Generic.List<GrandTraining.Member> { new GrandTraining.Member { Name = "trivial", Style = "fixed rules", Make = () => new Hommage.Core.AI.TrivialAI() } };
             foreach (var f in Directory.GetFiles(leagueDir, "*.json").OrderBy(p => p))

@@ -199,11 +199,11 @@ namespace Hommage.Core.Sim
             files["buildings.csv"] = b.ToString();
 
             var u = new Csv("faction", "tier", "unit", "cost", "acquired_rate", "avg_round_acquired", "bought", "upgraded_into",
-                "fielded", "kills_per_fight", "damage_per_fight", "damage_taken_per_fight", "healing_per_fight", "survival_rate", "fight_score_when_fielded",
+                "fielded", "kills_per_fight", "damage_per_fight", "damage_taken_per_fight", "healing_per_fight", "revives_per_fight", "survival_rate", "fight_score_when_fielded",
                 "score_3_fights_before", "score_3_fights_after");
             foreach (var x in s.Units)
                 u.Row(x.Def.Faction, x.Def.TierLabel, x.Def.Name, x.Def.Cost, Rate(x.GamesAcquired, x.GamesOfFaction), Ratio(x.AcquiredRoundSum, x.GamesAcquired),
-                    x.Bought, x.UpgradedInto, x.Fielded, Ratio(x.Kills, x.Fielded), Ratio(x.Damage, x.Fielded), Ratio(x.DamageTaken, x.Fielded), Ratio(x.Healing, x.Fielded), Rate(x.Survived, x.Fielded),
+                    x.Bought, x.UpgradedInto, x.Fielded, Ratio(x.Kills, x.Fielded), Ratio(x.Damage, x.Fielded), Ratio(x.DamageTaken, x.Fielded), Ratio(x.Healing, x.Fielded), Ratio(x.Revives, x.Fielded), Rate(x.Survived, x.Fielded),
                     Rate(x.FieldedFightScore, x.Fielded), Rate(x.BeforeScore, x.BeforeFights), Rate(x.AfterScore, x.AfterFights));
             files["units.csv"] = u.ToString();
 

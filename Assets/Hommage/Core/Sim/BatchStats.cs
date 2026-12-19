@@ -52,7 +52,7 @@ namespace Hommage.Core.Sim
             public int GamesOfFaction, GamesAcquired;
             public long AcquiredRoundSum;
             public int Bought, UpgradedInto;
-            public long Fielded, Survived, Kills, Damage, DamageTaken, Healing;
+            public long Fielded, Survived, Kills, Damage, DamageTaken, Healing, Revives;
             public double FieldedFightScore;
             /// <summary>Fights 1–3 after the unit first joins the army, and the up-to-3 fights before.</summary>
             public double AfterScore, BeforeScore;
@@ -340,6 +340,7 @@ namespace Hommage.Core.Sim
                     case FightEventType.Heal:
                     case FightEventType.Revived:
                         unitIndex[e.Actor.Def].Healing += e.Amount;
+                        if (e.Type == FightEventType.Revived) unitIndex[e.Actor.Def].Revives++;
                         Vs(e.Actor.Def, Opp(e.Actor.Side)).Healing += e.Amount;
                         break;
                     case FightEventType.Death:

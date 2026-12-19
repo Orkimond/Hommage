@@ -18,13 +18,14 @@ namespace Hommage.Core.Tests
         public void CountsAddUp()
         {
             var s = Run(4);
-            Assert.That(s.Games, Is.EqualTo(36));
-            Assert.That(s.Matchups.Count, Is.EqualTo(9));
-            Assert.That(s.Matchups.Sum(m => m.WinsA + m.WinsB + m.RoundLimitDraws), Is.EqualTo(36));
+            int nf = T.Data.Factions.Count;
+            Assert.That(s.Games, Is.EqualTo(nf * nf * 4));
+            Assert.That(s.Matchups.Count, Is.EqualTo(nf * nf));
+            Assert.That(s.Matchups.Sum(m => m.WinsA + m.WinsB + m.RoundLimitDraws), Is.EqualTo(nf * nf * 4));
             foreach (var f in s.Factions.Values)
             {
-                Assert.That(f.Games, Is.EqualTo(24), f.Name);             // 3 opponents x 2 seats x 4, mirror counted twice
-                Assert.That(f.GamesVsOthers, Is.EqualTo(16), f.Name);
+                Assert.That(f.Games, Is.EqualTo(2 * nf * 4), f.Name);     // nf opponents x 2 seats x 4, mirror counted twice
+                Assert.That(f.GamesVsOthers, Is.EqualTo(2 * (nf - 1) * 4), f.Name);
             }
             Assert.That(s.Fights, Is.EqualTo(s.Matchups.Sum(m => m.Rounds)));
             Assert.That(s.FightEnds.Values.Sum(), Is.EqualTo(s.Fights));
@@ -97,12 +98,13 @@ namespace Hommage.Core.Tests
             var s = Run(2);
             var json = Report.ToJson(s, new DateTime(2026, 12, 18));
             var root = (Dictionary<string, object>)Hommage.Core.Data.MiniJson.Parse(json);
-            Assert.That(((List<object>)root["units"]).Count, Is.EqualTo(30));
-            Assert.That(((List<object>)root["matchups"]).Count, Is.EqualTo(9));
+            int nf = T.Data.Factions.Count, nu = T.Data.Factions.Sum(f => f.Units.Count());
+            Assert.That(((List<object>)root["units"]).Count, Is.EqualTo(nu));
+            Assert.That(((List<object>)root["matchups"]).Count, Is.EqualTo(nf * nf));
             var csvs = Report.Csvs(s);
             Assert.That(csvs.Keys, Is.EquivalentTo(new[] { "matchups.csv", "factions.csv", "rounds.csv", "buildings.csv", "units.csv", "units_by_opponent.csv" }));
             Assert.That(csvs["units.csv"].Split('\n')[0], Does.StartWith("faction,tier,unit"));
-            Assert.That(csvs["units.csv"].Trim().Split('\n').Length, Is.EqualTo(31));
+            Assert.That(csvs["units.csv"].Trim().Split('\n').Length, Is.EqualTo(nu + 1));
         }
 
         [Test]
