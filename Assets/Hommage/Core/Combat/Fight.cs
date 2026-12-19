@@ -252,7 +252,7 @@ namespace Hommage.Core.Combat
         void ResolveAttacks(FightUnit u, int count, FightUnit forcedFirstTarget)
         {
             bool deadAtStart = u.IsDead;
-            bool reaped = false;
+            int reapAttack = -1;   // index of the extra Reap attack, which hits with 1 less attack
             for (int i = 0; i < count; i++)
             {
                 if (!deadAtStart && u.IsDead) return; // e.g. killed by a Spear strike between attacks
@@ -261,6 +261,7 @@ namespace Hommage.Core.Combat
                     ? forcedFirstTarget
                     : ChooseTarget(u);
 
+                if (target == null && i == reapAttack) return;   // the Reap attack never waits for a new target
                 if (target == null)
                 {
                     if (u.IsAlive)
@@ -273,10 +274,12 @@ namespace Hommage.Core.Combat
                     return;
                 }
 
-                int dmg = CombatMath.Damage(u.Def, target.Def, u.Def.Attack);
+                int attack = i == reapAttack ? u.Def.Attack - 1 : u.Def.Attack;
+                if (attack <= 0) return;
+                int dmg = CombatMath.Damage(u.Def, target.Def, attack);
                 DealDamage(u, target, dmg, FightEventType.Attack);
-                // Reap: once per activation, a kill earns one more attack.
-                if (u.Def.Reap && !reaped && target.IsDead) { reaped = true; count++; }
+                // Reap: once per activation, a kill earns one more attack, at 1 less attack.
+                if (u.Def.Reap && reapAttack < 0 && target.IsDead) { reapAttack = count; count++; }
             }
         }
 

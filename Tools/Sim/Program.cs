@@ -47,6 +47,7 @@ namespace Hommage.Tools
                     case "--explore": explore = true; break;
                     case "--grand": grand = true; break;
                     case "--skip-exploiters": SkipExploiters = true; break;
+                    case "--retrain-main": retrainMain = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--full-game": GameRules.SimulateFullGame = true; config.UseModifiers = true; break;
                     case "--balance-pass": balancePasses = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--tune-ai": tuneAiGenerations = int.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -69,6 +70,7 @@ namespace Hommage.Tools
             var values = LoadValues(projectRoot);
             if (explore) return Explore(projectRoot, values);
             if (grand) return Grand(projectRoot, values);
+            if (retrainMain > 0) return RetrainMain(projectRoot, values, retrainMain);
             if (balancePasses > 0) return BalancePass(projectRoot, values, balancePasses);
             if (tuneAiGenerations > 0) return TuneAi(projectRoot, values, tuneAiGenerations, candidates, gamesPerMatch, config.Seed);
             if (aiKind == "compare")
@@ -167,6 +169,41 @@ namespace Hommage.Tools
         }
 
         static string UnitsFile;
+        static int retrainMain;
+
+        /// <summary>Retrain the main AI against the strategy bank (after a rules or unit change), save it, then benchmark main and bank.</summary>
+        static int RetrainMain(string root, Hommage.Core.AI.ValueTable values, int gens)
+        {
+            string unitsPath = UnitsFile ?? Path.Combine(root, "Assets/Hommage/Data/units.json");
+            GameData Data() => GameData.FromJson(File.ReadAllText(unitsPath));
+            var league = new List<(string, Func<IPlayerController>)> { ("trivial", () => new Hommage.Core.AI.TrivialAI()) };
+            foreach (var f in Directory.GetFiles(Path.Combine(root, "Assets/Hommage/Data/AILeague"), "*.json").OrderBy(p => p))
+            {
+                var tb = Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(f));
+                string n = Path.GetFileNameWithoutExtension(f);
+                league.Add((n, () => new Hommage.Core.AI.ValueAI(tb, n)));
+            }
+            Console.WriteLine($"Retraining main AI for {gens} generations against {league.Count} bank AIs [{DateTime.Now:HH:mm}]");
+            var main = Hommage.Core.Sim.ValueTuner.Tune(Data(), values, new Hommage.Core.Sim.ValueTuner.Settings
+                { Generations = gens, Candidates = 24, GamesPerMatch = 2, Seed = 4242, Opponents = league },
+                s => { if (s.StartsWith($"gen {gens} ")) Console.WriteLine("   " + s); });
+            File.WriteAllText(ValuesPath(root), main.ToJson(Data()));
+            var tag = "r" + DateTime.Now.ToString("MMddHHmm", CultureInfo.InvariantCulture) + "-main";
+            File.WriteAllText(Path.Combine(root, "Assets/Hommage/Data/AILeague", tag + ".json"), main.ToJson(Data()));
+            foreach (var seed in new ulong[] { 777, 31337 })
+                foreach (var (label, make) in new (string, Func<IPlayerController>)[] {
+                    ("main", () => new Hommage.Core.AI.ValueAI(main)),
+                    ("bank", () => new Hommage.Core.AI.LeagueAI(league)) })
+                {
+                    var s = BatchRunner.Run(Data(), new BatchConfig { GamesPerPairing = 500, Seed = seed, ControllerA = make, ControllerB = make });
+                    var (w, _) = BalanceTuner.Objective(s);
+                    Console.WriteLine($"- {label} vs {label}, seed {seed}: worst {w:P1} · "
+                        + string.Join(", ", s.Factions.Values.Select(f => $"{f.Name} {(double)f.WinsVsOthers / Math.Max(1, f.GamesVsOthers):P0}"))
+                        + " · " + string.Join(" | ", BalanceTuner.CrossMatchups(s).Select(m => $"{m.a} {m.rate:P0} vs {m.b}")));
+                }
+            Console.WriteLine($"Done {DateTime.Now:HH:mm}");
+            return 0;
+        }
         /// <summary>Resume a grand run after phase 1: the exploiters it saved are already in the AILeague folder.</summary>
         static bool SkipExploiters;
 

@@ -50,11 +50,12 @@ namespace Hommage.Core.Tests
         [Test]
         public void ReapAttacksAgainOncePerActivation()
         {
-            var f = F(new[] { U("Reaper", 3, 6, "Heavy", "Reap") }, new[] { U("V1", 1, 1), U("V2", 1, 1), U("V3", 1, 1) });
+            var f = F(new[] { U("Reaper", 3, 6, "Heavy", "Reap") }, new[] { U("V1", 1, 1), U("V2", 1, 3), U("V3", 1, 1) });
             LayOut(f, 0);
             LayOut(f, 1);
             f.Activate(f.A.Queue[0], false);
-            Assert.That(QueueNames(f, 1), Is.EqualTo(new[] { "V3" }), "kills V1, reaps V2, stops");
+            Assert.That(QueueNames(f, 1), Is.EqualTo(new[] { "V2", "V3" }), "kills V1, reaps V2 once, stops");
+            Assert.That(Find(f, "V2").Health, Is.EqualTo(1), "the Reap attack hits for 3 - 1 = 2");
         }
 
         [Test]
