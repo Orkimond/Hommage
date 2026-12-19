@@ -216,18 +216,20 @@ namespace Hommage.Core.Combat
         }
 
         /// <summary>
-        /// Revive x (user rules, 19 Dec): heal the first allied stack (front first) that is damaged or has dead members.
+        /// Revive x (user rules, 19-20 Dec): heal the first allied stack (front first) that is damaged or has dead members.
         /// Living members are healed top first up to full; healing left over brings dead members back with that much health.
+        /// Revive never affects the caster itself.
         /// </summary>
         void ReviveHeal(FightUnit healer)
         {
             int amount = healer.Def.Revive;
             var queue = sides[healer.Side].Queue;
-            var target = queue.FirstOrDefault(t => t.Fallen.Count > 0 || t.Stack().Any(m => m.IsAlive && m.IsDamaged));
+            var target = queue.FirstOrDefault(t => t.Fallen.Count > 0 || t.Stack().Any(m => m != healer && m.IsAlive && m.IsDamaged));
             if (target == null) return;
             foreach (var m in target.Stack())
             {
                 if (amount <= 0) break;
+                if (m == healer) continue;
                 int add = Math.Min(amount, m.Def.Health - m.Health);
                 if (add <= 0) continue;
                 m.Health += add;

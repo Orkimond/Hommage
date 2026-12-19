@@ -69,5 +69,21 @@ namespace Hommage.Core.Tests
             Assert.That(g.StackSizeFor(skel), Is.EqualTo(3), "triple once T1 pairing starts");
             Assert.That(g.StackSizeFor(RulesData.Unit("Spearman")), Is.EqualTo(2));
         }
+    
+        [Test]
+        public void ReviveNeverHealsTheCaster()
+        {
+            var grim = U("Grim", 4, 8, "Heavy", "Reap", "Revive 2");
+            var f = F(new[] { grim, U("Ally", 1, 3) }, new[] { U("Wall", 0, 30) });
+            LayOut(f, 0);
+            LayOut(f, 1);
+            var g = f.A.Queue.First(u => u.Def.Name == "Grim");
+            var ally = f.A.Queue.First(u => u.Def.Name == "Ally");
+            g.Health = 5;
+            ally.Health = 2;
+            f.Activate(g, false);
+            Assert.That(g.Health, Is.EqualTo(5), "no self-heal");
+            Assert.That(ally.Health, Is.EqualTo(3), "the ally is healed instead");
+        }
     }
 }
