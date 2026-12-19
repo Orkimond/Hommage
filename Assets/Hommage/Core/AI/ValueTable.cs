@@ -219,7 +219,7 @@ namespace Hommage.Core.AI
             for (int fi = 0; fi < factions.Count; fi++)
             {
                 var f = factions[fi];
-                var fv = Factions[f.Name];
+                var fv = For(f);
                 sb.AppendLine($"    \"{f.Name}\": {{");
                 sb.AppendLine($"      \"gold\": {fv.Gold},");
                 sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "      \"explore\": {0:0.###},", fv.Explore));

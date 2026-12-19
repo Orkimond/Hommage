@@ -31,7 +31,7 @@ namespace Hommage.Core.Sim
             var t = start.Clone();
             foreach (var f in data.Factions)
             {
-                var v = t.For(f.Name);
+                var v = t.For(f);
                 Ramp Scale(Ramp r, double m) => new Ramp(r.Start * m, r.End * m, r.From, r.To);
                 foreach (var l in f.Lines)
                 {

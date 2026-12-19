@@ -1,0 +1,171 @@
+{
+  "_comment": [
+    "Values for the value-based AI. Each turn it buys whatever leaves it with the most total value.",
+    "Every value is a ramp: [start, end, fromRound, toRound] = start until fromRound, a straight line to end at toRound, then flat.",
+    "  gold      = value of one unspent gold at the end of a turn (higher = saves more)",
+    "  units     = value of owning one of that unit (upgrading is worth upgraded value - base value)",
+    "  buildings = value of owning that building (T2 = Tier 2 building, T2.5 = its upgrade building; T1 is free)",
+    "  explore   = how much each game's strategy is randomly tilted (0 = always the same plan)",
+    "  counters  = my unit: { enemy feature: weight } - value x (1 + share of the enemy's last army with that feature x weight)",
+    "              features: Armor, Flying, Ranged, Mounted, Spear, Cleave, Heavy, Tough (health 5+)",
+    "Edit by hand, or let the tuner improve them: Tools/Sim  dotnet run -c Release -- --tune-ai 20"
+  ],
+  "factions": {
+    "Humans": {
+      "gold": [1.816, 0.031, 1, 19],
+      "explore": 0,
+      "counters": {
+        "Spearman":          { "Spear": -0.047, "Mounted": -0.891, "Heavy": -0.099, "Ranged": -0.113, "Flying": -0.9, "Tough": 0.222, "Cleave": -0.314 },
+        "Crossbowman":       { "Mounted": -0.128, "Tough": 0.383, "Spear": -0.309, "Armor": 0.022, "Ranged": 0.173, "Cleave": -0.246, "Flying": 0.354, "Heavy": 0.315 },
+        "Priest":            { "Ranged": 0.112, "Tough": 0.017, "Heavy": -0.381, "Armor": -0.283, "Spear": -0.546, "Mounted": 0.257 },
+        "Swordsman":         { "Spear": -0.189, "Tough": -0.015, "Cleave": 0.271, "Heavy": 0.122, "Mounted": 0.258, "Ranged": -0.141, "Flying": -0.213, "Armor": -0.323 },
+        "Arbelist":          { "Ranged": -0.291, "Spear": -0.258, "Flying": 0.122, "Mounted": 0.113, "Cleave": -0.174, "Armor": 0.611, "Tough": 0.052, "Heavy": -0.347 },
+        "Heavy Swordsman":   { "Mounted": 1.169, "Armor": 0.838, "Flying": 0.093, "Heavy": -0.171, "Spear": 0.25, "Ranged": 0.245, "Tough": 0.066, "Cleave": -0.478 },
+        "Archpriest":        { "Ranged": -0.41, "Cleave": 0.462, "Spear": 0.297, "Flying": -0.328, "Armor": 0.04, "Tough": 0.062, "Heavy": 0.028 },
+        "Pikeman":           { "Spear": -0.135, "Armor": -0.496, "Flying": 0.074, "Mounted": 0.014, "Heavy": 0.263, "Tough": 0.463, "Ranged": 0.079, "Cleave": 0.124 },
+        "Knight":            { "Cleave": 0.108, "Tough": 0.13, "Mounted": 0.589, "Ranged": 0.109, "Armor": -0.138, "Spear": 0.251, "Heavy": 0.317, "Flying": -0.333 },
+        "Paladin":           { "Mounted": 0.499, "Heavy": 0.001, "Ranged": 0.535, "Tough": 0.167, "Cleave": -0.004, "Spear": -0.015, "Flying": 0.224 }
+      },
+      "units": {
+        "Spearman":          [0.051, 0.496, 8, 9],
+        "Pikeman":           [3.786, 3.7, 15, 15],
+        "Crossbowman":       [14.297, 0, 1, 4],
+        "Arbelist":          [357.248, 8.611, 2, 2],
+        "Priest":            [105.457, 1.108, 3, 4],
+        "Archpriest":        [0.158, 16.796, 1, 13],
+        "Swordsman":         [19.541, 17.373, 19, 19],
+        "Heavy Swordsman":   [0.504, 138.788, 11, 12],
+        "Knight":            [112.877, 3.164, 6, 12],
+        "Paladin":           [0.533, 964.054, 2, 2]
+      },
+      "buildings": {
+        "T1.5":  [0.247, 0.847, 1, 12],
+        "T2":    [5.618, 2.229, 9, 11],
+        "T2.5":  [5.085, 0.341, 1, 11],
+        "T3":    [0.687, 2.114, 1, 4],
+        "T3.5":  [1.711, 0.564, 11, 14],
+        "T4":    [8.567, 0.05, 15, 22],
+        "T4.5":  [0.766, 43.276, 10, 21],
+        "T5":    [43.248, 3.259, 1, 19],
+        "T5.5":  [1.242, 154.216, 1, 11]
+      }
+    },
+    "Elves": {
+      "gold": [0.67, 0, 5, 15],
+      "explore": 0.004,
+      "counters": {
+        "Ironkin":           { "Ranged": 0.291, "Mounted": 0.35, "Flying": -0.056, "Tough": 0.274, "Spear": -0.065 },
+        "Sniper":            { "Armor": 0.245, "Cleave": 0.236, "Mounted": -0.02, "Flying": -0.9, "Ranged": -0.259, "Heavy": 0.152, "Spear": 0.297 },
+        "Unicorn":           { "Armor": 0.404, "Heavy": -0.33, "Spear": -0.366, "Ranged": -0.162, "Mounted": -0.08, "Tough": -0.309, "Flying": -0.037 },
+        "Dwarf":             { "Flying": 0.229, "Mounted": -0.39, "Cleave": -0.047, "Spear": 0.049, "Ranged": -0.11, "Tough": -0.098, "Heavy": -0.387, "Armor": 0.43 },
+        "Pegasus":           { "Flying": 0.456, "Armor": -0.418, "Tough": 0.069, "Spear": -0.257, "Cleave": -0.173, "Mounted": 0.072 },
+        "Dragon":            { "Tough": 0.07, "Heavy": -0.11, "Ranged": 0.156, "Cleave": -0.173, "Flying": 0.191, "Mounted": -0.167 },
+        "Elder Dragon":      { "Heavy": 0.022, "Flying": -0.361, "Cleave": -0.488, "Armor": -0.357, "Mounted": -0.338, "Spear": -0.018, "Tough": 0.139 },
+        "Woodsman":          { "Spear": -0.031, "Flying": 0.098, "Tough": 0.113, "Mounted": 0.015, "Cleave": 0.149, "Heavy": 0.222, "Armor": 0.019 },
+        "Ranger":            { "Ranged": -0.449, "Mounted": 0.288, "Tough": 0.073, "Heavy": -0.07, "Cleave": -0.294, "Flying": 0.196, "Armor": -0.042 },
+        "Longbowman":        { "Spear": -0.188, "Tough": 0.312, "Flying": 0.259, "Mounted": -0.18, "Armor": -0.03 }
+      },
+      "units": {
+        "Woodsman":          [8.358, 0.255, 1, 1],
+        "Ranger":            [1.287, 0.611, 6, 10],
+        "Dwarf":             [11.94, 5.652, 1, 5],
+        "Ironkin":           [10.499, 7.193, 4, 4],
+        "Pegasus":           [0.125, 0.421, 11, 12],
+        "Unicorn":           [0.217, 69.301, 3, 14],
+        "Longbowman":        [9.106, 0.527, 16, 16],
+        "Sniper":            [582.144, 11.402, 6, 6],
+        "Dragon":            [4.465, 43.457, 4, 7],
+        "Elder Dragon":      [47.93, 117.775, 6, 19]
+      },
+      "buildings": {
+        "T1.5":  [1.911, 0.331, 7, 9],
+        "T2":    [11.145, 0.156, 16, 16],
+        "T2.5":  [2.739, 1.351, 1, 1],
+        "T3":    [10.339, 0.002, 1, 17],
+        "T3.5":  [0.648, 0.632, 4, 7],
+        "T4":    [2.279, 0.382, 3, 4],
+        "T4.5":  [5.245, 0.967, 8, 10],
+        "T5":    [44.43, 387.603, 4, 16],
+        "T5.5":  [0.822, 1.832, 1, 10]
+      }
+    },
+    "Orcs": {
+      "gold": [0.49, 0.597, 5, 14],
+      "explore": 0,
+      "counters": {
+        "Berserker":         { "Cleave": -0.411, "Ranged": 0.016, "Spear": 0.051, "Mounted": -0.686, "Heavy": 0.227, "Tough": 0.208, "Flying": -0.055, "Armor": -0.121 },
+        "Ogre Rockthrower":  { "Cleave": 0.184, "Ranged": 0.017, "Spear": -0.198, "Flying": -0.724, "Mounted": 0.137, "Tough": 0.085, "Armor": 0.393, "Heavy": 0.011 },
+        "Wolf Rider":        { "Tough": 0.655, "Cleave": -0.123, "Mounted": 0.28, "Heavy": 0.073, "Spear": 0.074, "Armor": 0.269, "Flying": -0.199, "Ranged": 0.257 },
+        "Warg Rider":        { "Spear": -0.447, "Armor": 0.243, "Mounted": 0.767, "Tough": -0.024, "Ranged": -0.034, "Flying": -0.048, "Heavy": -0.106, "Cleave": -0.191 },
+        "Cave Troll":        { "Armor": 0.158, "Tough": 0.126, "Mounted": -0.218, "Heavy": 0.089, "Spear": -0.095, "Cleave": 0.327, "Flying": 0.238, "Ranged": -0.069 },
+        "Mountain Troll":    { "Tough": -0.118, "Cleave": -0.011, "Mounted": 0.355, "Heavy": 0.187, "Ranged": -0.244, "Armor": 0.197, "Spear": 0.029, "Flying": -0.238 },
+        "Grunt":             { "Mounted": 0.546, "Heavy": -0.221, "Tough": -0.344, "Ranged": -0.417, "Cleave": -0.357, "Flying": -0.061, "Spear": -0.686 },
+        "Ogre":              { "Heavy": -0.201, "Tough": -0.266, "Spear": 0.404, "Ranged": -0.116, "Cleave": -0.4, "Armor": -0.605 },
+        "Giant Warrior":     { "Mounted": -0.548, "Ranged": 0.563, "Armor": 0.26, "Heavy": 0.07, "Cleave": -0.007, "Tough": 0.063, "Spear": 0.028, "Flying": -0.438 },
+        "Giant":             { "Cleave": -0.089, "Flying": 0.15, "Mounted": 0.1, "Armor": -0.188, "Ranged": -0.144, "Heavy": 0.109, "Spear": -0.275 }
+      },
+      "units": {
+        "Grunt":             [1.75, 0.817, 1, 9],
+        "Berserker":         [23.218, 16.564, 17, 19],
+        "Wolf Rider":        [0, 1.388, 16, 18],
+        "Warg Rider":        [0.287, 19.882, 5, 22],
+        "Ogre":              [0.094, 0.125, 4, 8],
+        "Ogre Rockthrower":  [6.418, 13.866, 6, 6],
+        "Cave Troll":        [0, 10.087, 3, 7],
+        "Mountain Troll":    [6.627, 391.231, 8, 13],
+        "Giant":             [185.525, 251.828, 1, 6],
+        "Giant Warrior":     [3.159, 5219.225, 4, 10]
+      },
+      "buildings": {
+        "T1.5":  [303.433, 7.607, 5, 7],
+        "T2":    [5.97, 20.6, 1, 14],
+        "T2.5":  [1.056, 16.55, 11, 13],
+        "T3":    [0.412, 4.578, 10, 16],
+        "T3.5":  [0.08, 0.022, 11, 21],
+        "T4":    [15.055, 79.995, 1, 9],
+        "T4.5":  [1.81, 6.086, 8, 18],
+        "T5":    [9958.397, 113.083, 13, 30],
+        "T5.5":  [155.144, 1.279, 1, 17]
+      }
+    },
+    "Undead": {
+      "gold": [1.222, 0.691, 5, 13],
+      "explore": 0.035,
+      "counters": {
+        "Skeleton Warrior":  { "Cleave": -0.096, "Mounted": -0.275, "Armor": 0.012 },
+        "Lich":              { "Heavy": -0.096, "Spear": -0.154, "Cleave": 0.305 },
+        "Zombie":            { "Mounted": -0.15 },
+        "Skeleton":          { "Heavy": -0.267, "Tough": 0.37, "Flying": 0.139, "Cleave": -0.014 },
+        "Reaper":            { "Armor": 0.067, "Cleave": -0.29, "Spear": 0.093 },
+        "Wight":             { "Flying": 0.015 },
+        "Demilich":          { "Mounted": 0.098, "Spear": -0.167 },
+        "Banshee":           { "Spear": -0.076 },
+        "Abomination":       { "Cleave": 0.009 },
+        "Grim":              { "Spear": 0.167 }
+      },
+      "units": {
+        "Skeleton":          [1.704, 0.298, 4, 4],
+        "Skeleton Warrior":  [8.667, 6.121, 4, 4],
+        "Zombie":            [3.782, 6.366, 2, 3],
+        "Abomination":       [10.008, 12.76, 3, 3],
+        "Wight":             [6.157, 1.282, 2, 5],
+        "Banshee":           [29.446, 6.521, 3, 4],
+        "Lich":              [4.089, 4.563, 2, 5],
+        "Demilich":          [39.542, 17.293, 3, 3],
+        "Reaper":            [42.254, 15.236, 2, 2],
+        "Grim":              [20.29, 62.025, 4, 4]
+      },
+      "buildings": {
+        "T1.5":  [1.043, 1.254, 4, 5],
+        "T2":    [4.591, 1.815, 1, 14],
+        "T2.5":  [0.745, 3.103, 3, 3],
+        "T3":    [6.75, 2.386, 2, 14],
+        "T3.5":  [3.264, 5.604, 1, 3],
+        "T4":    [2.402, 6.468, 5, 15],
+        "T4.5":  [1.1, 3.934, 1, 3],
+        "T5":    [22.211, 11.009, 4, 10],
+        "T5.5":  [5.013, 5.306, 1, 5]
+      }
+    }
+  }
+}

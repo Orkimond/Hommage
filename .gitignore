@@ -45,3 +45,7 @@ Tools/**/obj/
 # Simulator output (regenerate any time)
 SimOutput/
 TestResults/
+
+# Placeholder HoMM3 portraits (Ubisoft copyright, from heroes.thelazy.net): private prototyping only, never commit or ship
+Assets/Hommage/Art/Resources/UnitArt/*.png
+Assets/Hommage/Art/Resources/UnitArt/*.png.meta

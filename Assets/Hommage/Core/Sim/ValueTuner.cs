@@ -43,7 +43,7 @@ namespace Hommage.Core.Sim
                 foreach (var f in data.Factions)
                 {
                     ulong seed = rng.NextULong();
-                    var parent = current.For(f.Name);
+                    var parent = current.For(f);
                     double parentScore = Score(data, current, f, parent, seed, s);
 
                     var candidates = new FactionValues[s.Candidates];

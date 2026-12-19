@@ -249,4 +249,15 @@ namespace Hommage.Core.Tests
             Assert.That(back.For("Orcs").Counters["Giant"]["Flying"], Is.EqualTo(0.75));
             Assert.That(back.ToJson(T.RulesData), Is.EqualTo(t.ToJson(T.RulesData)));
         }
-    }}
+    
+        [Test]
+        public void TableWithoutAFactionGetsStartingValuesForIt()
+        {
+            var t = ValueTable.Default(T.Data);
+            var other = T.Data.Factions.Last();
+            t.Factions.Remove(other.Name);
+            Assert.That(t.For(other).Units.Keys, Has.Member(other.Units.First().Name));
+            Assert.DoesNotThrow(() => ValueTable.FromJson(t.ToJson(T.Data)));
+        }
+    }
+}

@@ -1750,3 +1750,81 @@ APPLIED 6 changes: Crossbowman cost=3, Paladin cost=17, Woodsman cost=2, Dwarf c
    all matchups under 60.0% - stopping
 == final: worst matchup 57.1% (Humans 57.1% Elves, Humans 45.3% Orcs, Elves 46.5% Orcs)
 
+===== tuner 2026-12-20 06:01: income 1.5-1.9 x round, rules strict, target worst matchup < 60.0%, up to 10 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 81.4% (Humans 57% Elves, Humans 39% Orcs, Humans 68% Undead, Elves 48% Orcs, Elves 59% Undead, Orcs 19% Undead)
+   candidates: 14; quick baseline worst 77.2%
+     over           Zombie building 5->6               -> worst 74.7%
+     MASSIVE over   Demilich cost 13->14               -> worst 74.8%
+     MASSIVE over   Lich cost 8->9                     -> worst 75.7%
+     MASSIVE over   Grim cost 20->21                   -> worst 76.2%
+     under          Wolf Rider building 5->4           -> worst 77.0%
+   APPLY Zombie building 5->6 (over, adj 1.31)  [108s]
+-- round 2: worst matchup 76.4% (Humans 57% Elves, Humans 39% Orcs, Humans 68% Undead, Elves 48% Orcs, Elves 61% Undead, Orcs 24% Undead)
+   candidates: 14; quick baseline worst 74.7%
+     MASSIVE over   Demilich cost 13->14               -> worst 71.3%
+     MASSIVE over   Grim cost 20->21                   -> worst 72.5%
+     MASSIVE under (blocked: Cave Troll must cost more than Ogre) -> health Cave Troll health 3->4             -> worst 73.3%
+     MASSIVE over   Lich cost 8->9                     -> worst 74.2%
+     over           Knight building 11->12             -> worst 74.7%
+   APPLY Demilich cost 13->14 (MASSIVE over, adj 2.48)  [106s]
+-- round 3: worst matchup 73.8% (Humans 57% Elves, Humans 39% Orcs, Humans 68% Undead, Elves 48% Orcs, Elves 61% Undead, Orcs 26% Undead)
+   candidates: 12; quick baseline worst 71.3%
+     MASSIVE over   Demilich cost 14->15               -> worst 69.0%
+     MASSIVE over   Grim cost 20->21                   -> worst 69.5%
+     MASSIVE over   Lich cost 8->9                     -> worst 70.0%
+     over           Knight building 11->12             -> worst 71.3%
+     over           Crossbowman building 5->6          -> worst 71.3%
+   APPLY Demilich cost 14->15 (MASSIVE over, adj 2.22)  [86s]
+-- round 4: worst matchup 70.1% (Humans 57% Elves, Humans 39% Orcs, Humans 69% Undead, Elves 48% Orcs, Elves 61% Undead, Orcs 30% Undead)
+   candidates: 12; quick baseline worst 69.0%
+     over           Lich building 9->10                -> worst 68.2%
+     over           Knight building 11->12             -> worst 68.3%
+     MASSIVE over   Demilich cost 15->16               -> worst 68.7%
+     over           Dwarf building 3->4                -> worst 69.0%
+     MASSIVE over   Reaper cost 10->11                 -> worst 69.2%
+   APPLY Lich building 9->10 (over, adj 1.43)  [87s]
+-- round 5: worst matchup 68.1% (Humans 57% Elves, Humans 39% Orcs, Humans 68% Undead, Elves 48% Orcs, Elves 59% Undead, Orcs 32% Undead)
+   candidates: 12; quick baseline worst 68.2%
+     over           Knight building 11->12             -> worst 65.5%
+     over           Lich building 10->11               -> worst 66.7%
+     under          Wolf Rider building 5->4           -> worst 68.2%
+     MASSIVE over   Demilich cost 15->16               -> worst 68.2%
+     under          Cave Troll building 6->5           -> worst 68.2%
+   APPLY Knight building 11->12 (over, adj 1.24)  [86s]
+-- round 6: worst matchup 67.6% (Humans 53% Elves, Humans 37% Orcs, Humans 67% Undead, Elves 48% Orcs, Elves 59% Undead, Orcs 32% Undead)
+   candidates: 10; quick baseline worst 65.5%
+     over           Lich building 10->11               -> worst 64.5%
+     MASSIVE over   Demilich cost 15->16               -> worst 65.3%
+     under          Wolf Rider building 5->4           -> worst 65.5%
+     over           Dwarf building 3->4                -> worst 65.5%
+     under          Cave Troll building 6->5           -> worst 65.7%
+   APPLY Lich building 10->11 (over, adj 1.41)  [66s]
+-- round 7: worst matchup 66.1% (Humans 53% Elves, Humans 37% Orcs, Humans 66% Undead, Elves 48% Orcs, Elves 58% Undead, Orcs 37% Undead)
+   candidates: 10; quick baseline worst 64.5%
+     under          Ogre building 7->6                 -> worst 64.5%
+     under          Wolf Rider building 5->4           -> worst 64.5%
+     over           Dwarf building 3->4                -> worst 64.5%
+     over           Lich building 11->12               -> worst 64.7%
+     under          Cave Troll building 6->5           -> worst 64.7%
+   no candidate improves the worst matchup - stopping
+== final: worst matchup 66.1% (Humans 52.6% Elves, Humans 36.6% Orcs, Humans 66.1% Undead, Elves 48.4% Orcs, Elves 57.8% Undead, Orcs 36.6% Undead)
+
+===== tuner 2026-12-20 07:27: income 1.5-1.9 x round, rules strict, target worst matchup < 60.0%, up to 10 rounds, benchmark 1000/pairing, candidates tested at 300/pairing
+-- round 1: worst matchup 67.2% (Humans 54% Elves, Humans 35% Orcs, Humans 63% Undead, Elves 47% Orcs, Elves 54% Undead, Orcs 33% Undead)
+   candidates: 11; quick baseline worst 65.0%
+     over           Giant Warrior building 21->22      -> worst 62.5%
+     under          Ogre building 7->6                 -> worst 64.5%
+     under          Cave Troll building 6->5           -> worst 64.8%
+     over           Lich building 11->12               -> worst 65.0%
+     under          Wolf Rider building 5->4           -> worst 65.0%
+   APPLY Giant Warrior building 21->22 (over, adj 1.21)  [76s]
+-- round 2: worst matchup 67.0% (Humans 54% Elves, Humans 36% Orcs, Humans 63% Undead, Elves 48% Orcs, Elves 54% Undead, Orcs 33% Undead)
+   candidates: 10; quick baseline worst 62.5%
+     over           Lich building 11->12               -> worst 62.3%
+     MASSIVE over   Grim cost 20->21                   -> worst 62.3%
+     MASSIVE over   Demilich cost 15->16               -> worst 62.3%
+     over           Dwarf building 3->4                -> worst 62.7%
+     MASSIVE over   Reaper cost 10->11                 -> worst 62.8%
+   no candidate improves the worst matchup - stopping
+== final: worst matchup 67.0% (Humans 54.0% Elves, Humans 36.1% Orcs, Humans 63.1% Undead, Elves 48.0% Orcs, Elves 53.6% Undead, Orcs 33.0% Undead)
+

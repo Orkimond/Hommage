@@ -46,6 +46,7 @@ namespace Hommage.Tools
                     case "--units": UnitsFile = Next(); break;
                     case "--explore": explore = true; break;
                     case "--grand": grand = true; break;
+                    case "--skip-exploiters": SkipExploiters = true; break;
                     case "--full-game": GameRules.SimulateFullGame = true; config.UseModifiers = true; break;
                     case "--balance-pass": balancePasses = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--tune-ai": tuneAiGenerations = int.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -107,7 +108,7 @@ namespace Hommage.Tools
             if (incomeSearchGames > 0) return IncomeSearch(incomeSearchGames, config.Seed);
             if (tuneRounds > 0) return Tune(tuneRounds, target, rules);
             string root = FindProjectRoot();
-            var data = GameData.FromJson(File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/units.json")));
+            var data = GameData.FromJson(File.ReadAllText(UnitsFile ?? Path.Combine(root, "Assets/Hommage/Data/units.json")));
             string template = File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/report-template.html"));
             var now = DateTime.Now;
             outDir ??= Path.Combine(root, "SimOutput", "report-" + now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
@@ -166,6 +167,8 @@ namespace Hommage.Tools
         }
 
         static string UnitsFile;
+        /// <summary>Resume a grand run after phase 1: the exploiters it saved are already in the AILeague folder.</summary>
+        static bool SkipExploiters;
 
         /// <summary>The grand run: league of strategies, main AI, neural AI, payoff network, balance passes against the league.</summary>
         static int Grand(string root, Hommage.Core.AI.ValueTable values)
@@ -207,7 +210,7 @@ namespace Hommage.Tools
 
             // Phase 1: exploiters with different starting styles, each trained to beat the league so far.
             Say($"\n## Phase 1: strategy exploiters {T()}");
-            for (int k = 0; k < 12; k++)
+            for (int k = 0; k < (SkipExploiters ? 0 : 12); k++)
             {
                 string style = GrandTraining.Archetypes[k % GrandTraining.Archetypes.Length];
                 var start = GrandTraining.Archetype(Data(), Hommage.Core.AI.ValueTable.Default(Data()), style, rng);
