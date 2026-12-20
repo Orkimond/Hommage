@@ -142,3 +142,63 @@ Readings:
 - **Arthur and Smaug are weak.** Arthur's build order slows him more than early Knights and Swordsmen help. Smaug's single Dragon with +1/+2 per extra copy is worth less than more Dragons plus Elder Dragons.
 - **Items that make your many cheap units better win** (Getafixian, Whetstone, Scroll). Economy items that need a long game lose (Elven Bread, Cornucopia, Tree of Plenty, Golden Compass), because games mostly end by round 15-18.
 - **T5 items are almost never offered.** Consider item rounds at 3/6/9/12/15.
+
+## Round 5: overnight tuning (20-21 Dec). Logs: TestResults/overnight-tuning.txt and overnight-tuning-cycle2.txt
+
+Pipeline:
+1. Retrain the AI (30 generations).
+2. Hero numbers.
+3. Faction building costs.
+4. Retrain (20).
+5. Unit building costs.
+6. Retrain (15).
+7. Fine-tune the hero numbers.
+8. Retrain (15).
+9. Faction building costs again.
+10. Retrain (15).
+11. Unit building costs again.
+
+| Tuned value | Start | Final |
+|---|---|---|
+| Arthur start gold | +1 | **+6** |
+| Gwendalyn start gold | -4 | **-5** |
+| Smaug Dragon building | +1 | **+2** |
+| Dracula T5 / T5.5 buildings | +1 / +0 | **+9 / +7** (on top of the Reaper building 16) |
+| Humans Pairing I / II / unique | 15 / 20 / 40 | 15 / **24** / **45** |
+| Elves | 10 / 20 / 35 | **15** / **17** / **34** |
+| Orcs | 9 / 15 / 30 | **6** / 15 / 30 |
+| Undead | 8 / 12 / 20 | **4** / 12 / 20 |
+| Unit buildings | | Pikeman 6->5, Swordsman 7->6, Knight 11->10, Ironkin 7->8, Dragon 15->14, Berserker 7->8, Abomination 8->9, Lich 9->8 |
+
+Final result (main AI, 3 seeds x 1000 games per pairing): Humans 47%, Elves 52%, Orcs 48%, Undead 54%. **Worst matchup 67.8%** (Elves beat Undead).
+
+The other matchups:
+- Humans beat Elves 66%.
+- Orcs beat Humans 62%.
+- Undead beat Orcs 68%.
+- Undead beat Humans 62%.
+- Elves vs Orcs 53/47.
+
+Heroes: Gwendalyn 44%, Arthur 49%, Galadriel 52%, Smaug 51%, Grog 51%, Bob 45%, Dracula 50%, Witch King 58%.
+
+How often each faction building is bought (Pairing I / II / unique):
+
+| Faction | Pairing I | Pairing II | Unique |
+|---|---|---|---|
+| Humans | 27% | 80% | 23% |
+| Elves | 20% | 54% | 54% |
+| Orcs | 100% | 70% | 64% |
+| Undead | 57% | 9% | 16% |
+
+Learned item preferences (first pass, noisy):
+- Humans favour Scroll of Attack and Tree of Plenty.
+- Elves favour Mystic Watch and avoid Big Axe, Gold Pile and Whetstone.
+- Orcs favour Whetstone.
+- Undead favour Gold Pouch and Tree of Plenty, and avoid Big Axe, Terracotta Army and Scroll of Attack.
+
+Still open:
+- **Dracula's surcharges are large** (T5 building 16 + 9 = 25). It might be cleaner to change his effect instead (e.g. Grim Leech 1).
+- **Bob trails Grog by 6 points** and has no tunable number.
+- **Witch King** is the strongest hero (58%).
+- **Undead almost never build Pairing II or III.**
+- **Elves vs Undead and Undead vs Orcs** are the two matchups at 68%.

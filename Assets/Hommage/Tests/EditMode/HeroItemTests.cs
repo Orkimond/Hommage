@@ -46,7 +46,7 @@ namespace Hommage.Core.Tests
             var p = g.Players[0];
             Assert.That(p.Army.Select(u => u.Name), Is.EquivalentTo(new[] { "Spearman", "Crossbowman" }));
             Assert.That(p.HasBuilding(2), Is.False, "not the Crossbowman building");
-            Assert.That(p.Gold, Is.EqualTo(10 - 4));   // round 1 has no income
+            Assert.That(p.Gold, Is.EqualTo(10 + Heroes.Named("Gwendalyn").GoldDelta));   // round 1 has no income
             int priestTier = Unit("Humans", "Priest").Tier;
             for (int r = 0; r < priestTier + 1; r++) { g.BeginFight().Run(); g.EndRound(); g.BeginRound(); }
             Assert.That(p.Pool(priestTier), Is.GreaterThan(0), "the Priest bank grew without its building");
@@ -78,7 +78,7 @@ namespace Hommage.Core.Tests
             var fd = p.FightDef(dragon);
             Assert.That(fd.SuperCleave, Is.True);
             Assert.That((fd.Attack, fd.Health), Is.EqualTo((dragon.Attack + 2, dragon.Health + 3)));
-            Assert.That(p.BuildCost(dragon.Tier, false), Is.EqualTo(dragon.Line.BuildingCost + 1), "Smaug's Dragon building costs +1");
+            Assert.That(p.BuildCost(dragon.Tier, false), Is.EqualTo(dragon.Line.BuildingCost + p.Hero.SingleUnitBuildingExtra), "Smaug's Dragon building costs +x");
         }
 
         [Test]
@@ -111,8 +111,8 @@ namespace Hommage.Core.Tests
             Assert.That(wk.FightDef(Unit("Undead", "Wight")).Horde, Is.True);
             var dr = NewGame("Undead", "Dracula").Players[0];
             var t5 = dr.Faction.LineForTier(5);
-            Assert.That(dr.BuildCost(5, false), Is.EqualTo(t5.BuildingCost + 1), "Dracula: T5 building +1");
-            Assert.That(dr.BuildCost(5, true), Is.EqualTo(t5.UpgradeBuildingCost), "Dracula: T5.5 building +0");
+            Assert.That(dr.BuildCost(5, false), Is.EqualTo(t5.BuildingCost + dr.Hero.SurchargeBase), "Dracula: T5 building +x");
+            Assert.That(dr.BuildCost(5, true), Is.EqualTo(t5.UpgradeBuildingCost + dr.Hero.SurchargeUpgrade), "Dracula: T5.5 building +y");
             var grim = dr.FightDef(Unit("Undead", "Grim"));
             Assert.That((grim.Leech, grim.Revive), Is.EqualTo((2, 0)));
             var grog = NewGame("Orcs", "Grog").Players[0];
