@@ -94,9 +94,9 @@ namespace Hommage.Core.Economy
                 Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = 9, SurchargeUpgrade = 7,   // tuned 21 Dec
                 UnitMods =
                 {
-                    new UnitMod { Unit = "Grim", Add = new[] { "Leech 2" }, Remove = new[] { "Revive" } },
+                    new UnitMod { Unit = "Grim", Add = new[] { "Leech 1" }, Remove = new[] { "Revive" } },
                 },
-                Description = "Grims gain Leech 2 (heal themselves 2 after each attack) but lose Revive. Reapers' bank grows from the start of the game. The T5 and T5.5 buildings cost {t5} and {t55} more.",
+                Description = "Grims gain Leech 1 (heal themselves 1 after each attack) but lose Revive. Reapers' bank grows from the start of the game. The T5 and T5.5 buildings cost {t5} and {t55} more.",
             },
         };
 

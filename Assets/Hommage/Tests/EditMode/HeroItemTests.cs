@@ -114,7 +114,7 @@ namespace Hommage.Core.Tests
             Assert.That(dr.BuildCost(5, false), Is.EqualTo(t5.BuildingCost + dr.Hero.SurchargeBase), "Dracula: T5 building +x");
             Assert.That(dr.BuildCost(5, true), Is.EqualTo(t5.UpgradeBuildingCost + dr.Hero.SurchargeUpgrade), "Dracula: T5.5 building +y");
             var grim = dr.FightDef(Unit("Undead", "Grim"));
-            Assert.That((grim.Leech, grim.Revive), Is.EqualTo((2, 0)));
+            Assert.That((grim.Leech, grim.Revive), Is.EqualTo((1, 0)));
             var grog = NewGame("Orcs", "Grog").Players[0];
             Assert.That(grog.FightDef(Unit("Orcs", "Ogre Rockthrower")).Attack, Is.EqualTo(Unit("Orcs", "Ogre Rockthrower").Attack + 1));
         }
