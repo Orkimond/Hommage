@@ -310,6 +310,7 @@ namespace Hommage.UnityUI
             Ui.Label(col.transform,
                 $"<b>Buy phase</b>  <color={Ui.MutedHex}><size=15>Buildings unlock units. Each tier's pool is shared by its base and upgraded unit.</size></color>", 22);
             foreach (var line in you.Faction.Lines) TierRow(col.transform, you, line);
+            if (you.Rules.UseFactionBuildings) FactionBuildingRow(col.transform, you);
 
             var side = Ui.Box(body, Ui.Panel, "Side");
             Ui.Place(side.rectTransform, 0.69f, 0, 1, 1, 8, 16, 16, 16);
@@ -397,6 +398,27 @@ namespace Hommage.UnityUI
                     ActionButton(col.transform, $"Upgrade a {line.Base.Name} · {line.UpgradeCost}g", TurnAction.Upgrade(line.Base));
             }
         }
+        /// <summary>Pairing I, Pairing II and the faction's unique building.</summary>
+        void FactionBuildingRow(Transform parent, PlayerState you)
+        {
+            var bg = Ui.Box(parent, Ui.Panel, "Faction buildings");
+            Ui.Layout(bg, prefH: 96);
+            var row = Ui.Row(bg.transform, 8, 8);
+            Ui.Stretch((RectTransform)row.transform);
+            Ui.Layout(Ui.Label(row.transform, "<size=15><b>Faction\nbuildings</b></size>", 15, Ui.Ink, TextAnchor.MiddleCenter), prefW: 78);
+            for (int k = 1; k <= FactionBuildings.Count; k++)
+            {
+                bool built = you.HasFactionBuilding(k);
+                var cell = Ui.Box(row.transform, built ? Color.Lerp(Ui.Panel2, Ui.FactionColor(you.Faction.Name), 0.15f) : Ui.Panel2, "B" + k);
+                Ui.Layout(cell, flexW: 1);
+                var col = Ui.Column(cell.transform, 4, 6);
+                Ui.Stretch((RectTransform)col.transform);
+                Ui.Label(col.transform, $"<b>{FactionBuildings.Name(you.Faction, k)}</b>  <color={Ui.MutedHex}><size=13>{FactionBuildings.Describe(you.Faction, k)}</size></color>", 15);
+                if (built) Ui.Label(col.transform, $"<color={Ui.AccentHex}>Built</color>", 14);
+                else ActionButton(col.transform, $"Build · {you.CostOf(TurnAction.BuildFaction(k))}g", TurnAction.BuildFaction(k));
+            }
+        }
+
         void ActionButton(Transform parent, string label, TurnAction action)
         {
             bool ok = session.CanApply(action);

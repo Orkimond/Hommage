@@ -15,6 +15,7 @@ namespace Hommage.Core.Economy
         bool HasUpgradeBuilding(int tier);
         int Pool(int tier);
         int Count(UnitDef unit);
+        bool HasFactionBuilding(int k);
     }
 
     public sealed class PlayerState : IPlanState
@@ -33,7 +34,10 @@ namespace Hommage.Core.Economy
         readonly int[] builtRound;
         readonly int[] upgradeBuiltRound;
         readonly int[] pool;
+        readonly bool[] factionBuilding = new bool[FactionBuildings.Count + 1];
+        readonly int[] factionBuiltRound = new int[FactionBuildings.Count + 1];
         readonly GameRules rules;
+        public GameRules Rules => rules;
 
         internal PlayerState(int index, FactionDef faction, GameRules rules)
         {
@@ -64,6 +68,8 @@ namespace Hommage.Core.Economy
         /// <summary>Units left to buy in this tier's line (shared by base and upgrade).</summary>
         public int Pool(int tier) => InRange(tier) ? pool[tier] : 0;
         public int Count(UnitDef unit) => army.Count(u => u == unit);
+        public bool HasFactionBuilding(int k) => k >= 1 && k <= FactionBuildings.Count && factionBuilding[k];
+        public int FactionBuiltRound(int k) => k >= 1 && k <= FactionBuildings.Count ? factionBuiltRound[k] : 0;
         public int ArmyValue => army.Sum(u => u.Cost);
 
         bool InRange(int tier) => tier >= 0 && tier < building.Length;
@@ -98,6 +104,8 @@ namespace Hommage.Core.Economy
 
         public IEnumerable<TurnAction> LegalActions()
         {
+            for (int k = 1; k <= FactionBuildings.Count; k++)
+                if (CanApply(TurnAction.BuildFaction(k), out _)) yield return TurnAction.BuildFaction(k);
             foreach (var line in Faction.Lines)
             {
                 int t = line.Tier;
@@ -112,6 +120,7 @@ namespace Hommage.Core.Economy
         /// <summary>Gold this action costs (whether or not it is currently legal).</summary>
         public int CostOf(TurnAction a)
         {
+            if (a.Kind == TurnActionKind.BuildFaction) return FactionBuildings.Cost(rules, Faction, a.Tier);
             var line = Line(a.Tier);
             switch (a.Kind)
             {
@@ -125,6 +134,15 @@ namespace Hommage.Core.Economy
         public bool CanApply(TurnAction a, out string reason)
         {
             reason = null;
+            if (a.Kind == TurnActionKind.BuildFaction)
+            {
+                if (!rules.UseFactionBuildings) { reason = "faction buildings are not in this game"; return false; }
+                if (a.Tier < 1 || a.Tier > FactionBuildings.Count) { reason = $"no faction building {a.Tier}"; return false; }
+                if (factionBuilding[a.Tier]) { reason = $"{FactionBuildings.Name(Faction, a.Tier)} already built"; return false; }
+                int fc = CostOf(a);
+                if (fc > Gold) { reason = $"{FactionBuildings.Name(Faction, a.Tier)} costs {fc}, only {Gold} gold"; return false; }
+                return true;
+            }
             var line = Faction.LineForTier(a.Tier);
             if (line == null) { reason = $"{Faction.Name} has no tier {a.Tier}"; return false; }
             if (a.Unit != null && a.Unit.Line != line) { reason = $"{a.Unit.Name} is not a {Faction.Name} T{a.Tier} unit"; return false; }
@@ -177,12 +195,17 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.Upgrade:
                     army[army.IndexOf(a.Unit)] = a.Unit.Line.Upgrade;
                     break;
+                case TurnActionKind.BuildFaction:
+                    factionBuilding[a.Tier] = true;
+                    factionBuiltRound[a.Tier] = round;
+                    break;
             }
         }
 
         public string Summary()
         {
-            var b = string.Join(" ", Tiers.Where(t => building[t]).Select(t => upgradeBuilding[t] ? $"T{t}+" : $"T{t}"));
+            var b = string.Join(" ", Tiers.Where(t => building[t]).Select(t => upgradeBuilding[t] ? $"T{t}+" : $"T{t}")
+                .Concat(Enumerable.Range(1, FactionBuildings.Count).Where(k => factionBuilding[k]).Select(k => FactionBuildings.Name(Faction, k))));
             var units = string.Join(", ", army.GroupBy(u => u.Name).Select(g => g.Count() > 1 ? $"{g.Count()}x {g.Key}" : g.Key));
             return $"{Gold}g, buildings [{b}], army [{units}]";
         }

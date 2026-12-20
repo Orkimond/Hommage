@@ -85,6 +85,7 @@ namespace Hommage.Core.AI
             readonly PlayerState p;
             readonly Dictionary<int, (bool b, bool u, int pool)> tiers = new Dictionary<int, (bool, bool, int)>();
             readonly Dictionary<UnitDef, int> counts = new Dictionary<UnitDef, int>();
+            readonly HashSet<int> factionBuilt = new HashSet<int>();
             public FactionDef Faction => p.Faction;
             public int Gold { get; }
 
@@ -98,8 +99,10 @@ namespace Hommage.Core.AI
                     counts[l.Upgrade] = p.Count(l.Upgrade);
                 }
                 var built = new Dictionary<int, int>();
+                for (int k = 1; k <= FactionBuildings.Count; k++) if (p.HasFactionBuilding(k)) factionBuilt.Add(k);
                 foreach (var a in plan.Actions)
                 {
+                    if (a.Kind == TurnActionKind.BuildFaction) { factionBuilt.Add(a.Tier); continue; }
                     var t = tiers[a.Tier];
                     switch (a.Kind)
                     {
@@ -124,6 +127,7 @@ namespace Hommage.Core.AI
             public bool HasUpgradeBuilding(int tier) => tiers.TryGetValue(tier, out var t) && t.u;
             public int Pool(int tier) => tiers.TryGetValue(tier, out var t) ? Math.Max(0, t.pool) : 0;
             public int Count(UnitDef unit) => counts.TryGetValue(unit, out int c) ? c : 0;
+            public bool HasFactionBuilding(int k) => factionBuilt.Contains(k);
         }
 
         public sealed class TurnPlan
@@ -164,10 +168,28 @@ namespace Hommage.Core.AI
 
             var pick = new (bool buyBase, bool buyUp)[lines.Count];
 
+            // Faction buildings (Pairing I/II, unique): valued as a share of the value of the units they strengthen.
+            var factionOptions = new List<int>();
+            if (rules.UseFactionBuildings)
+                for (int k = 1; k <= FactionBuildings.Count; k++)
+                    if (!p.HasFactionBuilding(k)) factionOptions.Add(k);
+            var factionPick = new bool[factionOptions.Count];
+
             void Recurse(int i, int buildingCost, double buildingGain)
             {
                 if (buildingCost > gold) return;
-                if (i == lines.Count)
+                if (i >= lines.Count && i < lines.Count + factionOptions.Count)
+                {
+                    int j = i - lines.Count, k = factionOptions[j];
+                    factionPick[j] = false;
+                    Recurse(i + 1, buildingCost, buildingGain);
+                    int fcost = FactionBuildings.Cost(rules, p.Faction, k);
+                    factionPick[j] = true;
+                    Recurse(i + 1, buildingCost + fcost, buildingGain + FactionBuildingValue(p, k, round, v) - g * fcost);
+                    factionPick[j] = false;
+                    return;
+                }
+                if (i == lines.Count + factionOptions.Count)
                 {
                     var (gain, spent, choices) = BestUnits(p, lines, pick, gold - buildingCost, round, rules, v, g);
                     double total = buildingGain + gain;
@@ -175,6 +197,8 @@ namespace Hommage.Core.AI
                     {
                         found = true;
                         best = new TurnPlan { Gain = total, Spent = buildingCost + spent };
+                        for (int j = 0; j < factionOptions.Count; j++)
+                            if (factionPick[j]) best.Actions.Add(TurnAction.BuildFaction(factionOptions[j]));
                         for (int k = 0; k < lines.Count; k++)
                         {
                             if (pick[k].buyBase) best.Actions.Add(TurnAction.Build(lines[k].Tier));
@@ -203,6 +227,17 @@ namespace Hommage.Core.AI
 
             Recurse(0, 0, 0);
             return best;
+        }
+
+        /// <summary>Value of faction building k: its value share x the value of the owned units it strengthens.</summary>
+        public static double FactionBuildingValue(IPlanState p, int k, int round, FactionValues v)
+        {
+            double share = v.FactionBuilding(k, round);
+            if (share == 0) return 0;
+            double affected = 0;
+            foreach (var u in p.Faction.Units)
+                if (FactionBuildings.Affects(p.Faction, k, u)) affected += p.Count(u) * v.Unit(u, round);
+            return share * affected;
         }
 
         /// <summary>Exact best unit purchases/upgrades for a fixed set of buildings: multiple-choice knapsack over gold.</summary>

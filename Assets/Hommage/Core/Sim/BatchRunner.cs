@@ -38,7 +38,7 @@ namespace Hommage.Core.Sim
             RandomIncomeMax = IncomeMax,
             RoundLimit = RoundLimit,
             UseModifiers = UseModifiers || GameRules.SimulateFullGame,
-            UsePairing = UseModifiers || GameRules.SimulateFullGame,
+            UseFactionBuildings = UseModifiers || GameRules.SimulateFullGame,
             KeepFights = true, // stats read every fight's events; each game is dropped after it is counted
         };
 

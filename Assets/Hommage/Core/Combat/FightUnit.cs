@@ -17,7 +17,15 @@ namespace Hommage.Core.Combat
         public int Health { get; internal set; }
         public bool IsDead { get; internal set; }
         public bool IsAlive => !IsDead;
-        public bool IsDamaged => Health < Def.Health;
+        public bool IsDamaged => Health < MaxHealth;
+        /// <summary>Full health in this fight: the card's health plus any bonus (e.g. the Humans' Barracks).</summary>
+        public int MaxHealth { get; internal set; }
+        /// <summary>Attacks this unit has made so far in this fight (the Elves' first-attack bonus).</summary>
+        public int AttacksMade { get; internal set; }
+        /// <summary>Units this unit has killed with its own attacks this fight.</summary>
+        public int Kills { get; internal set; }
+        /// <summary>Damaged by a Wounding enemy: can't be healed or revived this fight.</summary>
+        public bool Wounded { get; internal set; }
         /// <summary>M6 pairing: the unit stacked underneath this one (attacks with it, takes spilled damage).</summary>
         public FightUnit Partner { get; internal set; }
         /// <summary>Dead members of this unit's stack (pair/triple), which Revive can bring back.</summary>
@@ -38,11 +46,26 @@ namespace Hommage.Core.Combat
             Side = side;
             ArmyIndex = armyIndex;
             Health = def.Health;
+            MaxHealth = def.Health;
         }
 
         public string Label => $"{Fight.SideLabel(Side)}.{Def.Name}#{ArmyIndex}";
 
-        public override string ToString() => $"{Label} ({Health}/{Def.Health})";
+        public override string ToString() => $"{Label} ({Health}/{MaxHealth})";
+    }
+
+    /// <summary>One side's bonuses in a fight (from faction buildings).</summary>
+    public sealed class FightBonus
+    {
+        /// <summary>Stack size per unit when played: 1 = alone, 2 = pair, 3 = triple.</summary>
+        public System.Func<UnitDef, int> StackSize;
+        public int ExtraHealth, FirstAttackBonus, InjuredAttackBonus, RangedAttackBonus;
+        /// <summary>Bloodthirst: +1 attack per kill this fight, up to this many.</summary>
+        public int KillAttackBonusCap;
+        public bool ExtraHealthHordeOnly;
+        public int ReviveBonus;
+        /// <summary>Grievous Wounds: enemies this side damages can't be healed or revived this fight.</summary>
+        public bool Wounding;
     }
 
     public sealed class FightSide

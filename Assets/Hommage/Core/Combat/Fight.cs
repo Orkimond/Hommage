@@ -54,10 +54,15 @@ namespace Hommage.Core.Combat
         /// <summary>Stack size per unit when played: 1 = alone, 2 = pair, 3 = triple (pairing and Horde).</summary>
         public Func<UnitDef, int> StackSize { get; }
 
+        /// <summary>Per-side bonuses (index = side); null entries mean none. A side's StackSize overrides <see cref="StackSize"/>.</summary>
+        readonly FightBonus[] bonuses;
+        FightBonus Bonus(int side) => bonuses != null && side < bonuses.Length ? bonuses[side] : null;
+
         public Fight(IReadOnlyList<UnitDef> armyA, IReadOnlyList<UnitDef> armyB, int firstSide, SeededRng rng = null,
-            int activationCap = DefaultActivationCap, Func<UnitDef, int> stackSize = null)
+            int activationCap = DefaultActivationCap, Func<UnitDef, int> stackSize = null, FightBonus[] bonuses = null)
         {
             StackSize = stackSize;
+            this.bonuses = bonuses;
             if (firstSide != 0 && firstSide != 1) throw new ArgumentOutOfRangeException(nameof(firstSide));
             ActiveSide = firstSide;
             ActivationCap = activationCap;
@@ -71,8 +76,14 @@ namespace Hommage.Core.Combat
         void Setup(FightSide side, IReadOnlyList<UnitDef> army, SeededRng rng)
         {
             var units = new List<FightUnit>();
+            int extra = Bonus(side.Index)?.ExtraHealth ?? 0;
             for (int i = 0; i < army.Count; i++)
-                units.Add(new FightUnit(nextUid++, army[i], side.Index, i + 1));
+            {
+                var fu = new FightUnit(nextUid++, army[i], side.Index, i + 1);
+                if (!(Bonus(side.Index)?.ExtraHealthHordeOnly ?? false) || army[i].Horde) fu.MaxHealth += extra;
+                fu.Health = fu.MaxHealth;
+                units.Add(fu);
+            }
 
             // Shield: set aside the highest-tier Shield unit, but only if another card stays in the deck.
             if (units.Count >= 2)
@@ -113,7 +124,7 @@ namespace Hommage.Core.Combat
                 p.Deck.RemoveAt(0);
                 p.Queue.Insert(0, u);
                 Emit(FightEventType.Played, u);
-                int size = StackSize?.Invoke(u.Def) ?? 1;
+                int size = (Bonus(p.Index)?.StackSize ?? StackSize)?.Invoke(u.Def) ?? 1;
                 for (int extra = 1; extra < size; extra++)
                 {
                     int k = p.Deck.FindIndex(d => d.Def == u.Def);
@@ -207,8 +218,8 @@ namespace Hommage.Core.Combat
         {
             foreach (var ally in sides[healer.Side].Queue)
             {
-                if (!ally.IsDamaged) continue;
-                int amount = Math.Min(healer.Def.Heal, ally.Def.Health - ally.Health);
+                if (!ally.IsDamaged || ally.Wounded) continue;
+                int amount = Math.Min(healer.Def.Heal, ally.MaxHealth - ally.Health);
                 ally.Health += amount;
                 Emit(FightEventType.Heal, healer, ally, amount, ally.Health);
                 return;
@@ -222,15 +233,15 @@ namespace Hommage.Core.Combat
         /// </summary>
         void ReviveHeal(FightUnit healer)
         {
-            int amount = healer.Def.Revive;
+            int amount = healer.Def.Revive + (Bonus(healer.Side)?.ReviveBonus ?? 0);
             var queue = sides[healer.Side].Queue;
-            var target = queue.FirstOrDefault(t => t.Fallen.Count > 0 || t.Stack().Any(m => m != healer && m.IsAlive && m.IsDamaged));
+            var target = queue.FirstOrDefault(t => t.Fallen.Any(d => !d.Wounded) || t.Stack().Any(m => m != healer && m.IsAlive && m.IsDamaged && !m.Wounded));
             if (target == null) return;
             foreach (var m in target.Stack())
             {
                 if (amount <= 0) break;
-                if (m == healer) continue;
-                int add = Math.Min(amount, m.Def.Health - m.Health);
+                if (m == healer || m.Wounded) continue;
+                int add = Math.Min(amount, m.MaxHealth - m.Health);
                 if (add <= 0) continue;
                 m.Health += add;
                 amount -= add;
@@ -238,10 +249,11 @@ namespace Hommage.Core.Combat
             }
             while (amount > 0 && target.Fallen.Count > 0)
             {
-                var back = target.Fallen[target.Fallen.Count - 1];
-                target.Fallen.RemoveAt(target.Fallen.Count - 1);
+                var back = target.Fallen.LastOrDefault(d => !d.Wounded);
+                if (back == null) break;
+                target.Fallen.Remove(back);
                 back.IsDead = false;
-                back.Health = Math.Min(amount, back.Def.Health);
+                back.Health = Math.Min(amount, back.MaxHealth);
                 back.Partner = null;
                 amount -= back.Health;
                 target.Stack().Last().Partner = back;   // rejoins at the bottom of the stack
@@ -276,8 +288,23 @@ namespace Hommage.Core.Combat
 
                 int attack = i == reapAttack ? u.Def.Attack - 1 : u.Def.Attack;
                 if (attack <= 0) return;
+                var bonus = Bonus(u.Side);
+                if (bonus != null)
+                {
+                    if (u.AttacksMade == 0) attack += bonus.FirstAttackBonus;
+                    if (u.IsDamaged) attack += bonus.InjuredAttackBonus;
+                    if (u.Def.Ranged || u.Def.HalfRanged) attack += bonus.RangedAttackBonus;
+                    attack += Math.Min(u.Kills, bonus.KillAttackBonusCap);
+                }
+                if (u.Def.Sweep)
+                {
+                    int members = target.Stack().Count(m => m.IsAlive);
+                    attack += members >= 3 ? 2 : members == 2 ? 1 : 0;
+                }
+                u.AttacksMade++;
                 int dmg = CombatMath.Damage(u.Def, target.Def, attack);
                 DealDamage(u, target, dmg, FightEventType.Attack);
+                if (target.IsDead) u.Kills++;
                 // Reap: once per activation, a kill earns one more attack, at 1 less attack.
                 if (u.Def.Reap && reapAttack < 0 && target.IsDead) { reapAttack = count; count++; }
             }
@@ -327,6 +354,7 @@ namespace Hommage.Core.Combat
         {
             int before = target.Health;
             target.Health -= dmg;
+            if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
             Emit(kind, source, target, dmg, target.Health);
             if (target.Health > 0) return;
 

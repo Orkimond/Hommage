@@ -47,6 +47,20 @@ namespace Hommage.Tools
                     case "--explore": explore = true; break;
                     case "--grand": grand = true; break;
                     case "--skip-exploiters": SkipExploiters = true; break;
+                    case "--unique":   // e.g. "Humans=ExtraHealthLow,Orcs=SweepAll"
+                        foreach (var kv in Next().Split(','))
+                        {
+                            var parts = kv.Split('=');
+                            FactionBuildings.Overrides[parts[0].Trim()] = (UniqueEffect)Enum.Parse(typeof(UniqueEffect), parts[1].Trim(), true);
+                        }
+                        break;
+                    case "--faction-buildings":   // e.g. "1=10,2=20,3=30,Humans:3=25"
+                        foreach (var kv in Next().Split(','))
+                        {
+                            var parts = kv.Split('=');
+                            GameRules.DefaultFactionBuildingCosts[parts[0].Trim()] = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                        }
+                        break;
                     case "--retrain-main": retrainMain = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--full-game": GameRules.SimulateFullGame = true; config.UseModifiers = true; break;
                     case "--balance-pass": balancePasses = int.Parse(Next(), CultureInfo.InvariantCulture); break;

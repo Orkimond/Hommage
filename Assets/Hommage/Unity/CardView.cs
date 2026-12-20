@@ -34,6 +34,7 @@ namespace Hommage.UnityUI
             ["Attacks"] = "Attacks x: attacks x times each time it activates.",
             ["Horde"] = "Horde: always fights paired with another copy (a triple once pairing starts for its tier). Hits land on the top unit and spill into the ones below.",
             ["Revive"] = "Revive x: before attacking, heals the first damaged stack by x (top first, never itself); healing beyond full health brings dead members of that stack back with the leftover.",
+            ["Sweep"] = "Sweep: +1 damage against a pair, +2 against a triple.",
             ["Reap"] = "Reap: once per activation, if an attack kills, it attacks again with 1 less attack.",
         };
 

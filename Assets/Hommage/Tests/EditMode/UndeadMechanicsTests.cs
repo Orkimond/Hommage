@@ -59,19 +59,6 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void GameStackSizes()
-        {
-            var rules = new GameRules { UsePairing = true };
-            var g = new Game(RulesData.Faction("Humans"), RulesData.Faction("Orcs"), new PassController(), new PassController(), rules, new SeededRng(1));
-            var skel = U("Skel", 1, 1, "Horde");
-            Assert.That(g.StackSizeFor(skel), Is.EqualTo(2), "Horde pairs from round 1");
-            Assert.That(g.StackSizeFor(RulesData.Unit("Spearman")), Is.EqualTo(1));
-            while (g.Round < g.PairingRound[1]) g.PlayRound();
-            Assert.That(g.StackSizeFor(skel), Is.EqualTo(3), "triple once T1 pairing starts");
-            Assert.That(g.StackSizeFor(RulesData.Unit("Spearman")), Is.EqualTo(2));
-        }
-    
-        [Test]
         public void ReviveNeverHealsTheCaster()
         {
             var grim = U("Grim", 4, 8, "Heavy", "Reap", "Revive 2");

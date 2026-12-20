@@ -53,7 +53,7 @@ namespace Hommage.Core.Combat
         public override string ToString()
         {
             string a = Actor?.Label, t = Target?.Label;
-            string hp = Target != null ? $"{HealthAfter}/{Target.Def.Health}" : "";
+            string hp = Target != null ? $"{HealthAfter}/{Target.MaxHealth}" : "";
             switch (Type)
             {
                 case FightEventType.ShieldSetAside: return $"{a} is set aside as the Shield";

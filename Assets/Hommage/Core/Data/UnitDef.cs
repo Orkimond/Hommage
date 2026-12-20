@@ -34,6 +34,10 @@ namespace Hommage.Core.Data
         public bool Shield { get; private set; }
         /// <summary>Pierce: its hits always deal at least 1 damage, whatever the armor.</summary>
         public bool Pierce { get; private set; }
+        /// <summary>Sweep: +1 damage against a pair, +2 against a triple (counts the living members of the target's stack).</summary>
+        public bool Sweep { get; private set; }
+        /// <summary>Wound: enemies this unit damages can't be healed or revived for the rest of the fight.</summary>
+        public bool Wound { get; private set; }
         /// <summary>Horde (Undead): always fights paired; triples once pairing is active for its tier.</summary>
         public bool Horde { get; private set; }
         /// <summary>Revive x: before attacking, heals a stack by x; healing beyond full health brings back its dead members.</summary>
@@ -101,6 +105,8 @@ namespace Hommage.Core.Data
                 case "cleave": Cleave = true; break;
                 case "shield": Shield = true; break;
                 case "pierce": Pierce = true; break;
+                case "sweep": Sweep = true; break;
+                case "wound": Wound = true; break;
                 case "horde": Horde = true; break;
                 case "revive": Revive = Require(number, text); break;
                 case "reap": Reap = true; break;

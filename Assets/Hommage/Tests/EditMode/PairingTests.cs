@@ -1,6 +1,7 @@
 using System.Linq;
 using Hommage.Core.AI;
 using Hommage.Core.Combat;
+using Hommage.Core.Data;
 using Hommage.Core.Economy;
 using Hommage.Core.Sim;
 using NUnit.Framework;
@@ -33,18 +34,118 @@ namespace Hommage.Core.Tests
             Assert.That(Find(f, "Brute").Health, Is.EqualTo(7));
         }
 
-        [Test]
-        public void PairingSwitchesOnInItsRound_TakingTheModifierSlot()
+        static Game NewGame(string a, string b, int gold = 200)
         {
             var rules = GameRules.Simulation();
-            rules.UseModifiers = true;
-            rules.UsePairing = true;
-            var g = new Game(RulesData.Faction("Humans"), RulesData.Faction("Orcs"), new TrivialAI(), new TrivialAI(), rules, new SeededRng(6)).Run();
-            int t1 = g.PairingRound[1];
-            Assert.That(t1, Is.InRange(11, 15));
-            Assert.That(g.PairingRound[2], Is.InRange(16, 20));
-            if (g.Round >= t1) Assert.That(g.History[t1 - 1].Modifier, Does.StartWith("Pairing"));
-            Assert.That(g.EndReason, Is.EqualTo(GameEndReason.PointsReached));
+            rules.UseFactionBuildings = true;
+            rules.StartingGold = gold;
+            var g = new Game(RulesData.Faction(a), RulesData.Faction(b), new PassController(), new PassController(), rules, new SeededRng(3));
+            g.BeginRound();
+            return g;
         }
-    }
+
+        [Test]
+        public void PairingBuildingsPairTheirTiersAndTripleHorde()
+        {
+            var g = NewGame("Humans", "Orcs");
+            var p = g.Players[0];
+            var skel = U("Skel", 1, 1, "Horde");
+            Assert.That(Game.StackSizeFor(p, RulesData.Unit("Spearman")), Is.EqualTo(1));
+            Assert.That(Game.StackSizeFor(p, skel), Is.EqualTo(2), "Horde always pairs");
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildFaction(1)), Is.True);
+            Assert.That(p.Gold, Is.EqualTo(200 - 10));
+            Assert.That(Game.StackSizeFor(p, RulesData.Unit("Spearman")), Is.EqualTo(2));
+            Assert.That(Game.StackSizeFor(p, RulesData.Unit("Pikeman")), Is.EqualTo(2), "T1.5 too");
+            Assert.That(Game.StackSizeFor(p, skel), Is.EqualTo(3), "Horde makes triples");
+            Assert.That(Game.StackSizeFor(p, RulesData.Faction("Humans").LineForTier(2).Base), Is.EqualTo(1), "T2 needs Pairing II");
+            Assert.That(Game.StackSizeFor(g.Players[1], RulesData.Unit("Grunt")), Is.EqualTo(1), "only the builder pairs");
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildFaction(1)), Is.False, "only once");
+        }
+
+        [Test]
+        public void UniqueBuildings()
+        {
+            var g = NewGame("Humans", "Elves");
+            g.BuyTurn(0).TryApply(TurnAction.BuildFaction(3));
+            g.BuyTurn(1).TryApply(TurnAction.BuildFaction(3));
+            Assert.That(Game.BonusFor(g.Players[0]).ExtraHealth, Is.EqualTo(1));
+            Assert.That(Game.BonusFor(g.Players[1]).FirstAttackBonus, Is.EqualTo(1));
+            var rules = GameRules.Simulation();
+            rules.UseFactionBuildings = true;
+            rules.StartingGold = 200;
+            var o = new Game(T.Data.Factions.First(f => f.Name == "Orcs"), T.Data.Factions.First(f => f.Name == "Undead"), new PassController(), new PassController(), rules, new SeededRng(3));
+            o.BeginRound();
+            o.BuyTurn(0).TryApply(TurnAction.BuildFaction(3));
+            o.BuyTurn(1).TryApply(TurnAction.BuildFaction(3));
+            Assert.That(Game.BonusFor(o.Players[0]).InjuredAttackBonus, Is.EqualTo(1));
+            Assert.That(Game.IsPaired(o.Players[1], o.Players[1].Faction.LineForTier(3).Base), Is.True, "Undead: Pairing III pairs T3");
+            Assert.That(Game.IsPaired(o.Players[1], o.Players[1].Faction.LineForTier(4).Base), Is.False);
+        }
+
+        [Test]
+        public void FightBonusesApply()
+        {
+            // Humans +1 health, Elves +1 on the first attack, Orcs +1 while injured.
+            var hp = new Fight(new[] { U("Man", 1, 2) }, new UnitDef[0], 0, null, bonuses: new[] { new FightBonus { ExtraHealth = 1 }, null });
+            Assert.That(hp.A.Deck[0].MaxHealth, Is.EqualTo(3));
+            Assert.That(hp.A.Deck[0].Health, Is.EqualTo(3));
+
+            var fe = new Fight(new[] { U("Elf", 2, 9) }, new[] { U("Wall", 0, 20) }, 0, null, bonuses: new[] { new FightBonus { FirstAttackBonus = 1 }, null });
+            LayOut(fe, 0); LayOut(fe, 1);
+            fe.Activate(fe.A.Queue[0], false);
+            fe.Activate(fe.A.Queue[0], false);
+            Assert.That(fe.B.Queue[0].Health, Is.EqualTo(20 - 3 - 2), "3 on the first attack, then 2");
+
+            var fo = new Fight(new[] { U("Orc", 2, 4) }, new[] { U("Wall", 0, 20) }, 0, null, bonuses: new[] { new FightBonus { InjuredAttackBonus = 1 }, null });
+            LayOut(fo, 0); LayOut(fo, 1);
+            fo.Activate(fo.A.Queue[0], false);
+            fo.A.Queue[0].Health = 3;
+            fo.Activate(fo.A.Queue[0], false);
+            Assert.That(fo.B.Queue[0].Health, Is.EqualTo(20 - 2 - 3), "2 while healthy, 3 while injured");
+        }
+
+        [Test]
+        public void BloodthirstAndWound()
+        {
+            var fb = new Fight(new[] { U("Orc", 2, 30) }, new[] { U("V1", 0, 2), U("V2", 0, 9) }, 0, null, bonuses: new[] { new FightBonus { KillAttackBonusCap = 2 }, null });
+            LayOut(fb, 0); LayOut(fb, 1);
+            fb.Activate(fb.A.Queue[0], false);   // kills V1 (2 damage)
+            fb.Activate(fb.A.Queue[0], false);   // now 3 attack
+            Assert.That(fb.B.Queue[0].Health, Is.EqualTo(9 - 3));
+
+            var fw = new Fight(new[] { U("Orc", 1, 30, "Wound") }, new[] { U("Hurt", 0, 5), U("Priest", 0, 5, "Heal 2") }, 0, null);
+            LayOut(fw, 0); LayOut(fw, 1);
+            fw.Activate(fw.A.Queue[0], false);
+            var hurt = fw.B.Queue.First(u => u.Def.Name == "Hurt");
+            Assert.That(hurt.Wounded, Is.True);
+            fw.Activate(fw.B.Queue.First(u => u.Def.Name == "Priest"), false);
+            Assert.That(hurt.Health, Is.EqualTo(4), "a wounded unit can't be healed");
+        }
+
+        [Test]
+        public void SweepHitsStacksHarder()
+        {
+            var troll = U("Troll", 2, 30, "Sweep");
+            var skel = U("Skel", 0, 9, "Horde");
+            var f = new Fight(new[] { troll }, new[] { skel, skel, skel }, 0, null, stackSize: d => d.Horde ? 3 : 1);
+            f.Step();   // A: troll
+            f.Step();   // B: triple of skeletons arrives; the waiting troll strikes: 2 + 2
+            Assert.That(f.B.Queue[0].Health, Is.EqualTo(9 - 4));
+        }
+
+        [Test]
+        public void FullGameWithFactionBuildingsFinishesAndTheAiBuysThem()
+        {
+            var rules = GameRules.Simulation();
+            rules.UseFactionBuildings = true;
+            var table = Hommage.Core.AI.ValueTable.Default(T.Data);
+            int built = 0;
+            foreach (var f in T.Data.Factions)
+            {
+                var g = new Game(f, T.Data.Factions[0], new ValueAI(table), new ValueAI(table), rules, new SeededRng(11)).Run();
+                Assert.That(g.EndReason, Is.EqualTo(GameEndReason.PointsReached), f.Name);
+                for (int k = 1; k <= FactionBuildings.Count; k++) if (g.Players[0].HasFactionBuilding(k)) built++;
+            }
+            Assert.That(built, Is.GreaterThan(0), "the value AI buys faction buildings");
+        }    }
 }

@@ -65,11 +65,6 @@ namespace Hommage.Core.Economy
                 controllerB ?? throw new ArgumentNullException(nameof(controllerB)),
             };
             NextFirstSide = Rng.CoinFlip() ? 0 : 1;
-            if (Rules.UsePairing)
-            {
-                PairingRound[1] = Rng.Range(11, 15);
-                PairingRound[2] = Rng.Range(16, 20);
-            }
         }
 
         public Game Run()
@@ -93,16 +88,37 @@ namespace Hommage.Core.Economy
         // ---------- Step-by-step rounds (for a human player): BeginRound -> BuyTurn / RunController -> BeginFight -> EndRound ----------
 
         readonly List<RoundModifier> modifierBank = RoundModifier.Bank();
-        /// <summary>Round from which each tier's units fight in pairs (0 = never).</summary>
-        public int[] PairingRound { get; } = new int[6];
-        /// <summary>1 = alone, 2 = pair, 3 = triple: Horde units always pair, and make triples once pairing is active for their tier.</summary>
-        public int StackSizeFor(UnitDef u)
+        /// <summary>1 = alone, 2 = pair, 3 = triple: Horde units always pair, and make triples once their tier's pairing building is built.</summary>
+        public static int StackSizeFor(PlayerState p, UnitDef u)
         {
-            bool tierPaired = Rules.UsePairing && IsPaired(u);
+            bool tierPaired = IsPaired(p, u);
             return u.Horde ? (tierPaired ? 3 : 2) : (tierPaired ? 2 : 1);
         }
 
-        public bool IsPaired(UnitDef u) => u.Tier < PairingRound.Length && PairingRound[u.Tier] > 0 && Round >= PairingRound[u.Tier];
+        public static bool IsPaired(PlayerState p, UnitDef u) =>
+            (u.Tier == 1 && p.HasFactionBuilding(1)) || (u.Tier == 2 && p.HasFactionBuilding(2))
+            || (u.Tier == 3 && p.HasFactionBuilding(3) && FactionBuildings.Unique(p.Faction) == UniqueEffect.PairTier3);
+
+        /// <summary>A player's fight bonuses from faction buildings.</summary>
+        public static FightBonus BonusFor(PlayerState p)
+        {
+            var b = new FightBonus { StackSize = d => StackSizeFor(p, d) };
+            if (p.HasFactionBuilding(3))
+                switch (FactionBuildings.Unique(p.Faction))
+                {
+                    case UniqueEffect.ExtraHealth: b.ExtraHealth = 1; break;
+                    case UniqueEffect.FirstStrike: b.FirstAttackBonus = 1; break;
+                    case UniqueEffect.Rage: b.InjuredAttackBonus = 1; break;
+                    case UniqueEffect.RangedPower: b.RangedAttackBonus = 1; break;
+                    case UniqueEffect.FirstStrike2: b.FirstAttackBonus = 2; break;
+                    case UniqueEffect.Wound: b.Wounding = true; break;
+                    case UniqueEffect.Bloodthirst: b.KillAttackBonusCap = 2; break;
+                    case UniqueEffect.Bloodthirst3: b.KillAttackBonusCap = 3; break;
+                    case UniqueEffect.Undying: b.ExtraHealth = 1; b.ExtraHealthHordeOnly = true; break;
+                    case UniqueEffect.ReviveBoost: b.ReviveBonus = 1; break;
+                }
+            return b;
+        }
         RoundRecord current;
         TurnContext[] turns;
         Fight currentFight;
@@ -131,10 +147,7 @@ namespace Hommage.Core.Economy
                 p.Gold += current.Income;
                 p.GrowPools(Round);
             }
-            int pairingNow = Array.IndexOf(PairingRound, Round, 1);
-            if (Rules.UsePairing && pairingNow > 0)
-                current.Modifier = $"Pairing: from now on T{pairingNow} units fight in pairs";   // takes this round's modifier slot
-            else if (Rules.UseModifiers)
+            if (Rules.UseModifiers)
             {
                 var available = modifierBank.Where(m => m.AvailableFrom <= Round).ToList();
                 if (available.Count > 0)
@@ -170,7 +183,8 @@ namespace Hommage.Core.Economy
             }
             current.FirstSide = NextFirstSide;
             NextFirstSide = 1 - NextFirstSide;
-            currentFight = new Fight(current.Armies[0], current.Armies[1], current.FirstSide, Rng, Rules.FightActivationCap, StackSizeFor);
+            currentFight = new Fight(current.Armies[0], current.Armies[1], current.FirstSide, Rng, Rules.FightActivationCap,
+                bonuses: new[] { BonusFor(players[0]), BonusFor(players[1]) });
             return currentFight;
         }
 

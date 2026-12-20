@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Hommage.Core.Combat;
 
 namespace Hommage.Core.Economy
@@ -33,12 +34,18 @@ namespace Hommage.Core.Economy
         public bool KeepFights { get; set; } = true;
         /// <summary>M6: a random round modifier at the start of every buy phase (economy modifiers; pairing not yet).</summary>
         public bool UseModifiers { get; set; }
-        /// <summary>M6 pairing: T1 units fight in pairs from a random round 11-15, T2 from 16-20 (same for both players; takes that round's modifier slot).</summary>
-        public bool UsePairing { get; set; }
-        /// <summary>When true, simulations (Simulation() and batch runs) include modifiers and pairing: the full game.</summary>
+        /// <summary>
+        /// Faction buildings (user design, 20 Dec 2026): Pairing I (T1), Pairing II (T2) and a unique building per faction.
+        /// Replaces the random pairing rounds. See <see cref="FactionBuildings"/>.
+        /// </summary>
+        public bool UseFactionBuildings { get; set; }
+        /// <summary>Faction building costs: key "k" (all factions) or "Faction:k", k = 1..3. Missing: 10 x k.</summary>
+        public Dictionary<string, int> FactionBuildingCosts { get; set; } = new Dictionary<string, int>(DefaultFactionBuildingCosts);
+        public static Dictionary<string, int> DefaultFactionBuildingCosts = new Dictionary<string, int> { ["1"] = 10, ["2"] = 20, ["3"] = 30 };
+        /// <summary>When true, simulations (Simulation() and batch runs) include modifiers and faction buildings: the full game.</summary>
         public static bool SimulateFullGame;
 
-        public static GameRules Simulation() => new GameRules { Income = IncomeMode.RandomShared, KeepFights = false, UseModifiers = SimulateFullGame, UsePairing = SimulateFullGame };
+        public static GameRules Simulation() => new GameRules { Income = IncomeMode.RandomShared, KeepFights = false, UseModifiers = SimulateFullGame, UseFactionBuildings = SimulateFullGame };
 
         /// <summary>Lowest and highest income possible in a round (round 1 gives nothing).</summary>
         public (int min, int max) IncomeRange(int round)

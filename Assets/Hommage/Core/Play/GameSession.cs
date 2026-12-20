@@ -48,7 +48,7 @@ namespace Hommage.Core.Play
         public int NextIncome => Game == null ? 0 : Game.Rules.IncomeRange(Game.Round + 1).max;
 
         /// <summary>Rules for a game against the AI: random shared income (the balance has only been tuned with it).</summary>
-        public static GameRules DefaultRules() => new GameRules { Income = IncomeMode.RandomShared, UseModifiers = true, UsePairing = true };
+        public static GameRules DefaultRules() => new GameRules { Income = IncomeMode.RandomShared, UseModifiers = true, UseFactionBuildings = true };
 
         public void StartGame(string yourFaction, string opponentFaction, ulong seed, GameRules rules = null, IPlayerController opponent = null)
         {
@@ -176,6 +176,7 @@ namespace Hommage.Core.Play
                 case TurnActionKind.Build: return $"build the T{a.Tier} building";
                 case TurnActionKind.BuildUpgrade: return $"build the T{a.Tier}.5 building";
                 case TurnActionKind.Buy: return $"buy a {a.Unit.Name}";
+                case TurnActionKind.BuildFaction: return a.Tier == 3 ? "build your faction's unique building" : $"build Pairing {(a.Tier == 1 ? "I" : "II")}";
                 default: return $"upgrade a {a.Unit.Name} to {a.Unit.Line.Upgrade.Name}";
             }
         }

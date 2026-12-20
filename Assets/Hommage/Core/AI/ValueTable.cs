@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using Hommage.Core.Data;
+using Hommage.Core.Economy;
 
 namespace Hommage.Core.AI
 {
@@ -106,6 +107,9 @@ namespace Hommage.Core.AI
         public double Unit(UnitDef u, int round) => Units.TryGetValue(u.Name, out var r) ? r.At(round) : u.Cost;
         public double Building(int tier, bool upgrade, int round) => Buildings.TryGetValue(Key(tier, upgrade), out var r) ? r.At(round) : 0;
         public static string Key(int tier, bool upgrade) => upgrade ? $"T{tier}.5" : $"T{tier}";
+        /// <summary>Faction building k: value as a share of the value of the units it strengthens (see ValueAI.FactionBuildingValue).</summary>
+        public double FactionBuilding(int k, int round) => Buildings.TryGetValue(FactionBuildings.Key(k), out var r) ? r.At(round) : DefaultFactionBuildingShare(k);
+        public static double DefaultFactionBuildingShare(int k) => k == 3 ? 0.25 : 0.3;
 
         public FactionValues Clone()
         {
@@ -166,6 +170,7 @@ namespace Hommage.Core.AI
                         fv.Buildings[FactionValues.Key(line.Tier, false)] = new Ramp(line.BuildingCost, 0.4 * line.BuildingCost, 3, 12);
                     fv.Buildings[FactionValues.Key(line.Tier, true)] = Ramp.Flat(0.3 * line.UpgradeBuildingCost);
                 }
+                for (int k = 1; k <= FactionBuildings.Count; k++) fv.Buildings[FactionBuildings.Key(k)] = Ramp.Flat(FactionValues.DefaultFactionBuildingShare(k));
                 return fv;
             }
         }
@@ -242,10 +247,12 @@ namespace Hommage.Core.AI
                 sb.AppendLine("      \"buildings\": {");
                 var keys = f.Lines.SelectMany(l => l.Tier == f.Lines[0].Tier
                     ? new[] { FactionValues.Key(l.Tier, true) }
-                    : new[] { FactionValues.Key(l.Tier, false), FactionValues.Key(l.Tier, true) }).ToList();
+                    : new[] { FactionValues.Key(l.Tier, false), FactionValues.Key(l.Tier, true) })
+                    .Concat(Enumerable.Range(1, FactionBuildings.Count).Select(FactionBuildings.Key)).ToList();
                 for (int i = 0; i < keys.Count; i++)
                 {
-                    var r = fv.Buildings.TryGetValue(keys[i], out var rb) ? rb : Ramp.Flat(0);
+                    var r = fv.Buildings.TryGetValue(keys[i], out var rb) ? rb
+                        : keys[i].StartsWith("B") ? Ramp.Flat(FactionValues.DefaultFactionBuildingShare(keys[i][1] - '0')) : Ramp.Flat(0);
                     sb.AppendLine($"        {("\"" + keys[i] + "\":").PadRight(8)} {r}{(i < keys.Count - 1 ? "," : "")}");
                 }
                 sb.AppendLine("      }");

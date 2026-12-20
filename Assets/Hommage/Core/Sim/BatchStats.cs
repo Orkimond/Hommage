@@ -117,6 +117,14 @@ namespace Hommage.Core.Sim
                 {
                     if (line.Tier != f.Lines[0].Tier) AddBuilding(f, line, false);
                     AddBuilding(f, line, true);
+                    if (line == f.Lines[f.Lines.Count - 1])
+                        for (int k = 1; k <= FactionBuildings.Count; k++)
+                        {
+                            var fb = new BuildingStat { Faction = f.Name, Tier = 0, Key = FactionBuildings.Key(k), Name = FactionBuildings.Name(f, k) };
+                            foreach (var bucket in RoundBuckets) fb.ByRound[bucket] = new int[2];
+                            buildingIndex[(f.Name, fb.Key)] = fb;
+                            Buildings.Add(fb);
+                        }
                     foreach (var u in new[] { line.Base, line.Upgrade })
                     {
                         var us = new UnitStat { Def = u };
@@ -244,6 +252,16 @@ namespace Hommage.Core.Sim
         void AddBuildings(Game g, int i)
         {
             var p = g.Players[i];
+            for (int k = 1; k <= FactionBuildings.Count; k++)
+            {
+                if (!buildingIndex.TryGetValue((p.Faction.Name, FactionBuildings.Key(k)), out var fb)) continue;
+                int r = p.FactionBuiltRound(k);
+                fb.Games++;
+                if (r > 0) { fb.Built++; fb.BuiltRoundSum += r; }
+                var c = fb.ByRound[Bucket(r)];
+                c[0]++;
+                if (g.Winner == i) c[1]++;
+            }
             foreach (var line in p.Faction.Lines)
             {
                 for (int up = 0; up < 2; up++)
