@@ -34,13 +34,14 @@ namespace Hommage.UnityUI
         [Tooltip("Seconds between activations when auto-playing a fight")]
         public float autoPlayDelay = 0.55f;
 
-        static readonly string[] Factions = { "Humans", "Elves", "Orcs" };
+        static readonly string[] Factions = { "Humans", "Elves", "Orcs", "Undead" };
 
         static readonly Dictionary<string, string> Blurb = new Dictionary<string, string>
         {
             ["Humans"] = "Spears, shields, armour\nand healing priests",
             ["Elves"] = "Cheap early units,\nflyers and dragons",
             ["Orcs"] = "Heavy hitters, riders\nand cleaving trolls",
+            ["Undead"] = "Endless hordes,\nreviving liches and reapers",
         };
 
         GameSession session;
@@ -649,9 +650,12 @@ namespace Hommage.UnityUI
             yield return new WaitForSeconds(0.3f);
             yield return Shot(dir, "setup");
 
-            yourFaction = "Humans";
-            opponentChoice = "Orcs";
-            session.StartGame("Humans", "Orcs", 7, opponent: MakeOpponent());
+            // Optional: -hommageDemoFactions <you> <opponent> (default Humans Orcs).
+            var demoArgs = Environment.GetCommandLineArgs();
+            int fi = Array.IndexOf(demoArgs, "-hommageDemoFactions");
+            yourFaction = fi >= 0 && fi + 2 < demoArgs.Length ? demoArgs[fi + 1] : "Humans";
+            opponentChoice = fi >= 0 && fi + 2 < demoArgs.Length ? demoArgs[fi + 2] : "Orcs";
+            session.StartGame(yourFaction, opponentChoice, 7, opponent: MakeOpponent());
             yield return Shot(dir, "buy-round1");
             session.AutoBuy();
             yield return Shot(dir, "buy-round1-autobuy");

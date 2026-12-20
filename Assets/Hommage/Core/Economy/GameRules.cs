@@ -45,10 +45,11 @@ namespace Hommage.Core.Economy
         {
             // Defaults, then per-faction prices from the 20 Dec cost search (TestResults/building-cost-search.txt).
             ["1"] = 10, ["2"] = 20, ["3"] = 30,
-            ["Humans:1"] = 19, ["Humans:2"] = 20, ["Humans:3"] = 40,
+            // then the user's 20 Dec adjustments (Humans I 15, Orcs I 8 / II 15, Undead I 8 / unique 20).
+            ["Humans:1"] = 15, ["Humans:2"] = 20, ["Humans:3"] = 40,
             ["Elves:1"] = 10, ["Elves:2"] = 20, ["Elves:3"] = 35,
-            ["Orcs:1"] = 5, ["Orcs:2"] = 20, ["Orcs:3"] = 30,
-            ["Undead:1"] = 4, ["Undead:2"] = 12, ["Undead:3"] = 25,
+            ["Orcs:1"] = 8, ["Orcs:2"] = 15, ["Orcs:3"] = 30,
+            ["Undead:1"] = 8, ["Undead:2"] = 12, ["Undead:3"] = 20,
         };
         /// <summary>When true, simulations (Simulation() and batch runs) include modifiers and faction buildings: the full game.</summary>
         public static bool SimulateFullGame;
