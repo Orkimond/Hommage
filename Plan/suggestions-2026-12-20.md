@@ -59,3 +59,25 @@ Orcs and Elves are now even with Undead, but trained Undead still beats trained 
 - **Orcs** are the weakest faction overall (36%), and that's mostly the Undead matchup. Against Humans and Elves they're fine (60% / 48%).
 - **Humans vs Elves** is 63/37 with the main AI.
 - **Rarely bought base units** (bought mainly to unlock buildings): Crossbowman, Priest, Woodsman, Pegasus, Wolf Rider, Ogre, Skeleton, Wight, Lich. Consider letting buildings unlock without buying the base unit, or giving base units a distinct role.
+
+## Round 2: faction buildings (20 Dec, after a 15-generation retrain)
+All figures are each faction's win rate against the other three (H / E / O / U), with the main AI, 300 games per pairing, seeds 777 and 31337.
+
+| Variant | H / E / O / U | H vs U | O vs U | Notes |
+|---|---|---|---|---|
+| Your design (10/20/30) | 77 / 51 / 26 / 46 | 89% | 9% | Humans' Barracks built 74% of games, round 13 |
+| Barracks 35 | 70 / 54 / 29 / 47 | 87% | 9% | |
+| **Barracks 40** | 66 / 55 / 31 / 48 | 84% | 9% | built 28%; recommended |
+| Barracks 45 | 63 / 56 / 32 / 49 | 82% | 9% | built 17% |
+| Orcs Bloodthirst (+2 max) | 75 / 50 / 30 / 45 | 89% | 10% | helps Orcs vs Humans/Elves, not vs Undead |
+| Orcs Bloodthirst (+3 max) | 73 / 49 / 33 / 45 | 89% | 11% | |
+| Orcs Grievous Wounds | 75 / 53 / 36 / 36 | 89% | **41%** | the only effect that fixes Orcs vs Undead |
+| Elves first strike +2 | 68 / 70 / 22 / 40 | 89% | 9% | too strong |
+| Elves Ranged +1 | 78 / 44 / 28 / 51 | 89% | 9% | AI rarely builds it |
+| Undead Crypt (Horde +1 health) | 77 / 48 / 25 / 50 | 90% | 6% | |
+| Undead Necropolis (Revive +1) | 75 / 51 / 25 / 49 | 84% | 5% | |
+| Pairing I 15 / II 25 | 78 / 51 / 22 / 49 | 88% | 6% | worse for Orcs (they buy Pairing I in round 8) |
+| A: Barracks 40 + Bloodthirst | 63 / 54 / 36 / 47 | 84% | 10% | |
+| A + Wound keyword on Berserker | 57 / 54 / 49 / 40 | 84% | 34% | but Orcs beat Humans 79% (it also stops Human healing) |
+| A + Wound on Zombie/Abomination | 60 / 54 / 36 / 51 | 76% | 10% | Undead "rot" stops Human healing; helps Humans vs Undead a little |
+| A + Wound on all three | 54 / 54 / 49 / 43 | 76% | 34% | worst matchup 79%, best of all packages |
