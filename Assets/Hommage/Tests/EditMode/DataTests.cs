@@ -39,7 +39,7 @@ namespace Hommage.Core.Tests
         public void KeywordsParse()
         {
             var d = T.Data;
-            Assert.That(d.Unit("Mountain Troll").Heavy, Is.EqualTo(UnitDef.HeavyAll));
+            Assert.That(d.Unit("Mountain Troll").Heavy, Is.EqualTo(1));   // Heavy 1 since 20 Dec
             Assert.That(d.Unit("Mountain Troll").Cleave, Is.True);
             Assert.That(d.Unit("Arbelist").AttackCount, Is.EqualTo(2));
             Assert.That(d.Unit("Archpriest").Heal, Is.EqualTo(2));

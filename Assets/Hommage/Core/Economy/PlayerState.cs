@@ -98,7 +98,7 @@ namespace Hommage.Core.Economy
         {
             Hero = hero;
             if (hero == null) return;
-            Gold = Math.Max(0, Gold + hero.GoldDelta);
+            Gold = Math.Max(0, Gold + hero.GoldDelta);   // Arthur +x, Gwendalyn -x (tunable)
             foreach (var name in hero.StartUnits)
             {
                 var u = Faction.Units.FirstOrDefault(x => x.Name == name);
@@ -150,7 +150,7 @@ namespace Hommage.Core.Economy
             if (fightDefs.TryGetValue(d, out var f)) return f;
             var mods = (Hero?.UnitMods ?? new List<UnitMod>()).Concat(items.SelectMany(i => i.UnitMods)).Where(m => m.Applies(d)).ToList();
             int atk = mods.Sum(m => m.Attack), hp = mods.Sum(m => m.Health);
-            if (Hero?.SingleUnit == d.Name) { atk += SingleUnitBuffs; hp += 2 * SingleUnitBuffs; }
+            if (Hero?.SingleUnit == d.Name) { atk += Hero.SingleUnitAttack * SingleUnitBuffs; hp += Hero.SingleUnitHealth * SingleUnitBuffs; }
             f = mods.Count == 0 && atk == 0 && hp == 0 ? d : d.Derive(atk, hp, mods.SelectMany(m => m.Add), mods.SelectMany(m => m.Remove));
             fightDefs[d] = f;
             return f;
@@ -166,6 +166,7 @@ namespace Hommage.Core.Economy
         {
             var line = Line(tier);
             int cost = upgrade ? line.UpgradeBuildingCost : line.BuildingCost;
+            if (!upgrade && Hero?.SingleUnit == line.Base.Name) cost += Hero.SingleUnitBuildingExtra;   // Smaug
             if (upgrade)
             {
                 if (Hero?.UpgradeDiscount ?? false) cost -= Tiers.Count(t => t < tier && upgradeBuilding[t]);
@@ -177,7 +178,7 @@ namespace Hommage.Core.Economy
         public int FactionBuildingCost(int k)
         {
             int cost = FactionBuildings.Cost(rules, Faction, k);
-            if (HasItem(i => i.Compass)) cost -= k == 1 ? 2 : k == 2 ? 3 : 4;
+            if (HasItem(i => i.Compass)) cost -= k == 1 ? 3 : k == 2 ? 4 : 5;
             if (k == 3 && (Hero?.UpgradeDiscount ?? false)) cost -= Tiers.Count(t => upgradeBuilding[t]);
             return Math.Max(1, cost);
         }

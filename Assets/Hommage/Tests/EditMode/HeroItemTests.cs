@@ -46,7 +46,7 @@ namespace Hommage.Core.Tests
             var p = g.Players[0];
             Assert.That(p.Army.Select(u => u.Name), Is.EquivalentTo(new[] { "Spearman", "Crossbowman" }));
             Assert.That(p.HasBuilding(2), Is.False, "not the Crossbowman building");
-            Assert.That(p.Gold, Is.EqualTo(10 - 5));   // round 1 has no income
+            Assert.That(p.Gold, Is.EqualTo(10 - 4));   // round 1 has no income
             int priestTier = Unit("Humans", "Priest").Tier;
             for (int r = 0; r < priestTier + 1; r++) { g.BeginFight().Run(); g.EndRound(); g.BeginRound(); }
             Assert.That(p.Pool(priestTier), Is.GreaterThan(0), "the Priest bank grew without its building");
@@ -76,8 +76,9 @@ namespace Hommage.Core.Tests
             Assert.That(t.TryApply(TurnAction.Buy(dragon)), Is.True);
             Assert.That(p.Count(dragon), Is.EqualTo(1));
             var fd = p.FightDef(dragon);
-            Assert.That(fd.Cleave, Is.True);
-            Assert.That((fd.Attack, fd.Health), Is.EqualTo((dragon.Attack + 1, dragon.Health + 2)));
+            Assert.That(fd.SuperCleave, Is.True);
+            Assert.That((fd.Attack, fd.Health), Is.EqualTo((dragon.Attack + 2, dragon.Health + 3)));
+            Assert.That(p.BuildCost(dragon.Tier, false), Is.EqualTo(dragon.Line.BuildingCost + 1), "Smaug's Dragon building costs +1");
         }
 
         [Test]
@@ -148,8 +149,9 @@ namespace Hommage.Core.Tests
         {
             var g = NewGame("Humans", "Arthur", gold: 0);
             var p = g.Players[0];
+            int gold = p.Gold;
             p.AddItem(Items.Named("Gold Pile"), 1);
-            Assert.That(p.Gold, Is.EqualTo(8));
+            Assert.That(p.Gold, Is.EqualTo(gold + 8));
             p.AddItem(Items.Named("Golden Goose"), 1);
             Assert.That(p.IncomeBonus, Is.EqualTo(1));
             p.AddItem(Items.Named("Tree of Plenty"), 1);
@@ -158,7 +160,7 @@ namespace Hommage.Core.Tests
             p.AddItem(Items.Named("Terracotta Army"), 1);
             Assert.That(p.Pool(1), Is.EqualTo(t1 + 4));
             p.AddItem(Items.Named("Golden Compass"), 1);
-            Assert.That(p.FactionBuildingCost(1), Is.EqualTo(FactionBuildings.Cost(p.Rules, p.Faction, 1) - 2));
+            Assert.That(p.FactionBuildingCost(1), Is.EqualTo(FactionBuildings.Cost(p.Rules, p.Faction, 1) - 3));
         }
 
         [Test]

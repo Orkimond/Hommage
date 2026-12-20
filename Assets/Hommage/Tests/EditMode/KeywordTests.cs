@@ -238,11 +238,15 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void OverflowChains()
+        public void CleaveCarriesOnceSuperCleaveChains()
         {
+            // 20 Dec 2026: plain Cleave carries into one unit; Super Cleave keeps going while it kills.
             var f = Swing(U("Troll", 4, 5, "Cleave"), U("V1", 1, 1), U("V2", 1, 1, "Armor 1"), U("V3", 1, 1));
-            Assert.That(f.B.Queue.Count, Is.EqualTo(0));
-            Assert.That(f.Events.Count(e => e.Type == FightEventType.Cleave), Is.EqualTo(2));
+            Assert.That(f.B.Queue.Count, Is.EqualTo(1));
+            Assert.That(f.Events.Count(e => e.Type == FightEventType.Cleave), Is.EqualTo(1));
+            var s = Swing(U("Dragon", 4, 5, "Super Cleave"), U("V1", 1, 1), U("V2", 1, 1, "Armor 1"), U("V3", 1, 1));
+            Assert.That(s.B.Queue.Count, Is.EqualTo(0));
+            Assert.That(s.Events.Count(e => e.Type == FightEventType.Cleave), Is.EqualTo(2));
         }
 
         [Test]

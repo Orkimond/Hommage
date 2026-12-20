@@ -59,7 +59,7 @@
       "lines": [
         { "tier": 1,
           "base":    { "name": "Grunt",             "cost":  3,                 "attack": 1, "health":  2, "keywords": ["Heavy 1"] },
-          "upgrade": { "name": "Berserker",         "cost":  6, "building":  6, "attack": 2, "health":  4, "keywords": ["Heavy 1"] } },
+          "upgrade": { "name": "Berserker",         "cost":  6, "building":  7, "attack": 2, "health":  4, "keywords": ["Heavy 1"] } },
         { "tier": 2,
           "base":    { "name": "Wolf Rider",        "cost":  5, "building":  5, "attack": 2, "health":  2, "keywords": ["Mounted"] },
           "upgrade": { "name": "Warg Rider",        "cost":  8, "building":  8, "attack": 3, "health":  4, "keywords": ["Mounted", "Wound"] } },
@@ -68,10 +68,10 @@
           "upgrade": { "name": "Ogre Rockthrower",  "cost": 11, "building":  9, "attack": 3, "health":  4, "keywords": ["Armor 1", "Ranged", "Heavy 1", "Sweep"] } },
         { "tier": 4,
           "base":    { "name": "Cave Troll",        "cost":  8, "building":  6, "attack": 2, "health":  3, "keywords": ["Cleave", "Heavy 1", "Sweep"] },
-          "upgrade": { "name": "Mountain Troll",    "cost": 13, "building": 15, "attack": 3, "health":  6, "keywords": ["Cleave", "Heavy", "Sweep"] } },
+          "upgrade": { "name": "Mountain Troll",    "cost": 13, "building": 15, "attack": 3, "health":  6, "keywords": ["Cleave", "Heavy 1", "Sweep"] } },
         { "tier": 5,
           "base":    { "name": "Giant",             "cost": 12, "building": 15, "attack": 3, "health":  6, "keywords": ["Half-Ranged", "Heavy"] },
-          "upgrade": { "name": "Giant Warrior",     "cost": 18, "building": 21, "attack": 4, "health":  8, "keywords": ["Half-Ranged", "Heavy", "Cleave"] } }
+          "upgrade": { "name": "Giant Warrior",     "cost": 18, "building": 21, "attack": 4, "health":  8, "keywords": ["Half-Ranged", "Heavy 1", "Cleave"] } }
       ]
     },
     {

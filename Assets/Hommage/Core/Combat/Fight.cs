@@ -54,6 +54,12 @@ namespace Hommage.Core.Combat
         /// <summary>Stack size per unit when played: 1 = alone, 2 = pair, 3 = triple (pairing and Horde).</summary>
         public Func<UnitDef, int> StackSize { get; }
 
+        /// <summary>
+        /// Before 20 Dec 2026 every Cleave chained (rule B9). Now plain Cleave carries into one unit and only Super Cleave
+        /// chains (the user's Super Cleave for Smaug). Set true to restore the old rule.
+        /// </summary>
+        public static bool CleaveChains = false;
+
         /// <summary>Per-side bonuses (index = side); null entries mean none. A side's StackSize overrides <see cref="StackSize"/>.</summary>
         readonly FightBonus[] bonuses;
         FightBonus Bonus(int side) => bonuses != null && side < bonuses.Length ? bonuses[side] : null;
@@ -286,9 +292,11 @@ namespace Hommage.Core.Combat
         /// <summary>Items that trigger when a side plays the last card of its deck.</summary>
         void LastCardEffects(FightSide p)
         {
+            var stacks = p.Queue.ToList();
+            foreach (var m in stacks.SelectMany(s => s.Stack()))
+                if (m.IsAlive && m.Def.Rally > 0) m.NextAttackBonus += m.Def.Rally;
             var b = Bonus(p.Index);
             if (b == null) return;
-            var stacks = p.Queue.ToList();
             if (b.ScrollOfAttack)
                 foreach (var m in stacks.SelectMany(s => s.Stack())) if (m.IsAlive) m.NextAttackBonus += 1;
             if (b.HolyWater)
@@ -433,7 +441,10 @@ namespace Hommage.Core.Combat
 
             // Cleave: leftover damage carries to the unit behind, through its armor. Can chain.
             int overflow = dmg - before;
-            if (source.Def.Cleave && kind != FightEventType.SpearStrike && overflow > 0 && index >= 0 && index < queue.Count)
+            // Cleave carries into the unit behind once; Super Cleave (or CleaveChains) keeps going while it keeps killing.
+            bool cleaves = source.Def.Cleave && kind != FightEventType.SpearStrike
+                && (kind != FightEventType.Cleave || source.Def.SuperCleave || CleaveChains);
+            if (cleaves && overflow > 0 && index >= 0 && index < queue.Count)
             {
                 var next = queue[index];
                 DealDamage(source, next, CombatMath.Damage(source.Def, next.Def, overflow), FightEventType.Cleave);

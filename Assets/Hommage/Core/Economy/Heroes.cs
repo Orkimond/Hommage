@@ -30,9 +30,16 @@ namespace Hommage.Core.Economy
         public bool UpgradeBuildingAddsUnit;
         /// <summary>Smaug: one Dragon at most, no upgrade building for it; further Dragons buff it instead.</summary>
         public string SingleUnit;
+        /// <summary>Smaug: each extra copy bought gives the one unit this much attack / health; its building costs this much more.</summary>
+        public int SingleUnitAttack = 2, SingleUnitHealth = 3, SingleUnitBuildingExtra;
         /// <summary>Bob: upgrade buildings -1 per lower-tier upgrade building owned; unique building -1 per upgrade building owned.</summary>
         public bool UpgradeDiscount;
         public List<UnitMod> UnitMods = new List<UnitMod>();
+
+        /// <summary>Rules text with the current tunable numbers filled in.</summary>
+        public string Text => Description
+            .Replace("{gold}", GoldDelta >= 0 ? "+" + GoldDelta : GoldDelta.ToString())
+            .Replace("{building}", SingleUnitBuildingExtra.ToString()).Replace("{atk}", SingleUnitAttack.ToString()).Replace("{hp}", SingleUnitHealth.ToString());
 
         public override string ToString() => Name;
     }
@@ -43,14 +50,14 @@ namespace Hommage.Core.Economy
         {
             new HeroDef
             {
-                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -5, StartUnits = new[] { "Spearman", "Crossbowman" },
+                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -4, StartUnits = new[] { "Spearman", "Crossbowman" },
                 EarlyGrowthUnits = new[] { "Priest" },
-                Description = "Start with a Spearman and a Crossbowman (not the building) and 5 less gold. Priests' bank grows from the start of the game.",
+                Description = "Start with a Spearman and a Crossbowman (not the building) and {gold} gold. Priests' bank grows from the start of the game.",
             },
             new HeroDef
             {
-                Name = "Arthur", Faction = "Humans", EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
-                Description = "Knights' and Swordsmen's banks grow from the start of the game. Buildings must be bought in tier order.",
+                Name = "Arthur", Faction = "Humans", GoldDelta = 1, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
+                Description = "Start with {gold} gold. Knights' and Swordsmen's banks grow from the start of the game. Buildings must be bought in tier order.",
             },
             new HeroDef
             {
@@ -59,9 +66,9 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Smaug", Faction = "Elves", SingleUnit = "Dragon",
-                UnitMods = { new UnitMod { Unit = "Dragon", Add = new[] { "Cleave" } } },
-                Description = "Only ever 1 Dragon, and no Dragon upgrade building. Your Dragon has Cleave; buying another Dragon gives it +1 attack and +2 health instead.",
+                Name = "Smaug", Faction = "Elves", SingleUnit = "Dragon", SingleUnitBuildingExtra = 1,
+                UnitMods = { new UnitMod { Unit = "Dragon", Add = new[] { "Super Cleave" } } },
+                Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building} more. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack and +{hp} health instead.",
             },
             new HeroDef
             {
@@ -85,15 +92,31 @@ namespace Hommage.Core.Economy
                 Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" },
                 UnitMods =
                 {
-                    new UnitMod { Unit = "Reaper", Add = new[] { "Leech 1" } },
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 2" }, Remove = new[] { "Revive" } },
                 },
-                Description = "Reapers gain Leech 1 and Grims Leech 2 (heal themselves after each attack), but Grims lose Revive. Reapers' bank grows from the start of the game.",
+                Description = "Grims gain Leech 2 (heal themselves 2 after each attack) but lose Revive. Reapers' bank grows from the start of the game.",
             },
         };
 
         public static IEnumerable<HeroDef> For(string faction) => All.Where(h => h.Faction == faction);
         public static HeroDef Named(string name) => All.FirstOrDefault(h => string.Equals(h.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Tuning: "Arthur.gold=3", "Gwendalyn.gold=-4", "Smaug.building=2", "Smaug.atk=2", "Smaug.hp=3".</summary>
+        public static void Set(string setting)
+        {
+            var parts = setting.Split('=');
+            var key = parts[0].Trim().Split('.');
+            var hero = Named(key[0]) ?? throw new ArgumentException("No hero " + key[0]);
+            int v = int.Parse(parts[1].Trim(), System.Globalization.CultureInfo.InvariantCulture);
+            switch (key[1].ToLowerInvariant())
+            {
+                case "gold": hero.GoldDelta = v; break;
+                case "building": hero.SingleUnitBuildingExtra = v; break;
+                case "atk": hero.SingleUnitAttack = v; break;
+                case "hp": hero.SingleUnitHealth = v; break;
+                default: throw new ArgumentException("Unknown hero setting " + setting);
+            }
+        }
     }
 
     /// <summary>An item (user design, 20 Dec 2026). Offered two at a time every 4th round: T1 in round 4 ... T5 in round 20.</summary>
@@ -122,11 +145,11 @@ namespace Hommage.Core.Economy
         {
             // T1 (round 4)
             new ItemDef { Name = "Golden Goose", Tier = 1, IncomeBonus = 1, Description = "+1 gold per turn." },
-            new ItemDef { Name = "Whetstone", Tier = 1, UnitMods = { T(1, 0, 0, "Pierce", "First Strike 1") }, Description = "Your T1 units gain Pierce and +1 attack on their first attack of the fight." },
-            new ItemDef { Name = "Tree of Plenty", Tier = 1, Cycle = { [2] = 2 }, Description = "Your T2 bank grows every 2 rounds instead of 3." },
-            new ItemDef { Name = "Golden Compass", Tier = 1, Compass = true, Description = "Pairing I, Pairing II and the unique building cost 2, 3 and 4 less. Upgrade buildings cost 1 less for each Pairing or unique building you own." },
+            new ItemDef { Name = "Whetstone", Tier = 1, UnitMods = { T(1, 0, 0, "Pierce", "Rally 1") }, Description = "Your T1 units gain Pierce, and +1 attack on their next attack once your deck runs out." },
+            new ItemDef { Name = "Tree of Plenty", Tier = 1, Cycle = { [2] = 2 }, PoolNow = { [2] = 1 }, Description = "Your T2 bank grows every 2 rounds instead of 3, and gains 1 now." },
+            new ItemDef { Name = "Golden Compass", Tier = 1, Compass = true, Description = "Pairing I, Pairing II and the unique building cost 3, 4 and 5 less. Upgrade buildings cost 1 less for each Pairing or unique building you own." },
             // T2 (round 8)
-            new ItemDef { Name = "Elven Bread", Tier = 2, Cycle = { [3] = 3 }, PoolNow = { [3] = 1 }, Description = "Your T3 bank grows every 3 rounds instead of 4, and gains 1 now." },
+            new ItemDef { Name = "Elven Bread", Tier = 2, Cycle = { [3] = 3 }, PoolNow = { [3] = 2 }, Description = "Your T3 bank grows every 3 rounds instead of 4, and gains 2 now." },
             new ItemDef { Name = "Mystic Watch", Tier = 2, MysticWatch = true, Description = "Tick all your banks by 1, by 1 more where the upgraded building is built; otherwise tick 1 when you build it." },
             new ItemDef { Name = "Scroll of Attack", Tier = 2, ScrollOfAttack = true, Description = "When your deck runs out, all your units gain +1 attack for their next attack." },
             new ItemDef { Name = "Gold Pile", Tier = 2, GoldNow = 8, Description = "Gain 8 gold." },
@@ -136,10 +159,10 @@ namespace Hommage.Core.Economy
             new ItemDef { Name = "Golden Fleece", Tier = 3, UnitMods = { T(2, 0, 1) }, Description = "Your T2 units gain +1 health." },
             new ItemDef { Name = "Gold Pouch", Tier = 3, IncomeBonus = 3, Description = "+3 gold per turn." },
             // T4 (round 16)
-            new ItemDef { Name = "Getafixian Potion", Tier = 4, UnitMods = { T(1, 1, 1) }, Description = "Your T1 units gain +1 attack and +1 health." },
+            new ItemDef { Name = "Getafixian Potion", Tier = 4, UnitMods = { T(1, 0, 1, "First Strike 1") }, Description = "Your T1 units gain +1 health and +1 attack on their first attack of each fight." },
             new ItemDef { Name = "Golden Helm", Tier = 4, ExcludedFaction = "Humans", UnitMods = { T(5, 0, 0, "Spear") }, Description = "Your T5 units gain Spear." },
             new ItemDef { Name = "Great Attractor", Tier = 4, ExcludedFaction = "Undead", UnitMods = { T(3, 0, 0, "Horde") }, Description = "Your T3 units gain Horde." },
-            new ItemDef { Name = "Big Axe", Tier = 4, ExcludedFaction = "Orcs", UnitMods = { T(1, 0, 0, "Heavy 1"), T(2, 0, 0, "Wound"), T(3, 0, 0, "Cleave") }, Description = "Your T1 units gain Heavy 1, T2 units Wound, T3 units Cleave." },
+            new ItemDef { Name = "Big Axe", Tier = 4, ExcludedFaction = "Orcs", UnitMods = { T(1, 0, 0, "Heavy 1"), T(2, 0, 0, "Wound"), T(3, 0, 0, "Sweep"), T(4, 0, 0, "Cleave") }, Description = "Your T1 units gain Heavy 1, T2 units Wound, T3 units Sweep, T4 units Cleave." },
             new ItemDef { Name = "Ironshield", Tier = 4, ExcludedFaction = "Elves", UnitMods = { T(2, 0, 2) }, Description = "Your T2 units gain +2 health." },
             // T5 (round 20)
             new ItemDef { Name = "Terracotta Army", Tier = 5, PoolNow = { [1] = 4, [2] = 3, [3] = 2, [4] = 1 }, Description = "Your banks gain T1 +4, T2 +3, T3 +2, T4 +1." },

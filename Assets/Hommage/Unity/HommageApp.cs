@@ -293,7 +293,7 @@ namespace Hommage.UnityUI
                 Ui.Layout(b, flexW: 1, flexH: 1);
             }
             var chosen = Heroes.Named(heroChoice);
-            Ui.Layout(Ui.Label(col.transform, chosen != null ? $"<b>{chosen.Name}:</b> {chosen.Description}" : "A random hero: you'll see which at the start. The opponent's hero is always random.", 14, Ui.Muted), prefH: 36);
+            Ui.Layout(Ui.Label(col.transform, chosen != null ? $"<b>{chosen.Name}:</b> {chosen.Text}" : "A random hero: you'll see which at the start. The opponent's hero is always random.", 14, Ui.Muted), prefH: 36);
 
             Ui.Label(col.transform, "Opponent", 22, style: FontStyle.Bold);
             var theirs = Ui.Row(col.transform, 16);
@@ -393,7 +393,7 @@ namespace Hommage.UnityUI
             var row = Ui.Row(parent, 6);
             row.childForceExpandHeight = false;
             Ui.Layout(row, prefH: 22);
-            if (p.Hero != null) Chip(row.transform, $"Hero: {p.Hero.Name}", p.Hero.Description, Ui.FactionColor(p.Faction.Name));
+            if (p.Hero != null) Chip(row.transform, $"Hero: {p.Hero.Name}", p.Hero.Text, Ui.FactionColor(p.Faction.Name));
             foreach (var item in p.Items) Chip(row.transform, item.Name, $"T{item.Tier} item: {item.Description}", Ui.Raised);
         }
 

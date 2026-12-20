@@ -62,6 +62,8 @@ namespace Hommage.Tools
                         }
                         break;
                     case "--retrain-main": retrainMain = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--rate-bank": rateBank = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--hero": foreach (var s in Next().Split(',')) Heroes.Set(s); break;   // e.g. "Arthur.gold=3,Smaug.building=2"
                     case "--full-game": GameRules.SimulateFullGame = true; config.UseModifiers = true; break;
                     case "--balance-pass": balancePasses = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--tune-ai": tuneAiGenerations = int.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -85,6 +87,7 @@ namespace Hommage.Tools
             if (explore) return Explore(projectRoot, values);
             if (grand) return Grand(projectRoot, values);
             if (retrainMain > 0) return RetrainMain(projectRoot, values, retrainMain);
+            if (rateBank > 0) return RateBank(projectRoot, rateBank);
             if (balancePasses > 0) return BalancePass(projectRoot, values, balancePasses);
             if (tuneAiGenerations > 0) return TuneAi(projectRoot, values, tuneAiGenerations, candidates, gamesPerMatch, config.Seed);
             if (aiKind == "compare")
@@ -183,7 +186,40 @@ namespace Hommage.Tools
         }
 
         static string UnitsFile;
-        static int retrainMain;
+        static int retrainMain, rateBank;
+
+        /// <summary>Rates every strategy-bank AI: win rate as seat A against random other bank members, every faction pairing.</summary>
+        static int RateBank(string root, int gamesPerPairing)
+        {
+            string unitsPath = UnitsFile ?? Path.Combine(root, "Assets/Hommage/Data/units.json");
+            var data = GameData.FromJson(File.ReadAllText(unitsPath));
+            var members = new List<(string name, Func<IPlayerController> make)> { ("trivial", () => new Hommage.Core.AI.TrivialAI()) };
+            foreach (var f in Directory.GetFiles(Path.Combine(root, "Assets/Hommage/Data/AILeague"), "*.json").OrderBy(p => p))
+            {
+                var tb = Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(f));
+                string n = Path.GetFileNameWithoutExtension(f);
+                members.Add((n, () => new Hommage.Core.AI.ValueAI(tb, n)));
+            }
+            var results = new (string name, double rate)[members.Count];
+            System.Threading.Tasks.Parallel.For(0, members.Count, i =>
+            {
+                var rng = new SeededRng((ulong)(1000 + i));
+                int wins = 0, games = 0;
+                foreach (var fa in data.Factions)
+                    foreach (var fb in data.Factions)
+                        for (int g = 0; g < gamesPerPairing; g++)
+                        {
+                            int j = rng.Next(members.Count - 1);
+                            if (j >= i) j++;
+                            var game = new Game(fa, fb, members[i].make(), members[j].make(), GameRules.Simulation(), new SeededRng(rng.NextULong())).Run();
+                            games++;
+                            if (game.Winner == 0) wins++;
+                        }
+                results[i] = (members[i].name, wins / (double)games);
+            });
+            foreach (var r in results.OrderByDescending(r => r.rate)) Console.WriteLine($"{r.rate:0.000}  {r.name}");
+            return 0;
+        }
 
         /// <summary>Retrain the main AI against the strategy bank (after a rules or unit change), save it, then benchmark main and bank.</summary>
         static int RetrainMain(string root, Hommage.Core.AI.ValueTable values, int gens)

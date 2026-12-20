@@ -48,6 +48,10 @@ namespace Hommage.Core.Data
         public int Leech { get; private set; }
         /// <summary>First Strike x: +x attack on its first attack of each fight.</summary>
         public int FirstStrike { get; private set; }
+        /// <summary>Rally x: when its side's deck runs out, +x attack on its next attack (Whetstone).</summary>
+        public int Rally { get; private set; }
+        /// <summary>Super Cleave: like Cleave, but keeps cleaving while it keeps killing (Smaug's Dragon).</summary>
+        public bool SuperCleave { get; private set; }
 
         /// <summary>The card this was derived from (itself for a card from the data). Stats and AI values use the original.</summary>
         public UnitDef Original { get; private set; }
@@ -143,6 +147,8 @@ namespace Hommage.Core.Data
                 case "mounted": Mounted = true; break;
                 case "flying": Flying = true; break;
                 case "cleave": Cleave = true; break;
+                case "supercleave": Cleave = true; SuperCleave = true; break;
+                case "rally": Rally = Require(number, text); break;
                 case "shield": Shield = true; break;
                 case "pierce": Pierce = true; break;
                 case "sweep": Sweep = true; break;

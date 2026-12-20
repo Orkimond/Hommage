@@ -51,7 +51,7 @@ namespace Hommage.Core.Economy
             // then the user's 20 Dec adjustments (Humans I 15, Orcs I 8 / II 15, Undead I 8 / unique 20).
             ["Humans:1"] = 15, ["Humans:2"] = 20, ["Humans:3"] = 40,
             ["Elves:1"] = 10, ["Elves:2"] = 20, ["Elves:3"] = 35,
-            ["Orcs:1"] = 8, ["Orcs:2"] = 15, ["Orcs:3"] = 30,
+            ["Orcs:1"] = 9, ["Orcs:2"] = 15, ["Orcs:3"] = 30,
             ["Undead:1"] = 8, ["Undead:2"] = 12, ["Undead:3"] = 20,
         };
         /// <summary>When true, simulations (Simulation() and batch runs) include modifiers and faction buildings: the full game.</summary>
