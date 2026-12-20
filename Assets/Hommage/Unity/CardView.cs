@@ -58,8 +58,10 @@ namespace Hommage.UnityUI
         }
 
         /// <param name="hp">Current health in a fight (null in the shop).</param>
-        public static RectTransform Build(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge = null)
+        /// <param name="maxHp">Full health in a fight (card health plus bonuses); defaults to the card's health.</param>
+        public static RectTransform Build(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge = null, int? maxHp = null)
         {
+            int max = maxHp ?? u.Health;
             var outer = Ui.Box(parent, border, u.Name);
             Ui.Layout(outer, prefW: width, minW: width, prefH: height, minH: height);
             var card = Ui.Box(outer.transform, Color.Lerp(Ui.Panel2, Ui.FactionColor(u.Faction), 0.18f), "Card").rectTransform;
@@ -79,10 +81,16 @@ namespace Hommage.UnityUI
             RectTransform artRect;
             if (tex != null)
             {
-                var raw = Ui.Node("Art", card).gameObject.AddComponent<RawImage>();
+                // Keep the picture's proportions: fit it inside the art area on a dark backdrop (no stretching).
+                var backdrop = Ui.Box(card, Color.Lerp(Ui.Page, Ui.FactionColor(u.Faction), 0.25f), "Art");
+                artRect = backdrop.rectTransform;
+                var raw = Ui.Node("Picture", backdrop.transform).gameObject.AddComponent<RawImage>();
                 raw.texture = tex;
                 raw.raycastTarget = false;
-                artRect = raw.rectTransform;
+                Ui.Stretch(raw.rectTransform);
+                var fit = raw.gameObject.AddComponent<AspectRatioFitter>();
+                fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                fit.aspectRatio = tex.width / (float)tex.height;
             }
             else
             {
@@ -98,11 +106,11 @@ namespace Hommage.UnityUI
             bool labels = width >= 130;   // narrow cards show just the numbers (colour says which is which)
             Stat(card, 0f, 0.34f, AttackColor, labels ? "ATK" : "", u.Attack.ToString(), small);
             if (u.Armor > 0) Stat(card, 0.34f, 0.66f, ArmorColor, labels ? "ARM" : "", u.Armor.ToString(), small);
-            string health = hp.HasValue ? $"{System.Math.Max(0, hp.Value)}/{u.Health}" : u.Health.ToString();
+            string health = hp.HasValue ? $"{System.Math.Max(0, hp.Value)}/{max}" : u.Health.ToString();
             Stat(card, 0.66f, 1f, HealthColor, labels ? "HP" : "", health, small);
-            if (hp.HasValue && hp.Value < u.Health)
+            if (hp.HasValue && hp.Value < max)
             {
-                float ratio = Mathf.Clamp01(hp.Value / (float)u.Health);
+                float ratio = Mathf.Clamp01(hp.Value / (float)max);
                 var bar = Ui.Box(card, Ui.Page, "Health bar");
                 Ui.Place(bar.rectTransform, 0, 0.3f, 1, 0.3f, 4, -2, 4, -3);
                 var fill = Ui.Box(bar.transform, ratio > 0.6f ? Ui.Good : ratio > 0.3f ? Ui.Accent : Ui.Bad, "Fill");

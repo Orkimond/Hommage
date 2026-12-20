@@ -32,7 +32,7 @@ namespace Hommage.UnityUI
         public TextAsset aiValues;
 
         [Tooltip("Seconds between activations when auto-playing a fight")]
-        public float autoPlayDelay = 0.55f;
+        public float autoPlayDelay = 0.2f;   // pause after the animations of one step finish
 
         static readonly string[] Factions = { "Humans", "Elves", "Orcs", "Undead" };
 
@@ -45,7 +45,8 @@ namespace Hommage.UnityUI
         };
 
         GameSession session;
-        RectTransform topBar, body;
+        RectTransform topBar, body, midArea;
+        FightView fightView;
         string yourFaction = "Humans";
         string opponentChoice = "Orcs";
         string aiChoice = "Value AI";
@@ -161,12 +162,13 @@ namespace Hommage.UnityUI
             {
                 if (kb.spaceKey.wasPressedThisFrame && session.Phase == SessionPhase.Fighting) { autoPlay = false; session.StepFight(); }
                 if (kb.pKey.wasPressedThisFrame && session.Phase == SessionPhase.Fighting) ToggleAutoPlay();
-                if (kb.sKey.wasPressedThisFrame && session.Phase == SessionPhase.Fighting) { autoPlay = false; session.SkipFight(); }
+                if (kb.sKey.wasPressedThisFrame && session.Phase == SessionPhase.Fighting) SkipFight();
                 if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) Continue();
             }
 
             if (!autoPlay) return;
             if (session.Phase != SessionPhase.Fighting) { autoPlay = false; Render(); return; }
+            if (fightView != null && fightView.Busy) { autoTimer = 0; return; }   // let the animations finish
             autoTimer += Time.deltaTime;
             if (autoTimer < autoPlayDelay) return;
             autoTimer = 0;
@@ -177,6 +179,13 @@ namespace Hommage.UnityUI
         {
             if (session.Phase == SessionPhase.Buying) session.EndTurn();
             else if (session.Phase == SessionPhase.FightOver) session.NextRound();
+        }
+
+        void SkipFight()
+        {
+            autoPlay = false;
+            if (fightView != null) fightView.SkipNext = true;
+            session.SkipFight();
         }
 
         void ToggleAutoPlay()
@@ -199,8 +208,20 @@ namespace Hommage.UnityUI
         {
             Tooltip.Hide();
             Ui.Clear(topBar);
-            Ui.Clear(body);
             RenderTopBar();
+            bool fightPhase = session.Phase == SessionPhase.Fighting || session.Phase == SessionPhase.FightOver || session.Phase == SessionPhase.GameOver;
+            if (fightPhase && fightView != null && fightView.Fight == session.Fight && midArea != null)
+            {
+                // Same fight: keep the animated table, refresh the log and controls.
+                Ui.Clear(midArea);
+                Middle(midArea, session.Fight);
+                fightView.Advance();
+                if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+                return;
+            }
+            Ui.Clear(body);
+            fightView = null;
+            midArea = null;
             switch (session.Phase)
             {
                 case SessionPhase.Setup: RenderSetup(); break;
@@ -360,12 +381,36 @@ namespace Hommage.UnityUI
             var row = Ui.Row(bg.transform, 8, 8);
             Ui.Stretch((RectTransform)row.transform);
 
+            var tagCol = Ui.Column(row.transform, 4, 0);
+            tagCol.childAlignment = TextAnchor.MiddleCenter;
+            tagCol.childForceExpandWidth = false;
+            Ui.Layout(tagCol, prefW: 84, flexW: 0, minW: 84);
+            Ui.Spacer(tagCol.transform, flexH: 1);
             string tag = built
-                ? $"<size=26><b>T{t}</b></size>\n<size=13>pool {you.Pool(t)}</size>\n<size=11><color={Ui.MutedHex}>+1 every {t + 1}\nrounds</color></size>"
+                ? $"<size=26><b>T{t}</b></size>\n<size=13>pool {you.Pool(t)}</size>"
                 : $"<size=26><b>T{t}</b></size>\n<size=12><color={Ui.MutedHex}>not built</color></size>";
-            Ui.Layout(Ui.Label(row.transform, tag, 16, built ? Ui.Ink : Ui.Muted, TextAnchor.MiddleCenter), prefW: 78);
+            Ui.Layout(Ui.Label(tagCol.transform, tag, 16, built ? Ui.Ink : Ui.Muted, TextAnchor.MiddleCenter), prefH: 52);
+            if (built) PoolBar(tagCol.transform, you, t);
+            Ui.Spacer(tagCol.transform, flexH: 1);
             UnitCell(row.transform, you, line, false);
             UnitCell(row.transform, you, line, true);
+        }
+
+        /// <summary>Progress to the next unit added to this tier's pool (+1 every tier+1 rounds after the building was built).</summary>
+        void PoolBar(Transform parent, PlayerState you, int tier)
+        {
+            int cycle = tier + 1;
+            int since = Math.Max(0, session.Round - you.BuiltRound(tier));
+            int into = since % cycle;                 // rounds into the current cycle (0 = a unit was just added)
+            int left = cycle - into;
+            var bar = Ui.Box(parent, Ui.Page, "Pool bar");
+            Ui.Layout(bar, prefH: 10, prefW: 72);
+            for (int i = 0; i < cycle; i++)
+            {
+                var seg = Ui.Box(bar.transform, i < into ? Ui.Accent : Ui.Raised, "Segment");
+                Ui.Place(seg.rectTransform, i / (float)cycle, 0, (i + 1) / (float)cycle, 1, i == 0 ? 0 : 1, 0, i == cycle - 1 ? 0 : 1, 0);
+            }
+            Ui.Layout(Ui.Label(parent, $"<color={Ui.MutedHex}>+1 in {left} round{(left == 1 ? "" : "s")}</color>", 11, Ui.Ink, TextAnchor.MiddleCenter), prefH: 14);
         }
 
         void UnitCell(Transform parent, PlayerState you, UnitLine line, bool upgrade)
@@ -429,36 +474,10 @@ namespace Hommage.UnityUI
 
         // ------------------------------------------------------------ fight
 
-        sealed class Highlight
-        {
-            public FightUnit Actor;
-            public readonly HashSet<FightUnit> Hit = new HashSet<FightUnit>();
-            public readonly HashSet<FightUnit> Healed = new HashSet<FightUnit>();
-        }
-
-        Highlight Highlights()
-        {
-            var h = new Highlight();
-            foreach (var e in session.LastStepEvents)
-            {
-                switch (e.Type)
-                {
-                    case FightEventType.Played:
-                    case FightEventType.Rotated: h.Actor = e.Actor; break;
-                    case FightEventType.Attack:
-                    case FightEventType.Cleave:
-                    case FightEventType.SpearStrike: h.Hit.Add(e.Target); break;
-                    case FightEventType.Heal: h.Healed.Add(e.Target); break;
-                }
-            }
-            return h;
-        }
-
         void RenderFight()
         {
             var f = session.Fight;
             if (f == null) return;
-            var hl = Highlights();
 
             var top = Ui.Node("Opponent lane", body);
             Ui.Place(top, 0, 0.61f, 1, 1, 16, 6, 16, 14);
@@ -469,54 +488,35 @@ namespace Hommage.UnityUI
 
             var opp = session.Player(GameSession.Opponent);
             var you = session.Player(GameSession.You);
-            Lane(top, f.B, "Opponent", opp.Faction.Name, hl);
-            Lane(bottom, f.A, "You", you.Faction.Name, hl);
+            var (tableB, headerB, textB) = Lane(top, f.B, "Opponent", opp.Faction.Name);
+            var (tableA, headerA, textA) = Lane(bottom, f.A, "You", you.Faction.Name);
+            midArea = mid;
             Middle(mid, f);
+
+            // Cards live on one layer above the lanes so they can move between them; floating numbers above that.
+            var cards = Ui.Node("Cards", body);
+            Ui.Stretch(cards);
+            var fx = Ui.Node("Effects", body);
+            Ui.Stretch(fx);
+            fightView = cards.gameObject.AddComponent<FightView>();
+            fightView.Init(f, tableA, tableB, headerA, headerB, textA, textB, you.Faction.Name, opp.Faction.Name, fx);
+            fightView.Advance();
         }
 
-        void Lane(RectTransform area, FightSide side, string who, string faction, Highlight hl)
+        (RectTransform table, UnityEngine.UI.Text header, string headerText) Lane(RectTransform area, FightSide side, string who, string faction)
         {
             var bg = Ui.Box(area, Ui.Panel, who);
             Ui.Stretch(bg.rectTransform);
 
-            string shield = side.SetAsideShield != null ? $" · Shield set aside: {side.SetAsideShield.Def.Name}" : "";
-            var header = Ui.Label(bg.transform,
-                $"<b>{who}</b> · <color={Ui.FactionHex(faction)}>{faction}</color>    <size=14><color={Ui.MutedHex}>deck {side.Deck.Count} · on the table {side.Queue.Count}{shield}</color></size>", 19);
+            string text = $"<b>{who}</b> · <color={Ui.FactionHex(faction)}>{faction}</color>";
+            var header = Ui.Label(bg.transform, text, 19);
             Ui.Place(header.rectTransform, 0, 1, 1, 1, 14, -36, 14, 6);
 
-            var tableArea = Ui.Node("Table", bg.transform);
-            Ui.Place(tableArea, 0, 0, 1, 1, 10, 10, 10, 42);
-            tableArea.gameObject.AddComponent<RectMask2D>();
-            var row = Ui.Row(tableArea, 8);
-            row.childForceExpandHeight = false;
-            Ui.Stretch((RectTransform)row.transform);
-
-            var front = Ui.Label(row.transform, "FRONT", 12, Ui.Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Ui.Layout(front, prefW: 54);
-
-            int n = side.Queue.Count;
-            if (n == 0)
-            {
-                Ui.Layout(Ui.Label(row.transform, side.Deck.Count > 0 ? "Nothing on the table yet" : "No units left", 16, Ui.Muted), flexW: 1);
-                return;
-            }
-            const float available = 1600 - 32 - 20 - 62;
-            float width = Mathf.Clamp(available / n - 8, 84, 156);
-            int fits = Mathf.FloorToInt(available / (width + 8));
-            int shown = n <= fits ? n : fits - 1;
-            for (int i = 0; i < shown; i++) Card(row.transform, side.Queue[i], width, hl, side.Waiting == side.Queue[i]);
-            if (shown < n)
-            {
-                var more = Ui.Box(row.transform, Ui.Panel2, "More");
-                Ui.Layout(more, prefW: width);
-                Ui.Stretch(Ui.Label(more.transform, $"+{n - shown}\nmore\n<size=11>(back)</size>", 16, Ui.Muted, TextAnchor.MiddleCenter).rectTransform);
-            }
-        }
-
-        void Card(Transform parent, FightUnit u, float width, Highlight hl, bool waiting)
-        {
-            Color border = hl.Actor == u ? Ui.Accent : hl.Hit.Contains(u) ? Ui.Bad : hl.Healed.Contains(u) ? Ui.Good : Ui.Border;
-            CardView.Build(parent, u.Def, u.Health, width, 196, border, waiting ? "WAITING" : u.Partner != null ? $"PAIR ×2 ({u.Partner.Health} hp under)" : null);
+            var table = Ui.Node("Table", bg.transform);
+            Ui.Place(table, 0, 0, 1, 1, 10, 8, 10, 40);
+            var front = Ui.Label(table, "FRONT", 12, Ui.Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Ui.Place(front.rectTransform, 0, 0, 0, 1, 0, 0, -50, 0);
+            return (table, header, text);
         }
         static readonly Regex SideA = new Regex(@"\bA\.");
         static readonly Regex SideB = new Regex(@"\bB\.");
@@ -580,7 +580,7 @@ namespace Hommage.UnityUI
                 Ui.Layout(buttons, prefH: 46);
                 Ui.Layout(Ui.Btn(buttons.transform, "Step · Space", () => { autoPlay = false; session.StepFight(); }, Ui.Raised, 15), flexW: 1);
                 Ui.Layout(Ui.Btn(buttons.transform, autoPlay ? "Pause · P" : "Auto-play · P", ToggleAutoPlay, autoPlay ? Ui.Accent : Ui.Raised, 15), flexW: 1);
-                Ui.Layout(Ui.Btn(buttons.transform, "Skip · S", () => { autoPlay = false; session.SkipFight(); }, Ui.Raised, 15), flexW: 1);
+                Ui.Layout(Ui.Btn(buttons.transform, "Skip · S", SkipFight, Ui.Raised, 15), flexW: 1);
                 return;
             }
 
@@ -639,7 +639,7 @@ namespace Hommage.UnityUI
                     session.NextRound();
                 }
                 if (session.Phase == SessionPhase.Buying) { session.AutoBuy(); session.EndTurn(); }
-                if (session.Phase == SessionPhase.Fighting) session.SkipFight();
+                if (session.Phase == SessionPhase.Fighting) SkipFight();
             }
         }
 
@@ -660,9 +660,13 @@ namespace Hommage.UnityUI
             session.AutoBuy();
             yield return Shot(dir, "buy-round1-autobuy");
             session.EndTurn();
-            for (int i = 0; i < 3 && session.Phase == SessionPhase.Fighting; i++) session.StepFight();
+            for (int i = 0; i < 3 && session.Phase == SessionPhase.Fighting; i++)
+            {
+                session.StepFight();
+                while (fightView != null && fightView.Busy) yield return null;
+            }
             yield return Shot(dir, "fight-round1-step3");
-            session.SkipFight();
+            SkipFight();
             yield return Shot(dir, "fight-round1-result");
 
             PlayOn(7);
@@ -671,7 +675,22 @@ namespace Hommage.UnityUI
                 session.AutoBuy();
                 yield return Shot(dir, "buy-round8");
                 session.EndTurn();
-                for (int i = 0; i < 9 && session.Phase == SessionPhase.Fighting; i++) session.StepFight();
+                for (int i = 0; i < 8 && session.Phase == SessionPhase.Fighting; i++)
+                {
+                    session.StepFight();
+                    while (fightView != null && fightView.Busy) yield return null;
+                }
+                if (session.Phase == SessionPhase.Fighting)
+                {
+                    session.StepFight();
+                    yield return new WaitForSeconds(0.12f);
+                    yield return Shot(dir, "fight-round8-anim-a");
+                    yield return new WaitForSeconds(0.3f);
+                    yield return Shot(dir, "fight-round8-anim-b");
+                    yield return new WaitForSeconds(0.3f);
+                    yield return Shot(dir, "fight-round8-anim-c");
+                    while (fightView != null && fightView.Busy) yield return null;
+                }
                 yield return Shot(dir, "fight-round8");
             }
 

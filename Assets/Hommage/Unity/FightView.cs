@@ -1,0 +1,547 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Hommage.Core.Combat;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Hommage.UnityUI
+{
+    /// <summary>
+    /// The animated fight table. Cards are kept between steps (one widget per unit on the table) and the fight's
+    /// events are played back one at a time: cards come off the deck and flip onto the board, lift and glide when
+    /// they move, lunge at their target; hit cards flash red with a floating damage number (and a shield with the
+    /// amount armor blocked), healed cards flash green. The row slides smoothly as cards arrive, move and die.
+    /// The fight model runs ahead; this view catches up, faster when many events are waiting.
+    /// </summary>
+    public sealed class FightView : MonoBehaviour
+    {
+        public const float CardW = 140, CardH = 196;
+        const float FrontLabelW = 58, Gap = 10;
+
+        public Fight Fight { get; private set; }
+        /// <summary>True while events are still being played back.</summary>
+        public bool Busy => playing || pending.Count > 0;
+        /// <summary>Set before skipping a fight: the next catch-up jumps straight to the end.</summary>
+        public bool SkipNext;
+
+        RectTransform layer, fx;
+        readonly RectTransform[] tables = new RectTransform[2];
+        readonly UnityEngine.UI.Text[] headers = new UnityEngine.UI.Text[2];
+        readonly string[] headerText = new string[2];
+        readonly string[] factions = new string[2];
+        readonly string[] shieldAside = new string[2];
+        readonly List<FightUnit>[] display = { new List<FightUnit>(), new List<FightUnit>() };
+        readonly int[] deckCount = new int[2];
+        readonly RectTransform[] decks = new RectTransform[2];
+        readonly UnityEngine.UI.Text[] deckLabels = new UnityEngine.UI.Text[2];
+        readonly Dictionary<FightUnit, Widget> widgets = new Dictionary<FightUnit, Widget>();
+        readonly Dictionary<FightUnit, int> hpShown = new Dictionary<FightUnit, int>();
+        readonly HashSet<FightUnit> waitingShown = new HashSet<FightUnit>();
+        readonly Queue<FightEvent> pending = new Queue<FightEvent>();
+        int seen;
+        bool playing;
+        FightUnit actor;
+
+        float Speed => pending.Count > 30 ? 5f : pending.Count > 12 ? 2.5f : pending.Count > 5 ? 1.6f : 1f;
+
+        sealed class Widget
+        {
+            public FightUnit Unit;
+            public RectTransform Root, Lift, Content;
+            public Image Flash, Back;
+            public CanvasGroup Group;
+            public string Key;
+            public bool Snap = true;
+        }
+
+        // ------------------------------------------------------------ setup
+
+        /// <param name="tableB">Opponent (side B) table area; <paramref name="tableA"/> is yours.</param>
+        public void Init(Fight fight, RectTransform tableA, RectTransform tableB, UnityEngine.UI.Text headerA, UnityEngine.UI.Text headerB,
+            string headerTextA, string headerTextB, string factionA, string factionB, RectTransform fxLayer)
+        {
+            Fight = fight;
+            layer = (RectTransform)transform;
+            fx = fxLayer;
+            tables[0] = tableA; tables[1] = tableB;
+            headers[0] = headerA; headers[1] = headerB;
+            headerText[0] = headerTextA; headerText[1] = headerTextB;
+            factions[0] = factionA; factions[1] = factionB;
+            for (int s = 0; s < 2; s++) decks[s] = MakeDeck(s);
+            seen = fight.Events.Count;
+            Reconcile(true);
+        }
+
+        RectTransform MakeDeck(int side)
+        {
+            var root = Ui.Node("Deck " + side, layer);
+            root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
+            root.sizeDelta = new Vector2(CardW, CardH);
+            var back = CardBack(root, factions[side]);
+            deckLabels[side] = Ui.Label(back, "", 15, Ui.Ink, TextAnchor.LowerCenter, FontStyle.Bold);
+            Ui.Stretch(deckLabels[side].rectTransform, 4, 4, 4, 12);
+            return root;
+        }
+
+        static RectTransform CardBack(Transform parent, string faction)
+        {
+            var outer = Ui.Box(parent, Ui.Border, "Back");
+            Ui.Stretch(outer.rectTransform);
+            var inner = Ui.Box(outer.transform, Color.Lerp(Ui.Page, Ui.FactionColor(faction), 0.45f), "Inner");
+            Ui.Stretch(inner.rectTransform, 4, 4, 4, 4);
+            var band = Ui.Box(inner.transform, Color.Lerp(Ui.Page, Ui.FactionColor(faction), 0.75f), "Band");
+            Ui.Place(band.rectTransform, 0, 0.44f, 1, 0.56f);
+            var title = Ui.Label(inner.transform, "<b>HOMMAGE</b>", 14, Ui.Ink, TextAnchor.MiddleCenter);
+            Ui.Stretch(title.rectTransform);
+            return inner.rectTransform;
+        }
+
+        // ------------------------------------------------------------ catching up with the model
+
+        /// <summary>Queue the fight events that have happened since the last call (call after every step).</summary>
+        public void Advance()
+        {
+            if (Fight == null) return;
+            if (SkipNext)
+            {
+                SkipNext = false;
+                StopAllCoroutines();
+                playing = false;
+                pending.Clear();
+                seen = Fight.Events.Count;
+                actor = null;
+                Reconcile(true);
+                return;
+            }
+            for (; seen < Fight.Events.Count; seen++) pending.Enqueue(Fight.Events[seen]);
+        }
+
+        void Update()
+        {
+            if (!playing && pending.Count > 0) StartCoroutine(PlayNext());
+        }
+
+        IEnumerator PlayNext()
+        {
+            playing = true;
+            var e = pending.Dequeue();
+            yield return Handle(e);
+            if (pending.Count == 0) Reconcile(false);
+            playing = false;
+        }
+
+        /// <summary>Make the table match the model (after playback, or at once when skipping).</summary>
+        void Reconcile(bool instant)
+        {
+            var sides = new[] { Fight.A, Fight.B };
+            var onTable = new HashSet<FightUnit>(sides.SelectMany(s => s.Queue));
+            foreach (var kv in widgets.Where(kv => !onTable.Contains(kv.Key)).ToList())
+            {
+                Destroy(kv.Value.Root.gameObject);
+                widgets.Remove(kv.Key);
+            }
+            waitingShown.Clear();
+            for (int s = 0; s < 2; s++)
+            {
+                display[s].Clear();
+                display[s].AddRange(sides[s].Queue);
+                deckCount[s] = sides[s].Deck.Count;
+                shieldAside[s] = sides[s].SetAsideShield?.Def.Name;
+                if (sides[s].Waiting != null) waitingShown.Add(sides[s].Waiting);
+                foreach (var u in sides[s].Queue)
+                {
+                    foreach (var m in u.Stack()) hpShown[m] = m.Health;
+                    if (!widgets.TryGetValue(u, out var w)) w = Make(u, Vector2.zero, faceDown: false);
+                    w.Snap |= instant;
+                    w.Group.alpha = 1;
+                    w.Lift.localScale = Vector3.one;
+                    w.Lift.anchoredPosition = Vector2.zero;
+                    w.Back.gameObject.SetActive(false);
+                    Refresh(w);
+                }
+            }
+        }
+
+        // ------------------------------------------------------------ widgets
+
+        Widget Make(FightUnit u, Vector2 at, bool faceDown)
+        {
+            var root = Ui.Node(u.Def.Name, layer);
+            root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
+            root.sizeDelta = new Vector2(CardW, CardH);
+            root.anchoredPosition = at;
+            var lift = Ui.Node("Lift", root);
+            lift.anchorMin = lift.anchorMax = lift.pivot = new Vector2(0.5f, 0.5f);
+            lift.sizeDelta = new Vector2(CardW, CardH);
+            var content = Ui.Node("Content", lift);
+            Ui.Stretch(content);
+            var flash = Ui.Box(lift, new Color(1, 0, 0, 0), "Flash");
+            Ui.Stretch(flash.rectTransform, 3, 3, 3, 3);
+            var back = CardBack(lift, factions[u.Side]).parent.GetComponent<Image>();
+            back.gameObject.SetActive(faceDown);
+            var w = new Widget
+            {
+                Unit = u, Root = root, Lift = lift, Content = content, Flash = flash, Back = back,
+                Group = root.gameObject.AddComponent<CanvasGroup>(), Snap = at == Vector2.zero,
+            };
+            w.Group.blocksRaycasts = true;
+            widgets[u] = w;
+            Refresh(w);
+            return w;
+        }
+
+        int Hp(FightUnit u) => hpShown.TryGetValue(u, out int h) ? h : u.MaxHealth;
+
+        void Refresh(Widget w)
+        {
+            var u = w.Unit;
+            var under = u.Stack().Skip(1).Where(m => m.IsAlive).ToList();
+            string badge = waitingShown.Contains(u) ? "WAITING"
+                : under.Count > 0 ? $"{(under.Count == 1 ? "PAIR" : "TRIPLE")} · {string.Join("/", under.Select(Hp))} hp under"
+                : null;
+            Color border = actor == u ? Ui.Accent : Ui.Border;
+            string key = $"{Hp(u)}|{badge}|{border}|{u.MaxHealth}";
+            if (key == w.Key) return;
+            w.Key = key;
+            Ui.Clear(w.Content);
+            var card = CardView.Build(w.Content, u.Def, Hp(u), CardW, CardH, border, badge, u.MaxHealth);
+            Ui.Stretch(card);
+        }
+
+        Widget WidgetFor(FightUnit u)
+        {
+            if (u == null) return null;
+            if (widgets.TryGetValue(u, out var w)) return w;
+            return widgets.Values.FirstOrDefault(x => x.Unit.Stack().Contains(u) || x.Unit.Fallen.Contains(u));
+        }
+
+        void SetActor(FightUnit u)
+        {
+            var old = actor;
+            actor = u;
+            if (old != null && widgets.TryGetValue(old, out var ow)) Refresh(ow);
+            if (u != null && widgets.TryGetValue(u, out var nw)) Refresh(nw);
+        }
+
+        // ------------------------------------------------------------ layout (every frame)
+
+        float LaneScale(int side) => tables[side] == null ? 1 : Mathf.Clamp(tables[side].rect.height / CardH, 0.45f, 1f);
+
+        Vector2 ToLayer(RectTransform table, float x)
+        {
+            var r = table.rect;
+            var world = table.TransformPoint(new Vector3(r.xMin + x, r.center.y, 0));
+            return layer.InverseTransformPoint(world);
+        }
+
+        Vector2 DeckPos(int side)
+        {
+            float s = LaneScale(side);
+            return ToLayer(tables[side], tables[side].rect.width - CardW * s / 2 - 4);
+        }
+
+        Vector2 SlotPos(int side, int index, out float scale)
+        {
+            scale = LaneScale(side);
+            float cw = CardW * scale;
+            float avail = tables[side].rect.width - FrontLabelW - cw - 24;   // leave room for the deck
+            int n = Math.Max(1, display[side].Count);
+            float step = cw + Gap;
+            if (n * step > avail) step = Mathf.Max(22, (avail - cw) / Math.Max(1, n - 1));
+            return ToLayer(tables[side], FrontLabelW + cw / 2 + index * step);
+        }
+
+        void LateUpdate()
+        {
+            if (Fight == null || tables[0] == null || tables[0].rect.width <= 1) return;
+            float k = 1 - Mathf.Exp(-12f * Time.deltaTime * Speed);
+            for (int s = 0; s < 2; s++)
+            {
+                var dpos = DeckPos(s);
+                decks[s].anchoredPosition = dpos;
+                decks[s].localScale = Vector3.one * LaneScale(s);
+                decks[s].gameObject.SetActive(deckCount[s] > 0);
+                deckLabels[s].text = $"DECK {deckCount[s]}";
+                if (headers[s] != null)
+                    headers[s].text = headerText[s] + $"    <size=14><color={Ui.MutedHex}>deck {deckCount[s]} · on the table {display[s].Count}"
+                        + (shieldAside[s] != null ? $" · Shield set aside: {shieldAside[s]}" : "") + "</color></size>";
+
+                // Back to front so the front card is drawn on top of overlapping ones.
+                for (int i = display[s].Count - 1; i >= 0; i--)
+                {
+                    if (!widgets.TryGetValue(display[s][i], out var w)) continue;
+                    var target = SlotPos(s, i, out float sc);
+                    if (w.Snap) { w.Root.anchoredPosition = target; w.Root.localScale = Vector3.one * sc; w.Snap = false; }
+                    else
+                    {
+                        w.Root.anchoredPosition = Vector2.Lerp(w.Root.anchoredPosition, target, k);
+                        w.Root.localScale = Vector3.Lerp(w.Root.localScale, Vector3.one * sc, k);
+                    }
+                    w.Root.SetAsLastSibling();
+                }
+            }
+            // Cards being animated (lifted, attacking, dying) draw above the rest.
+            foreach (var w in widgets.Values)
+                if (w.Lift.anchoredPosition.sqrMagnitude > 1 || w.Lift.localScale.x > 1.01f) w.Root.SetAsLastSibling();
+        }
+
+        // ------------------------------------------------------------ playback
+
+        IEnumerator Tween(float seconds, Action<float> step)
+        {
+            float t = 0, dur = Mathf.Max(0.01f, seconds / Speed);
+            while (t < dur)
+            {
+                t += Time.deltaTime;
+                float x = Mathf.Clamp01(t / dur);
+                step(x * x * (3 - 2 * x));
+                yield return null;
+            }
+            step(1);
+        }
+
+        IEnumerator Wait(float seconds) { yield return new WaitForSeconds(seconds / Speed); }
+
+        IEnumerator Handle(FightEvent e)
+        {
+            switch (e.Type)
+            {
+                case FightEventType.Played:
+                case FightEventType.ShieldPlaced:
+                {
+                    int s = e.Actor.Side;
+                    if (e.Type == FightEventType.Played) deckCount[s] = Math.Max(0, deckCount[s] - 1);
+                    else shieldAside[s] = null;
+                    if (widgets.ContainsKey(e.Actor)) break;
+                    var w = Make(e.Actor, DeckPos(s), faceDown: true);
+                    w.Root.localScale = Vector3.one * LaneScale(s);
+                    if (e.Type == FightEventType.Played) display[s].Insert(0, e.Actor); else display[s].Add(e.Actor);
+                    if (e.Type == FightEventType.Played) SetActor(e.Actor);
+                    // Lift off the deck, flip over (face down -> face up) while gliding to its place.
+                    yield return Tween(0.16f, x => { w.Lift.anchoredPosition = new Vector2(0, 34 * x); w.Lift.localScale = new Vector3(1 - x, 1.08f, 1); });
+                    w.Back.gameObject.SetActive(false);
+                    yield return Tween(0.16f, x => w.Lift.localScale = new Vector3(x, 1.08f, 1));
+                    yield return Wait(0.12f);
+                    yield return Tween(0.14f, x => { w.Lift.anchoredPosition = new Vector2(0, 34 * (1 - x)); w.Lift.localScale = Vector3.one * (1.08f - 0.08f * x); });
+                    break;
+                }
+                case FightEventType.Rotated:
+                {
+                    int s = e.Actor.Side;
+                    display[s].Remove(e.Actor);
+                    display[s].Insert(0, e.Actor);
+                    SetActor(e.Actor);
+                    if (!widgets.TryGetValue(e.Actor, out var w)) break;
+                    yield return Tween(0.12f, x => { w.Lift.anchoredPosition = new Vector2(0, 40 * x); w.Lift.localScale = Vector3.one * (1 + 0.08f * x); });
+                    yield return Wait(0.32f);
+                    yield return Tween(0.12f, x => { w.Lift.anchoredPosition = new Vector2(0, 40 * (1 - x)); w.Lift.localScale = Vector3.one * (1.08f - 0.08f * x); });
+                    break;
+                }
+                case FightEventType.Paired:
+                {
+                    // The copy from the deck stacks on top of the unit just played.
+                    int s = e.Actor.Side;
+                    deckCount[s] = Math.Max(0, deckCount[s] - 1);
+                    if (widgets.TryGetValue(e.Target, out var w))
+                    {
+                        widgets.Remove(e.Target);
+                        widgets[e.Actor] = w;
+                        w.Unit = e.Actor;
+                        int i = display[s].IndexOf(e.Target);
+                        if (i >= 0) display[s][i] = e.Actor;
+                        if (actor == e.Target) actor = e.Actor;
+                        w.Key = null;
+                        Refresh(w);
+                        yield return Tween(0.1f, x => w.Lift.localScale = Vector3.one * (1 + 0.1f * x));
+                        yield return Tween(0.1f, x => w.Lift.localScale = Vector3.one * (1.1f - 0.1f * x));
+                    }
+                    break;
+                }
+                case FightEventType.Heal:
+                case FightEventType.Revived:
+                {
+                    hpShown[e.Target] = e.HealthAfter;
+                    var w = WidgetFor(e.Target);
+                    if (w == null) break;
+                    Refresh(w);
+                    StartCoroutine(Flash(w, Ui.Good));
+                    Float(w, $"+{e.Amount}", Ui.Good, 0);
+                    yield return Wait(0.3f);
+                    break;
+                }
+                case FightEventType.Attack:
+                case FightEventType.Cleave:
+                case FightEventType.SpearStrike:
+                case FightEventType.PairSpill:
+                {
+                    var a = WidgetFor(e.Actor);
+                    var t = WidgetFor(e.Target);
+                    bool lunge = a != null && t != null && a != t && e.Type != FightEventType.PairSpill && e.Type != FightEventType.Cleave;
+                    Vector2 delta = lunge ? t.Root.anchoredPosition - a.Root.anchoredPosition : Vector2.zero;
+                    if (lunge) delta = Vector2.ClampMagnitude(delta * 0.55f, 200) / Mathf.Max(0.3f, a.Root.localScale.x);
+                    if (lunge)
+                        yield return Tween(0.13f, x => { a.Lift.anchoredPosition = new Vector2(0, 18 * x) + delta * x; a.Lift.localScale = Vector3.one * (1 + 0.08f * x); });
+                    hpShown[e.Target] = e.HealthAfter;
+                    if (t != null)
+                    {
+                        Refresh(t);
+                        if (e.Amount > 0) StartCoroutine(Flash(t, Ui.Bad));
+                        Float(t, e.Amount > 0 ? $"-{e.Amount}" : "0", e.Amount > 0 ? Ui.Bad : Ui.Muted, 0);
+                        if (e.Blocked > 0) Shield(t, e.Blocked);
+                        StartCoroutine(Shake(t));
+                    }
+                    if (lunge)
+                        yield return Tween(0.15f, x => { a.Lift.anchoredPosition = (new Vector2(0, 18) + delta) * (1 - x); a.Lift.localScale = Vector3.one * (1.08f - 0.08f * x); });
+                    yield return Wait(e.Type == FightEventType.PairSpill || e.Type == FightEventType.Cleave ? 0.12f : 0.22f);
+                    break;
+                }
+                case FightEventType.Death:
+                {
+                    if (!widgets.TryGetValue(e.Actor, out var w))
+                    {
+                        var owner = WidgetFor(e.Actor);   // a unit underneath a stack died: just update the badge
+                        if (owner != null) Refresh(owner);
+                        break;
+                    }
+                    int s = e.Actor.Side;
+                    yield return Tween(0.22f, x => { w.Group.alpha = 1 - x; w.Lift.localScale = Vector3.one * (1 - 0.25f * x); w.Lift.anchoredPosition = new Vector2(0, -20 * x); });
+                    var next = e.Target;
+                    if (next != null)
+                    {
+                        // The next unit of the pair/triple takes its place.
+                        widgets.Remove(e.Actor);
+                        widgets[next] = w;
+                        w.Unit = next;
+                        int i = display[s].IndexOf(e.Actor);
+                        if (i >= 0) display[s][i] = next;
+                        if (actor == e.Actor) actor = next;
+                        w.Key = null;
+                        Refresh(w);
+                        yield return Tween(0.15f, x => { w.Group.alpha = x; w.Lift.localScale = Vector3.one * (0.85f + 0.15f * x); w.Lift.anchoredPosition = Vector2.zero; });
+                    }
+                    else
+                    {
+                        display[s].Remove(e.Actor);
+                        widgets.Remove(e.Actor);
+                        Destroy(w.Root.gameObject);
+                        yield return Wait(0.08f);
+                    }
+                    break;
+                }
+                case FightEventType.Waiting:
+                    waitingShown.Add(e.Actor);
+                    if (widgets.TryGetValue(e.Actor, out var ww)) Refresh(ww);
+                    yield return Wait(0.2f);
+                    break;
+                case FightEventType.WaitingStrikes:
+                    waitingShown.Remove(e.Actor);
+                    if (widgets.TryGetValue(e.Actor, out var ws)) Refresh(ws);
+                    break;
+            }
+        }
+
+        IEnumerator Flash(Widget w, Color c)
+        {
+            float t = 0;
+            while (t < 0.45f && w.Flash != null)
+            {
+                t += Time.deltaTime;
+                float a = t < 0.08f ? t / 0.08f : 1 - (t - 0.08f) / 0.37f;
+                w.Flash.color = new Color(c.r, c.g, c.b, 0.55f * Mathf.Clamp01(a));
+                yield return null;
+            }
+            if (w.Flash != null) w.Flash.color = new Color(c.r, c.g, c.b, 0);
+        }
+
+        IEnumerator Shake(Widget w)
+        {
+            float t = 0;
+            while (t < 0.2f && w.Content != null)
+            {
+                t += Time.deltaTime;
+                w.Content.anchoredPosition = new Vector2(Mathf.Sin(t * 90) * 5 * (1 - t / 0.2f), 0);
+                yield return null;
+            }
+            if (w.Content != null) w.Content.anchoredPosition = Vector2.zero;
+        }
+
+        void Float(Widget w, string text, Color color, float xOffset)
+        {
+            var label = Ui.Label(fx, $"<b>{text}</b>", 30, color, TextAnchor.MiddleCenter);
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var outline = label.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0, 0, 0, 0.8f);
+            outline.effectDistance = new Vector2(2, -2);
+            var r = label.rectTransform;
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f);
+            r.sizeDelta = new Vector2(90, 40);
+            Vector2 start = w.Root.anchoredPosition + new Vector2(xOffset + 20, 30 * w.Root.localScale.y);
+            StartCoroutine(Rise(r, label, start, 0.9f));
+        }
+
+        void Shield(Widget w, int blocked)
+        {
+            var root = Ui.Node("Blocked", fx);
+            root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
+            root.sizeDelta = new Vector2(80, 40);
+            var icon = Ui.Node("Shield", root).gameObject.AddComponent<Image>();
+            icon.sprite = ShieldSprite();
+            icon.color = Ui.Hex("#9aa1ab");
+            icon.raycastTarget = false;
+            var ir = icon.rectTransform;
+            ir.anchorMin = ir.anchorMax = ir.pivot = new Vector2(0, 0.5f);
+            ir.sizeDelta = new Vector2(30, 34);
+            ir.anchoredPosition = new Vector2(0, 0);
+            var label = Ui.Label(root, $"<b>{blocked}</b>", 24, Ui.Hex("#c9ced6"), TextAnchor.MiddleLeft);
+            label.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
+            Ui.Place(label.rectTransform, 0, 0, 1, 1, 36, 0, 0, 0);
+            Vector2 start = w.Root.anchoredPosition + new Vector2(-60 * w.Root.localScale.x, 10 * w.Root.localScale.y);
+            StartCoroutine(Rise(root, null, start, 1.0f, root.gameObject.AddComponent<CanvasGroup>()));
+        }
+
+        IEnumerator Rise(RectTransform r, UnityEngine.UI.Text label, Vector2 start, float seconds, CanvasGroup group = null)
+        {
+            float t = 0;
+            while (t < seconds && r != null)
+            {
+                t += Time.deltaTime;
+                float x = t / seconds;
+                r.anchoredPosition = start + new Vector2(0, 60 * x);
+                float a = x < 0.6f ? 1 : 1 - (x - 0.6f) / 0.4f;
+                if (label != null) { var c = label.color; c.a = a; label.color = c; }
+                if (group != null) group.alpha = a;
+                r.localScale = Vector3.one * (x < 0.15f ? 0.6f + x / 0.15f * 0.5f : 1.1f - 0.1f * Mathf.Min(1, (x - 0.15f) * 4));
+                yield return null;
+            }
+            if (r != null) Destroy(r.gameObject);
+        }
+
+        static Sprite shieldSprite;
+
+        /// <summary>A simple heater-shield shape, drawn once.</summary>
+        static Sprite ShieldSprite()
+        {
+            if (shieldSprite != null) return shieldSprite;
+            const int w = 64, h = 72;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float fx = (x + 0.5f) / w * 2 - 1, fy = (y + 0.5f) / h;   // fx -1..1, fy 0 (bottom) .. 1 (top)
+                    float half = fy > 0.5f ? 0.9f : 0.9f * Mathf.Pow(fy / 0.5f, 0.6f);
+                    float edge = Mathf.Min(half - Mathf.Abs(fx), 0.95f - fy) * w * 0.5f;   // distance to the outline in pixels
+                    float inner = Mathf.Min(half - 0.16f - Mathf.Abs(fx), 0.86f - fy) * w * 0.5f;
+                    byte a = (byte)(Mathf.Clamp01(edge + 0.5f) * 255);
+                    byte shade = (byte)(inner > 0 ? 200 : 255);   // lighter rim, darker face
+                    px[y * w + x] = new Color32(shade, shade, shade, a);
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            shieldSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+            return shieldSprite;
+        }
+    }
+}

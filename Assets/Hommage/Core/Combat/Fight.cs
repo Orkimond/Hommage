@@ -354,8 +354,9 @@ namespace Hommage.Core.Combat
         {
             int before = target.Health;
             target.Health -= dmg;
-            if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
             Emit(kind, source, target, dmg, target.Health);
+            if (kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = Math.Max(0, target.Def.Armor - source.Def.Heavy);
+            if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
             if (target.Health > 0) return;
 
             var queue = sides[target.Side].Queue;
@@ -370,7 +371,7 @@ namespace Hommage.Core.Combat
                 under.Fallen.AddRange(target.Fallen);
                 under.Fallen.Add(target);
                 target.Fallen.Clear();
-                Emit(FightEventType.Death, target);
+                Emit(FightEventType.Death, target, under);   // Target = the stack member that takes its place
                 if (dmg - before > 0) DealDamage(source, under, dmg - before, FightEventType.PairSpill);
                 if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive && !(source.Def.Ranged || source.Def.HalfRanged))
                     DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack), FightEventType.SpearStrike);

@@ -37,6 +37,8 @@ namespace Hommage.Core.Combat
         /// <summary>Target's health right after the event (Actor's for events without a target).</summary>
         public int HealthAfter { get; }
         public string Note { get; }
+        /// <summary>Damage events: how much the target's armor blocked (for display).</summary>
+        public int Blocked { get; internal set; }
 
         internal FightEvent(FightEventType type, int turn, FightUnit actor, FightUnit target = null,
             int amount = 0, int healthAfter = 0, string note = null)
