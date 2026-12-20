@@ -5,7 +5,6 @@ using Hommage.Core.Data;
 
 namespace Hommage.Core.Economy
 {
-    /// <summary>One player's gold, points, buildings, unit pools and army. All rule checks for buying live here.</summary>
     /// <summary>What the value AI's planner needs to know about a player (real state or an imagined next turn).</summary>
     public interface IPlanState
     {
@@ -16,6 +15,21 @@ namespace Hommage.Core.Economy
         int Pool(int tier);
         int Count(UnitDef unit);
         bool HasFactionBuilding(int k);
+        /// <summary>Cost of a tier's building (after hero and item discounts).</summary>
+        int BuildCost(int tier, bool upgrade);
+        int FactionBuildingCost(int k);
+        /// <summary>Arthur: base buildings in tier order.</summary>
+        bool BuildingsInOrder { get; }
+        /// <summary>Smaug: this tier's upgrade building can't be bought.</summary>
+        bool UpgradeBuildingBlocked(int tier);
+    }
+
+    /// <summary>One item offer and what was taken (for statistics).</summary>
+    public sealed class ItemPick
+    {
+        public int Round, Tier;
+        public ItemDef[] Offered;
+        public ItemDef Picked;
     }
 
     public sealed class PlayerState : IPlanState
@@ -36,7 +50,23 @@ namespace Hommage.Core.Economy
         readonly int[] pool;
         readonly bool[] factionBuilding = new bool[FactionBuildings.Count + 1];
         readonly int[] factionBuiltRound = new int[FactionBuildings.Count + 1];
+        /// <summary>Round each bank's growth timer counts from (built round, round 1 for early-growth heroes, shifted by ticks).</summary>
+        readonly int[] growthStart;
+        readonly bool[] earlyGrowth;
+        readonly bool[] watchPending;
+        readonly List<ItemDef> items = new List<ItemDef>();
+        readonly Dictionary<UnitDef, UnitDef> fightDefs = new Dictionary<UnitDef, UnitDef>();
         readonly GameRules rules;
+
+        public HeroDef Hero { get; private set; }
+        public IReadOnlyList<ItemDef> Items => items;
+        /// <summary>Every item offer this game (round, the two offered, the one taken).</summary>
+        public List<ItemPick> ItemHistory { get; } = new List<ItemPick>();
+        /// <summary>The current item offer waiting for a choice (null if none).</summary>
+        public ItemDef[] PendingOffer { get; internal set; }
+        /// <summary>Smaug: Dragons bought after the first, each +1 attack / +2 health on the one Dragon.</summary>
+        public int SingleUnitBuffs { get; private set; }
+        public int IncomeBonus => items.Sum(i => i.IncomeBonus);
         public GameRules Rules => rules;
 
         internal PlayerState(int index, FactionDef faction, GameRules rules)
@@ -50,12 +80,106 @@ namespace Hommage.Core.Economy
             builtRound = new int[size];
             upgradeBuiltRound = new int[size];
             pool = new int[size];
+            growthStart = new int[size];
+            earlyGrowth = new bool[size];
+            watchPending = new bool[size];
 
             Gold = rules.StartingGold;
             int t1 = faction.Lines[0].Tier;
             building[t1] = true;
             builtRound[t1] = 1;
+            growthStart[t1] = 1;
             pool[t1] = rules.Tier1StartingPool;
+        }
+
+        // ---------- heroes and items ----------
+
+        internal void SetHero(HeroDef hero)
+        {
+            Hero = hero;
+            if (hero == null) return;
+            Gold = Math.Max(0, Gold + hero.GoldDelta);
+            foreach (var name in hero.StartUnits)
+            {
+                var u = Faction.Units.FirstOrDefault(x => x.Name == name);
+                if (u != null) army.Add(u);
+            }
+            foreach (var name in hero.EarlyGrowthUnits)
+            {
+                var u = Faction.Units.FirstOrDefault(x => x.Name == name);
+                if (u == null || !InRange(u.Tier)) continue;
+                earlyGrowth[u.Tier] = true;
+                if (!building[u.Tier]) growthStart[u.Tier] = 1;
+            }
+            fightDefs.Clear();
+        }
+
+        internal void AddItem(ItemDef item, int round)
+        {
+            items.Add(item);
+            Gold += item.GoldNow;
+            foreach (var kv in item.PoolNow) AddPool(kv.Key, kv.Value);
+            if (item.MysticWatch)
+                foreach (var t in Tiers)
+                {
+                    if (!Growing(t)) continue;
+                    ShiftPoolTimer(t, 1, round);
+                    if (upgradeBuilding[t]) ShiftPoolTimer(t, 1, round);
+                    else watchPending[t] = true;
+                }
+            fightDefs.Clear();
+        }
+
+        bool Growing(int tier) => InRange(tier) && (building[tier] || earlyGrowth[tier]);
+
+        /// <summary>Rounds per +1 unit in this tier's bank: tier + 1, or less with items.</summary>
+        public int Cycle(int tier)
+        {
+            int c = tier + 1;
+            foreach (var i in items) if (i.Cycle.TryGetValue(tier, out int v)) c = Math.Min(c, v);
+            return c;
+        }
+
+        /// <summary>Round this tier's bank timer counts from (0 if it isn't growing yet).</summary>
+        public int GrowthStart(int tier) => Growing(tier) ? growthStart[tier] : 0;
+        public bool HasItem(Func<ItemDef, bool> what) => items.Any(what);
+
+        /// <summary>The card as it fights for this player (hero and item effects applied).</summary>
+        public UnitDef FightDef(UnitDef d)
+        {
+            if (fightDefs.TryGetValue(d, out var f)) return f;
+            var mods = (Hero?.UnitMods ?? new List<UnitMod>()).Concat(items.SelectMany(i => i.UnitMods)).Where(m => m.Applies(d)).ToList();
+            int atk = mods.Sum(m => m.Attack), hp = mods.Sum(m => m.Health);
+            if (Hero?.SingleUnit == d.Name) { atk += SingleUnitBuffs; hp += 2 * SingleUnitBuffs; }
+            f = mods.Count == 0 && atk == 0 && hp == 0 ? d : d.Derive(atk, hp, mods.SelectMany(m => m.Add), mods.SelectMany(m => m.Remove));
+            fightDefs[d] = f;
+            return f;
+        }
+
+        public List<UnitDef> FightArmy() => army.Select(FightDef).ToList();
+
+        public bool BuildingsInOrder => Hero?.BuildingsInOrder ?? false;
+        public bool UpgradeBuildingBlocked(int tier) =>
+            Hero?.SingleUnit != null && Faction.LineForTier(tier)?.Base.Name == Hero.SingleUnit;
+
+        public int BuildCost(int tier, bool upgrade)
+        {
+            var line = Line(tier);
+            int cost = upgrade ? line.UpgradeBuildingCost : line.BuildingCost;
+            if (upgrade)
+            {
+                if (Hero?.UpgradeDiscount ?? false) cost -= Tiers.Count(t => t < tier && upgradeBuilding[t]);
+                if (HasItem(i => i.Compass)) cost -= Enumerable.Range(1, FactionBuildings.Count).Count(k => factionBuilding[k]);
+            }
+            return Math.Max(1, cost);
+        }
+
+        public int FactionBuildingCost(int k)
+        {
+            int cost = FactionBuildings.Cost(rules, Faction, k);
+            if (HasItem(i => i.Compass)) cost -= k == 1 ? 2 : k == 2 ? 3 : 4;
+            if (k == 3 && (Hero?.UpgradeDiscount ?? false)) cost -= Tiers.Count(t => upgradeBuilding[t]);
+            return Math.Max(1, cost);
         }
 
         public IEnumerable<int> Tiers => Faction.Lines.Select(l => l.Tier);
@@ -79,9 +203,9 @@ namespace Hommage.Core.Economy
         {
             foreach (var tier in Tiers)
             {
-                if (!building[tier]) continue;
-                int since = round - builtRound[tier];
-                if (since > 0 && since % (tier + 1) == 0) pool[tier]++;
+                if (!Growing(tier)) continue;
+                int since = round - growthStart[tier];
+                if (since > 0 && since % Cycle(tier) == 0) pool[tier]++;
             }
         }
 
@@ -93,11 +217,11 @@ namespace Hommage.Core.Economy
         /// <summary>Moves a built tier's pool timer <paramref name="rounds"/> earlier; ticks that become due by now happen now.</summary>
         internal void ShiftPoolTimer(int tier, int rounds, int currentRound)
         {
-            if (!InRange(tier) || !building[tier] || rounds <= 0) return;
-            int cycle = tier + 1, oldStart = builtRound[tier], newStart = oldStart - rounds;
+            if (!Growing(tier) || rounds <= 0) return;
+            int cycle = Cycle(tier), oldStart = growthStart[tier], newStart = oldStart - rounds;
             for (int k = 1; newStart + k * cycle <= currentRound; k++)
                 if (oldStart + k * cycle > currentRound) pool[tier]++;
-            builtRound[tier] = newStart;
+            growthStart[tier] = newStart;
         }
 
         // ---------- legal actions ----------
@@ -120,12 +244,12 @@ namespace Hommage.Core.Economy
         /// <summary>Gold this action costs (whether or not it is currently legal).</summary>
         public int CostOf(TurnAction a)
         {
-            if (a.Kind == TurnActionKind.BuildFaction) return FactionBuildings.Cost(rules, Faction, a.Tier);
+            if (a.Kind == TurnActionKind.BuildFaction) return FactionBuildingCost(a.Tier);
             var line = Line(a.Tier);
             switch (a.Kind)
             {
-                case TurnActionKind.Build: return line.BuildingCost;
-                case TurnActionKind.BuildUpgrade: return line.UpgradeBuildingCost;
+                case TurnActionKind.Build: return BuildCost(a.Tier, false);
+                case TurnActionKind.BuildUpgrade: return BuildCost(a.Tier, true);
                 case TurnActionKind.Buy: return a.Unit.Cost;
                 default: return line.UpgradeCost;
             }
@@ -151,8 +275,14 @@ namespace Hommage.Core.Economy
             {
                 case TurnActionKind.Build:
                     if (building[a.Tier]) { reason = $"T{a.Tier} building already built"; return false; }
+                    if (BuildingsInOrder)
+                    {
+                        int i = Faction.Lines.ToList().IndexOf(line);
+                        if (i > 0 && !building[Faction.Lines[i - 1].Tier]) { reason = $"{Hero.Name}: build T{Faction.Lines[i - 1].Tier} first"; return false; }
+                    }
                     break;
                 case TurnActionKind.BuildUpgrade:
+                    if (UpgradeBuildingBlocked(a.Tier)) { reason = $"{Hero.Name}: no {line.Upgrade.Name} building"; return false; }
                     if (!building[a.Tier]) { reason = $"T{a.Tier}.5 needs the T{a.Tier} building first"; return false; }
                     if (upgradeBuilding[a.Tier]) { reason = $"T{a.Tier}.5 building already built"; return false; }
                     break;
@@ -182,15 +312,19 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.Build:
                     building[a.Tier] = true;
                     builtRound[a.Tier] = round;
+                    if (!earlyGrowth[a.Tier]) growthStart[a.Tier] = round;
                     pool[a.Tier] += a.Tier == Faction.Lines[0].Tier ? rules.Tier1StartingPool : rules.NewBuildingPool;
                     break;
                 case TurnActionKind.BuildUpgrade:
                     upgradeBuilding[a.Tier] = true;
                     upgradeBuiltRound[a.Tier] = round;
+                    if (Hero?.UpgradeBuildingAddsUnit ?? false) pool[a.Tier]++;
+                    if (watchPending[a.Tier]) { watchPending[a.Tier] = false; ShiftPoolTimer(a.Tier, 1, round); }
                     break;
                 case TurnActionKind.Buy:
                     pool[a.Tier]--;
-                    army.Add(a.Unit);
+                    if (Hero?.SingleUnit == a.Unit.Name && army.Contains(a.Unit)) { SingleUnitBuffs++; fightDefs.Clear(); }   // Smaug
+                    else army.Add(a.Unit);
                     break;
                 case TurnActionKind.Upgrade:
                     army[army.IndexOf(a.Unit)] = a.Unit.Line.Upgrade;

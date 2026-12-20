@@ -48,7 +48,7 @@ namespace Hommage.Core.Play
         public int NextIncome => Game == null ? 0 : Game.Rules.IncomeRange(Game.Round + 1).max;
 
         /// <summary>Rules for a game against the AI: random shared income (the balance has only been tuned with it).</summary>
-        public static GameRules DefaultRules() => new GameRules { Income = IncomeMode.RandomShared, UseModifiers = true, UseFactionBuildings = true };
+        public static GameRules DefaultRules() => new GameRules { Income = IncomeMode.RandomShared, UseModifiers = true, UseFactionBuildings = true, UseHeroes = true, UseItems = true };
 
         public void StartGame(string yourFaction, string opponentFaction, ulong seed, GameRules rules = null, IPlayerController opponent = null)
         {

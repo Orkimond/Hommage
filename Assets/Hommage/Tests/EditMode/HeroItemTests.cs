@@ -1,0 +1,226 @@
+using System.Linq;
+using Hommage.Core.AI;
+using Hommage.Core.Combat;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Sim;
+using NUnit.Framework;
+using static Hommage.Core.Tests.T;
+
+namespace Hommage.Core.Tests
+{
+    public class HeroItemTests
+    {
+        static FactionDef Fac(string name) => T.Data.Factions.First(f => f.Name == name);
+        static UnitDef Unit(string faction, string name) => Fac(faction).Units.First(u => u.Name == name);
+
+        static Game NewGame(string a, string heroA, string b = "Orcs", int gold = 200)
+        {
+            var rules = GameRules.Simulation();
+            rules.UseHeroes = true;
+            rules.UseItems = true;
+            rules.UseFactionBuildings = true;
+            rules.StartingGold = gold;
+            var g = new Game(Fac(a), Fac(b), new PassController(), new PassController(), rules, new SeededRng(5), Heroes.Named(heroA));
+            g.BeginRound();
+            return g;
+        }
+
+        [Test]
+        public void DeriveKeepsTheStrongerKeyword()
+        {
+            var u = U("X", 2, 3, "Heavy", "Armor 1");
+            var d = u.Derive(1, 2, new[] { "Heavy 1", "Pierce", "Armor 2" });
+            Assert.That(d.Heavy, Is.EqualTo(UnitDef.HeavyAll), "full Heavy beats Heavy 1");
+            Assert.That(d.Armor, Is.EqualTo(2));
+            Assert.That(d.Pierce, Is.True);
+            Assert.That((d.Attack, d.Health), Is.EqualTo((3, 5)));
+            Assert.That(d.Original, Is.SameAs(u));
+            Assert.That(u.Derive(0, 0, null, new[] { "Heavy" }).Heavy, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Gwendalyn_StartUnitsLessGoldAndPriestsGrowEarly()
+        {
+            var g = NewGame("Humans", "Gwendalyn", gold: 10);
+            var p = g.Players[0];
+            Assert.That(p.Army.Select(u => u.Name), Is.EquivalentTo(new[] { "Spearman", "Crossbowman" }));
+            Assert.That(p.HasBuilding(2), Is.False, "not the Crossbowman building");
+            Assert.That(p.Gold, Is.EqualTo(10 - 5));   // round 1 has no income
+            int priestTier = Unit("Humans", "Priest").Tier;
+            for (int r = 0; r < priestTier + 1; r++) { g.BeginFight().Run(); g.EndRound(); g.BeginRound(); }
+            Assert.That(p.Pool(priestTier), Is.GreaterThan(0), "the Priest bank grew without its building");
+        }
+
+        [Test]
+        public void Arthur_BuildsInOrder()
+        {
+            var g = NewGame("Humans", "Arthur");
+            var t = g.BuyTurn(0);
+            Assert.That(t.TryApply(TurnAction.Build(3)), Is.False);
+            Assert.That(t.TryApply(TurnAction.Build(2)), Is.True);
+            Assert.That(t.TryApply(TurnAction.Build(3)), Is.True);
+        }
+
+        [Test]
+        public void Smaug_OneDragonThatGrows()
+        {
+            var g = NewGame("Elves", "Smaug");
+            var p = g.Players[0];
+            var dragon = Unit("Elves", "Dragon");
+            var t = g.BuyTurn(0);
+            for (int tier = 2; tier <= dragon.Tier; tier++) t.TryApply(TurnAction.Build(tier));
+            Assert.That(t.TryApply(TurnAction.BuildUpgrade(dragon.Tier)), Is.False, "no Elder Dragon building");
+            p.AddPool(dragon.Tier, 3);
+            Assert.That(t.TryApply(TurnAction.Buy(dragon)), Is.True);
+            Assert.That(t.TryApply(TurnAction.Buy(dragon)), Is.True);
+            Assert.That(p.Count(dragon), Is.EqualTo(1));
+            var fd = p.FightDef(dragon);
+            Assert.That(fd.Cleave, Is.True);
+            Assert.That((fd.Attack, fd.Health), Is.EqualTo((dragon.Attack + 1, dragon.Health + 2)));
+        }
+
+        [Test]
+        public void Galadriel_UpgradeBuildingAddsAUnit()
+        {
+            var g = NewGame("Elves", "Galadriel");
+            var p = g.Players[0];
+            int before = p.Pool(1);
+            g.BuyTurn(0).TryApply(TurnAction.BuildUpgrade(1));
+            Assert.That(p.Pool(1), Is.EqualTo(before + 1));
+        }
+
+        [Test]
+        public void Bob_DiscountsUpgradeBuildings()
+        {
+            var g = NewGame("Orcs", "Bob");
+            var p = g.Players[0];
+            var t = g.BuyTurn(0);
+            t.TryApply(TurnAction.Build(2));
+            int full = p.BuildCost(2, true);
+            t.TryApply(TurnAction.BuildUpgrade(1));
+            Assert.That(p.BuildCost(2, true), Is.EqualTo(full - 1));
+            Assert.That(p.FactionBuildingCost(3), Is.EqualTo(FactionBuildings.Cost(p.Rules, p.Faction, 3) - 1));
+        }
+
+        [Test]
+        public void HeroUnitModsApplyInFights()
+        {
+            var wk = NewGame("Undead", "Witch King").Players[0];
+            Assert.That(wk.FightDef(Unit("Undead", "Wight")).Horde, Is.True);
+            var dr = NewGame("Undead", "Dracula").Players[0];
+            var grim = dr.FightDef(Unit("Undead", "Grim"));
+            Assert.That((grim.Leech, grim.Revive), Is.EqualTo((2, 0)));
+            var grog = NewGame("Orcs", "Grog").Players[0];
+            Assert.That(grog.FightDef(Unit("Orcs", "Ogre Rockthrower")).Attack, Is.EqualTo(Unit("Orcs", "Ogre Rockthrower").Attack + 1));
+        }
+
+        [Test]
+        public void ItemRoundOffersTwoOfTheTierInsteadOfAModifier()
+        {
+            var rules = GameRules.Simulation();
+            rules.UseItems = true;
+            rules.UseModifiers = true;
+            var g = new Game(Fac("Humans"), Fac("Orcs"), new PassController(), new PassController(), rules, new SeededRng(2));
+            for (int r = 1; r < 4; r++) g.PlayRound();
+            g.BeginRound();
+            var offer = g.Players[0].PendingOffer;
+            Assert.That(offer.Length, Is.EqualTo(2));
+            Assert.That(offer.All(i => i.Tier == 1), Is.True);
+            Assert.That(g.History.Count, Is.EqualTo(3));
+            Assert.That(g.ChooseItem(0, 1), Is.True);
+            Assert.That(g.Players[0].Items.Single(), Is.SameAs(offer[1]));
+            Assert.That(g.Players[0].PendingOffer, Is.Null);
+            g.BeginFight();   // player B never chose: it gets a random one
+            Assert.That(g.Players[1].Items.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ExcludedItemsAreNotOffered()
+        {
+            Assert.That(Items.Offerable(4, "Humans").Select(i => i.Name), Has.No.Member("Golden Helm"));
+            Assert.That(Items.Offerable(4, "Orcs").Select(i => i.Name), Has.No.Member("Big Axe"));
+            Assert.That(Items.All.Count(i => i.Tier == 4), Is.EqualTo(5));
+        }
+
+        [Test]
+        public void GoldAndBankItems()
+        {
+            var g = NewGame("Humans", "Arthur", gold: 0);
+            var p = g.Players[0];
+            p.AddItem(Items.Named("Gold Pile"), 1);
+            Assert.That(p.Gold, Is.EqualTo(8));
+            p.AddItem(Items.Named("Golden Goose"), 1);
+            Assert.That(p.IncomeBonus, Is.EqualTo(1));
+            p.AddItem(Items.Named("Tree of Plenty"), 1);
+            Assert.That(p.Cycle(2), Is.EqualTo(2));
+            int t1 = p.Pool(1);
+            p.AddItem(Items.Named("Terracotta Army"), 1);
+            Assert.That(p.Pool(1), Is.EqualTo(t1 + 4));
+            p.AddItem(Items.Named("Golden Compass"), 1);
+            Assert.That(p.FactionBuildingCost(1), Is.EqualTo(FactionBuildings.Cost(p.Rules, p.Faction, 1) - 2));
+        }
+
+        [Test]
+        public void WhetstoneFirstStrikeAndPierce()
+        {
+            var u = U("Spear", 1, 5).Derive(0, 0, new[] { "Pierce", "First Strike 1" });
+            var f = F(new[] { u }, new[] { U("Wall", 0, 20, "Armor 2") });
+            LayOut(f, 0); LayOut(f, 1);
+            f.Activate(f.A.Queue[0], false);
+            Assert.That(f.B.Queue[0].Health, Is.EqualTo(20 - 1), "1 + 1 first strike - 2 armor = 0 -> Pierce makes it 1");
+        }
+
+        [Test]
+        public void LeechHealsAfterAttacking()
+        {
+            var f = F(new[] { U("Leech", 2, 6, "Leech 2") }, new[] { U("Wall", 0, 20) });
+            LayOut(f, 0); LayOut(f, 1);
+            f.A.Queue[0].Health = 3;
+            f.Activate(f.A.Queue[0], false);
+            Assert.That(f.A.Queue[0].Health, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void HolyWaterAndScrollTriggerOnTheLastCard()
+        {
+            var bonus = new FightBonus { HolyWater = true, ScrollOfAttack = true };
+            var f = new Fight(new[] { U("A1", 1, 5), U("A2", 1, 5) }, new[] { U("Hitter", 2, 30) }, 1, null, bonuses: new[] { bonus, null });
+            f.Step();   // B plays the Hitter (waits)
+            f.Step();   // A plays A1: the waiting Hitter hits it for 2
+            f.Step();   // B rotates the Hitter: hits A1 again
+            f.Step();   // A plays A2, its last card: Holy Water heals A1 1, Scroll gives +1 next attack
+            Assert.That(f.Events.Any(e => e.Type == FightEventType.Heal && e.Amount == 1), Is.True);
+            Assert.That(f.A.Queue.Any(u => u.NextAttackBonus == 1) || f.Events.Count(e => e.Type == FightEventType.Attack && e.Actor.Side == 0 && e.Amount == 2) > 0, Is.True);
+        }
+
+        [Test]
+        public void ContextValuesAreClamped()
+        {
+            var fv = ValueTable.Default(T.Data).For(Fac("Elves"));
+            var dragon = Unit("Elves", "Dragon");
+            fv.Context["item:Test"] = new System.Collections.Generic.Dictionary<string, double> { ["Dragon"] = 50 };
+            fv.Context["enemyitem:Test"] = new System.Collections.Generic.Dictionary<string, double> { ["Woodsman"] = 0.001 };
+            var adj = fv.Adjusted(null, null, new[] { "item:Test", "enemyitem:Test" });
+            Assert.That(adj.Unit(dragon, 5), Is.EqualTo(fv.Unit(dragon, 5) * FactionValues.MaxMultiplier).Within(1e-9));
+            Assert.That(adj.Unit(Unit("Elves", "Woodsman"), 5), Is.EqualTo(fv.Unit(Unit("Elves", "Woodsman"), 5) * FactionValues.MinMultiplier).Within(1e-9));
+            Assert.That(fv.Context.ContainsKey("hero:Smaug"), Is.True, "heroes get starting context values");
+        }
+
+        [Test]
+        public void FullGameWithHeroesAndItemsFinishes()
+        {
+            var rules = GameRules.Simulation();
+            rules.UseHeroes = rules.UseItems = rules.UseFactionBuildings = rules.UseModifiers = true;
+            var table = ValueTable.Default(T.Data);
+            foreach (var f in T.Data.Factions)
+                foreach (var hero in Heroes.For(f.Name))
+                {
+                    var g = new Game(f, T.Data.Factions[(T.Data.Factions.ToList().IndexOf(f) + 1) % T.Data.Factions.Count], new ValueAI(table), new ValueAI(table), rules, new SeededRng(7), hero).Run();
+                    Assert.That(g.EndReason, Is.EqualTo(GameEndReason.PointsReached), hero.Name);
+                    Assert.That(g.Players[0].Hero, Is.SameAs(hero));
+                    if (g.Round >= 8) Assert.That(g.Players[0].Items.Count, Is.GreaterThanOrEqualTo(2), hero.Name);
+                }
+        }
+    }
+}

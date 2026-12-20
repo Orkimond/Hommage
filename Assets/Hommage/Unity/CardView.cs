@@ -64,7 +64,7 @@ namespace Hommage.UnityUI
             int max = maxHp ?? u.Health;
             var outer = Ui.Box(parent, border, u.Name);
             Ui.Layout(outer, prefW: width, minW: width, prefH: height, minH: height);
-            var card = Ui.Box(outer.transform, Color.Lerp(Ui.Panel2, Ui.FactionColor(u.Faction), 0.18f), "Card").rectTransform;
+            var card = Ui.Box(outer.transform, Ui.CardColor(u.Faction), "Card").rectTransform;
             Ui.Stretch(card, 3, 3, 3, 3);
             bool small = width < 110;
 
@@ -82,7 +82,7 @@ namespace Hommage.UnityUI
             if (tex != null)
             {
                 // Keep the picture's proportions: fit it inside the art area on a dark backdrop (no stretching).
-                var backdrop = Ui.Box(card, Color.Lerp(Ui.Page, Ui.FactionColor(u.Faction), 0.25f), "Art");
+                var backdrop = Ui.Box(card, Color.Lerp(Ui.Page, Ui.CardColor(u.Faction), 0.6f), "Art");
                 artRect = backdrop.rectTransform;
                 var raw = Ui.Node("Picture", backdrop.transform).gameObject.AddComponent<RawImage>();
                 raw.texture = tex;
@@ -94,7 +94,7 @@ namespace Hommage.UnityUI
             }
             else
             {
-                var box = Ui.Box(card, Color.Lerp(Ui.Page, Ui.FactionColor(u.Faction), 0.45f), "Art");
+                var box = Ui.Box(card, Color.Lerp(Ui.Page, Ui.CardColor(u.Faction), 0.6f), "Art");
                 artRect = box.rectTransform;
                 Ui.Stretch(Ui.Label(box.transform, $"<b>{Monogram(u.Name)}</b>", small ? 20 : 28, Color.Lerp(Ui.Ink, Ui.FactionColor(u.Faction), 0.25f), TextAnchor.MiddleCenter).rectTransform);
                 var tier = Ui.Label(box.transform, "T" + u.TierLabel, 10, Ui.Muted, TextAnchor.LowerRight);

@@ -133,7 +133,7 @@ namespace Hommage.Core.Tests
             s.StartGame("Humans", "Elves", 4, opponent: new ValueAI(ValueTable.Default(T.RulesData)));
             Assert.That(s.OpponentController.Name, Is.EqualTo("Value AI"));
             s.EndTurn();
-            Assert.That(s.Player(GameSession.Opponent).Army.Count, Is.GreaterThan(0), "the value AI bought something");
+            Assert.That(s.Player(GameSession.Opponent).Gold, Is.LessThan(10), "the value AI spent gold: " + s.Player(GameSession.Opponent).Summary());
         }
 
         [Test]

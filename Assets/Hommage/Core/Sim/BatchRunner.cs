@@ -39,6 +39,8 @@ namespace Hommage.Core.Sim
             RoundLimit = RoundLimit,
             UseModifiers = UseModifiers || GameRules.SimulateFullGame,
             UseFactionBuildings = UseModifiers || GameRules.SimulateFullGame,
+            UseHeroes = UseModifiers || GameRules.SimulateFullGame,
+            UseItems = UseModifiers || GameRules.SimulateFullGame,
             KeepFights = true, // stats read every fight's events; each game is dropped after it is counted
         };
 

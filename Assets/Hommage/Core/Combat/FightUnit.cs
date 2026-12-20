@@ -26,6 +26,8 @@ namespace Hommage.Core.Combat
         public int Kills { get; internal set; }
         /// <summary>Damaged by a Wounding enemy: can't be healed or revived this fight.</summary>
         public bool Wounded { get; internal set; }
+        /// <summary>One-off attack bonus for the next attack (Scroll of Attack).</summary>
+        public int NextAttackBonus { get; internal set; }
         /// <summary>M6 pairing: the unit stacked underneath this one (attacks with it, takes spilled damage).</summary>
         public FightUnit Partner { get; internal set; }
         /// <summary>Dead members of this unit's stack (pair/triple), which Revive can bring back.</summary>
@@ -62,6 +64,9 @@ namespace Hommage.Core.Combat
         public int ExtraHealth, FirstAttackBonus, InjuredAttackBonus, RangedAttackBonus;
         /// <summary>Bloodthirst: +1 attack per kill this fight, up to this many.</summary>
         public int KillAttackBonusCap;
+        /// <summary>Items: when the deck runs out - Scroll of Attack (+1 next attack), Holy Water (heal 1), Shroud of Turin (Revive x).</summary>
+        public bool ScrollOfAttack, HolyWater;
+        public int ShroudRevive;
         public bool ExtraHealthHordeOnly;
         public int ReviveBonus;
         /// <summary>Grievous Wounds: enemies this side damages can't be healed or revived this fight.</summary>
@@ -83,6 +88,8 @@ namespace Hommage.Core.Combat
         public FightUnit SetAsideShield { get; internal set; }
 
         public bool HasPlayedFirstCard { get; internal set; }
+        /// <summary>The "last card of the deck" item effects have happened.</summary>
+        public bool LastCardDone { get; internal set; }
 
         /// <summary>A unit that found no target and will strike the next card the opponent plays.</summary>
         public FightUnit Waiting { get; internal set; }

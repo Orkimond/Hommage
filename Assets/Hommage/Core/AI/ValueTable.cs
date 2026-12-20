@@ -63,6 +63,15 @@ namespace Hommage.Core.AI
 
         public static readonly string[] Features = { "Armor", "Flying", "Ranged", "Mounted", "Spear", "Cleave", "Heavy", "Tough" };
 
+        /// <summary>
+        /// Context modifiers: "hero:Name", "item:Name", "enemyhero:Name", "enemyitem:Name" -> (unit / building / "gold" -> multiplier).
+        /// Applied when that hero or item is in play (own or the opponent's).
+        /// </summary>
+        public Dictionary<string, Dictionary<string, double>> Context = new Dictionary<string, Dictionary<string, double>>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Floor and ceiling on the combined multiplier of all adjustments (tilt, counters, context): stops runaway values.</summary>
+        public const double MinMultiplier = 0.33, MaxMultiplier = 3.0;
+
         public static bool Has(UnitDef u, string feature)
         {
             switch (feature)
@@ -80,28 +89,75 @@ namespace Hommage.Core.AI
         }
 
         /// <summary>This game's values: random strategy tilt (per game) and counters against what the enemy fielded.</summary>
-        public FactionValues Adjusted(IReadOnlyList<UnitDef> enemyArmy, Dictionary<string, double> tilt)
+        public FactionValues Adjusted(IReadOnlyList<UnitDef> enemyArmy, Dictionary<string, double> tilt, IEnumerable<string> contexts = null)
         {
             var c = Clone();
             var share = new Dictionary<string, double>();
             if (enemyArmy != null && enemyArmy.Count > 0)
                 foreach (var f in Features) share[f] = enemyArmy.Count(u => Has(u, f)) / (double)enemyArmy.Count;
+            var active = (contexts ?? Enumerable.Empty<string>()).Select(k => Context.TryGetValue(k, out var d) ? d : null).Where(d => d != null).ToList();
+            double ContextFactor(string key)
+            {
+                double m = 1;
+                foreach (var d in active) if (d.TryGetValue(key, out var v)) m *= v;
+                return m;
+            }
+            double Clamp(double m) => Math.Max(MinMultiplier, Math.Min(MaxMultiplier, m));
             foreach (var key in Units.Keys.ToList())
             {
                 double m = tilt != null && tilt.TryGetValue(key, out var t) ? t : 1;
                 if (share.Count > 0 && Counters.TryGetValue(key, out var w))
                     m *= Math.Max(0, 1 + w.Sum(kv => share.TryGetValue(kv.Key, out var s) ? s * kv.Value : 0));
+                m = Clamp(m * ContextFactor(key));
                 var r = Units[key];
                 c.Units[key] = new Ramp(r.Start * m, r.End * m, r.From, r.To);
             }
-            if (tilt != null)
-                foreach (var key in Buildings.Keys.ToList())
-                    if (tilt.TryGetValue(key, out var t))
-                    {
-                        var r = Buildings[key];
-                        c.Buildings[key] = new Ramp(r.Start * t, r.End * t, r.From, r.To);
-                    }
+            foreach (var key in Buildings.Keys.ToList())
+            {
+                double m = Clamp((tilt != null && tilt.TryGetValue(key, out var t) ? t : 1) * ContextFactor(key));
+                if (Math.Abs(m - 1) < 1e-9) continue;
+                var r = Buildings[key];
+                c.Buildings[key] = new Ramp(r.Start * m, r.End * m, r.From, r.To);
+            }
+            double gm = Clamp(ContextFactor("gold"));
+            if (Math.Abs(gm - 1) > 1e-9) c.Gold = new Ramp(Gold.Start * gm, Gold.End * gm, Gold.From, Gold.To);
             return c;
+        }
+
+        /// <summary>Starting context modifiers for a faction's heroes and the items (the tuner refines them).</summary>
+        public static Dictionary<string, Dictionary<string, double>> DefaultContext(FactionDef f)
+        {
+            var ctx = new Dictionary<string, Dictionary<string, double>>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, double> D(string key) { if (!ctx.TryGetValue(key, out var d)) ctx[key] = d = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase); return d; }
+            IEnumerable<string> TierUnits(int tier) => f.Lines.Where(l => l.Tier == tier).SelectMany(l => new[] { l.Base.Name, l.Upgrade.Name });
+            foreach (var h in Heroes.For(f.Name))
+            {
+                var d = D("hero:" + h.Name);
+                foreach (var name in h.EarlyGrowthUnits)
+                {
+                    var u = f.Units.FirstOrDefault(x => x.Name == name);
+                    if (u != null) foreach (var n in TierUnits(u.Tier)) d[n] = 1.2;
+                }
+                foreach (var m in h.UnitMods) d[m.Unit] = m.Remove.Length > 0 ? 0.9 : 1.3;
+                if (h.SingleUnit != null)
+                {
+                    var line = f.Lines.FirstOrDefault(l => l.Base.Name == h.SingleUnit);
+                    if (line != null) { d[line.Upgrade.Name] = MinMultiplier; d[Key(line.Tier, true)] = MinMultiplier; d[line.Base.Name] = 1.4; }
+                }
+                if (h.UpgradeBuildingAddsUnit || h.UpgradeDiscount)
+                    foreach (var l in f.Lines) d[Key(l.Tier, true)] = 1.2;
+                if (h.UpgradeDiscount) d[FactionBuildings.Key(3)] = 1.15;
+            }
+            foreach (var item in Items.All)
+            {
+                if (item.ExcludedFaction == f.Name) continue;
+                var d = D("item:" + item.Name);
+                foreach (var m in item.UnitMods) foreach (var n in TierUnits(m.Tier)) d[n] = Math.Min(1.5, (d.TryGetValue(n, out var old) ? old : 1) * 1.2);
+                foreach (var kv in item.Cycle) foreach (var n in TierUnits(kv.Key)) d[n] = 1.1;
+                if (item.Compass) for (int k = 1; k <= FactionBuildings.Count; k++) d[FactionBuildings.Key(k)] = 1.3;
+                if (d.Count == 0) ctx.Remove("item:" + item.Name);
+            }
+            return ctx;
         }
 
         public double Unit(UnitDef u, int round) => Units.TryGetValue(u.Name, out var r) ? r.At(round) : u.Cost;
@@ -117,6 +173,7 @@ namespace Hommage.Core.AI
             foreach (var kv in Units) c.Units[kv.Key] = kv.Value;
             foreach (var kv in Buildings) c.Buildings[kv.Key] = kv.Value;
             foreach (var kv in Counters) c.Counters[kv.Key] = new Dictionary<string, double>(kv.Value, StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in Context) c.Context[kv.Key] = new Dictionary<string, double>(kv.Value, StringComparer.OrdinalIgnoreCase);
             return c;
         }
     }
@@ -135,6 +192,7 @@ namespace Hommage.Core.AI
             lock (Factions)
             {
                 if (!Factions.TryGetValue(faction.Name, out var f)) Factions[faction.Name] = f = DefaultFor(faction);
+                if (f.Context.Count == 0) f.Context = FactionValues.DefaultContext(faction);   // tables saved before heroes and items
                 return f;
             }
         }
@@ -171,6 +229,7 @@ namespace Hommage.Core.AI
                     fv.Buildings[FactionValues.Key(line.Tier, true)] = Ramp.Flat(0.3 * line.UpgradeBuildingCost);
                 }
                 for (int k = 1; k <= FactionBuildings.Count; k++) fv.Buildings[FactionBuildings.Key(k)] = Ramp.Flat(FactionValues.DefaultFactionBuildingShare(k));
+                fv.Context = FactionValues.DefaultContext(f);
                 return fv;
             }
         }
@@ -197,6 +256,10 @@ namespace Hommage.Core.AI
                     foreach (var e in counters)
                         if (e.Value is Dictionary<string, object> w)
                             fv.Counters[e.Key] = w.Where(x => x.Value is double).ToDictionary(x => x.Key, x => (double)x.Value, StringComparer.OrdinalIgnoreCase);
+                if (f.TryGetValue("context", out var cx) && cx is Dictionary<string, object> context)
+                    foreach (var e in context)
+                        if (e.Value is Dictionary<string, object> w)
+                            fv.Context[e.Key] = w.Where(x => x.Value is double).ToDictionary(x => x.Key, x => (double)x.Value, StringComparer.OrdinalIgnoreCase);
                 t.Factions[kv.Key] = fv;
             }
             return t;
@@ -236,6 +299,14 @@ namespace Hommage.Core.AI
                     sb.AppendLine($"        {("\"" + counterLines[i].Key + "\":").PadRight(20)} {{ {ws} }}{(i < counterLines.Count - 1 ? "," : "")}");
                 }
                 if (counterLines.Count > 0) sb.AppendLine("      },");
+                var contextLines = fv.Context.Where(c => c.Value.Count > 0).OrderBy(c => c.Key, StringComparer.Ordinal).ToList();
+                sb.AppendLine("      \"context\": {" + (contextLines.Count == 0 ? "}," : ""));
+                for (int i = 0; i < contextLines.Count; i++)
+                {
+                    var ws = string.Join(", ", contextLines[i].Value.Select(w => string.Format(CultureInfo.InvariantCulture, "\"{0}\": {1:0.###}", w.Key, w.Value)));
+                    sb.AppendLine($"        {("\"" + contextLines[i].Key + "\":").PadRight(28)} {{ {ws} }}{(i < contextLines.Count - 1 ? "," : "")}");
+                }
+                if (contextLines.Count > 0) sb.AppendLine("      },");
                 sb.AppendLine("      \"units\": {");
                 var units = f.Units.ToList();
                 for (int i = 0; i < units.Count; i++)
@@ -272,6 +343,8 @@ namespace Hommage.Core.AI
             "  buildings = value of owning that building (T2 = Tier 2 building, T2.5 = its upgrade building; T1 is free)",
             "  explore   = how much each game's strategy is randomly tilted (0 = always the same plan)",
             "  counters  = my unit: { enemy feature: weight } - value x (1 + share of the enemy's last army with that feature x weight)",
+            "  context   = hero:/item:/enemyhero:/enemyitem: name -> { unit or building or gold: multiplier } while that hero/item is in play",
+            "  all adjustments together are clamped to 0.33x - 3x of the base value",
             "              features: Armor, Flying, Ranged, Mounted, Spear, Cleave, Heavy, Tough (health 5+)",
             "Edit by hand, or let the tuner improve them: Tools/Sim  dotnet run -c Release -- --tune-ai 20",
         };

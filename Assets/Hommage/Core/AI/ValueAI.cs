@@ -36,9 +36,18 @@ namespace Hommage.Core.AI
             var baseValues = Table.For(turn.Player.Faction);
             if (turn.Round <= lastRound) tilt = DrawTilt(baseValues, turn.Rng);   // a new game: pick this game's strategy
             lastRound = turn.Round;
-            var v = baseValues.Adjusted(turn.OpponentLastArmy, tilt);
+            var v = baseValues.Adjusted(turn.OpponentLastArmy, tilt, Contexts(turn.Player, turn.Opponent));
             var plan = Lookahead ? PlanWithLookahead(turn.Player, turn.Round, turn.Rules, v) : PlanTurn(turn.Player, turn.Round, turn.Rules, v);
             foreach (var a in plan.Actions) turn.TryApply(a);
+        }
+
+        /// <summary>The heroes and items in play, as value-table context keys (the AI knows both sides').</summary>
+        public static IEnumerable<string> Contexts(PlayerState me, PlayerState opp)
+        {
+            if (me?.Hero != null) yield return "hero:" + me.Hero.Name;
+            if (me != null) foreach (var i in me.Items) yield return "item:" + i.Name;
+            if (opp?.Hero != null) yield return "enemyhero:" + opp.Hero.Name;
+            if (opp != null) foreach (var i in opp.Items) yield return "enemyitem:" + i.Name;
         }
 
         /// <summary>Random strategy for one game: every unit and building value x exp(Explore x N(0,1)).</summary>
@@ -116,9 +125,10 @@ namespace Hommage.Core.AI
                 {
                     var t = tiers[l.Tier];
                     if (!t.b) continue;
-                    int start = built.TryGetValue(l.Tier, out int r) ? r : p.BuiltRound(l.Tier);
+                    int start = p.GrowthStart(l.Tier) > 0 ? p.GrowthStart(l.Tier) : built.TryGetValue(l.Tier, out int r) ? r : 0;
+                    if (start == 0) continue;
                     int since = round + 1 - start;
-                    if (since > 0 && since % (l.Tier + 1) == 0) tiers[l.Tier] = (t.b, t.u, t.pool + 1);
+                    if (since > 0 && since % p.Cycle(l.Tier) == 0) tiers[l.Tier] = (t.b, t.u, t.pool + 1);
                 }
                 Gold = p.Gold - plan.Spent + income;
             }
@@ -128,6 +138,10 @@ namespace Hommage.Core.AI
             public int Pool(int tier) => tiers.TryGetValue(tier, out var t) ? Math.Max(0, t.pool) : 0;
             public int Count(UnitDef unit) => counts.TryGetValue(unit, out int c) ? c : 0;
             public bool HasFactionBuilding(int k) => factionBuilt.Contains(k);
+            public int BuildCost(int tier, bool upgrade) => p.BuildCost(tier, upgrade);
+            public int FactionBuildingCost(int k) => p.FactionBuildingCost(k);
+            public bool BuildingsInOrder => p.BuildingsInOrder;
+            public bool UpgradeBuildingBlocked(int tier) => p.UpgradeBuildingBlocked(tier);
         }
 
         public sealed class TurnPlan
@@ -160,9 +174,10 @@ namespace Hommage.Core.AI
             // Building options per tier: (buy base building, buy upgrade building).
             var options = lines.Select(l =>
             {
-                bool hasBase = p.HasBuilding(l.Tier), hasUp = p.HasUpgradeBuilding(l.Tier);
+                bool hasBase = p.HasBuilding(l.Tier), hasUp = p.HasUpgradeBuilding(l.Tier) || p.UpgradeBuildingBlocked(l.Tier);
                 if (hasBase && hasUp) return new[] { (false, false) };
                 if (hasBase) return new[] { (false, false), (false, true) };
+                if (hasUp) return new[] { (false, false), (true, false) };
                 return new[] { (false, false), (true, false), (true, true) };
             }).ToList();
 
@@ -183,7 +198,7 @@ namespace Hommage.Core.AI
                     int j = i - lines.Count, k = factionOptions[j];
                     factionPick[j] = false;
                     Recurse(i + 1, buildingCost, buildingGain);
-                    int fcost = FactionBuildings.Cost(rules, p.Faction, k);
+                    int fcost = p.FactionBuildingCost(k);
                     factionPick[j] = true;
                     Recurse(i + 1, buildingCost + fcost, buildingGain + FactionBuildingValue(p, k, round, v) - g * fcost);
                     factionPick[j] = false;
@@ -217,9 +232,12 @@ namespace Hommage.Core.AI
                 foreach (var (buyBase, buyUp) in options[i])
                 {
                     var l = lines[i];
-                    int cost = (buyBase ? l.BuildingCost : 0) + (buyUp ? l.UpgradeBuildingCost : 0);
-                    double gainB = (buyBase ? v.Building(l.Tier, false, round) - g * l.BuildingCost : 0)
-                                 + (buyUp ? v.Building(l.Tier, true, round) - g * l.UpgradeBuildingCost : 0);
+                    // Arthur: a base building needs the previous tier's building (owned or bought this turn).
+                    if (buyBase && p.BuildingsInOrder && i > 0 && !p.HasBuilding(lines[i - 1].Tier) && !pick[i - 1].buyBase) continue;
+                    int cb = p.BuildCost(l.Tier, false), cu = p.BuildCost(l.Tier, true);
+                    int cost = (buyBase ? cb : 0) + (buyUp ? cu : 0);
+                    double gainB = (buyBase ? v.Building(l.Tier, false, round) - g * cb : 0)
+                                 + (buyUp ? v.Building(l.Tier, true, round) - g * cu : 0);
                     pick[i] = (buyBase, buyUp);
                     Recurse(i + 1, buildingCost + cost, buildingGain + gainB);
                 }

@@ -44,6 +44,13 @@ namespace Hommage.Core.Data
         public int Revive { get; private set; }
         /// <summary>Reap: once per activation, if an attack kills, it attacks again.</summary>
         public bool Reap { get; private set; }
+        /// <summary>Leech x: after each of its attacks it heals itself x.</summary>
+        public int Leech { get; private set; }
+        /// <summary>First Strike x: +x attack on its first attack of each fight.</summary>
+        public int FirstStrike { get; private set; }
+
+        /// <summary>The card this was derived from (itself for a card from the data). Stats and AI values use the original.</summary>
+        public UnitDef Original { get; private set; }
 
         public IReadOnlyList<string> Keywords { get; }
 
@@ -77,6 +84,39 @@ namespace Hommage.Core.Data
             if (keywords != null)
                 foreach (var k in keywords) { ApplyKeyword(k); list.Add(k.Trim()); }
             Keywords = list;
+            Original = this;
+        }
+
+        /// <summary>
+        /// A modified copy for one player's fights (hero and item effects): attack/health changes, keywords added
+        /// (an existing keyword keeps the stronger value) and removed (by keyword name).
+        /// </summary>
+        public UnitDef Derive(int dAttack, int dHealth, IEnumerable<string> add = null, IEnumerable<string> remove = null)
+        {
+            var removed = new HashSet<string>(remove ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            var list = new List<string>();
+            foreach (var k in Keywords) if (!removed.Contains(Split(k).word)) list.Add(k);
+            foreach (var k in add ?? Array.Empty<string>())
+            {
+                var (word, n) = Split(k);
+                int i = list.FindIndex(x => string.Equals(Split(x).word, word, StringComparison.OrdinalIgnoreCase));
+                if (i < 0) { list.Add(k); continue; }
+                var (_, old) = Split(list[i]);
+                // Keep the stronger: no number (e.g. full Heavy) beats a number; otherwise the larger number.
+                if (old == null) continue;
+                if (n == null || n > old) list[i] = k;
+            }
+            return new UnitDef(Name, Faction, Tier, IsUpgrade, Cost, Math.Max(0, Attack + dAttack), Math.Max(1, Health + dHealth), list)
+                { Line = Line, Original = Original };
+        }
+
+        static (string word, int? number) Split(string keyword)
+        {
+            string text = (keyword ?? "").Trim();
+            int space = text.LastIndexOf(' ');
+            if (space > 0 && int.TryParse(text.Substring(space + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n))
+                return (text.Substring(0, space).Trim(), n);
+            return (text, null);
         }
 
         void ApplyKeyword(string raw)
@@ -110,6 +150,8 @@ namespace Hommage.Core.Data
                 case "horde": Horde = true; break;
                 case "revive": Revive = Require(number, text); break;
                 case "reap": Reap = true; break;
+                case "leech": Leech = Require(number, text); break;
+                case "firststrike": FirstStrike = Require(number, text); break;
                 default: throw new FormatException($"{Name}: unknown keyword '{text}'");
             }
         }

@@ -39,6 +39,9 @@ namespace Hommage.Core.Economy
         /// Replaces the random pairing rounds. See <see cref="FactionBuildings"/>.
         /// </summary>
         public bool UseFactionBuildings { get; set; }
+        /// <summary>Heroes (one per player, random unless chosen) and items (a choice of two every 4th round, T1-T5 in rounds 4-20).</summary>
+        public bool UseHeroes { get; set; }
+        public bool UseItems { get; set; }
         /// <summary>Faction building costs: key "k" (all factions) or "Faction:k", k = 1..3. Missing: 10 x k.</summary>
         public Dictionary<string, int> FactionBuildingCosts { get; set; } = new Dictionary<string, int>(DefaultFactionBuildingCosts);
         public static Dictionary<string, int> DefaultFactionBuildingCosts = new Dictionary<string, int>
@@ -54,7 +57,7 @@ namespace Hommage.Core.Economy
         /// <summary>When true, simulations (Simulation() and batch runs) include modifiers and faction buildings: the full game.</summary>
         public static bool SimulateFullGame;
 
-        public static GameRules Simulation() => new GameRules { Income = IncomeMode.RandomShared, KeepFights = false, UseModifiers = SimulateFullGame, UseFactionBuildings = SimulateFullGame };
+        public static GameRules Simulation() => new GameRules { Income = IncomeMode.RandomShared, KeepFights = false, UseModifiers = SimulateFullGame, UseFactionBuildings = SimulateFullGame, UseHeroes = SimulateFullGame, UseItems = SimulateFullGame };
 
         /// <summary>Lowest and highest income possible in a round (round 1 gives nothing).</summary>
         public (int min, int max) IncomeRange(int round)

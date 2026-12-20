@@ -74,6 +74,7 @@ namespace Hommage.Core.Sim
 
         UnitVsStat Vs(UnitDef def, string opponent)
         {
+            def = def.Original;
             if (!unitVsIndex.TryGetValue((def, opponent), out var s))
             {
                 s = new UnitVsStat { Def = def, Opponent = opponent };
@@ -175,8 +176,45 @@ namespace Hommage.Core.Sim
             return (r.Outcome == FightOutcome.AWins) == (side == 0) ? 1 : 0;
         }
 
+        /// <summary>Heroes: games and wins against other factions, per faction and hero.</summary>
+        public sealed class HeroStat { public string Faction, Hero; public int Games, Wins; }
+        /// <summary>Items (vs other factions): when offered, win rate if taken vs if the other item was taken. Picks are random, so the gap is a crude item effect.</summary>
+        public sealed class ItemStat { public string Faction, Item; public int Tier, Offered, Picked, PickedWins, Passed, PassedWins; }
+        public List<HeroStat> Heroes { get; } = new List<HeroStat>();
+        public List<ItemStat> ItemStats { get; } = new List<ItemStat>();
+        readonly Dictionary<(string, string), HeroStat> heroIndex = new Dictionary<(string, string), HeroStat>();
+        readonly Dictionary<(string, string), ItemStat> itemIndex = new Dictionary<(string, string), ItemStat>();
+
+        void AddHeroesAndItems(Game g)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var p = g.Players[i];
+                if (p.Faction.Name == g.Players[1 - i].Faction.Name) continue;   // mirrors say nothing
+                int win = g.Winner == i ? 1 : 0;
+                if (p.Hero != null)
+                {
+                    var key = (p.Faction.Name, p.Hero.Name);
+                    if (!heroIndex.TryGetValue(key, out var h)) { heroIndex[key] = h = new HeroStat { Faction = key.Item1, Hero = key.Item2 }; Heroes.Add(h); }
+                    h.Games++;
+                    h.Wins += win;
+                }
+                foreach (var pick in p.ItemHistory)
+                    foreach (var item in pick.Offered.Distinct())
+                        foreach (var f in new[] { "All", p.Faction.Name })
+                        {
+                            var key = (f, item.Name);
+                            if (!itemIndex.TryGetValue(key, out var s)) { itemIndex[key] = s = new ItemStat { Faction = f, Item = item.Name, Tier = item.Tier }; ItemStats.Add(s); }
+                            s.Offered++;
+                            if (pick.Picked == item) { s.Picked++; s.PickedWins += win; }
+                            else { s.Passed++; s.PassedWins += win; }
+                        }
+            }
+        }
+
         public void Add(Game g)
         {
+            AddHeroesAndItems(g);
             Games++;
             GameEnds[g.EndReason] = GameEnds.TryGetValue(g.EndReason, out int ge) ? ge + 1 : 1;
             string fa = g.Players[0].Faction.Name, fb = g.Players[1].Faction.Name;
@@ -333,7 +371,7 @@ namespace Hommage.Core.Sim
                 }
                 foreach (var survivor in fight.Survivors(side))
                 {
-                    unitIndex[survivor.Def].Survived++;
+                    unitIndex[survivor.Def.Original].Survived++;
                     Vs(survivor.Def, Opp(side)).Survived++;
                 }
             }
@@ -349,22 +387,22 @@ namespace Hommage.Core.Sim
                     case FightEventType.PairSpill:
                         int overkill = Math.Max(0, -e.HealthAfter);
                         long effective = Math.Max(0, e.Amount - overkill);
-                        unitIndex[e.Actor.Def].Damage += effective;
-                        unitIndex[e.Target.Def].DamageTaken += effective;
+                        unitIndex[e.Actor.Def.Original].Damage += effective;
+                        unitIndex[e.Target.Def.Original].DamageTaken += effective;
                         Vs(e.Actor.Def, Opp(e.Actor.Side)).Damage += effective;
                         Vs(e.Target.Def, Opp(e.Target.Side)).DamageTaken += effective;
                         lastHitter = e.Actor;
                         break;
                     case FightEventType.Heal:
                     case FightEventType.Revived:
-                        unitIndex[e.Actor.Def].Healing += e.Amount;
-                        if (e.Type == FightEventType.Revived) unitIndex[e.Actor.Def].Revives++;
+                        unitIndex[e.Actor.Def.Original].Healing += e.Amount;
+                        if (e.Type == FightEventType.Revived) unitIndex[e.Actor.Def.Original].Revives++;
                         Vs(e.Actor.Def, Opp(e.Actor.Side)).Healing += e.Amount;
                         break;
                     case FightEventType.Death:
                         if (lastHitter != null)
                         {
-                            unitIndex[lastHitter.Def].Kills++;
+                            unitIndex[lastHitter.Def.Original].Kills++;
                             Vs(lastHitter.Def, Opp(lastHitter.Side)).Kills++;
                         }
                         break;

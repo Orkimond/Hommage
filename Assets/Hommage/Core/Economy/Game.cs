@@ -54,7 +54,7 @@ namespace Hommage.Core.Economy
         readonly List<RoundRecord> history = new List<RoundRecord>();
 
         public Game(FactionDef factionA, FactionDef factionB, IPlayerController controllerA, IPlayerController controllerB,
-            GameRules rules, SeededRng rng)
+            GameRules rules, SeededRng rng, HeroDef heroA = null, HeroDef heroB = null)
         {
             Rules = rules ?? new GameRules();
             Rng = rng ?? throw new ArgumentNullException(nameof(rng));
@@ -65,6 +65,14 @@ namespace Hommage.Core.Economy
                 controllerB ?? throw new ArgumentNullException(nameof(controllerB)),
             };
             NextFirstSide = Rng.CoinFlip() ? 0 : 1;
+            if (Rules.UseHeroes)
+                for (int i = 0; i < 2; i++)
+                {
+                    var hero = i == 0 ? heroA : heroB;
+                    var choices = Heroes.For(players[i].Faction.Name).ToList();
+                    if (hero == null && choices.Count > 0) hero = choices[Rng.Next(choices.Count)];   // random hero
+                    players[i].SetHero(hero);
+                }
         }
 
         public Game Run()
@@ -102,7 +110,13 @@ namespace Hommage.Core.Economy
         /// <summary>A player's fight bonuses from faction buildings.</summary>
         public static FightBonus BonusFor(PlayerState p)
         {
-            var b = new FightBonus { StackSize = d => StackSizeFor(p, d) };
+            var b = new FightBonus
+            {
+                StackSize = d => StackSizeFor(p, d),
+                ScrollOfAttack = p.HasItem(i => i.ScrollOfAttack),
+                HolyWater = p.HasItem(i => i.HolyWater),
+                ShroudRevive = p.HasItem(i => i.Shroud) ? 2 : 0,
+            };
             if (p.HasFactionBuilding(3))
                 switch (FactionBuildings.Unique(p.Faction))
                 {
@@ -144,10 +158,23 @@ namespace Hommage.Core.Economy
             current.Income = min == max ? min : Rng.Range(min, max);
             foreach (var p in players)
             {
-                p.Gold += current.Income;
+                p.Gold += current.Income + p.IncomeBonus;
                 p.GrowPools(Round);
             }
-            if (Rules.UseModifiers)
+            int itemTier = Round % 4 == 0 ? Round / 4 : 0;
+            if (Rules.UseItems && itemTier >= 1 && itemTier <= 5)
+            {
+                // Item round: each player is offered two items of this tier, instead of the usual modifier.
+                foreach (var p in players)
+                {
+                    var pool = Items.Offerable(itemTier, p.Faction.Name).ToList();
+                    var offer = new List<ItemDef>();
+                    while (offer.Count < 2 && pool.Count > 0) { int k = Rng.Next(pool.Count); offer.Add(pool[k]); pool.RemoveAt(k); }
+                    p.PendingOffer = offer.ToArray();
+                }
+                current.Modifier = $"Item round: choose a T{itemTier} item";
+            }
+            else if (Rules.UseModifiers)
             {
                 var available = modifierBank.Where(m => m.AvailableFrom <= Round).ToList();
                 if (available.Count > 0)
@@ -167,8 +194,25 @@ namespace Hommage.Core.Economy
             return turns[player];
         }
 
-        /// <summary>Lets the player's controller take its buy phase. Players decide independently; nothing is shared.</summary>
-        public void RunController(int player) => controllers[player].TakeTurn(BuyTurn(player));
+        /// <summary>Lets the player's controller take its buy phase. Players decide independently; nothing is shared.
+        /// AIs pick their item at random (user rule, 20 Dec).</summary>
+        public void RunController(int player)
+        {
+            if (players[player].PendingOffer != null) ChooseItem(player, Rng.Next(players[player].PendingOffer.Length));
+            controllers[player].TakeTurn(BuyTurn(player));
+        }
+
+        /// <summary>Take item <paramref name="index"/> of the player's current offer. False if there is no offer.</summary>
+        public bool ChooseItem(int player, int index)
+        {
+            var p = players[player];
+            var offer = p.PendingOffer;
+            if (offer == null || offer.Length == 0 || index < 0 || index >= offer.Length) return false;
+            p.PendingOffer = null;
+            p.ItemHistory.Add(new ItemPick { Round = Round, Tier = offer[index].Tier, Offered = offer, Picked = offer[index] });
+            p.AddItem(offer[index], Round);
+            return true;
+        }
 
         /// <summary>Closes both buy phases and sets up the round's fight (not yet run: call Run or Step on it).</summary>
         public Fight BeginFight()
@@ -177,13 +221,14 @@ namespace Hommage.Core.Economy
             if (currentFight != null) return currentFight;
             for (int i = 0; i < 2; i++)
             {
+                if (players[i].PendingOffer != null) ChooseItem(i, Rng.Next(players[i].PendingOffer.Length));   // no choice made: random
                 current.Actions[i] = turns[i].Taken.ToList();
                 current.GoldAfterTurn[i] = players[i].Gold;
                 current.Armies[i] = players[i].Army.ToList();
             }
             current.FirstSide = NextFirstSide;
             NextFirstSide = 1 - NextFirstSide;
-            currentFight = new Fight(current.Armies[0], current.Armies[1], current.FirstSide, Rng, Rules.FightActivationCap,
+            currentFight = new Fight(players[0].FightArmy(), players[1].FightArmy(), current.FirstSide, Rng, Rules.FightActivationCap,
                 bonuses: new[] { BonusFor(players[0]), BonusFor(players[1]) });
             return currentFight;
         }

@@ -214,6 +214,22 @@ namespace Hommage.Core.Sim
                     Ratio(x.Damage, x.Fielded), Ratio(x.DamageTaken, x.Fielded), Ratio(x.Healing, x.Fielded),
                     Rate(x.Survived, x.Fielded), Rate(x.FieldedFightScore, x.Fielded));
             files["units_by_opponent.csv"] = uv.ToString();
+
+            // Heroes and items (only when the games used them). Items: picks are random, so taken vs passed is a crude effect.
+            if (s.Heroes.Count > 0)
+            {
+                var h = new Csv("faction", "hero", "games_vs_others", "win_rate_vs_others");
+                foreach (var x in s.Heroes.OrderBy(x => x.Faction).ThenBy(x => x.Hero)) h.Row(x.Faction, x.Hero, x.Games, Rate(x.Wins, x.Games));
+                files["heroes.csv"] = h.ToString();
+            }
+            if (s.ItemStats.Count > 0)
+            {
+                var it = new Csv("faction", "tier", "item", "offered", "taken", "win_rate_taken", "win_rate_passed", "effect");
+                foreach (var x in s.ItemStats.OrderBy(x => x.Faction != "All").ThenBy(x => x.Faction).ThenBy(x => x.Tier).ThenBy(x => x.Item))
+                    it.Row(x.Faction, x.Tier, x.Item, x.Offered, x.Picked, Rate(x.PickedWins, x.Picked), Rate(x.PassedWins, x.Passed),
+                        x.Picked > 0 && x.Passed > 0 ? (x.PickedWins / (double)x.Picked - x.PassedWins / (double)x.Passed).ToString("0.000", CultureInfo.InvariantCulture) : "");
+                files["items.csv"] = it.ToString();
+            }
             return files;
         }
 

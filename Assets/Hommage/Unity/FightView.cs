@@ -89,9 +89,9 @@ namespace Hommage.UnityUI
         {
             var outer = Ui.Box(parent, Ui.Border, "Back");
             Ui.Stretch(outer.rectTransform);
-            var inner = Ui.Box(outer.transform, Color.Lerp(Ui.Page, Ui.FactionColor(faction), 0.45f), "Inner");
+            var inner = Ui.Box(outer.transform, Color.Lerp(Ui.Page, Ui.CardTint(faction), faction == "Undead" ? 0.3f : 0.35f), "Inner");
             Ui.Stretch(inner.rectTransform, 4, 4, 4, 4);
-            var band = Ui.Box(inner.transform, Color.Lerp(Ui.Page, Ui.FactionColor(faction), 0.75f), "Band");
+            var band = Ui.Box(inner.transform, Color.Lerp(Ui.Panel2, Ui.CardTint(faction), faction == "Undead" ? 0.2f : 0.6f), "Band");
             Ui.Place(band.rectTransform, 0, 0.44f, 1, 0.56f);
             var title = Ui.Label(inner.transform, "<b>HOMMAGE</b>", 14, Ui.Ink, TextAnchor.MiddleCenter);
             Ui.Stretch(title.rectTransform);

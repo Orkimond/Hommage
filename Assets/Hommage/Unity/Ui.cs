@@ -43,6 +43,23 @@ namespace Hommage.UnityUI
             }
         }
 
+        /// <summary>Card tint per faction (user, 20 Dec): Humans blue, Elves green, Orcs red, Undead darker grey.</summary>
+        public static Color CardTint(string faction)
+        {
+            switch (faction)
+            {
+                case "Humans": return Hex("#3a74d6");
+                case "Elves": return Hex("#3c9a4a");
+                case "Orcs": return Hex("#c4453a");
+                case "Undead": return Hex("#0e0f12");
+                default: return Panel2;
+            }
+        }
+
+        /// <summary>A card's background: the panel colour subtly tinted toward the faction's card tint.</summary>
+        public static Color CardColor(string faction, float strength = 1) =>
+            Color.Lerp(Panel2, CardTint(faction), (faction == "Undead" ? 0.5f : 0.2f) * strength);
+
         public static string FactionHex(string faction) => "#" + ColorUtility.ToHtmlStringRGB(FactionColor(faction));
 
         public static RectTransform Node(string name, Transform parent)

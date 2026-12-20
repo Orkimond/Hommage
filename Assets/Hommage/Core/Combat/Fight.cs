@@ -160,6 +160,12 @@ namespace Hommage.Core.Combat
                     }
                 }
 
+                if (p.Deck.Count == 0 && !p.LastCardDone)
+                {
+                    p.LastCardDone = true;
+                    LastCardEffects(p);
+                }
+
                 if (o.Waiting != null)
                 {
                     // Simultaneous exchange: the waiting unit hits the new card first,
@@ -247,6 +253,12 @@ namespace Hommage.Core.Combat
             var queue = sides[healer.Side].Queue;
             var target = queue.FirstOrDefault(t => t.Fallen.Any(d => !d.Wounded) || t.Stack().Any(m => m != healer && m.IsAlive && m.IsDamaged && !m.Wounded));
             if (target == null) return;
+            ReviveStack(target, amount, healer);
+        }
+
+        /// <summary>Revive rules on one stack: heal living members top first (never <paramref name="healer"/>), leftover raises its dead.</summary>
+        void ReviveStack(FightUnit target, int amount, FightUnit healer)
+        {
             foreach (var m in target.Stack())
             {
                 if (amount <= 0) break;
@@ -255,7 +267,7 @@ namespace Hommage.Core.Combat
                 if (add <= 0) continue;
                 m.Health += add;
                 amount -= add;
-                Emit(FightEventType.Heal, healer, m, add, m.Health);
+                Emit(FightEventType.Heal, healer ?? m, m, add, m.Health);
             }
             while (amount > 0 && target.Fallen.Count > 0)
             {
@@ -267,8 +279,27 @@ namespace Hommage.Core.Combat
                 back.Partner = null;
                 amount -= back.Health;
                 target.Stack().Last().Partner = back;   // rejoins at the bottom of the stack
-                Emit(FightEventType.Revived, healer, back, back.Health, back.Health);
+                Emit(FightEventType.Revived, healer ?? target, back, back.Health, back.Health);
             }
+        }
+
+        /// <summary>Items that trigger when a side plays the last card of its deck.</summary>
+        void LastCardEffects(FightSide p)
+        {
+            var b = Bonus(p.Index);
+            if (b == null) return;
+            var stacks = p.Queue.ToList();
+            if (b.ScrollOfAttack)
+                foreach (var m in stacks.SelectMany(s => s.Stack())) if (m.IsAlive) m.NextAttackBonus += 1;
+            if (b.HolyWater)
+                foreach (var m in stacks.SelectMany(s => s.Stack()))
+                {
+                    if (!m.IsAlive || m.Wounded || m.Health >= m.MaxHealth) continue;
+                    m.Health += 1;
+                    Emit(FightEventType.Heal, m, m, 1, m.Health);
+                }
+            if (b.ShroudRevive > 0)
+                foreach (var s in stacks) if (s.IsAlive) ReviveStack(s, b.ShroudRevive, null);
         }
 
         void ResolveAttacks(FightUnit u, int count, FightUnit forcedFirstTarget)
@@ -298,6 +329,9 @@ namespace Hommage.Core.Combat
 
                 int attack = i == reapAttack ? u.Def.Attack - 1 : u.Def.Attack;
                 if (attack <= 0) return;
+                if (u.AttacksMade == 0) attack += u.Def.FirstStrike;
+                attack += u.NextAttackBonus;
+                u.NextAttackBonus = 0;
                 var bonus = Bonus(u.Side);
                 if (bonus != null)
                 {
@@ -315,6 +349,13 @@ namespace Hommage.Core.Combat
                 int dmg = CombatMath.Damage(u.Def, target.Def, attack);
                 DealDamage(u, target, dmg, FightEventType.Attack);
                 if (target.IsDead) u.Kills++;
+                // Leech: heals itself after each attack.
+                if (u.Def.Leech > 0 && u.IsAlive && !u.Wounded && u.Health < u.MaxHealth)
+                {
+                    int heal = Math.Min(u.Def.Leech, u.MaxHealth - u.Health);
+                    u.Health += heal;
+                    Emit(FightEventType.Heal, u, u, heal, u.Health);
+                }
                 // Reap: once per activation, a kill earns one more attack, at 1 less attack.
                 if (u.Def.Reap && reapAttack < 0 && target.IsDead) { reapAttack = count; count++; }
             }

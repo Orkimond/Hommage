@@ -418,7 +418,7 @@ namespace Hommage.UnityUI
             var u = upgrade ? line.Upgrade : line.Base;
             int t = line.Tier;
             bool unlocked = upgrade ? you.HasUpgradeBuilding(t) : you.HasBuilding(t);
-            var cell = Ui.Box(parent, unlocked ? Color.Lerp(Ui.Panel2, Ui.FactionColor(u.Faction), 0.10f) : Ui.Panel2, u.Name);
+            var cell = Ui.Box(parent, unlocked ? Ui.CardColor(u.Faction, 0.5f) : Ui.Panel2, u.Name);
             Ui.Layout(cell, flexW: 1);
             var row = Ui.Row(cell.transform, 8, 4);
             row.childForceExpandHeight = false;

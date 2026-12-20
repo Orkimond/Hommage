@@ -125,6 +125,20 @@ namespace Hommage.Core.Sim
                     string f = ValueAITables.Features[rng.Next(ValueAITables.Features.Length)];
                     w[f] = Math.Round(Math.Max(-0.9, Math.Min(2.0, (w.TryGetValue(f, out var old) ? old : 0) + 0.2 * Gauss())), 3);
                 }
+            // Context (heroes and items): nudge existing multipliers; occasionally add one for an enemy hero/item.
+            foreach (var ctx in c.Context.Values)
+                foreach (var key in ctx.Keys.ToList())
+                    if (rng.Next(100) < 15) ctx[key] = Math.Round(Math.Max(FactionValues.MinMultiplier, Math.Min(FactionValues.MaxMultiplier, ctx[key] * Math.Exp(0.15 * Gauss()))), 3);
+            if (rng.Next(100) < 20)
+            {
+                var enemyKeys = Hommage.Core.Economy.Heroes.All.Select(h => "enemyhero:" + h.Name)
+                    .Concat(Hommage.Core.Economy.Items.All.Select(i => "enemyitem:" + i.Name)).ToList();
+                string ck = enemyKeys[rng.Next(enemyKeys.Count)];
+                var units = c.Units.Keys.ToList();
+                string uk = units[rng.Next(units.Count)];
+                if (!c.Context.TryGetValue(ck, out var d)) c.Context[ck] = d = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                d[uk] = Math.Round(Math.Max(FactionValues.MinMultiplier, Math.Min(FactionValues.MaxMultiplier, (d.TryGetValue(uk, out var o) ? o : 1) * Math.Exp(0.2 * Gauss()))), 3);
+            }
             foreach (var key in c.Units.Keys.ToList()) c.Units[key] = Jiggle(c.Units[key]);
             foreach (var key in c.Buildings.Keys.ToList()) c.Buildings[key] = Jiggle(c.Buildings[key]);
             return c;
