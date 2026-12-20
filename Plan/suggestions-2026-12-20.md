@@ -81,3 +81,23 @@ All figures are each faction's win rate against the other three (H / E / O / U),
 | A + Wound keyword on Berserker | 57 / 54 / 49 / 40 | 84% | 34% | but Orcs beat Humans 79% (it also stops Human healing) |
 | A + Wound on Zombie/Abomination | 60 / 54 / 36 / 51 | 76% | 10% | Undead "rot" stops Human healing; helps Humans vs Undead a little |
 | A + Wound on all three | 54 / 54 / 49 / 43 | 76% | 34% | worst matchup 79%, best of all packages |
+
+## Round 3: building cost search (20 Dec, after your picks)
+Log: `TestResults/building-cost-search.txt`. Final costs (in GameRules):
+
+| Faction | Pairing I | Pairing II | Unique | Bought (I / II / unique) |
+|---|---|---|---|---|
+| Humans | 19 | 20 | 40 (+1 health) | 72% @ r12.5 / 19% @ r15 / 34% @ r15 |
+| Elves | 10 | 20 | 35 (first strike) | 56% @ r16 / 32% @ r17 / 50% @ r15 |
+| Orcs | 5 | 20 | 30 (Bloodthirst) | 100% @ r5.6 / 18% @ r18 / 73% @ r15 |
+| Undead | 4 | 12 | 25 (Pairing III) | 99% @ r10 / 73% @ r14 / 0% |
+
+Result (main AI, 500 games per pairing, seeds 777 / 31337 / 4242): Humans 54–55%, Elves 50–51%, Orcs 49–51%, Undead 44–46%.
+Counter cycle: Humans beat Undead 87–92%, Undead beat Orcs 83–85%, Orcs beat Humans 77–79%. All other matchups are 41–59%.
+
+Readings:
+- **Humans' Pairing I at 19 is the clearest signal.** Paired Pikemen are very strong (two Spear strikes), especially against Undead Horde stacks.
+- **Orcs and Undead want Pairing I almost free:** their T1 units are their core early bodies.
+- **Pairing II is bought rarely, except by Undead (Horde triples).**
+- **Undead never buy T3 units, so Pairing III is never built at any price.** It needs a different effect, or better Wights and Banshees.
+- **The cycle needs unit or keyword changes.** Next candidates: Humans vs Undead (Spear vs Horde), Orcs vs Humans (Bloodthirst plus Wound on Warg Riders), Undead vs Orcs.

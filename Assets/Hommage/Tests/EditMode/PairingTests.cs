@@ -53,7 +53,7 @@ namespace Hommage.Core.Tests
             Assert.That(Game.StackSizeFor(p, RulesData.Unit("Spearman")), Is.EqualTo(1));
             Assert.That(Game.StackSizeFor(p, skel), Is.EqualTo(2), "Horde always pairs");
             Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildFaction(1)), Is.True);
-            Assert.That(p.Gold, Is.EqualTo(200 - 10));
+            Assert.That(p.Gold, Is.EqualTo(200 - FactionBuildings.Cost(p.Rules, p.Faction, 1)));
             Assert.That(Game.StackSizeFor(p, RulesData.Unit("Spearman")), Is.EqualTo(2));
             Assert.That(Game.StackSizeFor(p, RulesData.Unit("Pikeman")), Is.EqualTo(2), "T1.5 too");
             Assert.That(Game.StackSizeFor(p, skel), Is.EqualTo(3), "Horde makes triples");
