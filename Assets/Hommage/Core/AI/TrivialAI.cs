@@ -33,13 +33,13 @@ namespace Hommage.Core.AI
             var p = turn.Player;
             foreach (var line in p.Faction.Lines.OrderByDescending(l => l.Tier))
             {
-                if (!p.HasBuilding(line.Tier)) continue;
+                if (!p.HasBuilding(line.Tier) || p.UpgradeBuildingBlocked(line.Tier)) continue;
                 int baseCount = p.Count(line.Base);
                 if (baseCount < minimumUnits) continue;
-                int buildingCost = p.HasUpgradeBuilding(line.Tier) ? 0 : line.UpgradeBuildingCost;
+                int buildingCost = p.HasUpgradeBuilding(line.Tier) ? 0 : p.BuildCost(line.Tier, true);
                 if (buildingCost + minimumUnits * line.UpgradeCost > p.Gold) continue;
 
-                if (!p.HasUpgradeBuilding(line.Tier)) turn.Apply(TurnAction.BuildUpgrade(line.Tier));
+                if (!p.HasUpgradeBuilding(line.Tier) && !turn.TryApply(TurnAction.BuildUpgrade(line.Tier))) continue;
                 while (p.Count(line.Base) > 0 && turn.TryApply(TurnAction.Upgrade(line.Base))) { }
                 return true;
             }
@@ -51,9 +51,9 @@ namespace Hommage.Core.AI
         {
             var p = turn.Player;
             var next = p.Faction.Lines.OrderBy(l => l.Tier).FirstOrDefault(l => !p.HasBuilding(l.Tier));
-            if (next == null || next.BuildingCost + next.Base.Cost > p.Gold) return false;
-            turn.Apply(TurnAction.Build(next.Tier));
-            turn.Apply(TurnAction.Buy(next.Base));
+            if (next == null || p.BuildCost(next.Tier, false) + next.Base.Cost > p.Gold) return false;
+            if (!turn.TryApply(TurnAction.Build(next.Tier))) return false;
+            turn.TryApply(TurnAction.Buy(next.Base));
             return true;
         }
 
@@ -69,7 +69,7 @@ namespace Hommage.Core.AI
                 options.Add(new PurchaseOption(unit, p.Pool(line.Tier)));
             }
             foreach (var unit in PlanPurchases(options, p.Gold))
-                turn.Apply(TurnAction.Buy(unit));
+                turn.TryApply(TurnAction.Buy(unit));
         }
 
         public readonly struct PurchaseOption

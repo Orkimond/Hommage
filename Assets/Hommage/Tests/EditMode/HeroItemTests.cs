@@ -208,6 +208,16 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void EveryHeroWorksWithTheTrivialAI()
+        {
+            var rules = GameRules.Simulation();
+            rules.UseHeroes = rules.UseItems = rules.UseFactionBuildings = rules.UseModifiers = true;
+            foreach (var hero in Heroes.All)
+                for (ulong seed = 1; seed <= 3; seed++)
+                    Assert.DoesNotThrow(() => new Game(Fac(hero.Faction), Fac("Orcs"), new TrivialAI(), new TrivialAI(), rules, new SeededRng(seed), hero).Run(), hero.Name);
+        }
+
+        [Test]
         public void FullGameWithHeroesAndItemsFinishes()
         {
             var rules = GameRules.Simulation();

@@ -50,12 +50,13 @@ namespace Hommage.Core.Play
         /// <summary>Rules for a game against the AI: random shared income (the balance has only been tuned with it).</summary>
         public static GameRules DefaultRules() => new GameRules { Income = IncomeMode.RandomShared, UseModifiers = true, UseFactionBuildings = true, UseHeroes = true, UseItems = true };
 
-        public void StartGame(string yourFaction, string opponentFaction, ulong seed, GameRules rules = null, IPlayerController opponent = null)
+        /// <param name="yourHero">Hero name, or null / "Random" for a random one. The opponent's hero is always random.</param>
+        public void StartGame(string yourFaction, string opponentFaction, ulong seed, GameRules rules = null, IPlayerController opponent = null, string yourHero = null)
         {
             Seed = seed;
             if (opponent != null) OpponentController = opponent;
             Game = new Game(Data.Faction(yourFaction), Data.Faction(opponentFaction), new HumanSeat(), OpponentController,
-                rules ?? DefaultRules(), new SeededRng(seed));
+                rules ?? DefaultRules(), new SeededRng(seed), Heroes.Named(yourHero ?? ""));
             Fight = null;
             Message = $"Round 1: you start with {Game.Players[You].Gold} gold and your Tier 1 building.";
             Game.BeginRound();
@@ -114,6 +115,15 @@ namespace Hommage.Core.Play
         }
 
         /// <summary>Ends your buy phase: the opponent buys, then the fight is set up (step it, or skip).</summary>
+        /// <summary>Take item <paramref name="index"/> of your current item offer.</summary>
+        public void ChooseItem(int index)
+        {
+            if (Phase != SessionPhase.Buying) return;
+            var offer = Game.Players[You].PendingOffer;
+            if (offer != null && Game.ChooseItem(You, index)) Message = $"You take the {offer[index].Name}: {offer[index].Description}";
+            Notify();
+        }
+
         public void EndTurn()
         {
             if (Phase != SessionPhase.Buying) return;
