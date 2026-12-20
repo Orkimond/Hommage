@@ -91,7 +91,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = 9, SurchargeUpgrade = 7,   // tuned 21 Dec
+                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = 1, SurchargeUpgrade = 5,   // tuned 21 Dec (after Grim Leech 1)
                 UnitMods =
                 {
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 1" }, Remove = new[] { "Revive" } },
@@ -118,6 +118,7 @@ namespace Hommage.Core.Economy
                 case "hp": hero.SingleUnitHealth = v; break;
                 case "base": hero.SurchargeBase = v; break;        // Dracula.base = x (T5 building)
                 case "upgrade": hero.SurchargeUpgrade = v; break;  // Dracula.upgrade = y (T5.5 building)
+                case "order": hero.BuildingsInOrder = v != 0; break; // Arthur.order=0: experiment without the build-order rule
                 default: throw new ArgumentException("Unknown hero setting " + setting);
             }
         }

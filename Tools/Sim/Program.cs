@@ -62,6 +62,7 @@ namespace Hommage.Tools
                         }
                         break;
                     case "--retrain-main": retrainMain = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--values-file": ValuesFile = Next(); break;
                     case "--rate-bank": rateBank = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--hero": foreach (var s in Next().Split(',')) Heroes.Set(s); break;   // e.g. "Arthur.gold=3,Smaug.building=2"
                     case "--full-game": GameRules.SimulateFullGame = true; config.UseModifiers = true; break;
@@ -239,7 +240,7 @@ namespace Hommage.Tools
                 s => { if (s.StartsWith($"gen {gens} ")) Console.WriteLine("   " + s); });
             File.WriteAllText(ValuesPath(root), main.ToJson(Data()));
             var tag = "r" + DateTime.Now.ToString("MMddHHmm", CultureInfo.InvariantCulture) + "-main";
-            File.WriteAllText(Path.Combine(root, "Assets/Hommage/Data/AILeague", tag + ".json"), main.ToJson(Data()));
+            if (ValuesFile == null) File.WriteAllText(Path.Combine(root, "Assets/Hommage/Data/AILeague", tag + ".json"), main.ToJson(Data()));
             foreach (var seed in new ulong[] { 777, 31337 })
                 foreach (var (label, make) in new (string, Func<IPlayerController>)[] {
                     ("main", () => new Hommage.Core.AI.ValueAI(main)),
@@ -446,7 +447,9 @@ namespace Hommage.Tools
             return 0;
         }
 
-        static string ValuesPath(string root) => Path.Combine(root, "Assets/Hommage/Data/ai-values.json");
+        /// <summary>--values-file: read and write AI values here instead of ai-values.json (experiments; no bank entry is added).</summary>
+        static string ValuesFile;
+        static string ValuesPath(string root) => ValuesFile ?? Path.Combine(root, "Assets/Hommage/Data/ai-values.json");
 
         /// <summary>Loads ai-values.json, creating it with starting values if it does not exist yet.</summary>
         static Hommage.Core.AI.ValueTable LoadValues(string root)
