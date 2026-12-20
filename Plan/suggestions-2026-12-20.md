@@ -18,7 +18,7 @@ All figures below come from 300 games per pairing, averaged over seeds 777 and 3
 |---|---|---|---|
 | Zombie cost 4 → 3 | 57% | 22% / 50% / 99% | **Best single fix for Humans/Elves**; doesn't touch Orcs |
 | Skeleton Warrior cost 5 → 4 | 56% | 16% / 51% / 99% | Similar; mostly helps vs Elves |
-| Skeleton Warrior health 2 → 3 | 53% | 11% / 44% / 100% | Helps vs Elves, hurts vs Humans (more Spear deaths) |
+| Skeleton Warrior health 2 → 3 | 53% | 11% / 44% / 100% | Helps vs Elves; the change vs Humans (14% → 11%) is within noise. Corrected: Spear only strikes its killer, so health can't add Spear deaths |
 | Demilich Revive 3 → 2 | 44% | 9% / 26% / 95% | Hits Humans/Elves harder than Orcs |
 | Demilich health 5 → 4 | 44% | 7% / 25% / 98% | Same problem |
 | Grim Revive 2 → 1 | 36% | 1% / 13% / 93% | Too strong a nerf elsewhere |
@@ -45,7 +45,7 @@ Orcs and Elves are now even with Undead, but trained Undead still beats trained 
 ## List D: untested ideas that target the Orc matchup (my recommendations)
 1. **Give Orcs a back-row answer.** Examples: Wolf/Warg Riders with "Mounted: may attack the last unit in the queue", or Rockthrower Pierce + Ranged at a lower building cost so it gets bought.
 2. **Heavy breaks stacks.** When a Heavy unit kills the top of a stack, the leftover damage ignores the next member's Shield or Armor and can't be Revived that turn. Orcs are the Heavy faction, so this is targeted.
-3. **Revive range.** Revive heals only the stack directly in front of the caster, not the first damaged stack anywhere. A Demilich hiding at the back then can't keep the front line alive.
+3. ~~Revive range~~ (withdrawn: Revive heals the front-most damaged stack when the caster activates, so range barely matters). Instead, Revive should trigger only when the unit attacks, per your rule; the code currently triggers it on every activation.
 4. **Cap healing per fight.** For example, each Revive unit can heal at most 3× its Revive value per fight. This keeps Revive's identity but stops long fights from being won by attrition.
 5. **Pikeman-style counterplay for Orcs.** Give Grunt or Berserker "Spear 1" against Horde only, or a Horde-only keyword (Trample: extra damage to stacks).
 
