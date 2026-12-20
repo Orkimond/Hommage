@@ -77,7 +77,7 @@ namespace Hommage.Core.Tests
             o.BeginRound();
             o.BuyTurn(0).TryApply(TurnAction.BuildFaction(3));
             o.BuyTurn(1).TryApply(TurnAction.BuildFaction(3));
-            Assert.That(Game.BonusFor(o.Players[0]).InjuredAttackBonus, Is.EqualTo(1));
+            Assert.That(Game.BonusFor(o.Players[0]).KillAttackBonusCap, Is.EqualTo(2), "Orcs: Bloodthirst");
             Assert.That(Game.IsPaired(o.Players[1], o.Players[1].Faction.LineForTier(3).Base), Is.True, "Undead: Pairing III pairs T3");
             Assert.That(Game.IsPaired(o.Players[1], o.Players[1].Faction.LineForTier(4).Base), Is.False);
         }

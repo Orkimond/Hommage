@@ -41,7 +41,7 @@ namespace Hommage.Core.Economy
         public bool UseFactionBuildings { get; set; }
         /// <summary>Faction building costs: key "k" (all factions) or "Faction:k", k = 1..3. Missing: 10 x k.</summary>
         public Dictionary<string, int> FactionBuildingCosts { get; set; } = new Dictionary<string, int>(DefaultFactionBuildingCosts);
-        public static Dictionary<string, int> DefaultFactionBuildingCosts = new Dictionary<string, int> { ["1"] = 10, ["2"] = 20, ["3"] = 30 };
+        public static Dictionary<string, int> DefaultFactionBuildingCosts = new Dictionary<string, int> { ["1"] = 10, ["2"] = 20, ["3"] = 30, ["Humans:3"] = 40, ["Undead:3"] = 25 };
         /// <summary>When true, simulations (Simulation() and batch runs) include modifiers and faction buildings: the full game.</summary>
         public static bool SimulateFullGame;
 

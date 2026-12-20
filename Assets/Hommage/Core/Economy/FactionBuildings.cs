@@ -47,7 +47,7 @@ namespace Hommage.Core.Economy
                 case "Undead": return UniqueEffect.PairTier3;
                 case "Humans": return UniqueEffect.ExtraHealth;
                 case "Elves": return UniqueEffect.FirstStrike;
-                case "Orcs": return UniqueEffect.Rage;
+                case "Orcs": return UniqueEffect.Bloodthirst;
                 default: return UniqueEffect.None;
             }
         }
