@@ -101,3 +101,44 @@ Readings:
 - **Pairing II is bought rarely, except by Undead (Horde triples).**
 - **Undead never buy T3 units, so Pairing III is never built at any price.** It needs a different effect, or better Wights and Banshees.
 - **The cycle needs unit or keyword changes.** Next candidates: Humans vs Undead (Spear vs Horde), Orcs vs Humans (Bloodthirst plus Wound on Warg Riders), Undead vs Orcs.
+
+## Round 4: heroes and items (20 Dec, after a 40-generation retrain; 80,000 games, seeds 777 + 31337)
+Faction totals (main AI): Humans 29%, Elves 37%, Orcs 56%, Undead 78%. Matchups: Humans beat Elves 58%; Orcs beat Humans 91%; Undead beat Humans 82%, Elves 69%, Orcs 83%.
+
+**Heroes** (win rate against other factions; heroes are assigned at random, so these are fair comparisons within a faction):
+
+| Faction | Hero A | Hero B |
+|---|---|---|
+| Humans | Gwendalyn 34% | Arthur 23% |
+| Elves | Galadriel 51% | Smaug 24% |
+| Orcs | Grog 61% | Bob 52% |
+| Undead | **Dracula 93%** | Witch King 63% |
+
+**Items:** win rate when taken minus win rate when the other offered item was taken (picks are random, so this is a crude causal effect; ±0.8 points for T1-T3, ±1.4 for T4). It is relative to whatever it was offered against.
+
+| Tier | Item | Effect |
+|---|---|---|
+| T1 | Whetstone | +6.8 |
+| T1 | Golden Goose | +2.5 |
+| T1 | Tree of Plenty | -3.7 |
+| T1 | Golden Compass | -5.6 |
+| T2 | Scroll of Attack | +6.4 |
+| T2 | Mystic Watch | +1.3 |
+| T2 | Gold Pile | -1.2 |
+| T2 | Elven Bread | -6.5 |
+| T3 | Golden Fleece | +2.3 |
+| T3 | Gold Pouch | +0.8 |
+| T3 | Holy Water | 0.0 |
+| T3 | Cornucopia | -3.1 |
+| T4 | **Getafixian Potion** | **+15.2** (Orcs +21) |
+| T4 | Ironshield | +1.2 |
+| T4 | Great Attractor | -3.5 |
+| T4 | Golden Helm | -5.2 |
+| T4 | **Big Axe** | **-12.2** |
+| T5 | all | not enough data: only ~30 games reached round 20 |
+
+Readings:
+- **Dracula is the biggest problem.** Reapers with Leech 1 that grow from round 1 make the T5 rush much stronger.
+- **Arthur and Smaug are weak.** Arthur's build order slows him more than early Knights and Swordsmen help. Smaug's single Dragon with +1/+2 per extra copy is worth less than more Dragons plus Elder Dragons.
+- **Items that make your many cheap units better win** (Getafixian, Whetstone, Scroll). Economy items that need a long game lose (Elven Bread, Cornucopia, Tree of Plenty, Golden Compass), because games mostly end by round 15-18.
+- **T5 items are almost never offered.** Consider item rounds at 3/6/9/12/15.
