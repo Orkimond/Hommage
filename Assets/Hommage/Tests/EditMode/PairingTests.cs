@@ -122,6 +122,29 @@ namespace Hommage.Core.Tests
             Assert.That(hurt.Health, Is.EqualTo(4), "a wounded unit can't be healed");
         }
 
+        static FightBonus Bonus(int size) => new FightBonus { StackSize = d => d.Horde ? size : 1 };
+
+        [Test]
+        public void HordeWithPairingMakesTriples()
+        {
+            var skel = U("Skel", 1, 1, "Horde");
+            var f = new Fight(new[] { skel, skel, skel, skel, skel, skel }, new[] { U("Wall", 0, 50) }, 0, null, bonuses: new[] { Bonus(3), null });
+            f.Step();
+            Assert.That(f.A.Queue[0].Stack().Count, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void ShieldUnitIsStackedWhenPlaced()
+        {
+            // 6 Skeleton Warriors with Pairing I: one is set aside as the Shield, the first card played takes two copies,
+            // and the Shield unit takes the other two when it comes out at the back.
+            var sw = U("SkW", 2, 2, "Horde", "Shield");
+            var f = new Fight(new[] { sw, sw, sw, sw, sw, sw }, new[] { U("Wall", 0, 50) }, 0, null, bonuses: new[] { Bonus(3), null });
+            f.Step();
+            Assert.That(f.A.Queue.Select(u => u.Stack().Count).ToArray(), Is.EqualTo(new[] { 3, 3 }));
+            Assert.That(f.A.Deck.Count, Is.EqualTo(0));
+        }
+
         [Test]
         public void SweepHitsStacksHarder()
         {

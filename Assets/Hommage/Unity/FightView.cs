@@ -49,7 +49,7 @@ namespace Hommage.UnityUI
         sealed class Widget
         {
             public FightUnit Unit;
-            public RectTransform Root, Lift, Content;
+            public RectTransform Root, Lift, Content, Shadows;
             public Image Flash, Back;
             public CanvasGroup Group;
             public string Key;
@@ -175,6 +175,8 @@ namespace Hommage.UnityUI
             var lift = Ui.Node("Lift", root);
             lift.anchorMin = lift.anchorMax = lift.pivot = new Vector2(0.5f, 0.5f);
             lift.sizeDelta = new Vector2(CardW, CardH);
+            var shadows = Ui.Node("Stack", lift);   // card edges peeking out behind a pair/triple
+            Ui.Stretch(shadows);
             var content = Ui.Node("Content", lift);
             Ui.Stretch(content);
             var flash = Ui.Box(lift, new Color(1, 0, 0, 0), "Flash");
@@ -183,7 +185,7 @@ namespace Hommage.UnityUI
             back.gameObject.SetActive(faceDown);
             var w = new Widget
             {
-                Unit = u, Root = root, Lift = lift, Content = content, Flash = flash, Back = back,
+                Unit = u, Root = root, Lift = lift, Content = content, Shadows = shadows, Flash = flash, Back = back,
                 Group = root.gameObject.AddComponent<CanvasGroup>(), Snap = at == Vector2.zero,
             };
             w.Group.blocksRaycasts = true;
@@ -208,6 +210,14 @@ namespace Hommage.UnityUI
             Ui.Clear(w.Content);
             var card = CardView.Build(w.Content, u.Def, Hp(u), CardW, CardH, border, badge, u.MaxHealth);
             Ui.Stretch(card);
+            Ui.Clear(w.Shadows);
+            for (int i = under.Count; i >= 1; i--)
+            {
+                var edge = Ui.Box(w.Shadows, Ui.Border, "Under " + i);
+                Ui.Stretch(edge.rectTransform, 9 * i, 9 * i, -9 * i, -9 * i);   // offset down-right
+                var face = Ui.Box(edge.transform, Color.Lerp(Ui.Panel2, Ui.FactionColor(u.Def.Faction), 0.12f * (3 - i)), "Face");
+                Ui.Stretch(face.rectTransform, 3, 3, 3, 3);
+            }
         }
 
         Widget WidgetFor(FightUnit u)

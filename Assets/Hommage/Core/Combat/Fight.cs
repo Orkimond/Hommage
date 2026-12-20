@@ -104,6 +104,27 @@ namespace Hommage.Core.Combat
             side.Deck.AddRange(units);
         }
 
+        /// <summary>
+        /// Pairing/Horde: copies of <paramref name="u"/> from the deck go on top of it, up to its stack size.
+        /// The top takes hits first. Returns the new top unit (now at <paramref name="queueIndex"/>).
+        /// </summary>
+        FightUnit FormStack(FightSide p, FightUnit u, int queueIndex)
+        {
+            int size = (Bonus(p.Index)?.StackSize ?? StackSize)?.Invoke(u.Def) ?? 1;
+            for (int extra = 1; extra < size; extra++)
+            {
+                int k = p.Deck.FindIndex(d => d.Def == u.Def);
+                if (k < 0) break;
+                var top = p.Deck[k];
+                p.Deck.RemoveAt(k);
+                top.Partner = u;
+                p.Queue[queueIndex] = top;
+                Emit(FightEventType.Paired, top, u);
+                u = top;
+            }
+            return u;
+        }
+
         public FightResult Run()
         {
             while (!IsOver) Step();
@@ -124,19 +145,7 @@ namespace Hommage.Core.Combat
                 p.Deck.RemoveAt(0);
                 p.Queue.Insert(0, u);
                 Emit(FightEventType.Played, u);
-                int size = (Bonus(p.Index)?.StackSize ?? StackSize)?.Invoke(u.Def) ?? 1;
-                for (int extra = 1; extra < size; extra++)
-                {
-                    int k = p.Deck.FindIndex(d => d.Def == u.Def);
-                    if (k < 0) break;
-                    // Copies from the deck go on top of the played unit; the top takes hits first.
-                    var top = p.Deck[k];
-                    p.Deck.RemoveAt(k);
-                    top.Partner = u;
-                    p.Queue[0] = top;
-                    Emit(FightEventType.Paired, top, u);
-                    u = top;
-                }
+                u = FormStack(p, u, 0);
 
                 if (!p.HasPlayedFirstCard)
                 {
@@ -147,6 +156,7 @@ namespace Hommage.Core.Combat
                         p.SetAsideShield = null;
                         p.Queue.Add(s);
                         Emit(FightEventType.ShieldPlaced, s);
+                        FormStack(p, s, p.Queue.Count - 1);   // the Shield unit stacks with its copies too
                     }
                 }
 
