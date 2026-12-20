@@ -226,7 +226,7 @@ namespace Hommage.Tools
         {
             string unitsPath = UnitsFile ?? Path.Combine(root, "Assets/Hommage/Data/units.json");
             GameData Data() => GameData.FromJson(File.ReadAllText(unitsPath));
-            var league = new List<(string, Func<IPlayerController>)> { ("trivial", () => new Hommage.Core.AI.TrivialAI()) };
+            var league = new List<(string, Func<IPlayerController>)>();   // the Trivial AI was retired from the bank on 20 Dec (28% vs the bank)
             foreach (var f in Directory.GetFiles(Path.Combine(root, "Assets/Hommage/Data/AILeague"), "*.json").OrderBy(p => p))
             {
                 var tb = Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(f));
@@ -272,7 +272,7 @@ namespace Hommage.Tools
             var rng = new Hommage.Core.Sim.SeededRng(2412);
             Say($"# Grand training {DateTime.Now:yyyy-MM-dd HH:mm} (full game: {GameRules.SimulateFullGame}; units: {unitsPath})");
 
-            var league = new System.Collections.Generic.List<GrandTraining.Member> { new GrandTraining.Member { Name = "trivial", Style = "fixed rules", Make = () => new Hommage.Core.AI.TrivialAI() } };
+            var league = new System.Collections.Generic.List<GrandTraining.Member>();   // Trivial AI retired from the bank (20 Dec)
             foreach (var f in Directory.GetFiles(leagueDir, "*.json").OrderBy(p => p))
             {
                 var tb = Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(f));
