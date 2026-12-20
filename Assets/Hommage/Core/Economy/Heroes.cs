@@ -32,6 +32,8 @@ namespace Hommage.Core.Economy
         public string SingleUnit;
         /// <summary>Smaug: each extra copy bought gives the one unit this much attack / health; its building costs this much more.</summary>
         public int SingleUnitAttack = 2, SingleUnitHealth = 3, SingleUnitBuildingExtra;
+        /// <summary>Dracula: the buildings of this tier cost more (base +x, upgrade +y).</summary>
+        public int SurchargeTier, SurchargeBase, SurchargeUpgrade;
         /// <summary>Bob: upgrade buildings -1 per lower-tier upgrade building owned; unique building -1 per upgrade building owned.</summary>
         public bool UpgradeDiscount;
         public List<UnitMod> UnitMods = new List<UnitMod>();
@@ -39,7 +41,7 @@ namespace Hommage.Core.Economy
         /// <summary>Rules text with the current tunable numbers filled in.</summary>
         public string Text => Description
             .Replace("{gold}", GoldDelta >= 0 ? "+" + GoldDelta : GoldDelta.ToString())
-            .Replace("{building}", SingleUnitBuildingExtra.ToString()).Replace("{atk}", SingleUnitAttack.ToString()).Replace("{hp}", SingleUnitHealth.ToString());
+            .Replace("{building}", SingleUnitBuildingExtra.ToString()).Replace("{t5}", SurchargeBase.ToString()).Replace("{t55}", SurchargeUpgrade.ToString()).Replace("{atk}", SingleUnitAttack.ToString()).Replace("{hp}", SingleUnitHealth.ToString());
 
         public override string ToString() => Name;
     }
@@ -89,12 +91,12 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" },
+                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = 1, SurchargeUpgrade = 0,
                 UnitMods =
                 {
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 2" }, Remove = new[] { "Revive" } },
                 },
-                Description = "Grims gain Leech 2 (heal themselves 2 after each attack) but lose Revive. Reapers' bank grows from the start of the game.",
+                Description = "Grims gain Leech 2 (heal themselves 2 after each attack) but lose Revive. Reapers' bank grows from the start of the game. The T5 and T5.5 buildings cost {t5} and {t55} more.",
             },
         };
 
@@ -114,6 +116,8 @@ namespace Hommage.Core.Economy
                 case "building": hero.SingleUnitBuildingExtra = v; break;
                 case "atk": hero.SingleUnitAttack = v; break;
                 case "hp": hero.SingleUnitHealth = v; break;
+                case "base": hero.SurchargeBase = v; break;        // Dracula.base = x (T5 building)
+                case "upgrade": hero.SurchargeUpgrade = v; break;  // Dracula.upgrade = y (T5.5 building)
                 default: throw new ArgumentException("Unknown hero setting " + setting);
             }
         }

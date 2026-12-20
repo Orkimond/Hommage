@@ -167,6 +167,7 @@ namespace Hommage.Core.Economy
             var line = Line(tier);
             int cost = upgrade ? line.UpgradeBuildingCost : line.BuildingCost;
             if (!upgrade && Hero?.SingleUnit == line.Base.Name) cost += Hero.SingleUnitBuildingExtra;   // Smaug
+            if (Hero != null && Hero.SurchargeTier == tier) cost += upgrade ? Hero.SurchargeUpgrade : Hero.SurchargeBase;   // Dracula
             if (upgrade)
             {
                 if (Hero?.UpgradeDiscount ?? false) cost -= Tiers.Count(t => t < tier && upgradeBuilding[t]);

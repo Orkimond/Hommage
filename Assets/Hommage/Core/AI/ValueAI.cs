@@ -13,8 +13,15 @@ namespace Hommage.Core.AI
     /// Search: every affordable set of new buildings (respecting prerequisites), and for each the exact best mix of
     /// unit purchases and upgrades within the remaining gold and the shared pools (a budget table per tier, combined exactly).
     /// </summary>
-    public sealed class ValueAI : IPlayerController
+    public sealed class ValueAI : IPlayerController, IItemChooser
     {
+        /// <summary>Items: learned preferences, at most 3:1 between the two offered.</summary>
+        public int ChooseItem(PlayerState me, PlayerState opponent, IReadOnlyList<ItemDef> offer, int round, Sim.SeededRng rng)
+        {
+            var v = Table.For(me.Faction);
+            return ItemChoice.Pick(offer.Select(i => v.ItemPref(i.Name)).ToList(), rng);
+        }
+
         public ValueTable Table { get; }
         public string Name { get; }
 

@@ -198,7 +198,11 @@ namespace Hommage.Core.Economy
         /// AIs pick their item at random (user rule, 20 Dec).</summary>
         public void RunController(int player)
         {
-            if (players[player].PendingOffer != null) ChooseItem(player, Rng.Next(players[player].PendingOffer.Length));
+            var offer = players[player].PendingOffer;
+            if (offer != null)
+                ChooseItem(player, controllers[player] is IItemChooser chooser
+                    ? Math.Max(0, Math.Min(offer.Length - 1, chooser.ChooseItem(players[player], players[1 - player], offer, Round, Rng)))
+                    : Rng.Next(offer.Length));
             controllers[player].TakeTurn(BuyTurn(player));
         }
 

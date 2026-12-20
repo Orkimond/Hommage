@@ -125,6 +125,10 @@ namespace Hommage.Core.Sim
                     string f = ValueAITables.Features[rng.Next(ValueAITables.Features.Length)];
                     w[f] = Math.Round(Math.Max(-0.9, Math.Min(2.0, (w.TryGetValue(f, out var old) ? old : 0) + 0.2 * Gauss())), 3);
                 }
+            // Item preferences (chosen at most 3:1 between the two offered).
+            foreach (var item in Hommage.Core.Economy.Items.All)
+                if (item.ExcludedFaction != c.Faction && rng.Next(100) < 20)
+                    c.ItemPrefs[item.Name] = Math.Round(Math.Max(-3, Math.Min(3, c.ItemPref(item.Name) + 0.35 * Gauss())), 3);
             // Context (heroes and items): nudge existing multipliers; occasionally add one for an enemy hero/item.
             foreach (var ctx in c.Context.Values)
                 foreach (var key in ctx.Keys.ToList())

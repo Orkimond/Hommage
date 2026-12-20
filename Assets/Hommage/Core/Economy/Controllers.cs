@@ -12,6 +12,30 @@ namespace Hommage.Core.Economy
         void TakeTurn(TurnContext turn);
     }
 
+    /// <summary>A controller that chooses its items (others take one at random).</summary>
+    public interface IItemChooser
+    {
+        /// <returns>Index of the item taken from <paramref name="offer"/>.</returns>
+        int ChooseItem(PlayerState me, PlayerState opponent, IReadOnlyList<ItemDef> offer, int round, Sim.SeededRng rng);
+    }
+
+    /// <summary>Probabilistic item choice (user rule, 21 Dec): the preferred item at most 3:1 (75% / 25%).</summary>
+    public static class ItemChoice
+    {
+        public const double MaxOdds = 0.75;
+
+        /// <summary>Chance of taking the first of two items: logistic in the preference difference, clamped to 25%-75%.</summary>
+        public static double ChanceFirst(double prefA, double prefB) =>
+            Math.Max(1 - MaxOdds, Math.Min(MaxOdds, 1 / (1 + Math.Exp(-(prefA - prefB)))));
+
+        public static int Pick(IReadOnlyList<double> prefs, Sim.SeededRng rng)
+        {
+            if (prefs.Count < 2) return 0;
+            double roll = rng.Next(1 << 30) / (double)(1 << 30);
+            return roll < ChanceFirst(prefs[0], prefs[1]) ? 0 : 1;
+        }
+    }
+
     /// <summary>What a controller can see and do during its buy phase.</summary>
     public sealed class TurnContext
     {

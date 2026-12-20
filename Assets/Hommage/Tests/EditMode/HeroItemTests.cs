@@ -110,6 +110,9 @@ namespace Hommage.Core.Tests
             var wk = NewGame("Undead", "Witch King").Players[0];
             Assert.That(wk.FightDef(Unit("Undead", "Wight")).Horde, Is.True);
             var dr = NewGame("Undead", "Dracula").Players[0];
+            var t5 = dr.Faction.LineForTier(5);
+            Assert.That(dr.BuildCost(5, false), Is.EqualTo(t5.BuildingCost + 1), "Dracula: T5 building +1");
+            Assert.That(dr.BuildCost(5, true), Is.EqualTo(t5.UpgradeBuildingCost), "Dracula: T5.5 building +0");
             var grim = dr.FightDef(Unit("Undead", "Grim"));
             Assert.That((grim.Leech, grim.Revive), Is.EqualTo((2, 0)));
             var grog = NewGame("Orcs", "Grog").Players[0];
@@ -217,6 +220,32 @@ namespace Hommage.Core.Tests
             foreach (var hero in Heroes.All)
                 for (ulong seed = 1; seed <= 3; seed++)
                     Assert.DoesNotThrow(() => new Game(Fac(hero.Faction), Fac("Orcs"), new TrivialAI(), new TrivialAI(), rules, new SeededRng(seed), hero).Run(), hero.Name);
+        }
+
+        [Test]
+        public void ItemChoiceIsAtMostThreeToOne()
+        {
+            Assert.That(ItemChoice.ChanceFirst(10, -10), Is.EqualTo(0.75).Within(1e-9));
+            Assert.That(ItemChoice.ChanceFirst(-10, 10), Is.EqualTo(0.25).Within(1e-9));
+            Assert.That(ItemChoice.ChanceFirst(1, 1), Is.EqualTo(0.5).Within(1e-9));
+            var table = ValueTable.Default(T.Data);
+            table.For(Fac("Humans")).ItemPrefs["Whetstone"] = 3;
+            var ai = new ValueAI(table);
+            var g = NewGame("Humans", "Arthur");
+            var offer = new[] { Items.Named("Golden Goose"), Items.Named("Whetstone") };
+            var rng = new SeededRng(9);
+            int whetstone = 0;
+            for (int i = 0; i < 4000; i++) if (ai.ChooseItem(g.Players[0], g.Players[1], offer, 4, rng) == 1) whetstone++;
+            Assert.That(whetstone / 4000.0, Is.EqualTo(0.75).Within(0.03));
+        }
+
+        [Test]
+        public void ItemPrefsRoundTripThroughJson()
+        {
+            var table = ValueTable.Default(T.Data);
+            table.For(Fac("Orcs")).ItemPrefs["Gold Pile"] = -1.25;
+            var back = ValueTable.FromJson(table.ToJson(T.Data));
+            Assert.That(back.For(Fac("Orcs")).ItemPref("Gold Pile"), Is.EqualTo(-1.25));
         }
 
         [Test]

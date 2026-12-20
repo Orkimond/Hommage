@@ -8,8 +8,11 @@ namespace Hommage.Core.AI
     /// A frozen "league" of opponents: each game, one member is picked at random (from the game's seed) and plays the
     /// whole game. Tuning units against the league stops balance chasing a single AI's current best strategy.
     /// </summary>
-    public sealed class LeagueAI : IPlayerController
+    public sealed class LeagueAI : IPlayerController, IItemChooser
     {
+        public int ChooseItem(PlayerState me, PlayerState opponent, IReadOnlyList<ItemDef> offer, int round, Sim.SeededRng rng) =>
+            current is IItemChooser c ? c.ChooseItem(me, opponent, offer, round, rng) : rng.Next(offer.Count);
+
         readonly IReadOnlyList<(string name, Func<IPlayerController> make)> members;
         IPlayerController current;
         int lastRound = int.MaxValue;

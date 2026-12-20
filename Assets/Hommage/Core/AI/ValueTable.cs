@@ -72,6 +72,11 @@ namespace Hommage.Core.AI
         /// <summary>Floor and ceiling on the combined multiplier of all adjustments (tilt, counters, context): stops runaway values.</summary>
         public const double MinMultiplier = 0.33, MaxMultiplier = 3.0;
 
+        /// <summary>Item name -> preference (learned). Between two offered items the chance of the first is
+        /// logistic(prefA - prefB), clamped to 25%-75%.</summary>
+        public Dictionary<string, double> ItemPrefs = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        public double ItemPref(string item) => ItemPrefs.TryGetValue(item, out var v) ? v : 0;
+
         public static bool Has(UnitDef u, string feature)
         {
             switch (feature)
@@ -170,6 +175,7 @@ namespace Hommage.Core.AI
         public FactionValues Clone()
         {
             var c = new FactionValues { Faction = Faction, Gold = Gold, Explore = Explore };
+            foreach (var kv in ItemPrefs) c.ItemPrefs[kv.Key] = kv.Value;
             foreach (var kv in Units) c.Units[kv.Key] = kv.Value;
             foreach (var kv in Buildings) c.Buildings[kv.Key] = kv.Value;
             foreach (var kv in Counters) c.Counters[kv.Key] = new Dictionary<string, double>(kv.Value, StringComparer.OrdinalIgnoreCase);
@@ -252,6 +258,8 @@ namespace Hommage.Core.AI
                 if (f.TryGetValue("buildings", out var b) && b is Dictionary<string, object> buildings)
                     foreach (var e in buildings) fv.Buildings[e.Key] = ReadRamp(e.Value, kv.Key + " " + e.Key);
                 if (f.TryGetValue("explore", out var ex) && ex is double exd) fv.Explore = exd;
+                if (f.TryGetValue("items", out var ip) && ip is Dictionary<string, object> prefs)
+                    foreach (var e in prefs) if (e.Value is double pv) fv.ItemPrefs[e.Key] = pv;
                 if (f.TryGetValue("counters", out var co) && co is Dictionary<string, object> counters)
                     foreach (var e in counters)
                         if (e.Value is Dictionary<string, object> w)
@@ -291,6 +299,9 @@ namespace Hommage.Core.AI
                 sb.AppendLine($"    \"{f.Name}\": {{");
                 sb.AppendLine($"      \"gold\": {fv.Gold},");
                 sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "      \"explore\": {0:0.###},", fv.Explore));
+                if (fv.ItemPrefs.Count > 0)
+                    sb.AppendLine("      \"items\": { " + string.Join(", ", fv.ItemPrefs.OrderBy(k => k.Key, StringComparer.Ordinal)
+                        .Select(k => string.Format(CultureInfo.InvariantCulture, "\"{0}\": {1:0.###}", k.Key, k.Value))) + " },");
                 var counterLines = fv.Counters.Where(c => c.Value.Any(w => Math.Abs(w.Value) > 1e-9)).ToList();
                 sb.AppendLine("      \"counters\": {" + (counterLines.Count == 0 ? "}," : ""));
                 for (int i = 0; i < counterLines.Count; i++)
