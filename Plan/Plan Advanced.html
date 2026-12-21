@@ -114,6 +114,8 @@
 
 <div class="layout">
 <nav class="toc">
+  <a href="#progress">0. Progress</a>
+  <a href="#round2">Round 2: new ideas</a>
   <a href="#findings">1. What the data says</a>
   <a href="#f-rush" class="sub">T5 rush</a>
   <a href="#f-units" class="sub">Underused units</a>
@@ -139,7 +141,33 @@
   <p class="lede">The next phase: mid-tier roles and the tier 5 rush (from your <em>Balance brief</em>, 21 Dec), new content, and the mobile version. Every stage pairs a <b>CPU job</b> that runs simulations in the background with <b>non-CPU work</b> (code, UI, mobile) done in parallel. A decision gate (your answers below) sits between stages.</p>
   <p class="lede">Starting point: commit <code>b37b42a</code>. Factions 48–52% overall, worst matchup 70% (Undead over Orcs), heroes 46–53%. The 8 unit changes from this morning (Banshee Wound, Longbowman 3 health, and so on) are in, but the AI hasn't been retrained on them yet.</p>
 
-  <div class="callout block"><span id="blockingLeft">…</span>. Every suggested change has <b>Yes / No / Test first</b> ticks and a comment box. Answer what you can, then <b>Save to file</b> into <code>Plan\</code> (e.g. <code>Plan Advanced answers 1.html</code>). The recommended option is marked on each question.</div>
+  <div class="callout block"><span id="blockingLeft">…</span>. Every suggested change has <b>Yes / No / Test first</b> ticks and a comment box. Answer what you can, then <b>Save to file</b> into <code>Plan\</code> (e.g. <code>Plan Advanced answers 2.html</code>). The recommended option is marked on each question.</div>
+
+
+  <h2 id="progress">0. Progress (21 Dec, from your answers 1)</h2>
+  <div class="callout ok"><b>Decided and done:</b> Skeleton cost 1, Cave Troll 4 health, Ogre building 6, Lich building 7, Demilich cost and building 14, Pegasus cost 3 (now equal to the Dwarf's 3). Building prices: Elves Pairing I 12; Orc Pairing I back to 8 (and the search may not go below 8); Undead Pairing II 9 and Pairing III 16; Humans Pairing I stays 15 (not searched). New in the code, tested in stage B: Hunter (still prefers a T5 it can kill) on Longbowman/Sniper and Ogre/Rockthrower; Giant Slayer 1 on Spearman/Pikeman, Lich/Demilich and Heavy Swordsman; tier-skip penalty +1; both Knight variants. Content added: Marshal Edric (−x gold, tunable), Thalia the Warden, Dragonbane, Watchtower, Tower Shield, the Drill modifier and the modifier popup. Mobile: Android APK build (landscape first; portrait is M2), press-and-hold tooltips, safe area for the Pixel 6 Pro.</div>
+  <div class="callout"><b>Running:</b> stage A (retrain 30 generations, then the building-price pass, then evaluation), then stage B (7 A/B experiments, each with its own 10-generation retrain against a control, then the T5 item check). Logs: <code>TestResults/stageA.txt</code> and <code>stageB.txt</code>. Success criteria (your revision): T5 built later, sometimes very late, and more often after other tiers; a T5 rush and a mid-tier plan both among the winning AIs; worst matchup ≤ 70%; heroes 45–55%.</div>
+
+  <h2 id="round2">Round 2: new ideas you asked for</h2>
+  <h3>Orc and Undead heroes (subtler; no "T2–T4" wording)</h3>
+  <table>
+    <tr><th>Faction</th><th>Hero</th><th>Effect</th><th>How it nudges play</th><th>Your call</th></tr>
+    <tr data-pick="S45" data-label="Orcs: Ushkar the Packmaster (Mounted units fight in pairs from round 1)"><td>Orcs</td><td><b>Ushkar the Packmaster</b></td><td>Your Mounted units fight in pairs from round 1, like Horde.</td><td>Wolf and Warg Riders become a pack. It pulls Orcs toward their T2 line without saying so, and competes with the Berserker pairing rush instead of adding to it.</td></tr>
+    <tr data-pick="S46" data-label="Orcs: Bolg the Siegemaster (Ranged and Half-Ranged ignore 1 armor)"><td>Orcs</td><td><b>Bolg the Siegemaster</b></td><td>Your Ranged and Half-Ranged units ignore 1 armor.</td><td>Ogres and Giants become armour breakers; it pairs with Hunter on the Ogre line. Strongest against Humans.</td></tr>
+    <tr data-pick="S47" data-label="Undead: The Plague Lord (+1 attack against injured enemies)"><td>Undead</td><td><b>The Plague Lord</b></td><td>Your units deal +1 damage to enemies that are already injured.</td><td>Rewards many small hits (Horde stacks, Wights) over one big hitter: a swarm identity rather than a Reaper rush.</td></tr>
+    <tr data-pick="S48" data-label="Undead: The Necrarch (Lich line revives 1 more; its bank grows from round 1)"><td>Undead</td><td><b>The Necrarch</b></td><td>Liches and Demiliches revive 1 more, and their bank grows from the start of the game.</td><td>A caster army instead of Reapers. It names units, as Grog and Dracula do.</td></tr>
+  </table>
+  <h3>More daily modifiers (this fight only, no units or tiers named)</h3>
+  <ul>
+    <li data-pick="S49" data-label="Modifier: First Light (all units First Strike 1)"><b>First Light:</b> all units have First Strike 1 this fight. Favours armies of many units.</li>
+    <li data-pick="S50" data-label="Modifier: Fog (Ranged units deal 1 less)"><b>Fog:</b> Ranged units deal 1 less damage this fight. Favours melee.</li>
+    <li data-pick="S51" data-label="Modifier: Mud (Mounted units lose Mounted)"><b>Mud:</b> Mounted units can't ride past protection this fight.</li>
+    <li data-pick="S52" data-label="Modifier: Gale (Flying units deal 1 less)"><b>Gale:</b> Flying units deal 1 less damage this fight.</li>
+    <li data-pick="S53" data-label="Modifier: Blood Moon (+1 attack while injured)"><b>Blood Moon:</b> all units +1 attack while injured this fight.</li>
+    <li data-pick="S54" data-label="Modifier: Stone Skin (all units Armor +1)"><b>Stone Skin:</b> all units +1 armor this fight. Favours Heavy, Pierce and big hitters.</li>
+    <li data-pick="S55" data-label="Modifier: Close Quarters (Cleave/Sweep overflow +1)"><b>Close Quarters:</b> Cleave and Sweep deal +1 this fight. Favours big melee units against swarms.</li>
+    <li data-pick="S56" data-label="Modifier: Holy Day (all healing and Revive +1)"><b>Holy Day:</b> all healing and Revive +1 this fight.</li>
+  </ul>
 
   <h2 id="findings">1. What the data says (and corrections to the brief)</h2>
   <p>From this morning's 48,000-game evaluation (main AI, 3 seeds × 1,000 games per pairing) and the buff tests. Where the brief and the data disagree, the data probably reflects how the <em>AI</em> plays. Your games may feel different.</p>
@@ -297,7 +325,7 @@
     <div class="card" data-pick="S44" data-label="Mobile M4-M5: save/resume via seed + choices, device testing"><h4>M4–M5 Lifecycle and testing</h4><ul><li>Save and resume: the game is deterministic, so saving seed + choices and replaying them restores a game. No big save format is needed.</li><li>Performance is low risk (uGUI, a few dozen cards); check frame time during fight animations on your phone.</li><li>Audio, haptics, store release: later.</li></ul></div>
   </div>
 
-  <h2 id="questions">5. Questions</h2>
+  <h2 id="questions">5. Questions (round 2; round 1 is answered in <code>Plan Advanced answers 1.html</code>)</h2>
   <div class="q-filter"><label><input type="checkbox" id="hideAnswered"> Hide answered</label></div>
   <div id="questionsRoot"></div>
   <h3>General notes</h3>
@@ -311,128 +339,17 @@
 
 <script>
 const QUESTIONS = [
-  { group: "Balance direction (decides stage B)" },
-  { id: "B1", blocking: true, title: "Tier-skip penalty (brief 2a): how to test it?",
-    ctx: "Expected to be weak on its own: +3 delays a T5 rush by under a round, and the T5 build round barely affects win rate (see 1.1).",
-    opts: [
-      { t: "Test +1 and +2 per missing lower tier against a control; I pick from the results.", rec: true },
-      { t: "Only test +1 (as in the brief)." },
-      { t: "Skip it; rely on counters." },
-    ] },
-  { id: "B2", blocking: true, multi: true, title: "Hunter keyword (Ranged units target T5 first): which unit lines get it?",
-    ctx: "Tick all to test. Each line is tested in the same Hunter experiment.",
-    opts: [
-      { t: "Crossbowman / Arbelist (Humans)", rec: true },
-      { t: "Longbowman / Sniper (Elves)", rec: true },
-      { t: "Ogre / Ogre Rockthrower (Orcs)", rec: true },
-      { t: "Lich / Demilich (Undead)" },
-      { t: "None as a keyword, only as an item" },
-    ] },
-  { id: "B3", multi: true, title: "Giant Slayer 1 (+1 attack against T5): where?",
-    opts: [
-      { t: "Spearman / Pikeman (Humans)", rec: true },
-      { t: "Dwarf / Ironkin (Elves)", rec: true },
-      { t: "Wolf Rider / Warg Rider (Orcs)", rec: true },
-      { t: "Wight / Banshee (Undead)", rec: true },
-      { t: "Also as the T2 item 'Dragonbane' (T2-T3 units gain Giant Slayer 1)", rec: true },
-    ] },
-  { id: "B4", title: "Knight change (brief 2d)",
-    ctx: "The Knight has the worst fight score of any T5 (0.40) and survives 26% of fights. It's the cheapest T5.",
-    opts: [
-      { t: "Test +1 health / +3 cost (brief) and +1 health / +2 cost; then Arthur's gold is re-tuned.", rec: true },
-      { t: "Only +1 health / +3 cost." },
-      { t: "Armor 2 instead of more health." },
-    ] },
-  { id: "B5", title: "Arthur's target win rate",
-    opts: [
-      { t: "Slightly weak is fine (aim 45-48%): he's the beginner hero; build order stays a real weakness.", rec: true },
-      { t: "Keep him level with Gwendalyn (about 50%)." },
-    ] },
-  { id: "B6", multi: true, title: "Unit role tweaks to test (section 2.3)",
-    opts: [
-      { t: "Skeleton cost 1 (tested 0% -> 30% bought)", rec: true },
-      { t: "Heavy Swordsman Armor 2 (keeps Sweep)", rec: true },
-      { t: "Cave Troll health 4", rec: true },
-      { t: "Ogre building 7 -> 6" },
-      { t: "Lich building 8 -> 7" },
-      { t: "Arbelist health 4" },
-    ] },
-  { id: "B7", title: "Building prices that never moved (section 1.4)",
-    opts: [
-      { t: "Start the next search from: Undead Pairing II 9, Pairing III 16, Humans Pairing I 12, Elves Pairing I 12, with a retrain between search passes.", rec: true },
-      { t: "Leave them; just re-run the search with retrains." },
-    ] },
-  { id: "B8", title: "Strategy bank: matchup-cycle plan (brief 3)",
-    ctx: "3 archetype AIs per faction (T5 rush, mid-tier, pairing/swarm) trained against each other; from the payoff matrix keep 2-3 per faction that form A>B>C>A cycles in each matchup; games pick at random from them.",
-    opts: [
-      { t: "Yes, as described (stage C).", rec: true },
-      { t: "Yes, but more archetypes (explain below)." },
-    ] },
-
-  { group: "Content (decides stage C)" },
-  { id: "C1", multi: true, title: "New heroes to implement first (names are placeholders)",
-    opts: [
-      { t: "Humans: Marshal Edric (free base unit when building T2-T4)", rec: true },
-      { t: "Elves: Thalia the Warden (buying a T2-T4 unit makes that bank tick sooner)", rec: true },
-      { t: "Orcs: Warchief Gorza (+1 first-attack per T2/T3/T4 represented)", rec: true },
-      { t: "Undead: Velka the Gravecaller (T2-T4 deaths refill their bank)", rec: true },
-    ] },
-  { id: "C2", multi: true, title: "New items",
-    opts: [
-      { t: "Guild Charter (T1): T2-T4 upgrade buildings cost 2 less", rec: true },
-      { t: "Dragonbane (T2): T2-T3 units gain Giant Slayer 1", rec: true },
-      { t: "Signal Horn (T2): T2-T4 units gain First Strike 1" },
-      { t: "Watchtower (T3): T3 and T4 banks +1 now and tick sooner", rec: true },
-      { t: "Tower Shield (T4): T1-T4 units take 1 less damage from T5 attackers", rec: true },
-    ] },
-  { id: "C3", multi: true, title: "Daily modifiers",
-    opts: [
-      { t: "Modifier popup at the start of the buy phase (like the item choice)", rec: true },
-      { t: "Mustering Day: only T2-T4 banks tick, each by 1", rec: true },
-      { t: "Market Day: T2-T4 units cost 1 less this round", rec: true },
-      { t: "Drill: T2-T4 units +1 health in this round's fight" },
-      { t: "Veterans: T2-T4 units bought this round arrive upgraded (if the upgrade building is built)" },
-    ] },
-  { id: "C4", title: "Tier 5 item check (brief 6)",
-    opts: [
-      { t: "Test switch: items every 3 rounds; only flag T5 items more than 10 points off, never balance T1-T4 with it.", rec: true },
-      { t: "Not needed yet." },
-    ] },
-
-  { group: "Mobile" },
-  { id: "M1", blocking: true, title: "Platform",
-    opts: [
-      { t: "Android first (Windows can build and install it); iOS later on a Mac.", rec: true },
-      { t: "iOS first (needs a Mac with Xcode)." },
-      { t: "Both from the start." },
-    ] },
-  { id: "M2", blocking: true, title: "Orientation",
-    opts: [
-      { t: "Landscape only (the current layout adapts with the least work).", rec: true },
-      { t: "Portrait (a new layout for every screen)." },
-      { t: "Both." },
-    ] },
-  { id: "M3", title: "Test phone (model / Android version)", opts: [] },
-  { id: "M4", title: "How you'd like to install test builds",
-    opts: [
-      { t: "APK over USB or copied to the phone (fastest).", rec: true },
-      { t: "Google Play internal testing (needs a developer account)." },
-    ] },
-  { id: "M5", title: "Keyword / hero / item tooltips on touch",
-    opts: [
-      { t: "Press and hold to show; release to hide.", rec: true },
-      { t: "Tap to open a small info panel; tap elsewhere to close." },
-    ] },
-
-  { group: "Process" },
-  { id: "P1", title: "Background CPU jobs",
-    opts: [
-      { t: "Run stage jobs back to back unattended (overnight included); commit when tests pass; never push.", rec: true },
-      { t: "Ask me before each CPU job." },
-    ] },
+  { group: "Round 2" },
+  { id: "R1", title: "Pegasus cost 3 now equals the Dwarf's (your rule: costs rise strictly with tier). Keep it?",
+    opts: [ { t: "Keep Pegasus at 3 (an exception, like Pikeman = Arbelist).", rec: true }, { t: "Pegasus 4 and Dwarf 2 instead (the Dwarf is the T2 base)." }, { t: "Something else (explain)." } ] },
+  { id: "R2", title: "Portrait mode (M2): which screens matter most on the phone?",
+    ctx: "Landscape works now. Portrait needs a separate layout per screen: buy screen with tiers stacked and the army in a drawer; fight with the lanes stacked vertically.",
+    opts: [ { t: "Do both screens in portrait; same features as landscape.", rec: true }, { t: "Portrait only for the buy screen; fights rotate to landscape." }, { t: "Postpone portrait." } ] },
+  { id: "R3", title: "Marshal Edric's starting gold",
+    opts: [ { t: "Start at -3 gold and let the hero tuning find x (aim 45-55%).", rec: true }, { t: "Start at 0." } ] },
 ];
 
-const STORE_KEY = "hommage-plan-advanced-r1";
+const STORE_KEY = "hommage-plan-advanced-r2";
 let answers = {};
 let updatedAt = null;
 let fileHandle = null;
@@ -560,7 +477,7 @@ function setStatus(msg) {
 }
 
 function answersAsText() {
-  const lines = ["Hommage Plan Advanced – round 1 answers", ""];
+  const lines = ["Hommage Plan Advanced – round 2 answers", ""];
   for (const q of QUESTIONS) {
     if (q.group) { lines.push("", "## " + q.group); continue; }
     const a = answers[q.id];
@@ -600,7 +517,7 @@ async function saveToFile() {
     try {
       if (!fileHandle) {
         fileHandle = await window.showSaveFilePicker({
-          suggestedName: "Plan Advanced answers 1.html",
+          suggestedName: "Plan Advanced answers 2.html",
           types: [{ description: "HTML file", accept: { "text/html": [".html"] } }],
         });
       }
@@ -616,7 +533,7 @@ async function saveToFile() {
   }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-  a.download = "Plan Advanced answers 1.html";
+  a.download = "Plan Advanced answers 2.html";
   a.click();
   setStatus("Downloaded – move it into Plan\\");
 }
