@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hommage – Plan Advanced</title>
+<style>
+  :root {
+    --bg: #f6f3ec; --panel: #fffdf8; --ink: #2a2620; --muted: #6d665a; --line: #e2dccf;
+    --accent: #8a5a1f; --accent-soft: #f3e6d3; --block: #a8322d; --block-soft: #f7e0de;
+    --ok: #2f6b3a; --ok-soft: #e1efe2; --code: #f1ece2; --chg: #fff1c2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1915; --panel: #24211c; --ink: #ece6da; --muted: #a89f90; --line: #3a352d;
+      --accent: #e0a85a; --accent-soft: #3a2f20; --block: #ec7d75; --block-soft: #3d2422;
+      --ok: #8fcf98; --ok-soft: #22332a; --code: #2d2923; --chg: #4a3d14;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; line-height: 1.25; }
+  h1 { font-size: 2rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.45rem; margin: 2.5rem 0 .75rem; padding-bottom: .35rem; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.1rem; margin: 1.6rem 0 .5rem; }
+  a { color: var(--accent); }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: .88em; background: var(--code); border-radius: 4px; }
+  code { padding: 1px 5px; }
+  pre { padding: 12px 14px; overflow-x: auto; line-height: 1.45; }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; font-size: .9rem; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; }
+  td.id { font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .chg { background: var(--chg); border-radius: 3px; padding: 0 3px; }
+
+  .toolbar { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line);
+    display: flex; gap: 12px; align-items: center; padding: 10px 20px; flex-wrap: wrap; }
+  .toolbar .title { font-family: Georgia, serif; font-weight: bold; margin-right: auto; }
+  .progress { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+  .bar { width: 140px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #1b1915; } }
+  .status { font-size: .85rem; color: var(--muted); min-width: 120px; }
+
+  .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 32px; max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+  nav.toc { position: sticky; top: 70px; align-self: start; font-size: .88rem; max-height: calc(100vh - 90px); overflow: auto; }
+  nav.toc a { display: block; padding: 3px 0; color: var(--muted); text-decoration: none; }
+  nav.toc a:hover { color: var(--accent); }
+  nav.toc .sub { padding-left: 12px; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } nav.toc { display: none; } }
+
+  .lede { color: var(--muted); font-size: 1.02rem; max-width: 72ch; }
+  .callout { background: var(--accent-soft); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; margin: 1rem 0; }
+  .callout.block { background: var(--block-soft); border-color: var(--block); }
+  .callout.ok { background: var(--ok-soft); border-color: var(--ok); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+  .card h4 { margin: 0 0 6px; font-size: .98rem; }
+  .card p, .card ul { margin: 0; font-size: .92rem; }
+  .card ul { padding-left: 18px; }
+  .rules li { margin-bottom: .3rem; }
+  a.qref { font-size: .8rem; font-weight: 600; text-decoration: none; background: var(--block-soft); color: var(--block); padding: 0 6px; border-radius: 999px; white-space: nowrap; }
+
+  .milestone { display: grid; grid-template-columns: 52px 1fr; gap: 12px; margin-bottom: 12px; }
+  .milestone .tag { font-family: Georgia, serif; font-weight: bold; color: var(--accent); font-size: 1.15rem; }
+
+  /* Questions */
+  .q-filter { display: flex; gap: 14px; align-items: center; margin: .5rem 0 1rem; font-size: .9rem; color: var(--muted); flex-wrap: wrap; }
+  .q { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 0 0 14px; }
+  .q.answered { border-left: 4px solid var(--ok); }
+  .q:not(.answered).blocking { border-left: 4px solid var(--block); }
+  .q-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .q-id { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .q-title { font-weight: 600; flex: 1; }
+  .pill { font-size: .72rem; padding: 1px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; }
+  .pill.blocking { background: var(--block-soft); color: var(--block); }
+  .pill.default { background: var(--accent-soft); color: var(--accent); }
+  .pill.done { background: var(--ok-soft); color: var(--ok); }
+  .q-ctx { color: var(--muted); font-size: .92rem; margin: 6px 0 8px; }
+  .q-opts label { display: flex; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; align-items: flex-start; }
+  .q-opts label:hover { background: var(--accent-soft); }
+  .q-opts input { margin-top: 5px; accent-color: var(--accent); }
+  .rec { color: var(--ok); font-size: .8rem; font-weight: 600; margin-left: 4px; }
+  textarea { width: 100%; min-height: 54px; margin-top: 8px; padding: 8px 10px; font: inherit; font-size: .92rem; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .hide-answered .q.answered { display: none; }
+  details > summary { cursor: pointer; color: var(--accent); font-weight: 600; margin: .5rem 0; }
+  .pick-ui { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 6px; font-size: .84rem; color: var(--muted); }
+  .pick-ui label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+  .pick-ui input { accent-color: var(--accent); }
+  .pick-ui textarea { flex-basis: 100%; min-height: 34px; margin-top: 2px; font-size: .85rem; }
+  td.pick-ui { display: table-cell; min-width: 200px; }
+  td.pick-ui label { margin-right: 8px; }
+  [data-pick].picked { box-shadow: inset 3px 0 0 var(--ok); }
+  li[data-pick] { margin-bottom: .45rem; }
+</style>
+
+</head>
+<body>
+
+<div class="toolbar">
+  <span class="title">Hommage · Plan Advanced</span>
+  <span class="progress"><span class="bar"><div id="bar" style="width: 100%;"></div></span><span id="progressText">18 / 18 questions · 44 / 44 suggestions</span></span>
+  <span class="status" id="status"></span>
+  <button id="copyBtn" title="Copy all answers as plain text, ready to paste into Claude">Copy answers</button>
+  <button id="saveBtn" class="primary" title="Write your answers into this file">Save to file</button>
+</div>
+
+<div class="layout">
+<nav class="toc">
+  <a href="#findings">1. What the data says</a>
+  <a href="#f-rush" class="sub">T5 rush</a>
+  <a href="#f-units" class="sub">Underused units</a>
+  <a href="#f-knight" class="sub">Knight, Arthur, Gwendalyn</a>
+  <a href="#f-prices" class="sub">Static building prices</a>
+  <a href="#f-bank" class="sub">Strategy bank</a>
+  <a href="#analysis">2. Proposals</a>
+  <a href="#p-skip" class="sub">Tier-skip penalty</a>
+  <a href="#p-counters" class="sub">T5 counters</a>
+  <a href="#p-roles" class="sub">Unit roles</a>
+  <a href="#p-content" class="sub">New heroes</a>
+  <a href="#p-items" class="sub">New items</a>
+  <a href="#p-mods" class="sub">Daily modifiers</a>
+  <a href="#p-t5items" class="sub">T5 item check</a>
+  <a href="#schedule">3. Two-track schedule</a>
+  <a href="#protocol" class="sub">Experiment protocol</a>
+  <a href="#mobile">4. Mobile</a>
+  <a href="#questions">5. Questions</a>
+  <div id="tocQuestions"></div>
+</nav>
+<main>
+  <h1>Hommage: Plan Advanced</h1>
+  <p class="lede">The next phase: mid-tier roles and the tier 5 rush (from your <em>Balance brief</em>, 21 Dec), new content, and the mobile version. Every stage pairs a <b>CPU job</b> that runs simulations in the background with <b>non-CPU work</b> (code, UI, mobile) done in parallel. A decision gate (your answers below) sits between stages.</p>
+  <p class="lede">Starting point: commit <code>b37b42a</code>. Factions 48–52% overall, worst matchup 70% (Undead over Orcs), heroes 46–53%. The 8 unit changes from this morning (Banshee Wound, Longbowman 3 health, and so on) are in, but the AI hasn't been retrained on them yet.</p>
+
+  <div class="callout block"><span id="blockingLeft">All blocking questions answered ✓</span>. Every suggested change has <b>Yes / No / Test first</b> ticks and a comment box. Answer what you can, then <b>Save to file</b> into <code>Plan\</code> (e.g. <code>Plan Advanced answers 1.html</code>). The recommended option is marked on each question.</div>
+
+  <h2 id="findings">1. What the data says (and corrections to the brief)</h2>
+  <p>From this morning's 48,000-game evaluation (main AI, 3 seeds × 1,000 games per pairing) and the buff tests. Where the brief and the data disagree, the data probably reflects how the <em>AI</em> plays. Your games may feel different.</p>
+
+  <h3 id="f-rush">1.1 The tier 5 rush is universal, not just strong</h3>
+  <table>
+    <tbody><tr><th>Faction</th><th>T5 built</th><th>Avg round</th><th>T4 built</th><th>Win rate when T4 is never built</th><th>Notes</th></tr>
+    <tr><td>Humans</td><td class="num">100%</td><td class="num">4.4</td><td class="num">90%</td><td class="num">60%</td><td>T2 and T3 built early (Arthur is forced to)</td></tr>
+    <tr><td>Elves</td><td class="num">100%</td><td class="num">5.1</td><td class="num">34%</td><td class="num">49%</td><td>T2/T3 bought in round 1–2 (cheap), then straight to Dragon</td></tr>
+    <tr><td>Orcs</td><td class="num">100%</td><td class="num">7.1</td><td class="num">64%</td><td class="num">59%</td><td><b>T3 built in only 20% of games</b>; skipping it wins 52% vs 40%</td></tr>
+    <tr><td>Undead</td><td class="num">100%</td><td class="num">5.7</td><td class="num">36%</td><td class="num">61%</td><td>T2/T3 in round 1–2, then Reaper</td></tr>
+  </tbody></table>
+  <p><b>Win rate barely depends on <em>when</em> T5 is built</b> (46–58% across build rounds). Every AI does it, so it doesn't separate winners from losers. It's the only plan. Games that <em>skip</em> T4 are won more often. Mid tiers aren't just unused: buying them actively loses.</p>
+
+  <h3 id="f-units">1.2 Underused units: brief vs data</h3>
+  <table>
+    <tbody><tr><th>Faction</th><th>Brief says rarely seen</th><th>Data (bought in % of games)</th><th>Verdict</th></tr>
+    <tr><td>Humans</td><td>T2, T3</td><td>Crossbowman 68%, <b>Arbelist 96%</b>, Priest 2%, Archpriest 94%, <b>Heavy Swordsman 0%</b>, Pikeman 24%</td><td>The T2/T3 lines <em>are</em> used (as upgraded units); the real hole is T4.5. The Priest is a stepping stone, which is fine.</td></tr>
+    <tr><td>Elves</td><td>T1, T4</td><td>Woodsman 91%, Ranger 56%, <b>Pegasus 0%</b>, <b>Longbowman 21%</b>, <b>Sniper 0%</b></td><td>T4 confirmed. T1 is fine as fodder.</td></tr>
+    <tr><td>Orcs</td><td>T2, T3 (T4 somewhat)</td><td>Wolf Rider 35%, Warg Rider 95%, <b>Ogre 0%</b>, Rockthrower 14%, Cave Troll 50%, Mountain Troll 38%</td><td>T3 confirmed (the worst line in the game). Warg Riders are used.</td></tr>
+    <tr><td>Undead</td><td>T2</td><td>Zombie 100%, Abomination 72%, Banshee 0%, Lich 8%, Demilich 24%</td><td>T2 is core. The gaps are T3.5 and T4.</td></tr>
+  </tbody></table>
+  <p>Buffs from the earlier tests that changed AI behaviour: Skeleton cost 1 (0%→30%), Banshee Wound (0%→13%), Longbowman 3 health (17%→32%), Rockthrower cost 10 (8%→15%). The last three, plus Ogre 3 health, are now in the game; Skeleton cost 1 is not yet. Their effect only shows after a retrain (stage A).</p>
+
+  <h3 id="f-knight">1.3 Knights, Arthur and Gwendalyn</h3>
+  <ul>
+    <li><b>The Knight has the worst fight score of any T5</b> (0.40, against 0.48–0.54 for Dragon, Giant and Reaper). It survives 26% of fights, against 41% for the Dragon. It is bought in 99% of Human games because it's the cheapest T5 (cost 9, building 10). The brief's diagnosis (too cheap and too fragile) fits.</li>
+    <li><b>Arthur:</b> the earlier experiments show his build-order rule costs about 17 points, and his +6 gold buys that back. He loses tempo to the forced T2/T3 buildings, and the units behind them (Crossbowman, Priest) add little to a T5 rush. A tougher Knight improves his early-growth units, which lets his gold bonus come down.</li>
+    <li><b>Correction on Gwendalyn:</b> she <em>does</em> pay: −5 gold, tuned from −4. Her Spearman and Crossbowman (7 gold of units) sit <em>outside</em> the shared bank, so they are a free extra body and an early ranged unit for round-1 fights, and the Priest bank grows from round 1. Net she's ahead about 2 gold plus a bank slot, which is why the tuner charged her rather than paid her.</li>
+  </ul>
+
+  <h3 id="f-prices">1.4 Why some building prices barely moved</h3>
+  <ul>
+    <li><b>Many did move:</b>
+      <ul>
+        <li>Humans Pairing II 20→24, unique 40→45.</li>
+        <li>Elves Pairing I 10→15, Pairing II 20→17, unique 35→34.</li>
+        <li>Orcs Pairing I 9→3.</li>
+        <li>Undead Pairing I 8→4.</li>
+      </ul>
+      The ones that never moved: Undead Pairing II (12) and Pairing III (20), Orcs Pairing II (15) and unique (30), Humans Pairing I (15).</li>
+    <li><b>Reason 1, a flat search landscape:</b> a building that's rarely bought (Undead Pairing II 11%, Humans Pairing I 19%) barely affects win rates whatever its price. The search only accepts a change that beats sampling noise (±1–2 points), so it can't "see" these buildings.</li>
+    <li><b>Reason 2, the AI wasn't retrained during the price search:</b> the AI values a faction building as a learned share of the units it strengthens. Lowering a price makes it a little more attractive, but if the learned share is low, the AI still skips it until it's retrained. Price and AI were tuned in alternation, not together.</li>
+    <li><b>Reason 3, structure:</b> Undead Pairing II turns Zombies into triples, but Zombies already pair through Horde, so the upgrade from pair to triple is worth less than a non-Horde faction's single-to-pair.</li>
+    <li><b>Suggested starting changes</b> (question <a class="qref" href="#q-B7">B7</a>), then a joint search with a retrain between passes corrects them:
+      <ul>
+        <li data-pick="S01" data-label="Undead Pairing II 12 -&gt; 9" class="">Undead Pairing II 12→9</li>
+        <li data-pick="S02" data-label="Undead Pairing III 20 -&gt; 16" class="">Undead Pairing III 20→16</li>
+        <li data-pick="S03" data-label="Humans Pairing I 15 -&gt; 12" class="">Humans Pairing I 15→12</li>
+        <li data-pick="S04" data-label="Elves Pairing I 15 -&gt; 12" class="">Elves Pairing I 15→12</li>
+      </ul></li>
+  </ul>
+
+  <h3 id="f-bank">1.5 Strategy bank</h3>
+  <p>The bank has 24 AIs. After this morning's purge it is mostly "main" AIs descended from one line, plus 12 strategy AIs from 20 Dec. They are diverse in name, but all of them rush T5 (see 1.1), so there is little real strategic variety. The brief's cycle goal (A beats B beats C beats A within each matchup) is the right test of depth. Plan: stage C.</p>
+  <div class="card" data-pick="S05" data-label="Strategy bank rebuilt around matchup cycles (stage C)"><b>Suggestion:</b> rebuild the bank around matchup cycles: 3 archetypes per faction, keep 2–3 that form A&gt;B&gt;C&gt;A cycles.</div>
+
+  <h2 id="analysis">2. Proposals and critique</h2>
+
+  <h3 id="p-skip">2.1 Tier-skip penalty (brief 2a)</h3>
+  <p><b>Rule:</b> each normal building costs +1 for every unbuilt normal building of a lower tier, so T5 costs +3 at the start. <b>Expected effect:</b> small on its own. Income around rounds 3–6 is 5–10 a round, so +3 delays a T5 rush by under a round, and section 1.1 shows the build round barely matters. A T3 building (5–6 gold) refunds only 2 (1 off T4, 1 off T5), so skipping stays cheaper.</p>
+  <ul>
+    <li data-pick="S06" data-label="Tier-skip penalty +1 per missing lower tier" class="">Penalty +1 per missing lower tier (the brief's version)</li>
+    <li data-pick="S07" data-label="Tier-skip penalty +2 per missing lower tier" class="">Penalty +2 per missing lower tier</li>
+    <li data-pick="S08" data-label="Tier-skip penalty +1 combined with T5 counters" class="">Penalty +1 combined with the T5 counters (2.2)</li>
+  </ul>
+  <p><b>Better:</b> test +1 (as the brief proposes) and +2 per missing tier, or +1 combined with the counters below. Stage B runs all three as A/B tests. Thematically it's clean: you need the infrastructure. It also strengthens Arthur's identity, since he follows the order anyway, so his gold bonus can drop.</p>
+
+  <h3 id="p-counters">2.2 Tier 5 counters (brief 2b)</h3>
+  <div class="grid2">
+    <div class="card" data-pick="S09" data-label="Hunter keyword (Ranged target T5 first)"><h4>"Hunter" (targeting keyword)</h4><p>Ranged attacks target a T5 enemy if one is on the table; otherwise normal targeting. <b>Fits:</b> Crossbowman/Arbelist (gives the Arbelist the role the brief asks for), Longbowman/Sniper (dragon hunters), Ogre Rockthrower. <b>Risk:</b> Ranged units already pick the "least-waste kill", so Hunter can make them worse against swarms. That's a real trade-off, which is good. Tooltip: "Hunter: always shoots at the largest enemy (tier 5) first."</p></div>
+    <div class="card" data-pick="S10" data-label="Giant Slayer keyword (+1 vs T5), one line per faction"><h4>"Giant Slayer x" (+x attack against T5)</h4><p>Simple and readable. <b>Fits:</b> Pikeman (spears against cavalry and dragons), Wolf/Warg Rider (pack hunters), Wight (deathly chill), Dwarf/Ironkin (classic giant-killers). Recommend <b>one unit line per faction</b> at T1–T4 so every faction has an answer. Also as an item: "Dragonbane", T2, your T2–T3 units gain Giant Slayer 1.</p></div>
+  </div>
+  <p>Counters beat nerfs here because they give a mid-tier unit a reason to exist <em>and</em> punish a rush without making T5 weak in the late game, which is the brief's aim. Each needs a short retrain in its test, otherwise the AI won't buy the counter unit (this is what the buff tests showed).</p>
+
+  <h3 id="p-roles">2.3 Underused units (brief 2c), "stepping stone" allowed</h3>
+  <table>
+    <tbody><tr><th>Unit</th><th>Problem</th><th>Suggestion</th><th>Theme / risk</th><th>Your call</th></tr>
+    <tr data-pick="S11" data-label="Arbelist: Hunter (or +1 health)" class=""><td>Arbelist</td><td>Used heavily, but it's a T2.5 that does nothing special against T5</td><td>Hunter (2.2), or +1 health (4)</td><td>A crossbow that punches armour (it has Pierce) and now picks big targets. Hunter is better than more health.</td></tr>
+    <tr data-pick="S12" data-label="Heavy Swordsman: Armor 2 (keep Sweep) or Giant Slayer 1" class=""><td>Heavy Swordsman</td><td>0% even with Sweep: +2 health for +4 gold and a building</td><td>Armor 2 (keep Sweep), or Giant Slayer 1</td><td>"Heavy" should mean armour. Armor 2 is a big step; watch Orcs vs Humans.</td></tr>
+    <tr data-pick="S13" data-label="Knight: +1 health, +3 cost (also test +2)" class=""><td>Knight</td><td>Cheapest T5, worst T5</td><td>+1 health, +3 cost (brief); test +1/+2 as well</td><td>Fits: knights are expensive and sturdy. Lets Arthur's bonus drop.</td></tr>
+    <tr data-pick="S14" data-label="Sniper: Hunter + Giant Slayer 1" class=""><td>Pegasus / Sniper</td><td>0%, Unicorn and Longbowman preferred</td><td>Sniper: Hunter + Giant Slayer 1 (a dragon-killer niche, matching the brief's note on Elf archers)</td><td>Pegasus can stay a stepping stone.</td></tr>
+    <tr data-pick="S15" data-label="Rockthrower: Hunter; Ogre building 7 -&gt; 6" class=""><td>Ogre line</td><td>Ogre 0%, Rockthrower 14%</td><td>Rockthrower: Hunter (rocks at giants); Ogre building 7→6</td><td>Thematic. Rockthrower has many keywords already, so keep its tooltip readable.</td></tr>
+    <tr data-pick="S16" data-label="Cave Troll health 3 -&gt; 4" class=""><td>Cave/Mountain Troll</td><td>50% / 38%, Cave Troll fight score 0.36</td><td>Cave Troll health 3→4</td><td>Trolls regenerate and are tough; very thematic.</td></tr>
+    <tr data-pick="S17" data-label="Lich building 8 -&gt; 7 (or Giant Slayer 1)" class=""><td>Lich / Demilich</td><td>8% / 24%</td><td>Lich building 8→7, or Lich gains Giant Slayer 1 (curses)</td><td>Weaker theme; prefer the cost cut.</td></tr>
+    <tr data-pick="S18" data-label="Skeleton cost 1" class=""><td>Skeleton</td><td>1%</td><td>Cost 1 (tested: 0%→30%)</td><td>Endless fodder. Recommended.</td></tr>
+    <tr data-pick="S19" data-label="Hunter on one ranged line per faction" class=""><td>Ranged in general</td><td>Weak early: low attack, and they die to Flying</td><td>Hunter on one ranged line per faction</td><td>Avoid blanket Pierce, which would remove the Arbelist's identity.</td></tr>
+  </tbody></table>
+
+  <h3 id="p-content">2.4 New heroes (brief 5): one per faction, subtle, pushing mid tiers</h3>
+  <table>
+    <tbody><tr><th>Faction</th><th>Hero</th><th>Effect</th><th>Why it's different</th><th>Your call</th></tr>
+    <tr data-pick="S20" data-label="Hero: Marshal Edric (Humans)" class=""><td>Humans</td><td><b>Marshal Edric</b></td><td>Muster: whenever you build a T2–T4 building, gain that tier's base unit free (outside the bank).</td><td>Pays you for building mid tiers in tempo, not in stats. Mirrors Gwendalyn's free units but tied to building.</td></tr>
+    <tr data-pick="S21" data-label="Hero: Thalia the Warden (Elves)" class=""><td>Elves</td><td><b>Thalia the Warden</b></td><td>Waystones: each round you buy a T2–T4 unit, that tier's bank ticks 1 round sooner.</td><td>Rewards buying mid units every round; no stat buffs.</td></tr>
+    <tr data-pick="S22" data-label="Hero: Warchief Gorza (Orcs)" class=""><td>Orcs</td><td><b>Warchief Gorza</b></td><td>Warband: for each of T2, T3 and T4 you own at least one unit of, all your units get +1 attack on their first attack.</td><td>Rewards a broad army over a narrow rush; up to +3 (needs a cap check in the sims).</td></tr>
+    <tr data-pick="S23" data-label="Hero: Velka the Gravecaller (Undead)" class=""><td>Undead</td><td><b>Velka the Gravecaller</b></td><td>Corpse Harvest: when one of your T2–T4 units dies, add 1 to that tier's bank (once per tier per fight).</td><td>Death refills the mid tiers. Thematic.</td></tr>
+  </tbody></table>
+  <h3 id="p-items">2.5 New items (brief 5)</h3>
+  <table>
+    <tbody><tr><th>Item</th><th>Tier</th><th>Effect</th><th>Purpose</th><th>Your call</th></tr>
+    <tr data-pick="S24" data-label="Item: Guild Charter (T1)" class=""><td>Guild Charter</td><td>T1</td><td>Your T2–T4 upgrade buildings cost 2 less.</td><td>Makes mid-tier upgrades (Heavy Swordsman, Banshee, Sniper) reachable.</td></tr>
+    <tr data-pick="S25" data-label="Item: Dragonbane (T2)" class=""><td>Dragonbane</td><td>T2</td><td>Your T2–T3 units gain Giant Slayer 1.</td><td>A T5 counter you can draft into.</td></tr>
+    <tr data-pick="S26" data-label="Item: Signal Horn (T2)" class=""><td>Signal Horn</td><td>T2</td><td>Your T2–T4 units gain First Strike 1.</td><td>A mid-tier tempo boost.</td></tr>
+    <tr data-pick="S27" data-label="Item: Watchtower (T3)" class=""><td>Watchtower</td><td>T3</td><td>Your T3 and T4 banks gain 1 now and tick 1 round sooner.</td><td>Mid-tier supply.</td></tr>
+    <tr data-pick="S28" data-label="Item: Tower Shield (T4)" class=""><td>Tower Shield</td><td>T4</td><td>Your T1–T4 units take 1 less damage from T5 attackers.</td><td>A late anti-rush defence. Distinct from armour (it only applies against T5).</td></tr>
+  </tbody></table>
+
+  <h3 id="p-mods">2.6 Daily modifiers (brief 7)</h3>
+  <ul>
+    <li data-pick="S29" data-label="Daily modifier popup" class=""><b>UI:</b> a popup like the item choice, shown at the start of every buy phase that has a modifier: name, effect, and what changed for you (e.g. "+1 Swordsman in your T4 bank"). It stays until you close it. Non-CPU; stage A.</li>
+    <li><b>New modifiers that reward mid tiers:</b>
+      <ul>
+        <li data-pick="S30" data-label="Modifier: Mustering Day" class="">Mustering Day: only T2–T4 banks tick this round, each by 1.</li>
+        <li data-pick="S31" data-label="Modifier: Market Day" class="">Market Day: T2–T4 units cost 1 less this round.</li>
+        <li data-pick="S32" data-label="Modifier: Drill" class="">Drill: your T2–T4 units get +1 health in this round's fight.</li>
+        <li data-pick="S33" data-label="Modifier: Veterans" class="">Veterans: T2–T4 units bought this round arrive upgraded if you own the upgrade building.</li>
+      </ul>
+      As the brief says, these help at the margins only.</li>
+  </ul>
+
+  <h3 id="p-t5items">2.7 Tier 5 item check (brief 6)</h3>
+  <p data-pick="S34" data-label="T5 item check with items every 3 rounds (test only)" class="">A test-only switch moves item rounds to every 3 rounds (3, 6, 9, 12, 15), so T5 items appear in most games. It only flags T5 items that are far off (more than ±10 points taken-vs-passed). It never balances T1–T4 items. One CPU job of about 20 minutes, stage B.</p>
+
+  <h2 id="schedule">3. Two-track schedule</h2>
+  <p>Only one heavy CPU job runs at a time: the simulator uses every core, so parallel jobs would just slow each other down. While it runs, I work on code and UI that doesn't need the CPU. Experiments use a separate simulator build, a separate AI values file and a separate units file, so they never disturb the live game or the playable build. Every job writes its log to <code>TestResults\</code> and is committed when it finishes, if the tests pass.</p>
+  <table>
+    <tbody><tr><th>Stage</th><th>CPU job (background)</th><th>Est.</th><th>Non-CPU work in parallel</th><th>Gate</th><th>Your call</th></tr>
+    <tr data-pick="S35" data-label="Schedule stage A" class=""><td class="id">A</td><td>A1: retrain 30 generations on the current units (so the AI learns this morning's 8 unit changes), then a building-price pass with the price suggestions from 1.4 as the start.<br>A2: payoff matrix of the bank (who beats whom, strategy fingerprints).</td><td class="num">~3h</td><td>Daily-modifier popup UI.<br>Test switches for: tier-skip penalty (+1/+2), Hunter, Giant Slayer, Knight variants, item rounds every 3.<br>Mobile M1: touch input and hold-for-tooltip.</td><td>Your answers to <a class="qref" href="#q-B1">B1</a>–<a class="qref" href="#q-B6">B6</a> and <a class="qref" href="#q-M1">M1</a>/<a class="qref" href="#q-M2">M2</a></td></tr>
+    <tr data-pick="S36" data-label="Schedule stage B" class=""><td class="id">B</td><td>A/B experiments, each with its own short retrain against a no-change control:
+      <ul>
+        <li>B-1: skip penalty +1</li>
+        <li>B-2: skip penalty +2</li>
+        <li>B-3: Hunter (chosen units)</li>
+        <li>B-4: Giant Slayer (chosen units)</li>
+        <li>B-5: Knight + Arthur</li>
+        <li>B-6: unit role tweaks (2.3)</li>
+        <li>B-7: T5 item check</li>
+      </ul></td><td class="num">~3h</td><td>Mobile M2: responsive layout (safe areas, phone aspect ratios, minimum touch sizes).<br>Mobile M3: Android build pipeline. Needs the Android module in Unity Hub; I'll give you the command.</td><td>You pick which changes go in (report with win rates, adoption and theme notes)</td></tr>
+    <tr data-pick="S37" data-label="Schedule stage C" class=""><td class="id">C</td><td>Full cycle with the chosen changes: retrain 30, hero numbers (including Arthur's gold falling), faction buildings, unit buildings, retrain, then evaluation. Overnight.<br>Then the strategy-bank rebuild: 3 archetypes per faction trained against each other; keep a cycle-forming set of 2–3 per faction.</td><td class="num">~5h + 3h</td><td>New heroes and items (2.4/2.5, the ones you pick) implemented behind switches, with tests.<br>Mobile M4: save and resume (app sent to the background mid-game).</td><td>Balance review; you pick which new heroes and items to add</td></tr>
+    <tr data-pick="S38" data-label="Schedule stage D" class=""><td class="id">D</td><td>New content: AI learns the new heroes and items (context values and item preferences, short retrain), then only their x-numbers are tuned (no wholesale retune, as the brief asks).</td><td class="num">~3h</td><td>Mobile M5: device testing on your phone, performance, polish.<br>Plan, balance log and suggestions doc updated.</td><td>Playtest on mobile</td></tr>
+  </tbody></table>
+
+  <h3 id="protocol">Experiment protocol</h3>
+  <ul>
+    <li data-pick="S39" data-label="Protocol: isolated short retrain + control per change" class="">Every change gets an isolated <b>8–15 generation retrain</b> and is compared with a <b>control</b> that had the same retrain (otherwise the AI never buys a changed unit).</li>
+    <li>Report: faction win rates, worst matchup, hero rates, and <b>adoption</b> (how often the changed unit or building is bought). Noise is about ±3 points with 1 seed and 600 games, ±1.5 with 3 seeds and 1,000 games.</li>
+    <li data-pick="S40" data-label="Success criteria (T5 under 100%, worst matchup &lt;= 70%, heroes 45-55%)" class="">Success means T5 is built in fewer than 100% of games, a T5 rush and a mid-tier plan both appear among winning AIs, the worst matchup is ≤ 70% and heroes are within 45–55%.</li>
+  </ul>
+
+  <h2 id="mobile">4. Mobile</h2>
+  <div class="grid2">
+    <div class="card" data-pick="S41" data-label="Mobile M1: touch input and hold-for-tooltip"><h4>M1 Input</h4><ul><li>Unity's UI already takes taps through the Input System; check that every button works by touch.</li><li>Keyword and hero/item tooltips use hover, which phones don't have: switch to press-and-hold (or tap a chip to open a small panel).</li><li>Keyboard shortcuts (Space/P/S/Enter) already have on-screen buttons.</li></ul></div>
+    <div class="card" data-pick="S42" data-label="Mobile M2: responsive landscape layout"><h4>M2 Layout</h4><ul><li>The UI is built for 1600×900 landscape. Add a canvas scaler matched to height, safe-area insets (notches), and minimum touch targets of about 44 points.</li><li>Phone aspect is about 19.5:9 (wider), which suits the lanes. The buy screen's side panel may need to collapse into a drawer.</li><li>Portrait would mean a new layout (<a class="qref" href="#q-M2">M2</a>).</li></ul></div>
+    <div class="card" data-pick="S43" data-label="Mobile M3: Android build pipeline"><h4>M3 Build</h4><ul><li>Android: Unity Hub → Add modules → Android Build Support (SDK/NDK/OpenJDK). IL2CPP, ARM64, and a debug keystore first.</li><li>I add a "Build Android" menu item and a command-line build. You install the APK over USB (<code>adb install</code>) or by copying it to the phone.</li><li>iOS needs a Mac with Xcode; Windows can only export the Xcode project.</li></ul></div>
+    <div class="card" data-pick="S44" data-label="Mobile M4-M5: save/resume via seed + choices, device testing"><h4>M4–M5 Lifecycle and testing</h4><ul><li>Save and resume: the game is deterministic, so saving seed + choices and replaying them restores a game. No big save format is needed.</li><li>Performance is low risk (uGUI, a few dozen cards); check frame time during fight animations on your phone.</li><li>Audio, haptics, store release: later.</li></ul></div>
+  </div>
+
+  <h2 id="questions">5. Questions</h2>
+  <div class="q-filter"><label><input type="checkbox" id="hideAnswered"> Hide answered</label></div>
+  <div id="questionsRoot"></div>
+  <h3>General notes</h3>
+  <textarea id="generalNotes" placeholder="Anything else…"></textarea>
+</main>
+
+</div>
+
+<!-- Saved answers are embedded here by the "Save to file" button. -->
+<script id="saved-answers" type="application/json">{
+  "savedAt": "2026-12-21T03:18:19.875Z",
+  "answers": {
+    "B1": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "B2": {
+      "sel": [
+        1,
+        2
+      ],
+      "note": "See the anwers above"
+    },
+    "B3": {
+      "sel": [
+        0,
+        4
+      ],
+      "note": ""
+    },
+    "B4": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "B5": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "B6": {
+      "sel": [],
+      "note": "See above list."
+    },
+    "B7": {
+      "sel": [
+        0
+      ],
+      "note": "Keep Human Pairing 15 for now, we are buffing Pikemen. Also, please return Orc Pairing 1 to 8 cost."
+    },
+    "B8": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "C1": {
+      "sel": [
+        0,
+        1
+      ],
+      "note": "As above, Marshal will probably need a -x gold modifier to be tuned."
+    },
+    "C2": {
+      "sel": [
+        1,
+        3,
+        4
+      ],
+      "note": "See notes above"
+    },
+    "C3": {
+      "sel": [
+        0,
+        3
+      ],
+      "note": "See above"
+    },
+    "C4": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "M1": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "M2": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "M3": {
+      "sel": [],
+      "note": "Pixel 6 Pro"
+    },
+    "M4": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "M5": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "P1": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S01": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S02": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S03": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S04": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S05": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S06": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S07": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S08": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S09": {
+      "sel": [
+        0
+      ],
+      "note": "Longbowman/Sniper and Ogre/Ogre Rockthrower.\n\nHunter should still prioritise killable T5s where possible."
+    },
+    "S10": {
+      "sel": [
+        0
+      ],
+      "note": "Give to Spearmen and Pikemen, and Spearmen. Give to Lich and Demilich. Increase Demilich price by 1 and Demilich building price by 1."
+    },
+    "S11": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S12": {
+      "sel": [
+        0
+      ],
+      "note": "Giant Slayer 1"
+    },
+    "S13": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S14": {
+      "sel": [
+        1
+      ],
+      "note": "Reduce Pegasus price by 1"
+    },
+    "S15": {
+      "sel": [
+        0
+      ],
+      "note": "Give Hunter to both and reduce the price of the Ogre building."
+    },
+    "S16": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S17": {
+      "sel": [
+        0
+      ],
+      "note": "Give both Giant Slayer 1 and give Demilich +1 cost and building cost."
+    },
+    "S18": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S19": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S20": {
+      "sel": [
+        0
+      ],
+      "note": "Will need to come with -x gold with the gold being open to tuning"
+    },
+    "S21": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S22": {
+      "sel": [
+        1
+      ],
+      "note": "Try again, give me another suggestion. This is too strong and although I want the heroes to push mid tier, they shouldn't all say \"T2-T4\", it can be more subtle than that."
+    },
+    "S23": {
+      "sel": [
+        1
+      ],
+      "note": "Try again, give me another suggestion. This is too strong and although I want the heroes to push mid tier, they shouldn't all say \"T2-T4\", it can be more subtle than that."
+    },
+    "S24": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S25": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S26": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S27": {
+      "sel": [
+        0
+      ],
+      "note": "Maybe can become T2?"
+    },
+    "S28": {
+      "sel": [
+        0
+      ],
+      "note": "May need to be T1-T2/3 depending on testing"
+    },
+    "S29": {
+      "sel": [
+        0
+      ],
+      "note": "I would love more suggestions of modifier options in general. Ones that potentially change what units you would buy for this fight only without naming units or tiers would be good, such as \"this fight all units have first strike 1\" or similar."
+    },
+    "S30": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S31": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S32": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S33": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S34": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S35": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S36": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S37": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S38": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S39": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S40": {
+      "sel": [
+        1
+      ],
+      "note": "Success means T5 is built later, and sometimes very late, and more often after other tiers. \u003c100% of games may be unrealistic. \nAND T5 rush and a mid-tier plan both appear among winning AIs\nAND the worst matchup is ≤ 70% and heroes are within 45–55%."
+    },
+    "S41": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S42": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S43": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S44": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "_general": {
+      "note": "Orc Pairing 1 building shouldn't be as cheap as that. Rushing T1 Pairing Berserkers is currently very strong. and is pushing out Wargs/Ogres/Trolls."
+    }
+  }
+}</script>
+
+<script>
+const QUESTIONS = [
+  { group: "Balance direction (decides stage B)" },
+  { id: "B1", blocking: true, title: "Tier-skip penalty (brief 2a): how to test it?",
+    ctx: "Expected to be weak on its own: +3 delays a T5 rush by under a round, and the T5 build round barely affects win rate (see 1.1).",
+    opts: [
+      { t: "Test +1 and +2 per missing lower tier against a control; I pick from the results.", rec: true },
+      { t: "Only test +1 (as in the brief)." },
+      { t: "Skip it; rely on counters." },
+    ] },
+  { id: "B2", blocking: true, multi: true, title: "Hunter keyword (Ranged units target T5 first): which unit lines get it?",
+    ctx: "Tick all to test. Each line is tested in the same Hunter experiment.",
+    opts: [
+      { t: "Crossbowman / Arbelist (Humans)", rec: true },
+      { t: "Longbowman / Sniper (Elves)", rec: true },
+      { t: "Ogre / Ogre Rockthrower (Orcs)", rec: true },
+      { t: "Lich / Demilich (Undead)" },
+      { t: "None as a keyword, only as an item" },
+    ] },
+  { id: "B3", multi: true, title: "Giant Slayer 1 (+1 attack against T5): where?",
+    opts: [
+      { t: "Spearman / Pikeman (Humans)", rec: true },
+      { t: "Dwarf / Ironkin (Elves)", rec: true },
+      { t: "Wolf Rider / Warg Rider (Orcs)", rec: true },
+      { t: "Wight / Banshee (Undead)", rec: true },
+      { t: "Also as the T2 item 'Dragonbane' (T2-T3 units gain Giant Slayer 1)", rec: true },
+    ] },
+  { id: "B4", title: "Knight change (brief 2d)",
+    ctx: "The Knight has the worst fight score of any T5 (0.40) and survives 26% of fights. It's the cheapest T5.",
+    opts: [
+      { t: "Test +1 health / +3 cost (brief) and +1 health / +2 cost; then Arthur's gold is re-tuned.", rec: true },
+      { t: "Only +1 health / +3 cost." },
+      { t: "Armor 2 instead of more health." },
+    ] },
+  { id: "B5", title: "Arthur's target win rate",
+    opts: [
+      { t: "Slightly weak is fine (aim 45-48%): he's the beginner hero; build order stays a real weakness.", rec: true },
+      { t: "Keep him level with Gwendalyn (about 50%)." },
+    ] },
+  { id: "B6", multi: true, title: "Unit role tweaks to test (section 2.3)",
+    opts: [
+      { t: "Skeleton cost 1 (tested 0% -> 30% bought)", rec: true },
+      { t: "Heavy Swordsman Armor 2 (keeps Sweep)", rec: true },
+      { t: "Cave Troll health 4", rec: true },
+      { t: "Ogre building 7 -> 6" },
+      { t: "Lich building 8 -> 7" },
+      { t: "Arbelist health 4" },
+    ] },
+  { id: "B7", title: "Building prices that never moved (section 1.4)",
+    opts: [
+      { t: "Start the next search from: Undead Pairing II 9, Pairing III 16, Humans Pairing I 12, Elves Pairing I 12, with a retrain between search passes.", rec: true },
+      { t: "Leave them; just re-run the search with retrains." },
+    ] },
+  { id: "B8", title: "Strategy bank: matchup-cycle plan (brief 3)",
+    ctx: "3 archetype AIs per faction (T5 rush, mid-tier, pairing/swarm) trained against each other; from the payoff matrix keep 2-3 per faction that form A>B>C>A cycles in each matchup; games pick at random from them.",
+    opts: [
+      { t: "Yes, as described (stage C).", rec: true },
+      { t: "Yes, but more archetypes (explain below)." },
+    ] },
+
+  { group: "Content (decides stage C)" },
+  { id: "C1", multi: true, title: "New heroes to implement first (names are placeholders)",
+    opts: [
+      { t: "Humans: Marshal Edric (free base unit when building T2-T4)", rec: true },
+      { t: "Elves: Thalia the Warden (buying a T2-T4 unit makes that bank tick sooner)", rec: true },
+      { t: "Orcs: Warchief Gorza (+1 first-attack per T2/T3/T4 represented)", rec: true },
+      { t: "Undead: Velka the Gravecaller (T2-T4 deaths refill their bank)", rec: true },
+    ] },
+  { id: "C2", multi: true, title: "New items",
+    opts: [
+      { t: "Guild Charter (T1): T2-T4 upgrade buildings cost 2 less", rec: true },
+      { t: "Dragonbane (T2): T2-T3 units gain Giant Slayer 1", rec: true },
+      { t: "Signal Horn (T2): T2-T4 units gain First Strike 1" },
+      { t: "Watchtower (T3): T3 and T4 banks +1 now and tick sooner", rec: true },
+      { t: "Tower Shield (T4): T1-T4 units take 1 less damage from T5 attackers", rec: true },
+    ] },
+  { id: "C3", multi: true, title: "Daily modifiers",
+    opts: [
+      { t: "Modifier popup at the start of the buy phase (like the item choice)", rec: true },
+      { t: "Mustering Day: only T2-T4 banks tick, each by 1", rec: true },
+      { t: "Market Day: T2-T4 units cost 1 less this round", rec: true },
+      { t: "Drill: T2-T4 units +1 health in this round's fight" },
+      { t: "Veterans: T2-T4 units bought this round arrive upgraded (if the upgrade building is built)" },
+    ] },
+  { id: "C4", title: "Tier 5 item check (brief 6)",
+    opts: [
+      { t: "Test switch: items every 3 rounds; only flag T5 items more than 10 points off, never balance T1-T4 with it.", rec: true },
+      { t: "Not needed yet." },
+    ] },
+
+  { group: "Mobile" },
+  { id: "M1", blocking: true, title: "Platform",
+    opts: [
+      { t: "Android first (Windows can build and install it); iOS later on a Mac.", rec: true },
+      { t: "iOS first (needs a Mac with Xcode)." },
+      { t: "Both from the start." },
+    ] },
+  { id: "M2", blocking: true, title: "Orientation",
+    opts: [
+      { t: "Landscape only (the current layout adapts with the least work).", rec: true },
+      { t: "Portrait (a new layout for every screen)." },
+      { t: "Both." },
+    ] },
+  { id: "M3", title: "Test phone (model / Android version)", opts: [] },
+  { id: "M4", title: "How you'd like to install test builds",
+    opts: [
+      { t: "APK over USB or copied to the phone (fastest).", rec: true },
+      { t: "Google Play internal testing (needs a developer account)." },
+    ] },
+  { id: "M5", title: "Keyword / hero / item tooltips on touch",
+    opts: [
+      { t: "Press and hold to show; release to hide.", rec: true },
+      { t: "Tap to open a small info panel; tap elsewhere to close." },
+    ] },
+
+  { group: "Process" },
+  { id: "P1", title: "Background CPU jobs",
+    opts: [
+      { t: "Run stage jobs back to back unattended (overnight included); commit when tests pass; never push.", rec: true },
+      { t: "Ask me before each CPU job." },
+    ] },
+];
+
+const STORE_KEY = "hommage-plan-advanced-r1";
+let answers = {};
+let updatedAt = null;
+let fileHandle = null;
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function renderQuestions() {
+  const root = document.getElementById("questionsRoot");
+  const toc = document.getElementById("tocQuestions");
+  root.innerHTML = ""; toc.innerHTML = "";
+  let gi = 0;
+  for (const q of QUESTIONS) {
+    if (q.group) {
+      const h = document.createElement("h3");
+      h.textContent = q.group; h.id = "grp-" + (gi++);
+      root.appendChild(h);
+      const a = document.createElement("a");
+      a.href = "#" + h.id; a.className = "sub"; a.textContent = q.group;
+      toc.appendChild(a);
+      continue;
+    }
+    const div = document.createElement("div");
+    div.className = "q" + (q.blocking ? " blocking" : "");
+    div.id = "q-" + q.id;
+    const type = q.multi ? "checkbox" : "radio";
+    div.innerHTML = `
+      <div class="q-head"><span class="q-id">${q.id}</span><span class="q-title">${esc(q.title)}</span>
+        <span class="pill ${q.blocking ? "blocking" : "default"}" data-pill>${q.blocking ? "blocking" : "has default"}</span></div>
+      ${q.ctx ? `<div class="q-ctx">${esc(q.ctx)}</div>` : ""}
+      <div class="q-opts">${q.opts.map((o, i) => `
+        <label><input type="${type}" name="${q.id}" value="${i}"><span>${esc(o.t)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span></label>`).join("")}
+      </div>
+      ${q.extra ? `<div class="q-ctx">${esc(q.extra)}</div>` : ""}
+      <textarea data-key="${q.id}" placeholder="${q.opts.length ? "Notes or a different answer…" : "Your answer…"}"></textarea>`;
+    root.appendChild(div);
+  }
+  root.addEventListener("change", onInput);
+  root.addEventListener("input", onInput);
+  document.getElementById("generalNotes").addEventListener("input", onInput);
+}
+
+const PICK_OPTS = ["Yes", "No", "Test first"];
+function picks() { return [...document.querySelectorAll("[data-pick]")]; }
+function renderPicks() {
+  for (const el of picks()) {
+    const id = el.dataset.pick;
+    const ui = document.createElement(el.tagName === "TR" ? "td" : "div");
+    ui.className = "pick-ui";
+    ui.innerHTML = PICK_OPTS.map((o, i) => `<label><input type="radio" name="${id}" value="${i}"> ${o}</label>`).join("") +
+      `<textarea data-key="${id}" placeholder="Comment…"></textarea>`;
+    el.appendChild(ui);
+  }
+}
+
+function applyAnswers() {
+  for (const el of picks()) {
+    const id = el.dataset.pick, a = answers[id] || {};
+    el.querySelectorAll(`input[name="${id}"]`).forEach(inp => { inp.checked = (a.sel || []).includes(+inp.value); });
+    const ta = el.querySelector(`textarea[data-key="${id}"]`);
+    if (ta) ta.value = a.note || "";
+  }
+  for (const q of QUESTIONS) {
+    if (!q.id) continue;
+    const a = answers[q.id] || {};
+    document.querySelectorAll(`input[name="${q.id}"]`).forEach(inp => { inp.checked = (a.sel || []).includes(+inp.value); });
+    const ta = document.querySelector(`textarea[data-key="${q.id}"]`);
+    if (ta) ta.value = a.note || "";
+  }
+  document.getElementById("generalNotes").value = (answers._general || {}).note || "";
+  refreshStatus();
+}
+
+function readAnswers() {
+  const out = {};
+  for (const q of QUESTIONS) {
+    if (!q.id) continue;
+    const sel = [...document.querySelectorAll(`input[name="${q.id}"]:checked`)].map(i => +i.value);
+    const note = document.querySelector(`textarea[data-key="${q.id}"]`).value;
+    if (sel.length || note.trim()) out[q.id] = { sel, note };
+  }
+  for (const el of picks()) {
+    const id = el.dataset.pick;
+    const sel = [...el.querySelectorAll(`input[name="${id}"]:checked`)].map(i => +i.value);
+    const note = el.querySelector(`textarea[data-key="${id}"]`).value;
+    if (sel.length || note.trim()) out[id] = { sel, note };
+  }
+  const g = document.getElementById("generalNotes").value;
+  if (g.trim()) out._general = { note: g };
+  return out;
+}
+
+function onInput() {
+  answers = readAnswers();
+  updatedAt = new Date().toISOString();
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ updatedAt, answers })); } catch (e) {}
+  setStatus("Saved in browser");
+  refreshStatus();
+}
+
+function refreshStatus() {
+  const qs = QUESTIONS.filter(q => q.id);
+  let done = 0, blockingLeft = 0;
+  for (const q of qs) {
+    const el = document.getElementById("q-" + q.id);
+    const isDone = !!answers[q.id];
+    el.classList.toggle("answered", isDone);
+    const pill = el.querySelector("[data-pill]");
+    pill.className = "pill " + (isDone ? "done" : q.blocking ? "blocking" : "default");
+    pill.textContent = isDone ? "answered" : q.blocking ? "blocking" : "has default";
+    if (isDone) done++; else if (q.blocking) blockingLeft++;
+  }
+  const ps = picks();
+  let pdone = 0;
+  for (const el of ps) { const on = !!answers[el.dataset.pick]; el.classList.toggle("picked", on); if (on) pdone++; }
+  document.getElementById("progressText").textContent = `${done} / ${qs.length} questions · ${pdone} / ${ps.length} suggestions`;
+  document.getElementById("bar").style.width = (qs.length ? 100 * done / qs.length : 100) + "%";
+  document.getElementById("blockingLeft").textContent = blockingLeft ? `${blockingLeft} blocking question${blockingLeft > 1 ? "s" : ""} left` : "All blocking questions answered ✓";
+}
+
+function setStatus(msg) {
+  const s = document.getElementById("status");
+  s.textContent = msg;
+  clearTimeout(setStatus.t);
+  setStatus.t = setTimeout(() => { s.textContent = ""; }, 4000);
+}
+
+function answersAsText() {
+  const lines = ["Hommage Plan Advanced – round 1 answers", ""];
+  for (const q of QUESTIONS) {
+    if (q.group) { lines.push("", "## " + q.group); continue; }
+    const a = answers[q.id];
+    if (!a) { lines.push(`${q.id} ${q.title}: (unanswered${q.blocking ? ", BLOCKING" : " – use default"})`); continue; }
+    const picks = (a.sel || []).map(i => q.opts[i].t).join(" | ");
+    lines.push(`${q.id} ${q.title}: ${picks || "(no option picked)"}${a.note && a.note.trim() ? "\n    Notes: " + a.note.trim().replace(/\n/g, "\n    ") : ""}`);
+  }
+  lines.push("", "## Suggested changes (Yes / No / Test first)");
+  for (const el of picks()) {
+    const id = el.dataset.pick, a = answers[id];
+    const label = el.dataset.label || el.textContent.trim().slice(0, 80);
+    if (!a) { lines.push(`${id} ${label}: (no answer)`); continue; }
+    const pick = (a.sel || []).map(i => PICK_OPTS[i]).join(" | ") || "(no tick)";
+    lines.push(`${id} ${label}: ${pick}${a.note && a.note.trim() ? "\n    Comment: " + a.note.trim().replace(/\n/g, "\n    ") : ""}`);
+  }
+  if (answers._general) lines.push("", "General notes: " + answers._general.note.trim());
+  return lines.join("\n");
+}
+
+function buildFileHtml() {
+  const clone = document.documentElement.cloneNode(true);
+  for (const id of ["questionsRoot", "tocQuestions"]) clone.querySelector("#" + id).innerHTML = "";
+  clone.querySelectorAll(".pick-ui").forEach(n => n.remove());
+  clone.querySelectorAll(".picked").forEach(n => n.classList.remove("picked"));
+  clone.querySelector("#status").textContent = "";
+  clone.querySelector("#generalNotes").textContent = "";
+  clone.querySelector("main").classList.remove("hide-answered");
+  const payload = JSON.stringify({ savedAt: updatedAt || new Date().toISOString(), answers }, null, 2).replace(/</g, "\\u003c");
+  clone.querySelector("#saved-answers").textContent = payload;
+  return "<!doctype html>\n" + clone.outerHTML + "\n";
+}
+
+async function saveToFile() {
+  if (!updatedAt) updatedAt = new Date().toISOString();
+  const html = buildFileHtml();
+  if (window.showSaveFilePicker) {
+    try {
+      if (!fileHandle) {
+        fileHandle = await window.showSaveFilePicker({
+          suggestedName: "Plan Advanced answers 1.html",
+          types: [{ description: "HTML file", accept: { "text/html": [".html"] } }],
+        });
+      }
+      const w = await fileHandle.createWritable();
+      await w.write(html);
+      await w.close();
+      setStatus("Saved to " + fileHandle.name);
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") { setStatus("Save cancelled"); return; }
+      console.warn(e);
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  a.download = "Plan Advanced answers 1.html";
+  a.click();
+  setStatus("Downloaded – move it into Plan\\");
+}
+
+function load() {
+  let embedded = {};
+  try { embedded = JSON.parse(document.getElementById("saved-answers").textContent || "{}"); } catch (e) {}
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
+  const eTime = embedded.savedAt || "", lTime = (local && local.updatedAt) || "";
+  if (local && lTime > eTime) { answers = local.answers || {}; updatedAt = lTime; }
+  else { answers = embedded.answers || {}; updatedAt = eTime || null; }
+}
+
+renderQuestions();
+renderPicks();
+document.querySelector("main").addEventListener("change", onInput);
+document.querySelector("main").addEventListener("input", onInput);
+load();
+applyAnswers();
+
+document.getElementById("saveBtn").addEventListener("click", saveToFile);
+document.getElementById("copyBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(answersAsText()); setStatus("Answers copied"); }
+  catch (e) { prompt("Copy your answers:", answersAsText()); }
+});
+document.getElementById("hideAnswered").addEventListener("change", e => {
+  document.querySelector("main").classList.toggle("hide-answered", e.target.checked);
+});
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); saveToFile(); }
+});
+</script>
+
+
+</body></html>
