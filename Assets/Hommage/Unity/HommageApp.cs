@@ -31,6 +31,9 @@ namespace Hommage.UnityUI
         [Tooltip("Assets/Hommage/Data/ai-values.json (values for the value-based AI)")]
         public TextAsset aiValues;
 
+        [Tooltip("Hard AI: Data/ann-weights.json, Data/ann-base-values.json and Data/opening-book.json")]
+        public TextAsset annWeights, annBaseValues, openingBook;
+
         [Tooltip("Seconds between activations when auto-playing a fight")]
         public float autoPlayDelay = 0.2f;   // pause after the animations of one step finish
 
@@ -49,7 +52,7 @@ namespace Hommage.UnityUI
         FightView fightView;
         string yourFaction = "Humans";
         string opponentChoice = "Orcs";
-        string aiChoice = "Value AI";
+        string aiChoice = "Medium";
         string heroChoice = "Random";
         ValueTable valueTable;
         bool autoPlay;
@@ -141,7 +144,7 @@ namespace Hommage.UnityUI
         void ResumeGame(string[] lines)
         {
             autoPlay = false;
-            if (lines[0].StartsWith("ai|")) aiChoice = lines[0].Substring(3);
+            if (lines[0].StartsWith("ai|")) aiChoice = lines[0].Substring(3) == "Value AI" ? "Medium" : lines[0].Substring(3);
             if (!session.Replay(lines.Skip(1).ToList(), MakeOpponent()))
             {
                 System.IO.File.Delete(SavePath);
@@ -149,7 +152,53 @@ namespace Hommage.UnityUI
             }
         }
 
-        IPlayerController MakeOpponent() => aiChoice == "Value AI" ? (IPlayerController)new ValueAI(valueTable) : new TrivialAI();
+        IPlayerController MakeOpponent()
+        {
+            switch (aiChoice)
+            {
+                case "Easy": return new EasyAI(valueTable);
+                case "Hard": return MakeHard() ?? new ValueAI(valueTable, "Medium AI");
+                case "Trivial AI": return new TrivialAI();
+                default: return new ValueAI(valueTable, "Medium AI");
+            }
+        }
+
+        NeuralBrain hardBrain;
+        ValueTable hardValues;
+        OpeningBook hardBook;
+
+        /// <summary>The Hard AI: the trained network on its own value table, with the opening book (null if the files are missing).</summary>
+        IPlayerController MakeHard()
+        {
+            try
+            {
+                if (hardBrain == null)
+                {
+                    string Text(TextAsset t, string path)
+                    {
+                        if (t != null) return t.text;
+#if UNITY_EDITOR
+                        var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>(path);
+                        if (asset != null) return asset.text;
+#endif
+                        return null;
+                    }
+                    string w = Text(annWeights, "Assets/Hommage/Data/ann-weights.json");
+                    if (string.IsNullOrEmpty(w)) return null;
+                    hardBrain = NeuralBrain.FromJson(w);
+                    string b = Text(annBaseValues, "Assets/Hommage/Data/ann-base-values.json");
+                    hardValues = string.IsNullOrEmpty(b) ? valueTable : ValueTable.FromJson(b);
+                    string ob = Text(openingBook, "Assets/Hommage/Data/opening-book.json");
+                    hardBook = string.IsNullOrEmpty(ob) ? null : OpeningBook.FromJson(ob);
+                }
+                return new NeuralAI(hardBrain, hardValues, "Hard AI") { Book = hardBook };
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Hommage] Hard AI files could not be read, using the Medium AI: " + e.Message);
+                return null;
+            }
+        }
 
         void EnsureCamera()
         {
@@ -438,13 +487,15 @@ namespace Hommage.UnityUI
 
             var ais = Ui.Row(col.transform, 16);
             Ui.Layout(ais, prefH: 52);
-            foreach (var ai in new[] { "Value AI", "Trivial AI" })
+            foreach (var ai in new[] { "Easy", "Medium", "Hard" })
             {
                 string choice = ai;
-                string label = ai == "Value AI" ? "<b>Value AI</b>  <size=13>weighs every purchase</size>" : "<b>Trivial AI</b>  <size=13>simple fixed rules</size>";
+                string label = ai == "Easy" ? "<b>Easy</b>  <size=13>sometimes buys carelessly</size>"
+                    : ai == "Medium" ? "<b>Medium</b>  <size=13>weighs every purchase</size>"
+                    : "<b>Hard</b>  <size=13>trained network, studied openings</size>";
                 var b = Ui.Btn(ais.transform, label, () => { aiChoice = choice; Render(); }, aiChoice == choice ? Ui.Accent : Ui.Raised, 17);
                 if (aiChoice == choice) b.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
-                Ui.Layout(b, prefW: portrait ? 380 : 446, flexH: 1);
+                Ui.Layout(b, prefW: portrait ? 250 : 300, flexH: 1, flexW: 1);
             }
 
             Ui.Label(col.transform,

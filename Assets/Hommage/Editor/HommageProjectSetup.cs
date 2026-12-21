@@ -30,6 +30,9 @@ namespace Hommage.EditorTools
             var app = new GameObject("Hommage").AddComponent<HommageApp>();
             app.unitsJson = AssetDatabase.LoadAssetAtPath<TextAsset>(UnitsPath);
             app.aiValues = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/ai-values.json");
+            app.annWeights = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/ann-weights.json");
+            app.annBaseValues = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/ann-base-values.json");
+            app.openingBook = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/opening-book.json");
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -44,7 +47,7 @@ namespace Hommage.EditorTools
         [MenuItem("Hommage/Build Windows Player")]
         public static void BuildWindows()
         {
-            if (!File.Exists(ScenePath)) CreateScene();
+            CreateScene();   // always: the scene is generated, and this wires the current data files (units, AI values, Hard AI)
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
@@ -66,7 +69,7 @@ namespace Hommage.EditorTools
         [MenuItem("Hommage/Build Android APK")]
         public static void BuildAndroid()
         {
-            if (!File.Exists(ScenePath)) CreateScene();
+            CreateScene();   // always: the scene is generated, and this wires the current data files (units, AI values, Hard AI)
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.hommage.prototype");
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;

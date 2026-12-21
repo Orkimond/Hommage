@@ -62,6 +62,12 @@ namespace Hommage.Tools
                         }
                         break;
                     case "--retrain-main": retrainMain = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--openings": hardMode = "openings"; break;
+                    case "--train-hard": hardMode = "train"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--opening-book": hardMode = "book"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--ladder": hardMode = "ladder"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--easy-share": EasyShare = double.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--ann-dir": AnnDir = Next(); break;
                     case "--values-file": ValuesFile = Next(); break;
                     case "--skip-penalty": GameRules.DefaultTierSkipPenalty = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--item-interval": GameRules.DefaultItemInterval = int.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -91,6 +97,7 @@ namespace Hommage.Tools
             if (explore) return Explore(projectRoot, values);
             if (grand) return Grand(projectRoot, values);
             if (retrainMain > 0) return RetrainMain(projectRoot, values, retrainMain);
+            if (hardMode != null) return Hard(projectRoot, values, hardMode, hardN, config.Seed);
             if (rateBank > 0) return RateBank(projectRoot, rateBank);
             if (cycleBank > 0) return CycleBank(projectRoot, values, cycleBank);
             if (balancePasses > 0) return BalancePass(projectRoot, values, balancePasses);
@@ -518,6 +525,75 @@ namespace Hommage.Tools
 
         /// <summary>--values-file: read and write AI values here instead of ai-values.json (experiments; no bank entry is added).</summary>
         static string ValuesFile;
+        static string hardMode;
+        static int hardN;
+        static double EasyShare = 0.8;
+        static string AnnDir;
+
+        /// <summary>Hard AI (22 Dec): openings, training with opening practice, the opening book, and the difficulty ladder.</summary>
+        static int Hard(string root, Hommage.Core.AI.ValueTable values, string mode, int n, ulong seed)
+        {
+            string unitsPath = UnitsFile ?? Path.Combine(root, "Assets/Hommage/Data/units.json");
+            var data = GameData.FromJson(File.ReadAllText(unitsPath));
+            string dir = AnnDir ?? Path.Combine(root, "Assets/Hommage/Data");
+            string annPath = Path.Combine(dir, "ann-weights.json"), basePath = Path.Combine(dir, "ann-base-values.json"), bookPath = Path.Combine(dir, "opening-book.json");
+            string T() => DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+            var openings = HardTraining.AllOpenings(data);
+            if (mode == "openings")
+            {
+                foreach (var kv in openings)
+                {
+                    Console.WriteLine($"{kv.Key}: {kv.Value.Count} openings");
+                    foreach (var o in kv.Value.Take(400)) Console.WriteLine("   " + Hommage.Core.AI.Openings.Describe(o));
+                }
+                return 0;
+            }
+            var brain = HardTraining.Fit(File.Exists(annPath) ? Hommage.Core.AI.NeuralBrain.FromJson(File.ReadAllText(annPath)) : null, data);
+            var annBase = File.Exists(basePath) ? Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(basePath)) : values;
+            Console.WriteLine($"Openings per hero: {string.Join(", ", openings.Select(kv => $"{kv.Key} {kv.Value.Count}"))} [{T()}]");
+            if (mode == "train")
+            {
+                var bank = new List<GrandTraining.Member>();
+                foreach (var f in Directory.GetFiles(Path.Combine(root, "Assets/Hommage/Data/AILeague"), "*.json").OrderBy(p => p))
+                {
+                    var tb = Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(f));
+                    string nm = Path.GetFileNameWithoutExtension(f);
+                    bank.Add(new GrandTraining.Member { Name = nm, Make = () => new Hommage.Core.AI.ValueAI(tb, nm) });
+                }
+                bank.Add(new GrandTraining.Member { Name = "main", Make = () => new Hommage.Core.AI.ValueAI(values, "main") });
+                annBase = values;   // the Hard AI keeps its own copy of the values it was trained on
+                Console.WriteLine($"Training the Hard AI for {n} generations against {bank.Count} bank AIs (6 per generation) and itself [{T()}]");
+                brain = HardTraining.Train(data, annBase, brain, bank, openings, n, 12, 0.05, 0.05, 6, 2, seed, s => Console.WriteLine(s));
+                File.WriteAllText(annPath, brain.ToJson());
+                File.WriteAllText(basePath, annBase.ToJson(data));
+                Console.WriteLine($"Saved {annPath} and {basePath} [{T()}]");
+                return 0;
+            }
+            if (mode == "book")
+            {
+                Console.WriteLine($"Building the opening book: {n} games per opening, then the best 8 get {4 * n} more [{T()}]");
+                var book = HardTraining.BuildBook(data, brain, annBase, openings, n, 4 * n, 8, seed, s => Console.WriteLine(s + " [" + T() + "]"));
+                File.WriteAllText(bookPath, book.ToJson());
+                Console.WriteLine($"Saved {bookPath} [{T()}]");
+                return 0;
+            }
+            // ladder
+            var bookNow = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
+            var ais = new List<(string, Func<IPlayerController>)>
+            {
+                ("Trivial", () => new Hommage.Core.AI.TrivialAI()),
+                ($"Easy ({EasyShare:0.##})", () => new Hommage.Core.AI.EasyAI(values, EasyShare)),
+                ("Medium (value)", () => new Hommage.Core.AI.ValueAI(values)),
+                ("Neural, no book", () => new Hommage.Core.AI.NeuralAI(brain, annBase)),
+                ("Hard (neural + book)", () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = bookNow }),
+            };
+            var m = HardTraining.Ladder(data, ais, n, seed);
+            Console.WriteLine($"Ladder ({n} games per faction pairing per AI pair; row's win rate vs column) [{T()}]");
+            Console.WriteLine(string.Format("{0,-22}", "") + string.Join("", ais.Select(a => string.Format("{0,22}", a.Item1))));
+            for (int i = 0; i < ais.Count; i++)
+                Console.WriteLine(string.Format("{0,-22}", ais[i].Item1) + string.Join("", Enumerable.Range(0, ais.Count).Select(j => string.Format("{0,22}", i == j ? "-" : m[i, j].ToString("P0", CultureInfo.InvariantCulture)))));
+            return 0;
+        }
         static string ValuesPath(string root) => ValuesFile ?? Path.Combine(root, "Assets/Hommage/Data/ai-values.json");
 
         /// <summary>Loads ai-values.json, creating it with starting values if it does not exist yet.</summary>

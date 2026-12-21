@@ -116,21 +116,49 @@ namespace Hommage.Core.AI
         }
     }
 
-    public sealed class NeuralAI : IPlayerController
+    /// <summary>
+    /// The neural AI. With an opening book it is the Hard AI: in round 1 it plays one of the top 3 first turns for this
+    /// hero matchup (at random). In training it can practise a random opening from the full list for its hero, or a fixed one.
+    /// </summary>
+    public sealed class NeuralAI : IPlayerController, IItemChooser
     {
         readonly NeuralBrain brain;
         readonly ValueTable baseValues;
+        readonly ValueAI itemChooser;
         public string Name { get; }
+
+        /// <summary>Hard AI: hero matchup -> top openings.</summary>
+        public OpeningBook Book;
+        /// <summary>Training: hero -> every distinct opening; one is picked at random each game.</summary>
+        public Dictionary<string, List<List<string>>> Practice;
+        /// <summary>Evaluation: always open with this.</summary>
+        public List<string> Forced;
 
         public NeuralAI(NeuralBrain brain, ValueTable baseValues, string name = "Neural AI")
         {
             this.brain = brain;
             this.baseValues = baseValues;
+            itemChooser = new ValueAI(baseValues);
             Name = name;
+        }
+
+        public int ChooseItem(PlayerState me, PlayerState opponent, IReadOnlyList<ItemDef> offer, int round, SeededRng rng) =>
+            itemChooser.ChooseItem(me, opponent, offer, round, rng);
+
+        List<string> OpeningFor(TurnContext turn)
+        {
+            if (turn.Round != 1) return null;
+            if (Forced != null) return Forced;
+            string mine = turn.Player.Hero?.Name, theirs = turn.Opponent.Hero?.Name;
+            var options = Book?.For(mine, theirs);
+            if ((options == null || options.Count == 0) && Practice != null && mine != null) Practice.TryGetValue(mine, out options);
+            return options == null || options.Count == 0 ? null : options[turn.Rng.Next(options.Count)];
         }
 
         public void TakeTurn(TurnContext turn)
         {
+            var opening = OpeningFor(turn);
+            if (opening != null) { Openings.Play(turn, opening); return; }
             var f = turn.Player.Faction;
             var v = baseValues.For(f).Clone();
             if (brain.Nets.TryGetValue(f.Name, out var net))

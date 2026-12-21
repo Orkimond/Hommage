@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Sim;
+
+namespace Hommage.Core.AI
+{
+    /// <summary>
+    /// Round-1 openings (the first turn's purchases) and the opening book of the Hard AI: for each hero-vs-hero matchup,
+    /// the top 3 distinct first turns by win rate, picked between at random.
+    /// </summary>
+    public static class Openings
+    {
+        // Action codes: "B2" build T2, "U2" build T2.5, "F1" faction building 1, "Y:Spearman" buy, "P:Spearman" upgrade.
+        public static string Encode(TurnAction a)
+        {
+            switch (a.Kind)
+            {
+                case TurnActionKind.Build: return "B" + a.Tier;
+                case TurnActionKind.BuildUpgrade: return "U" + a.Tier;
+                case TurnActionKind.BuildFaction: return "F" + a.Tier;
+                case TurnActionKind.Buy: return "Y:" + a.Unit.Name;
+                default: return "P:" + a.Unit.Name;
+            }
+        }
+
+        public static TurnAction Decode(FactionDef f, string s)
+        {
+            if (s.StartsWith("Y:") || s.StartsWith("P:"))
+            {
+                var u = f.Units.FirstOrDefault(x => x.Name == s.Substring(2));
+                if (u == null) return null;
+                return s[0] == 'Y' ? TurnAction.Buy(u) : TurnAction.Upgrade(u);
+            }
+            int t = int.Parse(s.Substring(1), CultureInfo.InvariantCulture);
+            return s[0] == 'B' ? TurnAction.Build(t) : s[0] == 'U' ? TurnAction.BuildUpgrade(t) : TurnAction.BuildFaction(t);
+        }
+
+        /// <summary>Readable form, e.g. "build T2, buy Crossbowman, buy Spearman" (or "save all gold").</summary>
+        public static string Describe(IReadOnlyList<string> opening) =>
+            opening.Count == 0 ? "save all gold" : string.Join(", ", opening.Select(s =>
+                s.StartsWith("Y:") ? "buy " + s.Substring(2) : s.StartsWith("P:") ? "upgrade " + s.Substring(2)
+                : s[0] == 'B' ? "build T" + s.Substring(1) : s[0] == 'U' ? "build T" + s.Substring(1) + ".5" : "faction building " + s.Substring(1)));
+
+        static int Order(TurnAction a) => (int)OrderKind(a.Kind) * 1000 + a.Tier * 10 + (a.Unit != null && a.Unit.IsUpgrade ? 1 : 0);
+        static int OrderKind(TurnActionKind k) => k == TurnActionKind.Build ? 0 : k == TurnActionKind.BuildUpgrade ? 1 : k == TurnActionKind.BuildFaction ? 2 : k == TurnActionKind.Buy ? 3 : 4;
+
+        /// <summary>
+        /// Every distinct first turn for this faction and hero (distinct = different buildings and army afterwards),
+        /// found by trying every legal action sequence in a canonical order on a fresh round-1 game.
+        /// </summary>
+        public static List<List<string>> Enumerate(FactionDef f, HeroDef hero, FactionDef opponent, ulong seed = 1, int max = 400)
+        {
+            var found = new Dictionary<string, List<string>>();
+            void Visit(List<string> prefix, int lastOrder)
+            {
+                if (found.Count >= max) return;
+                var turn = Fresh(f, hero, opponent, seed, out var g);
+                foreach (var s in prefix) turn.TryApply(Decode(f, s));
+                string sig = Signature(g.Players[0]);
+                if (!found.ContainsKey(sig)) found[sig] = new List<string>(prefix);
+                else if (prefix.Count > 0) return;   // already reached this position by another order
+                var options = turn.LegalActions().Where(a => Order(a) >= lastOrder).GroupBy(Encode).Select(x => x.First())
+                    .OrderBy(Order).ToList();
+                foreach (var a in options)
+                {
+                    prefix.Add(Encode(a));
+                    Visit(prefix, Order(a));
+                    prefix.RemoveAt(prefix.Count - 1);
+                }
+            }
+            Visit(new List<string>(), int.MinValue);
+            return found.Values.ToList();
+        }
+
+        static TurnContext Fresh(FactionDef f, HeroDef hero, FactionDef opponent, ulong seed, out Game g)
+        {
+            var rules = GameRules.Simulation();
+            g = new Game(f, opponent, new PassController(), new PassController(), rules, new SeededRng(seed), hero, null);
+            g.BeginRound();
+            return g.BuyTurn(0);
+        }
+
+        static string Signature(PlayerState p)
+        {
+            var sb = new StringBuilder();
+            foreach (var l in p.Faction.Lines)
+                sb.Append(p.HasBuilding(l.Tier) ? 'b' : '-').Append(p.HasUpgradeBuilding(l.Tier) ? 'u' : '-')
+                  .Append(p.Count(l.Base)).Append('/').Append(p.Count(l.Upgrade)).Append(' ');
+            for (int k = 1; k <= FactionBuildings.Count; k++) sb.Append(p.HasFactionBuilding(k) ? 'F' : '-');
+            return sb.ToString();
+        }
+
+        /// <summary>Applies an opening; actions that are not legal (e.g. less gold this game) are skipped.</summary>
+        public static void Play(TurnContext turn, IReadOnlyList<string> opening)
+        {
+            foreach (var s in opening)
+            {
+                var a = Decode(turn.Player.Faction, s);
+                if (a != null) turn.TryApply(a);
+            }
+        }
+    }
+
+    /// <summary>Hero-vs-hero opening choices: "My Hero|Their Hero" -> up to 3 openings (each a list of action codes).</summary>
+    public sealed class OpeningBook
+    {
+        public Dictionary<string, List<List<string>>> Entries = new Dictionary<string, List<List<string>>>();
+        /// <summary>Win rate of each entry's openings (for the report; not used in play).</summary>
+        public Dictionary<string, List<double>> Rates = new Dictionary<string, List<double>>();
+
+        public static string Key(string myHero, string theirHero) => (myHero ?? "-") + "|" + (theirHero ?? "-");
+
+        public List<List<string>> For(string myHero, string theirHero) =>
+            Entries.TryGetValue(Key(myHero, theirHero), out var e) ? e : null;
+
+        public string ToJson()
+        {
+            string Q(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+            var sb = new StringBuilder("{\n  \"_comment\": \"Hard AI opening book: for each 'my hero|their hero', the top 3 distinct first turns by win rate (picked at random in play). Built by HommageSim --opening-book.\",\n  \"entries\": {\n");
+            var list = Entries.OrderBy(k => k.Key, StringComparer.Ordinal).ToList();
+            for (int i = 0; i < list.Count; i++)
+            {
+                var rates = Rates.TryGetValue(list[i].Key, out var r) ? r : new List<double>();
+                sb.Append("    ").Append(Q(list[i].Key)).Append(": { \"openings\": [")
+                  .Append(string.Join(", ", list[i].Value.Select(o => "[" + string.Join(", ", o.Select(Q)) + "]")))
+                  .Append("], \"rates\": [").Append(string.Join(", ", rates.Select(x => x.ToString("0.###", CultureInfo.InvariantCulture))))
+                  .Append("] }").Append(i < list.Count - 1 ? ",\n" : "\n");
+            }
+            return sb.Append("  }\n}\n").ToString();
+        }
+
+        public static OpeningBook FromJson(string json)
+        {
+            var book = new OpeningBook();
+            var root = (Dictionary<string, object>)MiniJson.Parse(json);
+            foreach (var kv in (Dictionary<string, object>)root["entries"])
+            {
+                var o = (Dictionary<string, object>)kv.Value;
+                book.Entries[kv.Key] = ((List<object>)o["openings"]).Select(x => ((List<object>)x).Select(s => (string)s).ToList()).ToList();
+                if (o.TryGetValue("rates", out var r)) book.Rates[kv.Key] = ((List<object>)r).Select(x => (double)x).ToList();
+            }
+            return book;
+        }
+    }
+
+    /// <summary>
+    /// Easy AI: halfway between the Trivial AI and the Value AI. Each turn it plays the value AI's plan with probability
+    /// <see cref="ValueShare"/>, otherwise the Trivial AI's simple rules; items are chosen at random.
+    /// </summary>
+    public sealed class EasyAI : IPlayerController
+    {
+        readonly ValueAI value;
+        readonly TrivialAI trivial = new TrivialAI();
+        public double ValueShare { get; }
+        public string Name { get; }
+
+        public EasyAI(ValueTable table, double valueShare = 0.8, string name = "Easy AI")
+        {
+            value = new ValueAI(table);
+            ValueShare = valueShare;
+            Name = name;
+        }
+
+        public void TakeTurn(TurnContext turn)
+        {
+            if (turn.Rng.Next(1000) < ValueShare * 1000) value.TakeTurn(turn);
+            else trivial.TakeTurn(turn);
+        }
+    }
+}

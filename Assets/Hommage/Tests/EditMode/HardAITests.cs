@@ -1,0 +1,81 @@
+using System.Collections.Generic;
+using System.Linq;
+using Hommage.Core.AI;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Sim;
+using NUnit.Framework;
+
+namespace Hommage.Core.Tests
+{
+    public class HardAITests
+    {
+        static FactionDef Fac(string name) => T.Data.Factions.First(f => f.Name == name);
+
+        static GameRules FullRules()
+        {
+            var rules = GameRules.Simulation();
+            rules.UseHeroes = true;
+            rules.UseItems = true;
+            rules.UseFactionBuildings = true;
+            rules.UseModifiers = true;
+            rules.RoundLimit = 120;
+            return rules;
+        }
+
+        [Test]
+        public void OpeningsAreDistinctAndIncludeSaving()
+        {
+            var hero = Heroes.Named("Arthur");
+            var list = Openings.Enumerate(Fac("Humans"), hero, Fac("Orcs"));
+            Assert.That(list.Count, Is.GreaterThan(3));
+            Assert.That(list.Any(o => o.Count == 0), Is.True, "saving all gold is an opening");
+            Assert.That(list.Select(o => string.Join(",", o)).Distinct().Count(), Is.EqualTo(list.Count));
+            foreach (var o in list)
+                foreach (var code in o)
+                    Assert.That(Openings.Encode(Openings.Decode(Fac("Humans"), code)), Is.EqualTo(code));
+        }
+
+        [Test]
+        public void ForcedOpeningIsPlayedInRoundOne()
+        {
+            var opening = new List<string> { "B2", "Y:Crossbowman" };
+            var ai = new NeuralAI(NeuralBrain.Zero(T.Data), ValueTable.Default(T.Data)) { Forced = opening };
+            var g = new Game(Fac("Humans"), Fac("Orcs"), ai, new PassController(), FullRules(), new SeededRng(3), Heroes.Named("Arthur"), null);
+            g.BeginRound();
+            g.RunController(0);
+            var p = g.Players[0];
+            Assert.That(p.HasBuilding(2), Is.True);
+            Assert.That(p.Count(Fac("Humans").Units.First(u => u.Name == "Crossbowman")), Is.EqualTo(1));
+            Assert.That(p.HasBuilding(3), Is.False, "nothing beyond the opening");
+        }
+
+        [Test]
+        public void BookRoundTripsAndIsUsed()
+        {
+            var book = new OpeningBook();
+            string key = OpeningBook.Key("Arthur", "Grog");
+            book.Entries[key] = new List<List<string>> { new List<string> { "B2" } };
+            book.Rates[key] = new List<double> { 0.6 };
+            var back = OpeningBook.FromJson(book.ToJson());
+            Assert.That(back.For("Arthur", "Grog")[0], Is.EqualTo(new List<string> { "B2" }));
+            Assert.That(back.Rates[key][0], Is.EqualTo(0.6).Within(1e-9));
+
+            var ai = new NeuralAI(NeuralBrain.Zero(T.Data), ValueTable.Default(T.Data)) { Book = back };
+            var g = new Game(Fac("Humans"), Fac("Orcs"), ai, new PassController(), FullRules(), new SeededRng(4), Heroes.Named("Arthur"), Heroes.Named("Grog"));
+            g.BeginRound();
+            g.RunController(0);
+            Assert.That(g.Players[0].HasBuilding(2), Is.True);
+            Assert.That(g.Players[0].Army.Count, Is.EqualTo(0), "the book's opening only builds T2");
+        }
+
+        [Test]
+        public void EasyAndHardPlayWholeGames()
+        {
+            var values = ValueTable.Default(T.Data);
+            var g = new Game(Fac("Elves"), Fac("Undead"), new EasyAI(values), new NeuralAI(NeuralBrain.Zero(T.Data), values),
+                FullRules(), new SeededRng(9)).Run();
+            Assert.That(g.Round, Is.GreaterThan(1));
+        }
+    }
+}
