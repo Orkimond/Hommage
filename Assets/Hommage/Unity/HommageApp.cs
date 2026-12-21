@@ -142,22 +142,38 @@ namespace Hommage.UnityUI
             var scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1600, 900);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.matchWidthOrHeight = Application.isMobilePlatform ? 1f : 0.5f;   // phones: size by height (wide screens get more width)
 
             Ui.Stretch(Ui.Box(canvasGo.transform, Ui.Page, "Background").rectTransform);
-            topBar = Ui.Box(canvasGo.transform, Ui.Panel, "Top bar").rectTransform;
+            safeArea = Ui.Node("Safe area", canvasGo.transform);   // keeps the UI clear of notches / camera holes
+            ApplySafeArea();
+            topBar = Ui.Box(safeArea, Ui.Panel, "Top bar").rectTransform;
             topBar.anchorMin = new Vector2(0, 1);
             topBar.anchorMax = Vector2.one;
             topBar.pivot = new Vector2(0.5f, 1);
             topBar.offsetMin = new Vector2(0, -64);
             topBar.offsetMax = Vector2.zero;
-            body = Ui.Node("Body", canvasGo.transform);
+            body = Ui.Node("Body", safeArea);
             Ui.Stretch(body, 0, 64, 0, 0);
             Tooltip.Create(canvasGo.GetComponent<Canvas>());
         }
 
+        RectTransform safeArea;
+        Rect lastSafe;
+
+        void ApplySafeArea()
+        {
+            var s = Screen.safeArea;
+            lastSafe = s;
+            if (Screen.width <= 0 || Screen.height <= 0) { Ui.Stretch(safeArea); return; }
+            safeArea.anchorMin = new Vector2(s.xMin / Screen.width, s.yMin / Screen.height);
+            safeArea.anchorMax = new Vector2(s.xMax / Screen.width, s.yMax / Screen.height);
+            safeArea.offsetMin = safeArea.offsetMax = Vector2.zero;
+        }
+
         void Update()
         {
+            if (safeArea != null && Screen.safeArea != lastSafe) ApplySafeArea();
             var kb = Keyboard.current;
             if (kb != null)
             {
@@ -178,7 +194,11 @@ namespace Hommage.UnityUI
 
         void Continue()
         {
-            if (session.Phase == SessionPhase.Buying && session.Player(GameSession.You).PendingOffer == null) session.EndTurn();
+            if (session.Phase == SessionPhase.Buying && session.Player(GameSession.You).PendingOffer == null)
+            {
+                if (session.Game.ActiveModifier != null && modifierSeenRound != session.Round) { modifierSeenRound = session.Round; Render(); }   // Enter closes the popup first
+                else session.EndTurn();
+            }
             else if (session.Phase == SessionPhase.FightOver) session.NextRound();
         }
 
@@ -384,6 +404,28 @@ namespace Hommage.UnityUI
             Ui.Layout(end, prefH: 54);
 
             if (you.PendingOffer != null) ItemOffer(you);
+            else if (session.Game.ActiveModifier != null && modifierSeenRound != session.Round) ModifierPopup(session.Game.ActiveModifier.Name);
+        }
+
+        int modifierSeenRound;
+
+        /// <summary>Today's modifier, shown over the shop at the start of the buy phase until dismissed.</summary>
+        void ModifierPopup(string text)
+        {
+            var shade = Ui.Box(body, new Color(0, 0, 0, 0.6f), "Modifier");
+            shade.raycastTarget = true;
+            Ui.Stretch(shade.rectTransform);
+            var panel = Ui.Box(shade.transform, Ui.Panel, "Panel");
+            var r = panel.rectTransform;
+            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
+            r.sizeDelta = new Vector2(720, 260);
+            var col = Ui.Column(panel.transform, 14, 26);
+            Ui.Stretch((RectTransform)col.transform);
+            Ui.Label(col.transform, $"<b>Round {session.Round}: today's modifier</b>", 26);
+            Ui.Layout(Ui.Label(col.transform, text, 20, Ui.Accent), flexH: 1);
+            var ok = Ui.Btn(col.transform, "Got it", () => { modifierSeenRound = session.Round; Render(); }, Ui.Accent, 20);
+            ok.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+            Ui.Layout(ok, prefH: 52);
         }
 
         /// <summary>Hero and items, each hoverable for its rules text.</summary>

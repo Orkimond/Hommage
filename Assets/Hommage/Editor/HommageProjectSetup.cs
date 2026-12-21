@@ -57,6 +57,39 @@ namespace Hommage.EditorTools
             if (Application.isBatchMode) EditorApplication.Exit(s.result == BuildResult.Succeeded ? 0 : 1);
         }
 
+        public const string AndroidPath = "Builds/Android/Hommage.apk";
+
+        /// <summary>
+        /// Android test build (Plan Advanced M3): APK, IL2CPP, ARM64, debug-signed (no keystore needed), landscape for now.
+        /// Install over USB: adb install -r Builds/Android/Hommage.apk
+        /// </summary>
+        [MenuItem("Hommage/Build Android APK")]
+        public static void BuildAndroid()
+        {
+            if (!File.Exists(ScenePath)) CreateScene();
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.hommage.prototype");
+            PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.allowedAutorotateToPortrait = false;            // portrait layout comes in M2
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            EditorUserBuildSettings.buildAppBundle = false;
+            Directory.CreateDirectory(Path.GetDirectoryName(AndroidPath));
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = AndroidPath,
+                target = BuildTarget.Android,
+                options = BuildOptions.None,
+            });
+            var s = report.summary;
+            Debug.Log($"[Hommage] Android build {s.result}: {Path.GetFullPath(AndroidPath)} ({s.totalSize / (1024 * 1024)} MB, {s.totalTime.TotalSeconds:0}s, {s.totalErrors} errors)");
+            if (Application.isBatchMode) EditorApplication.Exit(s.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
         /// <summary>Batch mode: create the scene and exit.</summary>
         public static void CreateSceneBatch()
         {

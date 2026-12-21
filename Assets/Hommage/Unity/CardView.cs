@@ -204,9 +204,12 @@ namespace Hommage.UnityUI
 
         void Follow()
         {
-            if (Mouse.current == null || canvas == null) return;
+            var pointer = Pointer.current;   // mouse or touch (press and hold on phones)
+            if (pointer == null || canvas == null) return;
             var canvasRect = (RectTransform)canvas.transform;
-            Vector2 pos = Mouse.current.position.ReadValue() / canvas.scaleFactor + new Vector2(16, -16);
+            bool touch = pointer is Touchscreen;
+            // On touch, show it above the finger so the finger doesn't cover it.
+            Vector2 pos = pointer.position.ReadValue() / canvas.scaleFactor + (touch ? new Vector2(-150, 140) : new Vector2(16, -16));
             pos.x = Mathf.Min(pos.x, canvasRect.rect.width - rect.sizeDelta.x - 4);
             pos.y = Mathf.Max(pos.y, rect.sizeDelta.y + 4);
             rect.anchoredPosition = pos;
