@@ -176,7 +176,7 @@ namespace Hommage.Core.Economy
             if (Hero != null && Hero.SurchargeTier == tier) cost += upgrade ? Hero.SurchargeUpgrade : Hero.SurchargeBase;   // Dracula
             if (upgrade)
             {
-                if (Hero?.UpgradeDiscount ?? false) cost -= Tiers.Count(t => t < tier && upgradeBuilding[t]);
+                if (Hero?.UpgradeDiscount ?? false) cost -= Hero.UpgradeDiscountPerBuilding * Tiers.Count(t => t < tier && upgradeBuilding[t]);
                 if (HasItem(i => i.Compass)) cost -= Enumerable.Range(1, FactionBuildings.Count).Count(k => factionBuilding[k]);
             }
             return Math.Max(1, cost);

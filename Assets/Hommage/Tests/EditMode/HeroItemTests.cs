@@ -100,7 +100,7 @@ namespace Hommage.Core.Tests
             t.TryApply(TurnAction.Build(2));
             int full = p.BuildCost(2, true);
             t.TryApply(TurnAction.BuildUpgrade(1));
-            Assert.That(p.BuildCost(2, true), Is.EqualTo(full - 1));
+            Assert.That(p.BuildCost(2, true), Is.EqualTo(full - 2), "Bob: -2 per lower-tier upgraded building");
             Assert.That(p.FactionBuildingCost(3), Is.EqualTo(FactionBuildings.Cost(p.Rules, p.Faction, 3) - 1));
         }
 

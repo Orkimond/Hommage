@@ -36,6 +36,8 @@ namespace Hommage.Core.Economy
         public int SurchargeTier, SurchargeBase, SurchargeUpgrade;
         /// <summary>Bob: upgrade buildings -1 per lower-tier upgrade building owned; unique building -1 per upgrade building owned.</summary>
         public bool UpgradeDiscount;
+        /// <summary>Bob: upgrade buildings cost this much less per lower-tier upgraded building owned.</summary>
+        public int UpgradeDiscountPerBuilding = 2;
         /// <summary>Edric: building a base building of these tiers gives one of its base unit free (outside the bank).</summary>
         public int[] MusterTiers = Array.Empty<int>();
         /// <summary>Thalia: buying a unit of these tiers makes that bank tick 1 round sooner (once per tier per round).</summary>
@@ -100,7 +102,7 @@ namespace Hommage.Core.Economy
             new HeroDef
             {
                 Name = "Bob", Faction = "Orcs", UpgradeDiscount = true,
-                Description = "Upgraded buildings cost 1 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
+                Description = "Upgraded buildings cost 2 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
             },
             new HeroDef
             {
