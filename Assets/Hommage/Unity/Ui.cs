@@ -10,6 +10,57 @@ namespace Hommage.UnityUI
         static Font font;
         public static Font Font => font != null ? font : (font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
 
+        /// <summary>Phone layout: true on phones, or with -mobileLayout on the command line (for testing on PC).</summary>
+        public static readonly bool Mobile = Application.isMobilePlatform || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mobileLayout") >= 0;
+        /// <summary>All UI text is this much larger than the sizes in the code (cards excluded: they have a fixed layout).</summary>
+        public static float TextScale = 1.2f;
+        /// <summary>Set while building a card so its text keeps its designed size.</summary>
+        public static bool SuspendScale;
+        static readonly System.Text.RegularExpressions.Regex SizeTag = new System.Text.RegularExpressions.Regex(@"<size=(\d+)>");
+
+        public static int Scaled(int size) => SuspendScale ? size : Mathf.RoundToInt(size * TextScale);
+        static string ScaleTags(string text) => SuspendScale || text == null || !text.Contains("<size=") ? text
+            : SizeTag.Replace(text, m => $"<size={Scaled(int.Parse(m.Groups[1].Value))}>");
+
+        static Sprite lockSprite;
+        /// <summary>A simple padlock (body and shackle), drawn once.</summary>
+        public static Sprite LockSprite()
+        {
+            if (lockSprite != null) return lockSprite;
+            const int w = 48, h = 60;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float fx = x + 0.5f, fy = y + 0.5f;
+                    bool body = fx > 4 && fx < w - 4 && fy > 2 && fy < h * 0.55f;
+                    float dx = fx - w / 2f, dy = fy - h * 0.55f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    bool shackle = fy >= h * 0.5f && r > 11 && r < 17.5f;
+                    bool hole = Mathf.Abs(dx) < 3.5f && fy > h * 0.2f && fy < h * 0.38f;
+                    px[y * w + x] = (body && !hole) || shackle ? new Color32(255, 255, 255, 255) : new Color32(0, 0, 0, 0);
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            lockSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+            return lockSprite;
+        }
+
+        /// <summary>A padlock icon, anchored at the centre of <paramref name="parent"/> (size in UI units).</summary>
+        public static Image LockIcon(Transform parent, float size, Color color)
+        {
+            var img = Node("Lock", parent).gameObject.AddComponent<Image>();
+            img.sprite = LockSprite();
+            img.color = color;
+            img.raycastTarget = false;
+            img.preserveAspect = true;
+            var r = img.rectTransform;
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f);
+            r.sizeDelta = new Vector2(size * 0.8f, size);
+            return img;
+        }
+
         // Palette (dark UI; faction colours match the simulation report's validated dark-mode series).
         public static readonly Color Page = Hex("#121418");
         public static readonly Color Panel = Hex("#1b1f26");
@@ -82,8 +133,8 @@ namespace Hommage.UnityUI
         {
             var t = Node("Label", parent).gameObject.AddComponent<UnityEngine.UI.Text>();
             t.font = Font;
-            t.text = text;
-            t.fontSize = size;
+            t.text = ScaleTags(text);
+            t.fontSize = Scaled(size);
             t.color = color ?? Ink;
             t.alignment = align;
             t.fontStyle = style;

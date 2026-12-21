@@ -45,6 +45,9 @@ namespace Hommage.UnityUI
             ["Reap"] = "Reap: once per activation, if an attack kills, it attacks again with 1 less attack.",
         };
 
+        /// <summary>Short forms so long keywords fit a card chip (the tooltip shows the full rules).</summary>
+        static string ChipText(string k) => k.Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng");
+
         public static string Explain(string keyword)
         {
             string word = keyword.Split(' ')[0];
@@ -68,6 +71,14 @@ namespace Hommage.UnityUI
         public static RectTransform Build(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge = null, int? maxHp = null)
         {
             int max = maxHp ?? u.Health;
+            bool wasSuspended = Ui.SuspendScale;
+            Ui.SuspendScale = true;   // card text keeps its designed size (cards have a fixed layout)
+            try { return BuildCard(parent, u, hp, width, height, border, badge, max); }
+            finally { Ui.SuspendScale = wasSuspended; }
+        }
+
+        static RectTransform BuildCard(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge, int max)
+        {
             var outer = Ui.Box(parent, border, u.Name);
             Ui.Layout(outer, prefW: width, minW: width, prefH: height, minH: height);
             var card = Ui.Box(outer.transform, Ui.CardColor(u.Faction), "Card").rectTransform;
@@ -132,7 +143,7 @@ namespace Hommage.UnityUI
             grid.childAlignment = TextAnchor.UpperLeft;
             foreach (var k in u.Keywords)
             {
-                var chip = Ui.Label(kwArea, k, small ? 9 : 11, Ui.Ink, TextAnchor.MiddleLeft);
+                var chip = Ui.Label(kwArea, ChipText(k), small ? 9 : 11, Ui.Ink, TextAnchor.MiddleLeft);
                 chip.raycastTarget = true;
                 chip.gameObject.AddComponent<KeywordHover>().Text = Explain(k);
             }

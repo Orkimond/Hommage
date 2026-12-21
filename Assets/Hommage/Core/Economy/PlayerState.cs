@@ -264,7 +264,12 @@ namespace Hommage.Core.Economy
             }
         }
 
-        public bool CanApply(TurnAction a, out string reason)
+        public bool CanApply(TurnAction a, out string reason) => CanApply(a, out reason, false);
+
+        /// <summary>True if only gold stands in the way (or nothing does): the UI shows a lock only for the other constraints.</summary>
+        public bool AllowedIgnoringGold(TurnAction a, out string reason) => CanApply(a, out reason, true);
+
+        public bool CanApply(TurnAction a, out string reason, bool ignoreGold)
         {
             reason = null;
             if (a.Kind == TurnActionKind.BuildFaction)
@@ -273,7 +278,7 @@ namespace Hommage.Core.Economy
                 if (a.Tier < 1 || a.Tier > FactionBuildings.Count) { reason = $"no faction building {a.Tier}"; return false; }
                 if (factionBuilding[a.Tier]) { reason = $"{FactionBuildings.Name(Faction, a.Tier)} already built"; return false; }
                 int fc = CostOf(a);
-                if (fc > Gold) { reason = $"{FactionBuildings.Name(Faction, a.Tier)} costs {fc}, only {Gold} gold"; return false; }
+                if (!ignoreGold && fc > Gold) { reason = $"{FactionBuildings.Name(Faction, a.Tier)} costs {fc}, only {Gold} gold"; return false; }
                 return true;
             }
             var line = Faction.LineForTier(a.Tier);
@@ -308,7 +313,7 @@ namespace Hommage.Core.Economy
             }
 
             int cost = CostOf(a);
-            if (cost > Gold) { reason = $"{a} costs {cost}, only {Gold} gold"; return false; }
+            if (!ignoreGold && cost > Gold) { reason = $"{a} costs {cost}, only {Gold} gold"; return false; }
             return true;
         }
 

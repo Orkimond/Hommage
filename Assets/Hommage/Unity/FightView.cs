@@ -44,7 +44,9 @@ namespace Hommage.UnityUI
         bool playing;
         FightUnit actor;
 
-        float Speed => pending.Count > 30 ? 5f : pending.Count > 12 ? 2.5f : pending.Count > 5 ? 1.6f : 1f;
+        /// <summary>Fast forward multiplies all animation speeds.</summary>
+        public float SpeedBoost = 1;
+        float Speed => SpeedBoost * (pending.Count > 30 ? 5f : pending.Count > 12 ? 2.5f : pending.Count > 5 ? 1.6f : 1f);
 
         sealed class Widget
         {
