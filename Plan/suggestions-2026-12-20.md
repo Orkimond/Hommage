@@ -202,3 +202,41 @@ Still open:
 - **Witch King** is the strongest hero (58%).
 - **Undead almost never build Pairing II or III.**
 - **Elves vs Undead and Undead vs Orcs** are the two matchups at 68%.
+
+## Round 6: Leech 1 rebalance and skipped units (21 Dec). Logs: TestResults/tuning-cycle3-leech1.txt and unit-buff-tests.txt
+
+**Rebalance:** Dracula T5 +1 / T5.5 +5; Orc Pairing I 3; buildings Crossbowman 6, Dwarf 2, Skeleton Warrior 7, Abomination 8.
+Factions 49-52%, worst matchup 71%.
+
+**Which units the AI skips** (bought in % of games):
+
+| Faction | Units |
+|---|---|
+| Humans | Heavy Swordsman 0%, Priest 12-45% |
+| Elves | Pegasus 0%, Sniper 0-1%, Longbowman 17% |
+| Orcs | Ogre 0%, Ogre Rockthrower 8-18% |
+| Undead | Banshee 0%, Skeleton 0-6%, Lich 3-11% |
+
+Not skipped: Crossbowman (100%), Arbelist (100%, the most-fielded Human unit), Archpriest (88-93%), Zombie (100%), Abomination (72%).
+
+**Why:** each tier's bank is shared by its two units, and the bank, not gold, is usually the limit. So when the upgraded unit is better value per bank slot, the base unit is never worth a slot (Priest, Pegasus, Ogre, Skeleton). When the upgrade adds little for its cost plus a second building, the upgrade is skipped (Heavy Swordsman +2 health for +4 gold, Banshee, Sniper).
+
+**Arthur experiments** (no retrain, 800 games per pairing):
+
+| Arthur | Win rate | Crossbowman bought |
+|---|---|---|
+| +6 gold, build in order (current) | 50% | 100% |
+| +0 gold, build in order | 25% | 100% |
+| +0 gold, any order | 42% | 49% |
+| +6 gold, any order | 73% | 49% |
+
+The build-order rule costs Arthur about 17 points, which the +6 gold makes up. Without the rule, the AI skips Crossbowmen half the time and rarely buys Priests. So it's both: the forced T2/T3 buildings cost tempo, and what they unlock (Crossbowman, Priest) isn't worth much to him.
+
+**Buff bundles** (each with its own 8-generation retrain, 600 games per pairing, one seed; about ±3 points of noise; a control with no buffs had the same retrain):
+
+| Bundle | Faction win rate | Bought (control -> bundle) | Verdict |
+|---|---|---|---|
+| Humans: Crossbowman Pierce, Priest Heal 2, Heavy Swordsman Armor 2 | 52% -> 47% | Priest 12->1%, Heavy Swordsman 0->0% | not adopted; Pierce copies the Arbelist |
+| Elves: Pegasus 3 attack, Longbowman 3 health, Sniper First Strike 1 | 48% -> 49% | **Longbowman 17->32%**, Pegasus 0, Sniper 0->1% | Longbowman health works |
+| Orcs: Ogre 3 health, Rockthrower cost 10 | 47% -> 51% | Rockthrower 8->15%, Ogre 0 | Rockthrower cost works; Ogre still skipped |
+| Undead: Skeleton cost 1, Banshee Wound, Lich Revive 2 | 54% -> 55% | **Skeleton 0->30%**, **Banshee 0->13%**, Lich 11->8% | Skeleton and Banshee work |
