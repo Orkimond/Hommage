@@ -39,6 +39,8 @@ namespace Hommage.UnityUI
             ["Wound"] = "Wound: enemies this unit damages can't be healed or revived for the rest of the fight.",
             ["Leech"] = "Leech x: after each of its attacks it heals itself x.",
             ["First"] = "First Strike x: +x attack on its first attack of each fight.",
+            ["Hunter"] = "Hunter: attacks a tier 5 enemy if one is on the table, preferring one it can kill.",
+            ["Giant"] = "Giant Slayer x: +x attack against tier 5 units.",
             ["Sweep"] = "Sweep: +1 damage against a pair, +2 against a triple.",
             ["Reap"] = "Reap: once per activation, if an attack kills, it attacks again with 1 less attack.",
         };
