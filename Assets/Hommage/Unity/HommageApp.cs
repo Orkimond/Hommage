@@ -69,6 +69,7 @@ namespace Hommage.UnityUI
             valueTable = LoadValues(data);
             session = new GameSession(data);
             session.Changed += Render;
+            session.Changed += SaveGame;
             Render();
         }
 
@@ -113,6 +114,38 @@ namespace Hommage.UnityUI
             {
                 Debug.LogWarning("[Hommage] ai-values.json could not be read, using starting values: " + e.Message);
                 return ValueTable.Default(data);
+            }
+        }
+
+        // ---------- save / resume (mobile M4): the session journal, replayed on resume ----------
+
+        static string SavePath => System.IO.Path.Combine(Application.persistentDataPath, "hommage-save.txt");
+
+        void SaveGame()
+        {
+            try
+            {
+                bool live = session.Phase != SessionPhase.Setup && session.Phase != SessionPhase.GameOver && session.Journal.Count > 0;
+                if (live) System.IO.File.WriteAllText(SavePath, "ai|" + aiChoice + "\n" + string.Join("\n", session.Journal));
+                else if (System.IO.File.Exists(SavePath)) System.IO.File.Delete(SavePath);
+            }
+            catch (Exception e) { Debug.LogWarning("[Hommage] Could not save: " + e.Message); }
+        }
+
+        static string[] SavedLines()
+        {
+            try { return System.IO.File.Exists(SavePath) ? System.IO.File.ReadAllLines(SavePath) : null; }
+            catch (Exception) { return null; }
+        }
+
+        void ResumeGame(string[] lines)
+        {
+            autoPlay = false;
+            if (lines[0].StartsWith("ai|")) aiChoice = lines[0].Substring(3);
+            if (!session.Replay(lines.Skip(1).ToList(), MakeOpponent()))
+            {
+                System.IO.File.Delete(SavePath);
+                Render();
             }
         }
 
@@ -345,6 +378,15 @@ namespace Hommage.UnityUI
                 "Keys: <b>Enter</b> end turn / next round · <b>Space</b> step the fight · <b>P</b> auto-play · <b>S</b> skip.",
                 15, Ui.Muted);
             Ui.Spacer(col.transform, flexH: 1);
+            var saved = SavedLines();
+            if (saved != null && saved.Length > 1)
+            {
+                var head = saved.FirstOrDefault(l => l.StartsWith("start|"))?.Split('|');
+                int rounds = saved.Count(l => l == "next") + 1;
+                var resume = Ui.Btn(col.transform, head == null ? "Resume game" : $"Resume your game: {head[1]} vs {head[2]}, round {rounds}", () => ResumeGame(saved), Ui.Good, 20);
+                resume.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+                Ui.Layout(resume, prefH: 50);
+            }
             var start = Ui.Btn(col.transform, "Start game", StartGame, Ui.Accent, 22);
             Ui.Layout(start, prefH: 58);
             start.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;

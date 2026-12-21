@@ -34,6 +34,50 @@ namespace Hommage.Core.Play
         /// <summary>Raised after every change, so a view can redraw.</summary>
         public event Action Changed;
 
+        /// <summary>
+        /// Everything you did this game, one command per line (start settings, purchases, items, steps...). The game is
+        /// deterministic, so replaying the journal with the same opponent AI rebuilds it exactly (mobile save/resume, M4).
+        /// </summary>
+        public List<string> Journal { get; } = new List<string>();
+        bool replaying;
+        void Record(string entry) { if (!replaying) Journal.Add(entry); }
+
+        /// <summary>Rebuilds a game from <see cref="Journal"/> lines. False if the journal is empty or does not match.</summary>
+        public bool Replay(IReadOnlyList<string> journal, IPlayerController opponent)
+        {
+            if (journal == null || journal.Count == 0 || !journal[0].StartsWith("start|")) return false;
+            try
+            {
+                replaying = true;
+                foreach (var line in journal)
+                {
+                    var p = line.Split('|');
+                    switch (p[0])
+                    {
+                        case "start": StartGame(p[1], p[2], ulong.Parse(p[3]), opponent: opponent, yourHero: p[4].Length == 0 ? null : p[4]); break;
+                        case "apply":
+                            var kind = (TurnActionKind)Enum.Parse(typeof(TurnActionKind), p[1]);
+                            int tier = int.Parse(p[2]);
+                            var unit = p[3].Length == 0 ? null : Game.Players[You].Faction.Units.First(u => u.Name == p[3]);
+                            Apply(kind == TurnActionKind.Build ? TurnAction.Build(tier) : kind == TurnActionKind.BuildUpgrade ? TurnAction.BuildUpgrade(tier)
+                                : kind == TurnActionKind.BuildFaction ? TurnAction.BuildFaction(tier) : kind == TurnActionKind.Buy ? TurnAction.Buy(unit) : TurnAction.Upgrade(unit));
+                            break;
+                        case "auto": AutoBuy(); break;
+                        case "item": ChooseItem(int.Parse(p[1])); break;
+                        case "end": EndTurn(); break;
+                        case "step": StepFight(); break;
+                        case "skip": SkipFight(); break;
+                        case "next": NextRound(); break;
+                    }
+                }
+                Journal.Clear();
+                Journal.AddRange(journal);
+                return true;
+            }
+            catch (Exception) { Reset(); return false; }
+            finally { replaying = false; Notify(); }
+        }
+
         public GameSession(GameData data, IPlayerController opponent = null)
         {
             Data = data ?? throw new ArgumentNullException(nameof(data));
@@ -55,6 +99,8 @@ namespace Hommage.Core.Play
         {
             Seed = seed;
             if (opponent != null) OpponentController = opponent;
+            if (!replaying) Journal.Clear();
+            Record($"start|{yourFaction}|{opponentFaction}|{seed}|{yourHero ?? ""}");
             Game = new Game(Data.Faction(yourFaction), Data.Faction(opponentFaction), new HumanSeat(), OpponentController,
                 rules ?? DefaultRules(), new SeededRng(seed), Heroes.Named(yourHero ?? ""));
             Fight = null;
@@ -69,6 +115,7 @@ namespace Hommage.Core.Play
         {
             Game = null;
             Fight = null;
+            Journal.Clear();
             Phase = SessionPhase.Setup;
             Message = "";
             Notify();
@@ -95,6 +142,7 @@ namespace Hommage.Core.Play
             }
             int cost = Game.Players[You].CostOf(action);
             Game.BuyTurn(You).Apply(action);
+            Record($"apply|{action.Kind}|{action.Tier}|{action.Unit?.Name ?? ""}");
             Message = $"You {Describe(action)} for {cost} gold.";
             Notify();
             return true;
@@ -107,6 +155,7 @@ namespace Hommage.Core.Play
         public void AutoBuy(IPlayerController helper = null)
         {
             if (Phase != SessionPhase.Buying) return;
+            Record("auto");
             int before = Game.BuyTurn(You).Taken.Count;
             (helper ?? new TrivialAI()).TakeTurn(Game.BuyTurn(You));
             var added = Game.BuyTurn(You).Taken.Skip(before).ToList();
@@ -120,6 +169,7 @@ namespace Hommage.Core.Play
         {
             if (Phase != SessionPhase.Buying) return;
             var offer = Game.Players[You].PendingOffer;
+            if (offer != null) Record($"item|{index}");
             if (offer != null && Game.ChooseItem(You, index)) Message = $"You take the {offer[index].Name}: {offer[index].Description}";
             Notify();
         }
@@ -127,6 +177,7 @@ namespace Hommage.Core.Play
         public void EndTurn()
         {
             if (Phase != SessionPhase.Buying) return;
+            Record("end");
             Game.RunController(Opponent);
             Fight = Game.BeginFight();
             Phase = SessionPhase.Fighting;
@@ -141,6 +192,7 @@ namespace Hommage.Core.Play
         public bool StepFight()
         {
             if (Phase != SessionPhase.Fighting) return false;
+            Record("step");
             Fight.Step();
             if (Fight.IsOver) FinishFight();
             Notify();
@@ -150,6 +202,7 @@ namespace Hommage.Core.Play
         public void SkipFight()
         {
             if (Phase != SessionPhase.Fighting) return;
+            Record("skip");
             while (!Fight.IsOver) Fight.Step();
             FinishFight();
             Notify();
@@ -168,6 +221,7 @@ namespace Hommage.Core.Play
         public void NextRound()
         {
             if (Phase != SessionPhase.FightOver) return;
+            Record("next");
             Game.BeginRound();
             Fight = null;
             Phase = SessionPhase.Buying;
