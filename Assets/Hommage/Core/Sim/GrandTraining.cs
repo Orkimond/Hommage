@@ -45,6 +45,7 @@ namespace Hommage.Core.Sim
                             case "swarm": m = u.Tier <= 2 ? 1.5 : u.Tier >= 4 ? 0.7 : 1; break;
                             case "saver": m = u.Tier >= 3 ? 1.3 : 0.9; break;
                             case "random": m = Math.Exp(0.5 * Gauss(rng)); break;
+                            case "midtier": m = u.Tier >= 2 && u.Tier <= 4 ? 1.5 : u.Tier == 5 ? 0.6 : 1; break;   // Plan Advanced: a mid-tier plan
                         }
                         if (v.Units.TryGetValue(u.Name, out var r)) v.Units[u.Name] = Scale(r, m);
                     }
@@ -59,6 +60,7 @@ namespace Hommage.Core.Sim
                             case "tech": m = up ? 3.0 : 1; break;
                             case "swarm": m = l.Tier >= 4 ? 0.5 : 1.2; break;
                             case "random": m = Math.Exp(0.5 * Gauss(rng)); break;
+                            case "midtier": m = l.Tier == 5 ? 0.5 : l.Tier >= 2 && l.Tier <= 4 ? 1.5 : 1; break;
                         }
                         v.Buildings[key] = Scale(b, m);
                     }
@@ -193,6 +195,39 @@ namespace Hommage.Core.Sim
                 };
             }
             return p;
+        }
+
+        /// <summary>
+        /// Per-matchup payoff for the cycle check (brief 3): p[a, b][i, j] = win rate of member i playing faction a
+        /// against member j playing faction b (seat-balanced).
+        /// </summary>
+        public static Dictionary<(string, string), double[,]> MatchupPayoff(GameData data, List<Member> members, int games, ulong seed)
+        {
+            int n = members.Count;
+            var result = new System.Collections.Concurrent.ConcurrentDictionary<(string, string), double[,]>();
+            var jobs = new List<(FactionDef a, FactionDef b)>();
+            foreach (var a in data.Factions) foreach (var b in data.Factions) if (a != b) jobs.Add((a, b));
+            Parallel.ForEach(jobs, job =>
+            {
+                var p = new double[n, n];
+                for (int i = 0; i < n; i++)
+                    for (int j = 0; j < n; j++)
+                    {
+                        int wins = 0;
+                        for (int g = 0; g < games; g++)
+                        {
+                            var rng = new SeededRng(seed ^ ((ulong)(job.a.Name.GetHashCode() * 31 + job.b.Name.GetHashCode()) * 0x9E3779B97F4A7C15UL) ^ ((ulong)((i * n + j) * 1000 + g) * 0xD1B54A32D192ED03UL));
+                            bool aFirst = g % 2 == 0;   // alternate seats
+                            var game = aFirst
+                                ? new Game(job.a, job.b, members[i].Make(), members[j].Make(), GameRules.Simulation(), rng).Run()
+                                : new Game(job.b, job.a, members[j].Make(), members[i].Make(), GameRules.Simulation(), rng).Run();
+                            if (game.Winner == (aFirst ? 0 : 1)) wins++;
+                        }
+                        p[i, j] = wins / (double)games;
+                    }
+                result[(job.a.Name, job.b.Name)] = p;
+            });
+            return new Dictionary<(string, string), double[,]>(result);
         }
 
         public sealed class Fingerprint

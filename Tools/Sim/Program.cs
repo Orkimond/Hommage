@@ -65,6 +65,7 @@ namespace Hommage.Tools
                     case "--values-file": ValuesFile = Next(); break;
                     case "--skip-penalty": GameRules.DefaultTierSkipPenalty = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--item-interval": GameRules.DefaultItemInterval = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--cycle-bank": cycleBank = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--rate-bank": rateBank = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--hero": foreach (var s in Next().Split(',')) Heroes.Set(s); break;   // e.g. "Arthur.gold=3,Smaug.building=2"
                     case "--full-game": GameRules.SimulateFullGame = true; config.UseModifiers = true; break;
@@ -91,6 +92,7 @@ namespace Hommage.Tools
             if (grand) return Grand(projectRoot, values);
             if (retrainMain > 0) return RetrainMain(projectRoot, values, retrainMain);
             if (rateBank > 0) return RateBank(projectRoot, rateBank);
+            if (cycleBank > 0) return CycleBank(projectRoot, values, cycleBank);
             if (balancePasses > 0) return BalancePass(projectRoot, values, balancePasses);
             if (tuneAiGenerations > 0) return TuneAi(projectRoot, values, tuneAiGenerations, candidates, gamesPerMatch, config.Seed);
             if (aiKind == "compare")
@@ -189,7 +191,72 @@ namespace Hommage.Tools
         }
 
         static string UnitsFile;
-        static int retrainMain, rateBank;
+        static int retrainMain, rateBank, cycleBank;
+
+        /// <summary>
+        /// Strategy-bank rebuild (Plan Advanced stage C, brief 3): train a rush, a mid-tier and a swarm AI against the bank
+        /// (GENS generations each, from the main AI), add them to the bank, then check every faction matchup for counters
+        /// and A1&gt;B1&gt;A2&gt;B2&gt;A1 cycles.
+        /// </summary>
+        static int CycleBank(string root, Hommage.Core.AI.ValueTable values, int gens)
+        {
+            string unitsPath = UnitsFile ?? Path.Combine(root, "Assets/Hommage/Data/units.json");
+            var data = GameData.FromJson(File.ReadAllText(unitsPath));
+            string leagueDir = Path.Combine(root, "Assets/Hommage/Data/AILeague");
+            var bank = new List<(string, Func<IPlayerController>)>();
+            foreach (var f in Directory.GetFiles(leagueDir, "*.json").OrderBy(p => p))
+            {
+                var tb = Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(f));
+                string n = Path.GetFileNameWithoutExtension(f);
+                bank.Add((n, () => new Hommage.Core.AI.ValueAI(tb, n)));
+            }
+            var rng = new SeededRng(31337);
+            var members = new List<GrandTraining.Member>();
+            string tag = "c" + DateTime.Now.ToString("MMddHHmm", CultureInfo.InvariantCulture);
+            foreach (var style in new[] { "rush", "midtier", "swarm" })
+            {
+                var start = GrandTraining.Archetype(data, values, style, rng);
+                var t = Hommage.Core.Sim.ValueTuner.Tune(data, start, new Hommage.Core.Sim.ValueTuner.Settings
+                    { Generations = gens, Candidates = 24, GamesPerMatch = 2, Seed = rng.NextULong(), Opponents = bank },
+                    s => { if (s.StartsWith($"gen {gens} ")) Console.WriteLine($"   {style} {s}"); });
+                string name = $"{tag}-{style}";
+                File.WriteAllText(Path.Combine(leagueDir, name + ".json"), t.ToJson(data));
+                var tt = t;
+                members.Add(new GrandTraining.Member { Name = name, Style = style, Make = () => new Hommage.Core.AI.ValueAI(tt, name) });
+                Console.WriteLine($"- trained {name} [{DateTime.Now:HH:mm}]");
+            }
+            var prints = new Dictionary<string, GrandTraining.Fingerprint>();
+            GrandTraining.Payoff(data, members, 20, 77, prints);
+            Console.WriteLine("\nStrategy fingerprints (avg T4 / T5 build round, low-tier share of purchases, win rate):");
+            foreach (var p in prints.Values.OrderBy(p => p.Faction).ThenBy(p => p.Member))
+                Console.WriteLine($"   {p.Faction,-7} {p.Member,-22} T4 r{p.T4Round:0.0}  T5 r{p.T5Round:0.0}  low-tier {p.LowTierShare:P0}  win {p.WinRate:P0}  -> {p.Style}");
+            var pay = GrandTraining.MatchupPayoff(data, members, 40, 99);
+            Console.WriteLine("\nPer matchup (row = A strategy, column = B strategy, A's win rate):");
+            int counterAll = 0, cycles = 0, pairs = 0;
+            var names = members.Select(m => m.Style).ToList();
+            foreach (var a in data.Factions)
+                foreach (var b in data.Factions)
+                {
+                    if (string.CompareOrdinal(a.Name, b.Name) >= 0) continue;
+                    pairs++;
+                    var p = pay[(a.Name, b.Name)];
+                    int n = members.Count;
+                    Console.WriteLine($"  {a.Name} vs {b.Name}:           " + string.Join(" ", names.Select(x => x.PadLeft(8))));
+                    for (int i = 0; i < n; i++) Console.WriteLine($"     {names[i],-22}" + string.Join(" ", Enumerable.Range(0, n).Select(j => (p[i, j] * 100).ToString("0").PadLeft(7) + "%")));
+                    // Every strategy has a counter on the other side?
+                    bool aCountered = Enumerable.Range(0, n).All(i => Enumerable.Range(0, n).Any(j => p[i, j] <= 0.45));
+                    bool bCountered = Enumerable.Range(0, n).All(j => Enumerable.Range(0, n).Any(i => p[i, j] >= 0.55));
+                    // A cycle: A1 > B1, B2 > A1, A2 > B2, B1 > A2 (each by 55%+).
+                    bool cycle = false;
+                    for (int a1 = 0; a1 < n && !cycle; a1++) for (int a2 = 0; a2 < n && !cycle; a2++) for (int b1 = 0; b1 < n && !cycle; b1++) for (int b2 = 0; b2 < n && !cycle; b2++)
+                        if (a1 != a2 && b1 != b2 && p[a1, b1] >= 0.55 && p[a1, b2] <= 0.45 && p[a2, b2] >= 0.55 && p[a2, b1] <= 0.45) cycle = true;
+                    if (aCountered && bCountered) counterAll++;
+                    if (cycle) cycles++;
+                    Console.WriteLine($"     every strategy countered: {(aCountered && bCountered ? "yes" : "no")} · cycle: {(cycle ? "yes" : "no")}");
+                }
+            Console.WriteLine($"\nSummary: {counterAll}/{pairs} matchups where every strategy has a counter; {cycles}/{pairs} with an A>B>A>B cycle.");
+            return 0;
+        }
 
         /// <summary>Rates every strategy-bank AI: win rate as seat A against random other bank members, every faction pairing.</summary>
         static int RateBank(string root, int gamesPerPairing)
