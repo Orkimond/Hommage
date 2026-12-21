@@ -172,10 +172,10 @@ namespace Hommage.UnityUI
             var canvasGo = new GameObject("Hommage UI", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasGo.transform.SetParent(transform, false);
             canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1600, 900);
-            scaler.matchWidthOrHeight = Application.isMobilePlatform ? 1f : 0.5f;   // phones: size by height (wide screens get more width)
+            portrait = Screen.height > Screen.width;
+            ApplyScaler();
 
             Ui.Stretch(Ui.Box(canvasGo.transform, Ui.Page, "Background").rectTransform);
             safeArea = Ui.Node("Safe area", canvasGo.transform);   // keeps the UI clear of notches / camera holes
@@ -184,15 +184,26 @@ namespace Hommage.UnityUI
             topBar.anchorMin = new Vector2(0, 1);
             topBar.anchorMax = Vector2.one;
             topBar.pivot = new Vector2(0.5f, 1);
-            topBar.offsetMin = new Vector2(0, -64);
+            topBar.offsetMin = new Vector2(0, -TopBarHeight);
             topBar.offsetMax = Vector2.zero;
             body = Ui.Node("Body", safeArea);
-            Ui.Stretch(body, 0, 64, 0, 0);
+            Ui.Stretch(body, 0, TopBarHeight, 0, 0);
             Tooltip.Create(canvasGo.GetComponent<Canvas>());
         }
 
         RectTransform safeArea;
         Rect lastSafe;
+        CanvasScaler scaler;
+        /// <summary>Portrait layout (mobile M2): taller top bar, stacked panels. Switches when the screen rotates.</summary>
+        bool portrait;
+        float TopBarHeight => portrait ? 112 : 64;
+
+        void ApplyScaler()
+        {
+            // Landscape 1600x900; portrait 900x1600 sized by width. Phones in landscape size by height (wider screens get more width).
+            scaler.referenceResolution = portrait ? new Vector2(900, 1600) : new Vector2(1600, 900);
+            scaler.matchWidthOrHeight = portrait ? 0f : Application.isMobilePlatform ? 1f : 0.5f;
+        }
 
         void ApplySafeArea()
         {
@@ -207,6 +218,15 @@ namespace Hommage.UnityUI
         void Update()
         {
             if (safeArea != null && Screen.safeArea != lastSafe) ApplySafeArea();
+            if (scaler != null && (Screen.height > Screen.width) != portrait)
+            {
+                portrait = !portrait;
+                ApplyScaler();
+                topBar.offsetMin = new Vector2(0, -TopBarHeight);
+                Ui.Stretch(body, 0, TopBarHeight, 0, 0);
+                fightView = null;   // rebuild every screen for the new layout
+                Render();
+            }
             var kb = Keyboard.current;
             if (kb != null)
             {
@@ -290,8 +310,15 @@ namespace Hommage.UnityUI
 
         void RenderTopBar()
         {
-            var row = Ui.Row(topBar, 28, 0, "Top row");
-            Ui.Stretch((RectTransform)row.transform, 22, 6, 16, 6);
+            RectTransform host = topBar;
+            if (portrait)
+            {
+                var rows = Ui.Column(topBar, 2, 0, "Top rows");
+                Ui.Stretch((RectTransform)rows.transform, 14, 4, 10, 4);
+                host = (RectTransform)rows.transform;
+            }
+            var row = Ui.Row(host, portrait ? 16 : 28, 0, "Top row");
+            if (portrait) Ui.Layout(row, prefH: 50); else Ui.Stretch((RectTransform)row.transform, 22, 6, 16, 6);
             Ui.Layout(Ui.Label(row.transform, "HOMMAGE", 26, Ui.Accent, style: FontStyle.Bold), prefW: 160);
             if (session.Game == null)
             {
@@ -306,10 +333,16 @@ namespace Hommage.UnityUI
             Ui.Layout(Ui.Label(row.transform, Stat("POINTS", $"{you.Points} / {session.Game.Rules.PointsToWin}"), 20), prefW: 80);
             Ui.Layout(Ui.Label(row.transform, Stat("ARMY", you.Army.Count.ToString()), 20), prefW: 60);
             Ui.Spacer(row.transform, flexW: 1);
+            if (portrait)
+            {
+                Ui.Layout(Ui.Btn(row.transform, "New game", () => { autoPlay = false; session.Reset(); }, size: 15), prefW: 120, prefH: 40);
+                row = Ui.Row(host, 16, 0, "Opponent row");
+                Ui.Layout(row, prefH: 50);
+            }
             Ui.Layout(Ui.Label(row.transform, Stat("OPPONENT · " + session.OpponentController.Name.ToUpperInvariant(), $"<color={Ui.FactionHex(opp.Faction.Name)}>{opp.Faction.Name}</color>"), 20), prefW: 150);
             Ui.Layout(Ui.Label(row.transform, Stat("POINTS", opp.Points.ToString()), 20), prefW: 64);
             Ui.Layout(Ui.Label(row.transform, Stat("ARMY", opp.Army.Count.ToString()), 20), prefW: 54);
-            Ui.Layout(Ui.Btn(row.transform, "New game", () => { autoPlay = false; session.Reset(); }, size: 15), prefW: 120, prefH: 40);
+            if (!portrait) Ui.Layout(Ui.Btn(row.transform, "New game", () => { autoPlay = false; session.Reset(); }, size: 15), prefW: 120, prefH: 40);
         }
 
         // ------------------------------------------------------------ setup
@@ -319,7 +352,7 @@ namespace Hommage.UnityUI
             var panel = Ui.Box(body, Ui.Panel, "Setup");
             var r = panel.rectTransform;
             r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
-            r.sizeDelta = new Vector2(1060, 820);
+            r.sizeDelta = portrait ? new Vector2(860, 1420) : new Vector2(1060, 820);
             var col = Ui.Column(panel.transform, 12, 28);
             Ui.Stretch((RectTransform)col.transform);
 
@@ -357,7 +390,7 @@ namespace Hommage.UnityUI
                 bool selected = opponentChoice == faction;
                 var b = Ui.Btn(theirs.transform, faction, () => { opponentChoice = faction; Render(); },
                     selected ? (faction == "Random" ? Ui.Accent : Ui.FactionColor(faction)) : Ui.Raised, 18);
-                Ui.Layout(b, prefW: 215, flexH: 1);
+                Ui.Layout(b, prefW: portrait ? 146 : 215, flexH: 1);
             }
 
             var ais = Ui.Row(col.transform, 16);
@@ -368,7 +401,7 @@ namespace Hommage.UnityUI
                 string label = ai == "Value AI" ? "<b>Value AI</b>  <size=13>weighs every purchase</size>" : "<b>Trivial AI</b>  <size=13>simple fixed rules</size>";
                 var b = Ui.Btn(ais.transform, label, () => { aiChoice = choice; Render(); }, aiChoice == choice ? Ui.Accent : Ui.Raised, 17);
                 if (aiChoice == choice) b.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
-                Ui.Layout(b, prefW: 446, flexH: 1);
+                Ui.Layout(b, prefW: portrait ? 380 : 446, flexH: 1);
             }
 
             Ui.Label(col.transform,
@@ -406,7 +439,8 @@ namespace Hommage.UnityUI
             var you = session.Player(GameSession.You);
 
             var shop = Ui.Node("Shop", body);
-            Ui.Place(shop, 0, 0, 0.69f, 1, 16, 16, 8, 14);
+            if (portrait) Ui.Place(shop, 0, 0.35f, 1, 1, 10, 6, 10, 10);
+            else Ui.Place(shop, 0, 0, 0.69f, 1, 16, 16, 8, 14);
             var col = Ui.Column(shop, 8);
             Ui.Stretch((RectTransform)col.transform);
             Ui.Label(col.transform,
@@ -415,7 +449,8 @@ namespace Hommage.UnityUI
             if (you.Rules.UseFactionBuildings) FactionBuildingRow(col.transform, you);
 
             var side = Ui.Box(body, Ui.Panel, "Side");
-            Ui.Place(side.rectTransform, 0.69f, 0, 1, 1, 8, 16, 16, 16);
+            if (portrait) Ui.Place(side.rectTransform, 0, 0, 1, 0.35f, 10, 10, 10, 4);
+            else Ui.Place(side.rectTransform, 0.69f, 0, 1, 1, 8, 16, 16, 16);
             var sc = Ui.Column(side.transform, 8, 18);
             Ui.Stretch((RectTransform)sc.transform);
 
@@ -460,7 +495,7 @@ namespace Hommage.UnityUI
             var panel = Ui.Box(shade.transform, Ui.Panel, "Panel");
             var r = panel.rectTransform;
             r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
-            r.sizeDelta = new Vector2(720, 260);
+            r.sizeDelta = new Vector2(portrait ? 820 : 720, 260);
             var col = Ui.Column(panel.transform, 14, 26);
             Ui.Stretch((RectTransform)col.transform);
             Ui.Label(col.transform, $"<b>Round {session.Round}: today's modifier</b>", 26);
@@ -501,7 +536,7 @@ namespace Hommage.UnityUI
             var panel = Ui.Box(shade.transform, Ui.Panel, "Panel");
             var r = panel.rectTransform;
             r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
-            r.sizeDelta = new Vector2(820, 330);
+            r.sizeDelta = portrait ? new Vector2(840, 520) : new Vector2(820, 330);
             var col = Ui.Column(panel.transform, 14, 26);
             Ui.Stretch((RectTransform)col.transform);
             var offer = you.PendingOffer;
@@ -635,11 +670,12 @@ namespace Hommage.UnityUI
             if (f == null) return;
 
             var top = Ui.Node("Opponent lane", body);
-            Ui.Place(top, 0, 0.61f, 1, 1, 16, 6, 16, 14);
+            float midTop = portrait ? 0.65f : 0.61f, midBottom = portrait ? 0.35f : 0.37f;
+            Ui.Place(top, 0, midTop, 1, 1, 16, 6, 16, 14);
             var mid = Ui.Node("Middle", body);
-            Ui.Place(mid, 0, 0.37f, 1, 0.61f, 16, 6, 16, 6);
+            Ui.Place(mid, 0, midBottom, 1, midTop, 16, 6, 16, 6);
             var bottom = Ui.Node("Your lane", body);
-            Ui.Place(bottom, 0, 0, 1, 0.37f, 16, 14, 16, 6);
+            Ui.Place(bottom, 0, 0, 1, midBottom, 16, 14, 16, 6);
 
             var opp = session.Player(GameSession.Opponent);
             var you = session.Player(GameSession.You);
@@ -704,7 +740,8 @@ namespace Hommage.UnityUI
         {
             // Log of recent events; the latest activation in full colour.
             var log = Ui.Box(area, Ui.Panel, "Log");
-            Ui.Place(log.rectTransform, 0, 0, 0.62f, 1, 0, 0, 8, 0);
+            if (portrait) Ui.Place(log.rectTransform, 0, 0.42f, 1, 1, 0, 4, 0, 0);
+            else Ui.Place(log.rectTransform, 0, 0, 0.62f, 1, 0, 0, 8, 0);
             var lines = new List<string>();
             foreach (var e in f.Events)
             {
@@ -719,7 +756,8 @@ namespace Hommage.UnityUI
             Ui.Stretch(logText.rectTransform, 14, 10, 14, 10);
 
             var ctl = Ui.Box(area, Ui.Panel, "Controls");
-            Ui.Place(ctl.rectTransform, 0.62f, 0, 1, 1, 8, 0, 0, 0);
+            if (portrait) Ui.Place(ctl.rectTransform, 0, 0, 1, 0.42f, 0, 0, 0, 4);
+            else Ui.Place(ctl.rectTransform, 0.62f, 0, 1, 1, 8, 0, 0, 0);
             var col = Ui.Column(ctl.transform, 8, 16);
             Ui.Stretch((RectTransform)col.transform);
 

@@ -60,7 +60,7 @@ namespace Hommage.EditorTools
         public const string AndroidPath = "Builds/Android/Hommage.apk";
 
         /// <summary>
-        /// Android test build (Plan Advanced M3): APK, IL2CPP, ARM64, debug-signed (no keystore needed), landscape for now.
+        /// Android test build (Plan Advanced M3): APK, IL2CPP, ARM64, debug-signed (no keystore needed), rotates between landscape and portrait.
         /// Install over USB: adb install -r Builds/Android/Hommage.apk
         /// </summary>
         [MenuItem("Hommage/Build Android APK")]
@@ -74,7 +74,7 @@ namespace Hommage.EditorTools
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
-            PlayerSettings.allowedAutorotateToPortrait = false;            // portrait layout comes in M2
+            PlayerSettings.allowedAutorotateToPortrait = true;             // portrait layout (M2)
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             EditorUserBuildSettings.buildAppBundle = false;
             Directory.CreateDirectory(Path.GetDirectoryName(AndroidPath));
