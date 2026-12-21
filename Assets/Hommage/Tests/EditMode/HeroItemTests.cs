@@ -116,7 +116,7 @@ namespace Hommage.Core.Tests
             var grim = dr.FightDef(Unit("Undead", "Grim"));
             Assert.That((grim.Leech, grim.Revive), Is.EqualTo((1, 0)));
             var grog = NewGame("Orcs", "Grog").Players[0];
-            Assert.That(grog.FightDef(Unit("Orcs", "Ogre Rockthrower")).Attack, Is.EqualTo(Unit("Orcs", "Ogre Rockthrower").Attack + 1));
+            Assert.That(grog.FightDef(Unit("Orcs", "Ogre Rockthrower")).Health, Is.EqualTo(Unit("Orcs", "Ogre Rockthrower").Health + 1));
         }
 
         [Test]
@@ -307,6 +307,51 @@ namespace Hommage.Core.Tests
             var d = new Fight(new[] { new UnitDef("Mid", "X", 3, false, 5, 1, 2, null), U("Low", 1, 2) }, new UnitDef[0], 0, null,
                 bonuses: new[] { new FightBonus { TierHealth = 1, TierHealthMin = 2, TierHealthMax = 4 }, null });
             Assert.That(d.A.Deck.Single(u => u.Def.Name == "Mid").MaxHealth, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void OlukGrafterAndBob()
+        {
+            var g = NewGame("Undead", "The Grafter");
+            var p = g.Players[0];
+            var abom = Unit("Undead", "Abomination");
+            Assert.That(p.FightDef(abom).Shield, Is.False);
+            var t = g.BuyTurn(0);
+            t.TryApply(TurnAction.BuildUpgrade(1));
+            Assert.That(p.FightDef(abom).Shield, Is.True, "T1.5 building: Shield");
+            for (int tier = 3; tier <= 5; tier++) { t.TryApply(TurnAction.Build(tier)); t.TryApply(TurnAction.BuildUpgrade(tier)); }
+            var full = p.FightDef(abom);
+            Assert.That((full.Heavy >= 1, full.GiantSlayer, full.Reap), Is.EqualTo((true, 1, true)));
+
+            Assert.That(Game.BonusFor(NewGame("Orcs", "Oluk the Bloodshaman").Players[0]).InjuredTargetBonus, Is.EqualTo(1));
+            var o = new Fight(new[] { U("Orc", 2, 9) }, new[] { U("Wall", 0, 9) }, 0, null, bonuses: new[] { new FightBonus { InjuredTargetBonus = 1 }, null });
+            LayOut(o, 0); LayOut(o, 1);
+            o.Activate(o.A.Queue[0], false);
+            o.Activate(o.A.Queue[0], false);
+            Assert.That(o.B.Queue[0].Health, Is.EqualTo(9 - 2 - 3), "2 on a healthy target, then 3 on an injured one");
+
+            var b = NewGame("Orcs", "Bob");
+            var bp = b.Players[0];
+            int pair1 = bp.FactionBuildingCost(1);
+            b.BuyTurn(0).TryApply(TurnAction.BuildUpgrade(1));
+            Assert.That(bp.FactionBuildingCost(1), Is.EqualTo(pair1 - 1), "Bob: pairing buildings -1 per upgraded building");
+        }
+
+        [Test]
+        public void WarDrumsNarrowPassFreshRecruits()
+        {
+            var twin = U("Twin", 1, 9);
+            var w = new Fight(new[] { twin, twin }, new[] { U("Wall", 0, 30) }, 0, null, bonuses: new[] { new FightBonus { WarDrums = true }, null });
+            LayOut(w, 0); LayOut(w, 1);
+            w.Activate(w.A.Queue[0], false);
+            Assert.That(w.B.Queue[0].Health, Is.EqualTo(30 - 2), "a copy on the table: +1 attack");
+            var n = new Fight(new[] { U("Archer", 1, 3, "Ranged") }, new[] { U("E1", 0, 5), U("E2", 0, 5), U("E3", 0, 5), U("Weak", 0, 1) }, 0, null, bonuses: new[] { new FightBonus { NarrowPass = true }, null });
+            LayOut(n, 0); LayOut(n, 1);
+            Assert.That(n.ChooseTarget(n.A.Queue[0]).Def.Name, Is.Not.EqualTo("Weak"), "the 4th enemy is out of reach");
+            var recruit = U("Recruit", 1, 2);
+            var fr = new Fight(new[] { recruit, recruit }, new UnitDef[0], 0, null,
+                bonuses: new[] { new FightBonus { FreshRecruits = true, FreshCounts = new System.Collections.Generic.Dictionary<UnitDef, int> { [recruit] = 1 } }, null });
+            Assert.That(fr.A.Deck.Count(u => u.MaxHealth == 3), Is.EqualTo(1), "only the one bought this round");
         }
 
         [Test]

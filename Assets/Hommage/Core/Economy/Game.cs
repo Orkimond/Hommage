@@ -108,6 +108,14 @@ namespace Hommage.Core.Economy
             || (u.Tier == 3 && p.HasFactionBuilding(3) && FactionBuildings.Unique(p.Faction) == UniqueEffect.PairTier3);
 
         /// <summary>A player's fight bonuses from faction buildings.</summary>
+        /// <summary>Fresh Recruits: count this round's purchases per fight card.</summary>
+        FightBonus WithFresh(int i, FightBonus b)
+        {
+            if (!b.FreshRecruits || turns == null) return b;
+            b.FreshCounts = turns[i].Taken.Where(a => a.Kind == TurnActionKind.Buy).GroupBy(a => players[i].FightDef(a.Unit)).ToDictionary(g => g.Key, g => g.Count());
+            return b;
+        }
+
         /// <summary>The round modifier in effect this round (null if none).</summary>
         public RoundModifier ActiveModifier { get; private set; }
 
@@ -126,6 +134,7 @@ namespace Hommage.Core.Economy
                 ScrollOfAttack = p.HasItem(i => i.ScrollOfAttack),
                 HolyWater = p.HasItem(i => i.HolyWater),
                 T5DamageReduction = p.HasItem(i => i.TowerShield) ? 1 : 0,
+                InjuredTargetBonus = p.Hero?.InjuredDamageBonus ?? 0,
                 ShroudRevive = p.HasItem(i => i.Shroud) ? 2 : 0,
             };
             if (p.HasFactionBuilding(3))
@@ -247,7 +256,7 @@ namespace Hommage.Core.Economy
             current.FirstSide = NextFirstSide;
             NextFirstSide = 1 - NextFirstSide;
             currentFight = new Fight(players[0].FightArmy(), players[1].FightArmy(), current.FirstSide, Rng, Rules.FightActivationCap,
-                bonuses: new[] { BonusFor(players[0], ActiveModifier), BonusFor(players[1], ActiveModifier) });
+                bonuses: new[] { WithFresh(0, BonusFor(players[0], ActiveModifier)), WithFresh(1, BonusFor(players[1], ActiveModifier)) });
             return currentFight;
         }
 

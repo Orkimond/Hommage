@@ -70,6 +70,13 @@ namespace Hommage.Core.Combat
         public bool ExtraHealthHordeOnly;
         /// <summary>Tower Shield: T1-T4 units take this much less damage from T5 attackers.</summary>
         public int T5DamageReduction;
+        /// <summary>Oluk: +x damage against injured enemies.</summary>
+        public int InjuredTargetBonus;
+        /// <summary>Modifiers: War Drums (+1 attack with a copy on the table), Narrow Pass (Ranged/Flying target only the front 3).</summary>
+        public bool WarDrums, NarrowPass;
+        /// <summary>Fresh Recruits: how many of each (fight) card were bought this round; that many get +1 health.</summary>
+        public Dictionary<UnitDef, int> FreshCounts;
+        public bool FreshRecruits;
         /// <summary>Round modifiers (e.g. Drill): +TierHealth health for units of tier TierHealthMin..TierHealthMax.</summary>
         public int TierHealth, TierHealthMin = 99, TierHealthMax = -1;
         public int ReviveBonus;

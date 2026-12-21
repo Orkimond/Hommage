@@ -89,6 +89,8 @@ namespace Hommage.Core.Combat
                 if (!(Bonus(side.Index)?.ExtraHealthHordeOnly ?? false) || army[i].Horde) fu.MaxHealth += extra;
                 var sb = Bonus(side.Index);
                 if (sb != null && army[i].Tier >= sb.TierHealthMin && army[i].Tier <= sb.TierHealthMax) fu.MaxHealth += sb.TierHealth;   // Drill
+                if (sb?.FreshCounts != null && sb.FreshCounts.TryGetValue(army[i], out int fresh) && fresh > 0)   // Fresh Recruits
+                { fu.MaxHealth += 1; sb.FreshCounts[army[i]] = fresh - 1; }
                 fu.Health = fu.MaxHealth;
                 units.Add(fu);
             }
@@ -349,6 +351,8 @@ namespace Hommage.Core.Combat
                     if (u.IsDamaged) attack += bonus.InjuredAttackBonus;
                     if (u.Def.Ranged || u.Def.HalfRanged) attack += bonus.RangedAttackBonus;
                     attack += Math.Min(u.Kills, bonus.KillAttackBonusCap);
+                    if (target.IsDamaged) attack += bonus.InjuredTargetBonus;   // Oluk
+                    if (bonus.WarDrums && sides[u.Side].Queue.SelectMany(s => s.Stack()).Any(m => m != u && m.IsAlive && m.Def.Original == u.Def.Original)) attack += 1;
                 }
                 if (target.Def.Tier == 5) attack += u.Def.GiantSlayer;
                 if (u.Def.Sweep)
@@ -381,13 +385,15 @@ namespace Hommage.Core.Combat
             var enemies = sides[1 - attacker.Side].Queue;
             if (enemies.Count == 0) return null;
             var a = attacker.Def;
+            // Narrow Pass (modifier): Ranged and Flying units can only pick among the front 3 enemies.
+            var reach = (a.Ranged || a.Flying) && (Bonus(attacker.Side)?.NarrowPass ?? false) ? enemies.Take(3).ToList() : (IList<FightUnit>)enemies;
 
             // Hunter (21 Dec): a tier 5 enemy if there is one, preferring one it can kill (least waste), else the nearest.
             if (a.Hunter)
             {
                 FightUnit kill = null, first = null;
                 int bestWaste = int.MaxValue;
-                foreach (var e in enemies)
+                foreach (var e in reach)
                 {
                     if (e.Def.Tier != 5) continue;
                     first ??= e;
@@ -403,7 +409,7 @@ namespace Hommage.Core.Combat
             {
                 FightUnit best = null;
                 int bestWaste = int.MaxValue;
-                foreach (var e in enemies)
+                foreach (var e in reach)
                 {
                     int waste = CombatMath.Damage(a, e.Def, a.Attack) - e.Health;
                     if (waste >= 0 && waste < bestWaste) { best = e; bestWaste = waste; }

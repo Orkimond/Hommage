@@ -40,6 +40,9 @@ namespace Hommage.Core.Economy
                 new RoundModifier("Destroy half the value of each player's T1 units", 4, (g, p) => DestroyHalfT1(p)),
                 new RoundModifier("Drill: T2-T4 units have +1 health in this round's fight", 4, (g, p) => { })
                     { FightEffect = b => { b.TierHealth = 1; b.TierHealthMin = 2; b.TierHealthMax = 4; } },
+                new RoundModifier("Fresh Recruits: units bought this round get +1 health today", 2, (g, p) => { }) { FightEffect = b => b.FreshRecruits = true },
+                new RoundModifier("War Drums: units with a copy of themselves on their side's table get +1 attack today", 2, (g, p) => { }) { FightEffect = b => b.WarDrums = true },
+                new RoundModifier("Narrow Pass: Ranged and Flying units can only target the front 3 enemies today", 2, (g, p) => { }) { FightEffect = b => b.NarrowPass = true },
             };
             for (int t = 1; t <= 5; t++)
             {

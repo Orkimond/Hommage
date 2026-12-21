@@ -40,6 +40,11 @@ namespace Hommage.Core.Economy
         public int[] MusterTiers = Array.Empty<int>();
         /// <summary>Thalia: buying a unit of these tiers makes that bank tick 1 round sooner (once per tier per round).</summary>
         public int[] WaystoneTiers = Array.Empty<int>();
+        /// <summary>Oluk: your units deal this much more damage to enemies that are already injured.</summary>
+        public int InjuredDamageBonus;
+        /// <summary>The Grafter: this unit gains a keyword for each upgraded building you own (tier -> keyword).</summary>
+        public string GraftUnit;
+        public Dictionary<int, string> GraftKeywords = new Dictionary<int, string>();
         public List<UnitMod> UnitMods = new List<UnitMod>();
 
         /// <summary>Rules text with the current tunable numbers filled in.</summary>
@@ -62,7 +67,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Arthur", Faction = "Humans", GoldDelta = 6, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
+                Name = "Arthur", Faction = "Humans", GoldDelta = 4, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
                 Description = "Start with {gold} gold. Knights' and Swordsmen's banks grow from the start of the game. Buildings must be bought in tier order.",
             },
             new HeroDef
@@ -82,20 +87,31 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Smaug", Faction = "Elves", SingleUnit = "Dragon", SingleUnitBuildingExtra = 2,
+                Name = "Smaug", Faction = "Elves", SingleUnit = "Dragon", SingleUnitBuildingExtra = 0,
                 UnitMods = { new UnitMod { Unit = "Dragon", Add = new[] { "Super Cleave" } } },
                 Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building} more. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack and +{hp} health instead.",
             },
             new HeroDef
             {
                 Name = "Grog", Faction = "Orcs", EarlyGrowthUnits = new[] { "Ogre", "Cave Troll" },
-                UnitMods = { new UnitMod { Unit = "Ogre Rockthrower", Attack = 1 }, new UnitMod { Unit = "Mountain Troll", Health = 1 } },
-                Description = "Ogres' and Trolls' banks grow from the start of the game. Ogre Rockthrowers +1 attack, Mountain Trolls +1 health.",
+                UnitMods = { new UnitMod { Unit = "Ogre Rockthrower", Health = 1 }, new UnitMod { Unit = "Mountain Troll", Health = 1 } },
+                Description = "Ogres' and Trolls' banks grow from the start of the game. Ogre Rockthrowers and Mountain Trolls +1 health.",
             },
             new HeroDef
             {
                 Name = "Bob", Faction = "Orcs", UpgradeDiscount = true,
-                Description = "Upgraded buildings cost 1 less for each lower-tier upgraded building you own. The unique building costs 1 less for each upgraded building you own.",
+                Description = "Upgraded buildings cost 1 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
+            },
+            new HeroDef
+            {
+                Name = "Oluk the Bloodshaman", Faction = "Orcs", GoldDelta = 0, InjuredDamageBonus = 1,
+                Description = "Bloodlust: your units deal +1 damage to enemies that are already injured. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "The Grafter", Faction = "Undead", GraftUnit = "Abomination",
+                GraftKeywords = { [1] = "Shield", [3] = "Heavy 1", [4] = "Giant Slayer 1", [5] = "Reap" },
+                Description = "Your Abominations gain a keyword for each upgraded building you own: T1.5 Shield, T3.5 Heavy 1, T4.5 Giant Slayer 1, T5.5 Reap.",
             },
             new HeroDef
             {
@@ -105,7 +121,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = 1, SurchargeUpgrade = 5,   // tuned 21 Dec (after Grim Leech 1)
+                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = -1, SurchargeUpgrade = 5,   // tuned 21 Dec (after Grim Leech 1)
                 UnitMods =
                 {
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 1" }, Remove = new[] { "Revive" } },

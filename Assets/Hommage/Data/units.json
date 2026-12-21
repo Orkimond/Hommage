@@ -65,12 +65,12 @@
           "upgrade": { "name": "Warg Rider",        "cost":  8, "building":  8, "attack": 3, "health":  4, "keywords": ["Mounted", "Wound"] } },
         { "tier": 3,
           "base":    { "name": "Ogre",              "cost":  7, "building":  6, "attack": 2, "health":  3, "keywords": ["Armor 1", "Ranged", "Hunter"] },
-          "upgrade": { "name": "Ogre Rockthrower",  "cost": 10, "building":  9, "attack": 3, "health":  4, "keywords": ["Armor 1", "Ranged", "Heavy 1", "Sweep", "Hunter"] } },
+          "upgrade": { "name": "Ogre Rockthrower",  "cost": 10, "building":  9, "attack": 3, "health":  4, "keywords": ["Armor 1", "Ranged", "Pierce", "Sweep", "Hunter"] } },
         { "tier": 4,
           "base":    { "name": "Cave Troll",        "cost":  8, "building":  6, "attack": 2, "health":  4, "keywords": ["Cleave", "Heavy 1", "Sweep"] },
           "upgrade": { "name": "Mountain Troll",    "cost": 13, "building": 15, "attack": 3, "health":  6, "keywords": ["Cleave", "Heavy 1", "Sweep"] } },
         { "tier": 5,
-          "base":    { "name": "Giant",             "cost": 12, "building": 15, "attack": 3, "health":  6, "keywords": ["Half-Ranged", "Heavy"] },
+          "base":    { "name": "Giant",             "cost": 12, "building": 15, "attack": 3, "health":  6, "keywords": ["Half-Ranged", "Heavy 1"] },
           "upgrade": { "name": "Giant Warrior",     "cost": 18, "building": 21, "attack": 4, "health":  8, "keywords": ["Half-Ranged", "Heavy 1", "Cleave"] } }
       ]
     },
@@ -78,7 +78,7 @@
       "name": "Undead",
       "lines": [
         { "tier": 1,
-          "base":    { "name": "Skeleton",          "cost":  1,                 "attack": 1, "health":  1, "keywords": ["Horde"] },
+          "base":    { "name": "Skeleton",          "cost":  2,                 "attack": 1, "health":  1, "keywords": ["Horde"] },
           "upgrade": { "name": "Skeleton Warrior",  "cost":  5, "building":  7, "attack": 2, "health":  2, "keywords": ["Horde", "Shield"] } },
         { "tier": 2,
           "base":    { "name": "Zombie",            "cost":  3, "building":  4, "attack": 2, "health":  2, "keywords": ["Horde"] },

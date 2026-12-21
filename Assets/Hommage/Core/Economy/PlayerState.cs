@@ -150,6 +150,9 @@ namespace Hommage.Core.Economy
         {
             if (fightDefs.TryGetValue(d, out var f)) return f;
             var mods = (Hero?.UnitMods ?? new List<UnitMod>()).Concat(items.SelectMany(i => i.UnitMods)).Where(m => m.Applies(d)).ToList();
+            if (Hero?.GraftUnit == d.Original.Name)   // The Grafter
+                foreach (var kv in Hero.GraftKeywords)
+                    if (HasUpgradeBuilding(kv.Key)) mods.Add(new UnitMod { Unit = d.Name, Add = new[] { kv.Value } });
             int atk = mods.Sum(m => m.Attack), hp = mods.Sum(m => m.Health);
             if (Hero?.SingleUnit == d.Name) { atk += Hero.SingleUnitAttack * SingleUnitBuffs; hp += Hero.SingleUnitHealth * SingleUnitBuffs; }
             f = mods.Count == 0 && atk == 0 && hp == 0 ? d : d.Derive(atk, hp, mods.SelectMany(m => m.Add), mods.SelectMany(m => m.Remove));
@@ -183,7 +186,7 @@ namespace Hommage.Core.Economy
         {
             int cost = FactionBuildings.Cost(rules, Faction, k);
             if (HasItem(i => i.Compass)) cost -= k == 1 ? 3 : k == 2 ? 4 : 5;
-            if (k == 3 && (Hero?.UpgradeDiscount ?? false)) cost -= Tiers.Count(t => upgradeBuilding[t]);
+            if (Hero?.UpgradeDiscount ?? false) cost -= Tiers.Count(t => upgradeBuilding[t]);   // Bob: pairing and unique buildings
             return Math.Max(1, cost);
         }
 
@@ -325,6 +328,7 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.BuildUpgrade:
                     upgradeBuilding[a.Tier] = true;
                     upgradeBuiltRound[a.Tier] = round;
+                    fightDefs.Clear();   // The Grafter
                     if (Hero?.UpgradeBuildingAddsUnit ?? false) pool[a.Tier]++;
                     if (watchPending[a.Tier]) { watchPending[a.Tier] = false; ShiftPoolTimer(a.Tier, 1, round); }
                     break;
