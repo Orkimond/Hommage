@@ -372,7 +372,7 @@ namespace Hommage.UnityUI
             {
                 string name = h;
                 var hero = Heroes.Named(name);
-                string label = hero == null ? "<b>Random</b>\n<size=12>one of the two, chosen at the start</size>" : $"<b>{name}</b>";
+                string label = hero == null ? "<b>Random</b>\n<size=12>one of your heroes, chosen at the start</size>" : $"<b>{name}</b>";
                 bool selected = heroChoice == name;
                 var b = Ui.Btn(heroes.transform, label, () => { heroChoice = name; Render(); }, selected ? (hero == null ? Ui.Accent : Ui.FactionColor(yourFaction)) : Ui.Raised, 17);
                 if (selected && hero == null) b.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
