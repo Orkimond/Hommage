@@ -36,6 +36,10 @@ namespace Hommage.Core.Economy
         public int SurchargeTier, SurchargeBase, SurchargeUpgrade;
         /// <summary>Bob: upgrade buildings -1 per lower-tier upgrade building owned; unique building -1 per upgrade building owned.</summary>
         public bool UpgradeDiscount;
+        /// <summary>Edric: building a base building of these tiers gives one of its base unit free (outside the bank).</summary>
+        public int[] MusterTiers = Array.Empty<int>();
+        /// <summary>Thalia: buying a unit of these tiers makes that bank tick 1 round sooner (once per tier per round).</summary>
+        public int[] WaystoneTiers = Array.Empty<int>();
         public List<UnitMod> UnitMods = new List<UnitMod>();
 
         /// <summary>Rules text with the current tunable numbers filled in.</summary>
@@ -60,6 +64,16 @@ namespace Hommage.Core.Economy
             {
                 Name = "Arthur", Faction = "Humans", GoldDelta = 6, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
                 Description = "Start with {gold} gold. Knights' and Swordsmen's banks grow from the start of the game. Buildings must be bought in tier order.",
+            },
+            new HeroDef
+            {
+                Name = "Marshal Edric", Faction = "Humans", GoldDelta = -3, MusterTiers = new[] { 2, 3, 4 },
+                Description = "Muster: whenever you build a T2, T3 or T4 building, gain one of its base unit free (outside the bank). Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Thalia the Warden", Faction = "Elves", WaystoneTiers = new[] { 2, 3, 4 },
+                Description = "Waystones: each round you buy a T2, T3 or T4 unit, that bank ticks a round sooner (once per tier per round).",
             },
             new HeroDef
             {
@@ -136,7 +150,7 @@ namespace Hommage.Core.Economy
         public Dictionary<int, int> Cycle = new Dictionary<int, int>();
         /// <summary>Tier -> units added to the bank when the item is taken.</summary>
         public Dictionary<int, int> PoolNow = new Dictionary<int, int>();
-        public bool MysticWatch, Compass, ScrollOfAttack, HolyWater, Shroud;
+        public bool MysticWatch, Compass, ScrollOfAttack, HolyWater, Shroud, TowerShield;
         public List<UnitMod> UnitMods = new List<UnitMod>();
 
         public override string ToString() => Name;
@@ -158,16 +172,19 @@ namespace Hommage.Core.Economy
             new ItemDef { Name = "Mystic Watch", Tier = 2, MysticWatch = true, Description = "Tick all your banks by 1, by 1 more where the upgraded building is built; otherwise tick 1 when you build it." },
             new ItemDef { Name = "Scroll of Attack", Tier = 2, ScrollOfAttack = true, Description = "When your deck runs out, all your units gain +1 attack for their next attack." },
             new ItemDef { Name = "Gold Pile", Tier = 2, GoldNow = 8, Description = "Gain 8 gold." },
+            new ItemDef { Name = "Dragonbane", Tier = 2, UnitMods = { T(2, 0, 0, "Giant Slayer 1"), T(3, 0, 0, "Giant Slayer 1") }, Description = "Your T2 and T3 units gain Giant Slayer 1 (+1 attack against tier 5 units)." },
             // T3 (round 12)
             new ItemDef { Name = "Cornucopia", Tier = 3, Cycle = { [4] = 4, [5] = 5 }, Description = "Your T4 and T5 banks grow every 4 and 5 rounds instead of 5 and 6." },
             new ItemDef { Name = "Holy Water", Tier = 3, HolyWater = true, Description = "When you play the last card of your deck, heal all your units 1." },
             new ItemDef { Name = "Golden Fleece", Tier = 3, UnitMods = { T(2, 0, 1) }, Description = "Your T2 units gain +1 health." },
             new ItemDef { Name = "Gold Pouch", Tier = 3, IncomeBonus = 3, Description = "+3 gold per turn." },
+            new ItemDef { Name = "Watchtower", Tier = 3, Cycle = { [3] = 3, [4] = 4 }, PoolNow = { [3] = 1, [4] = 1 }, Description = "Your T3 and T4 banks gain 1 now and grow a round sooner (every 3 and 4 rounds)." },
             // T4 (round 16)
             new ItemDef { Name = "Getafixian Potion", Tier = 4, UnitMods = { T(1, 0, 1, "First Strike 1") }, Description = "Your T1 units gain +1 health and +1 attack on their first attack of each fight." },
             new ItemDef { Name = "Golden Helm", Tier = 4, ExcludedFaction = "Humans", UnitMods = { T(5, 0, 0, "Spear") }, Description = "Your T5 units gain Spear." },
             new ItemDef { Name = "Great Attractor", Tier = 4, ExcludedFaction = "Undead", UnitMods = { T(3, 0, 0, "Horde") }, Description = "Your T3 units gain Horde." },
             new ItemDef { Name = "Big Axe", Tier = 4, ExcludedFaction = "Orcs", UnitMods = { T(1, 0, 0, "Heavy 1"), T(2, 0, 0, "Wound"), T(3, 0, 0, "Sweep"), T(4, 0, 0, "Cleave") }, Description = "Your T1 units gain Heavy 1, T2 units Wound, T3 units Sweep, T4 units Cleave." },
+            new ItemDef { Name = "Tower Shield", Tier = 4, TowerShield = true, Description = "Your T1-T4 units take 1 less damage from tier 5 attackers." },
             new ItemDef { Name = "Ironshield", Tier = 4, ExcludedFaction = "Elves", UnitMods = { T(2, 0, 2) }, Description = "Your T2 units gain +2 health." },
             // T5 (round 20)
             new ItemDef { Name = "Terracotta Army", Tier = 5, PoolNow = { [1] = 4, [2] = 3, [3] = 2, [4] = 1 }, Description = "Your banks gain T1 +4, T2 +3, T3 +2, T4 +1." },

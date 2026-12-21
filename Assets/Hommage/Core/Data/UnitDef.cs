@@ -50,6 +50,10 @@ namespace Hommage.Core.Data
         public int FirstStrike { get; private set; }
         /// <summary>Rally x: when its side's deck runs out, +x attack on its next attack (Whetstone).</summary>
         public int Rally { get; private set; }
+        /// <summary>Hunter: attacks a tier 5 enemy if one is on the table (one it can kill first), else targets normally.</summary>
+        public bool Hunter { get; private set; }
+        /// <summary>Giant Slayer x: +x attack against tier 5 units.</summary>
+        public int GiantSlayer { get; private set; }
         /// <summary>Super Cleave: like Cleave, but keeps cleaving while it keeps killing (Smaug's Dragon).</summary>
         public bool SuperCleave { get; private set; }
 
@@ -149,6 +153,8 @@ namespace Hommage.Core.Data
                 case "cleave": Cleave = true; break;
                 case "supercleave": Cleave = true; SuperCleave = true; break;
                 case "rally": Rally = Require(number, text); break;
+                case "hunter": Hunter = true; break;
+                case "giantslayer": GiantSlayer = Require(number, text); break;
                 case "shield": Shield = true; break;
                 case "pierce": Pierce = true; break;
                 case "sweep": Sweep = true; break;

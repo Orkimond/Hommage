@@ -144,7 +144,7 @@ namespace Hommage.Core.Tests
         {
             Assert.That(Items.Offerable(4, "Humans").Select(i => i.Name), Has.No.Member("Golden Helm"));
             Assert.That(Items.Offerable(4, "Orcs").Select(i => i.Name), Has.No.Member("Big Axe"));
-            Assert.That(Items.All.Count(i => i.Tier == 4), Is.EqualTo(5));
+            Assert.That(Items.All.Count(i => i.Tier == 4), Is.EqualTo(6));   // + Tower Shield
         }
 
         [Test]
@@ -246,6 +246,67 @@ namespace Hommage.Core.Tests
             table.For(Fac("Orcs")).ItemPrefs["Gold Pile"] = -1.25;
             var back = ValueTable.FromJson(table.ToJson(T.Data));
             Assert.That(back.For(Fac("Orcs")).ItemPref("Gold Pile"), Is.EqualTo(-1.25));
+        }
+
+        [Test]
+        public void HunterTargetsTier5PreferringKillable()
+        {
+            var t5big = new UnitDef("Big", "X", 5, false, 10, 1, 9, null);
+            var t5weak = new UnitDef("Weak", "X", 5, false, 10, 1, 2, null);
+            var f = F(new[] { U("Archer", 2, 3, "Ranged", "Hunter") }, new[] { U("Front", 0, 1), t5big, t5weak });
+            LayOut(f, 0); LayOut(f, 1);
+            Assert.That(f.ChooseTarget(f.A.Queue[0]).Def.Name, Is.EqualTo("Weak"), "the killable tier 5");
+            var g = F(new[] { U("Archer", 2, 3, "Ranged", "Hunter") }, new[] { U("Front", 0, 1), t5big });
+            LayOut(g, 0); LayOut(g, 1);
+            Assert.That(g.ChooseTarget(g.A.Queue[0]).Def.Name, Is.EqualTo("Big"), "no killable tier 5: still a tier 5");
+        }
+
+        [Test]
+        public void GiantSlayerHitsTier5Harder()
+        {
+            var t5 = new UnitDef("Dragon", "X", 5, false, 10, 0, 9, null);
+            var f = F(new[] { U("Pike", 2, 3, "Giant Slayer 1") }, new[] { t5 });
+            LayOut(f, 0); LayOut(f, 1);
+            f.Activate(f.A.Queue[0], false);
+            Assert.That(f.B.Queue[0].Health, Is.EqualTo(9 - 3));
+        }
+
+        [Test]
+        public void TierSkipPenaltyAndNewHeroes()
+        {
+            var rules = GameRules.Simulation();
+            rules.UseHeroes = true; rules.StartingGold = 200; rules.TierSkipPenalty = 1;
+            var g = new Game(Fac("Humans"), Fac("Orcs"), new PassController(), new PassController(), rules, new SeededRng(4), Heroes.Named("Marshal Edric"));
+            g.BeginRound();
+            var p = g.Players[0];
+            int t5 = p.Faction.LineForTier(5).BuildingCost;
+            Assert.That(p.BuildCost(5, false), Is.EqualTo(t5 + 3), "T2, T3, T4 unbuilt");
+            int before = p.Army.Count;
+            g.BuyTurn(0).TryApply(TurnAction.Build(2));
+            Assert.That(p.BuildCost(5, false), Is.EqualTo(t5 + 2));
+            Assert.That(p.Army.Count, Is.EqualTo(before + 1), "Edric: free base unit when building T2");
+            var e = new Game(Fac("Elves"), Fac("Orcs"), new PassController(), new PassController(), rules, new SeededRng(4), Heroes.Named("Thalia the Warden"));
+            e.BeginRound();
+            var q = e.Players[0];
+            e.BuyTurn(0).TryApply(TurnAction.Build(2));
+            int start = q.GrowthStart(2);
+            e.BuyTurn(0).TryApply(TurnAction.Buy(q.Faction.LineForTier(2).Base));
+            Assert.That(q.GrowthStart(2), Is.EqualTo(start - 1), "Thalia: buying a T2 unit ticks the T2 bank");
+            e.BuyTurn(0).TryApply(TurnAction.Buy(q.Faction.LineForTier(2).Base));
+            Assert.That(q.GrowthStart(2), Is.EqualTo(start - 1), "once per tier per round");
+        }
+
+        [Test]
+        public void TowerShieldAndDrill()
+        {
+            var t5 = new UnitDef("Dragon", "X", 5, false, 10, 3, 9, null);
+            var f = new Fight(new[] { t5 }, new[] { U("Wall", 0, 9) }, 0, null, bonuses: new[] { null, new FightBonus { T5DamageReduction = 1 } });
+            LayOut(f, 0); LayOut(f, 1);
+            f.Activate(f.A.Queue[0], false);
+            Assert.That(f.B.Queue[0].Health, Is.EqualTo(9 - 2));
+            var d = new Fight(new[] { new UnitDef("Mid", "X", 3, false, 5, 1, 2, null), U("Low", 1, 2) }, new UnitDef[0], 0, null,
+                bonuses: new[] { new FightBonus { TierHealth = 1, TierHealthMin = 2, TierHealthMax = 4 }, null });
+            Assert.That(d.A.Deck.Single(u => u.Def.Name == "Mid").MaxHealth, Is.EqualTo(3));
         }
 
         [Test]

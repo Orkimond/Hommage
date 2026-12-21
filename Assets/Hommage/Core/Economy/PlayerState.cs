@@ -54,6 +54,7 @@ namespace Hommage.Core.Economy
         readonly int[] growthStart;
         readonly bool[] earlyGrowth;
         readonly bool[] watchPending;
+        readonly HashSet<int> waystoneTicked = new HashSet<int>();
         readonly List<ItemDef> items = new List<ItemDef>();
         readonly Dictionary<UnitDef, UnitDef> fightDefs = new Dictionary<UnitDef, UnitDef>();
         readonly GameRules rules;
@@ -166,6 +167,8 @@ namespace Hommage.Core.Economy
         {
             var line = Line(tier);
             int cost = upgrade ? line.UpgradeBuildingCost : line.BuildingCost;
+            if (!upgrade && rules.TierSkipPenalty > 0)   // brief 2a: +x per unbuilt lower-tier base building
+                cost += rules.TierSkipPenalty * Tiers.Count(t => t < tier && t != Faction.Lines[0].Tier && !building[t]);
             if (!upgrade && Hero?.SingleUnit == line.Base.Name) cost += Hero.SingleUnitBuildingExtra;   // Smaug
             if (Hero != null && Hero.SurchargeTier == tier) cost += upgrade ? Hero.SurchargeUpgrade : Hero.SurchargeBase;   // Dracula
             if (upgrade)
@@ -203,6 +206,7 @@ namespace Hommage.Core.Economy
         /// <summary>Start of round: +1 pool for each building whose (Tier+1)-round cycle comes up.</summary>
         internal void GrowPools(int round)
         {
+            waystoneTicked.Clear();
             foreach (var tier in Tiers)
             {
                 if (!Growing(tier)) continue;
@@ -314,6 +318,7 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.Build:
                     building[a.Tier] = true;
                     builtRound[a.Tier] = round;
+                    if (Hero != null && Hero.MusterTiers.Contains(a.Tier)) army.Add(Line(a.Tier).Base);   // Edric
                     if (!earlyGrowth[a.Tier]) growthStart[a.Tier] = round;
                     pool[a.Tier] += a.Tier == Faction.Lines[0].Tier ? rules.Tier1StartingPool : rules.NewBuildingPool;
                     break;
@@ -325,6 +330,7 @@ namespace Hommage.Core.Economy
                     break;
                 case TurnActionKind.Buy:
                     pool[a.Tier]--;
+                    if (Hero != null && Hero.WaystoneTiers.Contains(a.Tier) && waystoneTicked.Add(a.Tier)) ShiftPoolTimer(a.Tier, 1, round);   // Thalia
                     if (Hero?.SingleUnit == a.Unit.Name && army.Contains(a.Unit)) { SingleUnitBuffs++; fightDefs.Clear(); }   // Smaug
                     else army.Add(a.Unit);
                     break;

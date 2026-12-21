@@ -108,6 +108,16 @@ namespace Hommage.Core.Economy
             || (u.Tier == 3 && p.HasFactionBuilding(3) && FactionBuildings.Unique(p.Faction) == UniqueEffect.PairTier3);
 
         /// <summary>A player's fight bonuses from faction buildings.</summary>
+        /// <summary>The round modifier in effect this round (null if none).</summary>
+        public RoundModifier ActiveModifier { get; private set; }
+
+        public static FightBonus BonusFor(PlayerState p, RoundModifier modifier)
+        {
+            var fb = BonusFor(p);
+            modifier?.FightEffect?.Invoke(fb);
+            return fb;
+        }
+
         public static FightBonus BonusFor(PlayerState p)
         {
             var b = new FightBonus
@@ -115,6 +125,7 @@ namespace Hommage.Core.Economy
                 StackSize = d => StackSizeFor(p, d),
                 ScrollOfAttack = p.HasItem(i => i.ScrollOfAttack),
                 HolyWater = p.HasItem(i => i.HolyWater),
+                T5DamageReduction = p.HasItem(i => i.TowerShield) ? 1 : 0,
                 ShroudRevive = p.HasItem(i => i.Shroud) ? 2 : 0,
             };
             if (p.HasFactionBuilding(3))
@@ -161,7 +172,9 @@ namespace Hommage.Core.Economy
                 p.Gold += current.Income + p.IncomeBonus;
                 p.GrowPools(Round);
             }
-            int itemTier = Round % 4 == 0 ? Round / 4 : 0;
+            int interval = Math.Max(1, Rules.ItemInterval);
+            int itemTier = Round % interval == 0 ? Round / interval : 0;
+            ActiveModifier = null;
             if (Rules.UseItems && itemTier >= 1 && itemTier <= 5)
             {
                 // Item round: each player is offered two items of this tier, instead of the usual modifier.
@@ -182,6 +195,7 @@ namespace Hommage.Core.Economy
                     var m = available[Rng.Next(available.Count)];
                     m.Apply(this);
                     current.Modifier = m.Name;
+                    ActiveModifier = m;
                 }
             }
             turns = new[] { new TurnContext(this, 0), new TurnContext(this, 1) };
@@ -233,7 +247,7 @@ namespace Hommage.Core.Economy
             current.FirstSide = NextFirstSide;
             NextFirstSide = 1 - NextFirstSide;
             currentFight = new Fight(players[0].FightArmy(), players[1].FightArmy(), current.FirstSide, Rng, Rules.FightActivationCap,
-                bonuses: new[] { BonusFor(players[0]), BonusFor(players[1]) });
+                bonuses: new[] { BonusFor(players[0], ActiveModifier), BonusFor(players[1], ActiveModifier) });
             return currentFight;
         }
 

@@ -12,7 +12,7 @@ namespace Hommage.Core.Tests
         public void BankUnlocksByRound()
         {
             var bank = RoundModifier.Bank();
-            Assert.That(bank.Count, Is.EqualTo(13));
+            Assert.That(bank.Count, Is.EqualTo(14));   // + Drill (21 Dec)
             Assert.That(bank.Where(m => m.AvailableFrom <= 2).Count(), Is.EqualTo(4));
             Assert.That(bank.Max(m => m.AvailableFrom), Is.EqualTo(16));
         }

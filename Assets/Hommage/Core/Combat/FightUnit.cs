@@ -68,6 +68,10 @@ namespace Hommage.Core.Combat
         public bool ScrollOfAttack, HolyWater;
         public int ShroudRevive;
         public bool ExtraHealthHordeOnly;
+        /// <summary>Tower Shield: T1-T4 units take this much less damage from T5 attackers.</summary>
+        public int T5DamageReduction;
+        /// <summary>Round modifiers (e.g. Drill): +TierHealth health for units of tier TierHealthMin..TierHealthMax.</summary>
+        public int TierHealth, TierHealthMin = 99, TierHealthMax = -1;
         public int ReviveBonus;
         /// <summary>Grievous Wounds: enemies this side damages can't be healed or revived this fight.</summary>
         public bool Wounding;

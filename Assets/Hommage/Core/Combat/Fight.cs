@@ -87,6 +87,8 @@ namespace Hommage.Core.Combat
             {
                 var fu = new FightUnit(nextUid++, army[i], side.Index, i + 1);
                 if (!(Bonus(side.Index)?.ExtraHealthHordeOnly ?? false) || army[i].Horde) fu.MaxHealth += extra;
+                var sb = Bonus(side.Index);
+                if (sb != null && army[i].Tier >= sb.TierHealthMin && army[i].Tier <= sb.TierHealthMax) fu.MaxHealth += sb.TierHealth;   // Drill
                 fu.Health = fu.MaxHealth;
                 units.Add(fu);
             }
@@ -348,6 +350,7 @@ namespace Hommage.Core.Combat
                     if (u.Def.Ranged || u.Def.HalfRanged) attack += bonus.RangedAttackBonus;
                     attack += Math.Min(u.Kills, bonus.KillAttackBonusCap);
                 }
+                if (target.Def.Tier == 5) attack += u.Def.GiantSlayer;
                 if (u.Def.Sweep)
                 {
                     int members = target.Stack().Count(m => m.IsAlive);
@@ -355,6 +358,9 @@ namespace Hommage.Core.Combat
                 }
                 u.AttacksMade++;
                 int dmg = CombatMath.Damage(u.Def, target.Def, attack);
+                // Tower Shield: the target side's T1-T4 units take 1 less from T5 attackers.
+                var guard = Bonus(target.Side);
+                if (guard != null && guard.T5DamageReduction > 0 && u.Def.Tier == 5 && target.Def.Tier <= 4) dmg = Math.Max(0, dmg - guard.T5DamageReduction);
                 DealDamage(u, target, dmg, FightEventType.Attack);
                 if (target.IsDead) u.Kills++;
                 // Leech: heals itself after each attack.
@@ -375,6 +381,21 @@ namespace Hommage.Core.Combat
             var enemies = sides[1 - attacker.Side].Queue;
             if (enemies.Count == 0) return null;
             var a = attacker.Def;
+
+            // Hunter (21 Dec): a tier 5 enemy if there is one, preferring one it can kill (least waste), else the nearest.
+            if (a.Hunter)
+            {
+                FightUnit kill = null, first = null;
+                int bestWaste = int.MaxValue;
+                foreach (var e in enemies)
+                {
+                    if (e.Def.Tier != 5) continue;
+                    first ??= e;
+                    int waste = CombatMath.Damage(a, e.Def, a.Attack + a.GiantSlayer) - e.Health;
+                    if (waste >= 0 && waste < bestWaste) { kill = e; bestWaste = waste; }
+                }
+                if (kill != null || first != null) return kill ?? first;
+            }
 
             // Ranged and Flying (balance change 2): kill something if possible, wasting the least damage;
             // ties go to the unit nearest the front. Nothing killable: hit the front unit (no protection redirect).

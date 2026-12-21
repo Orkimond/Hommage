@@ -42,6 +42,12 @@ namespace Hommage.Core.Economy
         /// <summary>Heroes (one per player, random unless chosen) and items (a choice of two every 4th round, T1-T5 in rounds 4-20).</summary>
         public bool UseHeroes { get; set; }
         public bool UseItems { get; set; }
+        /// <summary>Rounds between item offers (4: rounds 4, 8 ... 20). 3 is a test switch for checking T5 items.</summary>
+        public int ItemInterval { get; set; } = DefaultItemInterval;
+        public static int DefaultItemInterval = 4;
+        /// <summary>Tier-skip penalty (brief 2a): each base building costs this much more per unbuilt lower-tier base building.</summary>
+        public int TierSkipPenalty { get; set; } = DefaultTierSkipPenalty;
+        public static int DefaultTierSkipPenalty = 0;
         /// <summary>Faction building costs: key "k" (all factions) or "Faction:k", k = 1..3. Missing: 10 x k.</summary>
         public Dictionary<string, int> FactionBuildingCosts { get; set; } = new Dictionary<string, int>(DefaultFactionBuildingCosts);
         public static Dictionary<string, int> DefaultFactionBuildingCosts = new Dictionary<string, int>

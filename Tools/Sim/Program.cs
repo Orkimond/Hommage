@@ -63,6 +63,8 @@ namespace Hommage.Tools
                         break;
                     case "--retrain-main": retrainMain = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--values-file": ValuesFile = Next(); break;
+                    case "--skip-penalty": GameRules.DefaultTierSkipPenalty = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--item-interval": GameRules.DefaultItemInterval = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--rate-bank": rateBank = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--hero": foreach (var s in Next().Split(',')) Heroes.Set(s); break;   // e.g. "Arthur.gold=3,Smaug.building=2"
                     case "--full-game": GameRules.SimulateFullGame = true; config.UseModifiers = true; break;

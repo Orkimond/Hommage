@@ -14,6 +14,8 @@ namespace Hommage.Core.Economy
     {
         public string Name { get; }
         public int AvailableFrom { get; }
+        /// <summary>Fight-only effect for both players this round (e.g. Drill).</summary>
+        public Action<Hommage.Core.Combat.FightBonus> FightEffect { get; private set; }
         readonly Action<Game, PlayerState> apply;
 
         RoundModifier(string name, int from, Action<Game, PlayerState> apply)
@@ -36,6 +38,8 @@ namespace Hommage.Core.Economy
                 new RoundModifier("Each player gains gold equal to the round", 2, (g, p) => p.Gold += g.Round),
                 new RoundModifier("All pool timers tick forward a round", 2, (g, p) => { foreach (var t in p.Tiers) p.ShiftPoolTimer(t, 1, g.Round); }),
                 new RoundModifier("Destroy half the value of each player's T1 units", 4, (g, p) => DestroyHalfT1(p)),
+                new RoundModifier("Drill: T2-T4 units have +1 health in this round's fight", 4, (g, p) => { })
+                    { FightEffect = b => { b.TierHealth = 1; b.TierHealthMin = 2; b.TierHealthMax = 4; } },
             };
             for (int t = 1; t <= 5; t++)
             {
