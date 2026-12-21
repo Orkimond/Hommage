@@ -88,10 +88,13 @@ namespace Hommage.UnityUI
             // Top: name (left) and cost (right).
             var name = Ui.Label(card, $"<b>{u.Name}</b>", small || u.Name.Length > 11 ? 10 : 13, Ui.Ink);
             name.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Ui.Place(name.rectTransform, 0, 0.82f, 1, 1, 5, 0, small ? 24 : 30, 1);
-            var cost = Ui.Box(card, CostColor, "Cost");
-            Ui.Place(cost.rectTransform, 1, 1, 1, 1, small ? -22 : -28, small ? -22 : -28, 2, 2);
-            Ui.Stretch(Ui.Label(cost.transform, $"<b>{u.Cost}</b>", small ? 12 : 15, Ui.Page, TextAnchor.MiddleCenter).rectTransform);
+            Ui.Place(name.rectTransform, 0, 0.82f, 1, 1, 5, 0, Mathf.Clamp(width * 0.2f, 22, 40) + 2, 1);
+            // Cost: a gold coin with the price on it.
+            float coin = Mathf.Clamp(width * 0.2f, 22, 40);
+            var cost = Ui.Icon(card, Ui.IconKind.Coin, coin);
+            cost.rectTransform.anchorMin = cost.rectTransform.anchorMax = new Vector2(1, 1);
+            cost.rectTransform.anchoredPosition = new Vector2(-coin / 2 - 1, -coin / 2 - 1);
+            Ui.Stretch(Ui.Label(cost.transform, $"<b>{u.Cost}</b>", Mathf.RoundToInt(coin * 0.5f), new Color(0.25f, 0.16f, 0.02f), TextAnchor.MiddleCenter).rectTransform);
 
             // Art.
             var tex = Art(u.Name);
@@ -121,10 +124,10 @@ namespace Hommage.UnityUI
 
             // Stats: attack left, armour centre, health right.
             bool labels = width >= 130;   // narrow cards show just the numbers (colour says which is which)
-            Stat(card, 0f, 0.34f, AttackColor, labels ? "ATK" : "", u.Attack.ToString(), small);
-            if (u.Armor > 0) Stat(card, 0.34f, 0.66f, ArmorColor, labels ? "ARM" : "", u.Armor.ToString(), small);
+            Stat(card, 0f, 0.34f, AttackColor, Ui.IconKind.Sword, u.Attack.ToString(), small);
+            if (u.Armor > 0) Stat(card, 0.34f, 0.66f, ArmorColor, Ui.IconKind.Shield, u.Armor.ToString(), small);
             string health = hp.HasValue ? $"{System.Math.Max(0, hp.Value)}/{max}" : u.Health.ToString();
-            Stat(card, 0.66f, 1f, HealthColor, labels ? "HP" : "", health, small);
+            Stat(card, 0.66f, 1f, HealthColor, Ui.IconKind.Heart, health, small);
             if (hp.HasValue && hp.Value < max)
             {
                 float ratio = Mathf.Clamp01(hp.Value / (float)max);
@@ -157,14 +160,17 @@ namespace Hommage.UnityUI
             return outer.rectTransform;
         }
 
-        static void Stat(RectTransform card, float x0, float x1, Color color, string label, string value, bool small)
+        /// <summary>A stat box: icon (sword / shield / heart) and the value.</summary>
+        static void Stat(RectTransform card, float x0, float x1, Color color, Ui.IconKind icon, string value, bool small)
         {
-            var box = Ui.Box(card, color, label);
+            var box = Ui.Box(card, color, icon.ToString());
             Ui.Place(box.rectTransform, x0, 0.31f, x1, 0.49f, 3, 1, 3, 1);
-            string text = label.Length > 0 ? $"<size={(small ? 8 : 9)}>{label}</size> <b>{value}</b>" : $"<b>{value}</b>";
-            Ui.Stretch(Ui.Label(box.transform, text, small ? 12 : 15, Ui.Ink, TextAnchor.MiddleCenter).rectTransform);
-        }
-    }
+            var ic = Ui.Icon(box.transform, icon, small ? 11 : 15, new Color(1, 1, 1, 0.9f));
+            ic.rectTransform.anchorMin = ic.rectTransform.anchorMax = new Vector2(0, 0.5f);
+            ic.rectTransform.anchoredPosition = new Vector2(small ? 8 : 11, 0);
+            var t = Ui.Label(box.transform, $"<b>{value}</b>", small ? 12 : 15, Ui.Ink, TextAnchor.MiddleCenter);
+            Ui.Stretch(t.rectTransform, small ? 12 : 16, 0, 1, 0);
+        }    }
 
     /// <summary>Shows a keyword's rules text while the pointer is over it.</summary>
     public sealed class KeywordHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler

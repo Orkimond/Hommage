@@ -22,6 +22,85 @@ namespace Hommage.UnityUI
         static string ScaleTags(string text) => SuspendScale || text == null || !text.Contains("<size=") ? text
             : SizeTag.Replace(text, m => $"<size={Scaled(int.Parse(m.Groups[1].Value))}>");
 
+        public enum IconKind { Coin, Sword, Heart, Shield }
+        static readonly System.Collections.Generic.Dictionary<IconKind, Sprite> icons = new System.Collections.Generic.Dictionary<IconKind, Sprite>();
+
+        /// <summary>Small drawn icons: a gold coin (in colour), and white sword / heart / shield masks to tint.</summary>
+        public static Sprite IconSprite(IconKind kind)
+        {
+            if (icons.TryGetValue(kind, out var sp)) return sp;
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            float Seg(float x, float y, float ax, float ay, float bx, float by)
+            {
+                float vx = bx - ax, vy = by - ay, t = Mathf.Clamp01(((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy));
+                float dx = x - (ax + t * vx), dy = y - (ay + t * vy);
+                return Mathf.Sqrt(dx * dx + dy * dy);
+            }
+            for (int yi = 0; yi < n; yi++)
+                for (int xi = 0; xi < n; xi++)
+                {
+                    float x = (xi + 0.5f) / n, y = (yi + 0.5f) / n;   // 0..1, y up
+                    Color c = new Color(1, 1, 1, 0);
+                    switch (kind)
+                    {
+                        case IconKind.Coin:
+                        {
+                            float d = Mathf.Sqrt((x - 0.5f) * (x - 0.5f) + (y - 0.5f) * (y - 0.5f));
+                            float a = Mathf.Clamp01((0.47f - d) * n);
+                            Color gold = new Color(0.95f, 0.75f, 0.25f), dark = new Color(0.72f, 0.5f, 0.12f), light = new Color(1f, 0.88f, 0.5f);
+                            Color col = d > 0.39f ? dark : Mathf.Abs(d - 0.3f) < 0.025f ? dark : (x - y > 0.25f && d < 0.3f ? light : gold);
+                            c = new Color(col.r, col.g, col.b, a);
+                            break;
+                        }
+                        case IconKind.Sword:
+                        {
+                            float blade = Seg(x, y, 0.34f, 0.34f, 0.9f, 0.9f) - 0.075f * (1 - 0.6f * Mathf.Clamp01((x + y - 0.68f) / 1.12f));
+                            float guard = Seg(x, y, 0.16f, 0.46f, 0.46f, 0.16f) - 0.05f;
+                            float hilt = Seg(x, y, 0.12f, 0.12f, 0.3f, 0.3f) - 0.045f;
+                            float pommel = Mathf.Sqrt((x - 0.1f) * (x - 0.1f) + (y - 0.1f) * (y - 0.1f)) - 0.07f;
+                            float d = Mathf.Min(Mathf.Min(blade, guard), Mathf.Min(hilt, pommel));
+                            c.a = Mathf.Clamp01(-d * n + 0.5f);
+                            break;
+                        }
+                        case IconKind.Heart:
+                        {
+                            float hx = (x - 0.5f) * 2.6f, hy = (y - 0.45f) * 2.6f;
+                            float f = Mathf.Pow(hx * hx + hy * hy - 1, 3) - hx * hx * hy * hy * hy;
+                            c.a = Mathf.Clamp01(-f * 6 + 0.5f);
+                            break;
+                        }
+                        case IconKind.Shield:
+                        {
+                            float fx = x * 2 - 1, fy = 0.04f + y * 0.92f;
+                            float half = fy > 0.5f ? 0.86f : 0.86f * Mathf.Pow(Mathf.Max(0, fy) / 0.5f, 0.6f);
+                            float edge = Mathf.Min(half - Mathf.Abs(fx), 0.94f - fy) * n * 0.5f;
+                            c.a = Mathf.Clamp01(edge + 0.5f);
+                            break;
+                        }
+                    }
+                    px[yi * n + xi] = c;
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return icons[kind] = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+        }
+
+        /// <summary>An icon image (anchored at the centre of <paramref name="parent"/>); the coin keeps its colours.</summary>
+        public static Image Icon(Transform parent, IconKind kind, float size, Color? tint = null)
+        {
+            var img = Node(kind.ToString(), parent).gameObject.AddComponent<Image>();
+            img.sprite = IconSprite(kind);
+            img.color = kind == IconKind.Coin ? Color.white : (tint ?? Ink);
+            img.raycastTarget = false;
+            img.preserveAspect = true;
+            var r = img.rectTransform;
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f);
+            r.sizeDelta = new Vector2(size, size);
+            return img;
+        }
+
         static Sprite lockSprite;
         /// <summary>A simple padlock (body and shackle), drawn once.</summary>
         public static Sprite LockSprite()
