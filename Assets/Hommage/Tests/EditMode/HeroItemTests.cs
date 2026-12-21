@@ -310,6 +310,23 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void GrafterPricesAndBobWargRiders()
+        {
+            var g = NewGame("Undead", "The Grafter");
+            var p = g.Players[0];
+            var line = p.Faction.LineForTier(2);
+            Assert.That(p.CostOf(TurnAction.Buy(line.Upgrade)), Is.EqualTo(line.Upgrade.Cost - 1), "Grafter: Abomination -1");
+            Assert.That(p.BuildCost(2, true), Is.EqualTo(line.UpgradeBuildingCost - 2), "Grafter: Abomination building -2");
+            Assert.That(p.BuildCost(2, false), Is.EqualTo(line.BuildingCost), "Zombie building unchanged");
+            Assert.That(p.CostOf(TurnAction.Upgrade(line.Base)), Is.EqualTo(line.Upgrade.Cost - 1 - line.Base.Cost), "upgrading pays the discounted difference");
+
+            var bob = NewGame("Orcs", "Bob").Players[0];
+            var warg = Unit("Orcs", "Warg Rider");
+            Assert.That(bob.FightDef(warg).Health, Is.EqualTo(warg.Health + 1), "Bob: Warg Riders +1 health");
+            Assert.That(bob.GrowthStart(warg.Tier), Is.EqualTo(1), "Bob: Warg Rider bank grows from the start");
+        }
+
+        [Test]
         public void OlukGrafterAndBob()
         {
             var g = NewGame("Undead", "The Grafter");

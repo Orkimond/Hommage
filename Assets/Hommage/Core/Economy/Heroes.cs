@@ -48,6 +48,10 @@ namespace Hommage.Core.Economy
         public string GraftUnit;
         public Dictionary<int, string> GraftKeywords = new Dictionary<int, string>();
         public List<UnitMod> UnitMods = new List<UnitMod>();
+        /// <summary>Unit price changes by unit name (The Grafter: Abomination -1).</summary>
+        public Dictionary<string, int> UnitCostDelta = new Dictionary<string, int>();
+        /// <summary>Building price changes by the unit it unlocks (The Grafter: Abomination building -2).</summary>
+        public Dictionary<string, int> BuildingCostDelta = new Dictionary<string, int>();
 
         /// <summary>Rules text with the current tunable numbers filled in.</summary>
         public string Text => Description
@@ -101,8 +105,9 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Bob", Faction = "Orcs", UpgradeDiscount = true,
-                Description = "Upgraded buildings cost 2 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
+                Name = "Bob", Faction = "Orcs", UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },
+                UnitMods = { new UnitMod { Unit = "Warg Rider", Health = 1 } },
+                Description = "Warg Riders +1 health, and their bank grows from the start of the game. Upgraded buildings cost 2 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
             },
             new HeroDef
             {
@@ -113,7 +118,8 @@ namespace Hommage.Core.Economy
             {
                 Name = "The Grafter", Faction = "Undead", GraftUnit = "Abomination",
                 GraftKeywords = { [1] = "Shield", [3] = "Heavy 1", [4] = "Giant Slayer 1", [5] = "Reap" },
-                Description = "Your Abominations gain a keyword for each upgraded building you own: T1.5 Shield, T3.5 Heavy 1, T4.5 Giant Slayer 1, T5.5 Reap.",
+                UnitCostDelta = { ["Abomination"] = -1 }, BuildingCostDelta = { ["Abomination"] = -2 },
+                Description = "Abominations cost 1 less and their building 2 less. Your Abominations gain a keyword for each upgraded building you own: T1.5 Shield, T3.5 Heavy 1, T4.5 Giant Slayer 1, T5.5 Reap.",
             },
             new HeroDef
             {

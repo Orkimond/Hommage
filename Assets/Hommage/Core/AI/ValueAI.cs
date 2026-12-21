@@ -149,6 +149,7 @@ namespace Hommage.Core.AI
             public int FactionBuildingCost(int k) => p.FactionBuildingCost(k);
             public bool BuildingsInOrder => p.BuildingsInOrder;
             public bool UpgradeBuildingBlocked(int tier) => p.UpgradeBuildingBlocked(tier);
+            public int UnitPrice(UnitDef unit) => p.UnitPrice(unit);
         }
 
         public sealed class TurnPlan
@@ -324,7 +325,7 @@ namespace Hommage.Core.AI
             bool hasUp = p.HasUpgradeBuilding(line.Tier) || pick.buyUp;
             int pool = p.Pool(line.Tier) + (pick.buyBase ? rules.NewBuildingPool : 0);
             int owned = p.Count(line.Base);
-            int cb = line.Base.Cost, cu = line.Upgrade.Cost, cd = cu - cb;
+            int cb = p.UnitPrice(line.Base), cu = p.UnitPrice(line.Upgrade), cd = Math.Max(0, cu - cb);
             double vb = v.Unit(line.Base, round), vu = v.Unit(line.Upgrade, round);
             double netB = vb - g * cb, netU = vu - g * cu, netUpg = (vu - vb) - g * cd;
 

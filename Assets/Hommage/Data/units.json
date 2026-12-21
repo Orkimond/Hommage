@@ -24,14 +24,14 @@
           "base":    { "name": "Crossbowman",       "cost":  4, "building":  6, "attack": 1, "health":  3, "keywords": ["Ranged"] },
           "upgrade": { "name": "Arbelist",          "cost":  7, "building":  6, "attack": 1, "health":  3, "keywords": ["Ranged", "Attacks 2", "Pierce"] } },
         { "tier": 3,
-          "base":    { "name": "Priest",            "cost":  5, "building":  5, "attack": 1, "health":  2, "keywords": ["Ranged", "Heal 1"] },
-          "upgrade": { "name": "Archpriest",        "cost":  8, "building":  6, "attack": 2, "health":  3, "keywords": ["Ranged", "Heal 2"] } },
+          "base":    { "name": "Priest",            "cost":  5, "building":  6, "attack": 1, "health":  3, "keywords": ["Ranged", "Heal 1"] },
+          "upgrade": { "name": "Archpriest",        "cost":  9, "building":  6, "attack": 2, "health":  3, "keywords": ["Ranged", "Heal 2"] } },
         { "tier": 4,
           "base":    { "name": "Swordsman",         "cost":  7, "building":  6, "attack": 3, "health":  3, "keywords": ["Armor 1", "Shield", "Heavy 1"] },
-          "upgrade": { "name": "Heavy Swordsman",   "cost": 11, "building":  7, "attack": 3, "health":  5, "keywords": ["Armor 1", "Shield", "Heavy 1", "Sweep", "Giant Slayer 1"] } },
+          "upgrade": { "name": "Heavy Swordsman",   "cost": 10, "building":  7, "attack": 3, "health":  5, "keywords": ["Heavy Armor 1", "Shield", "Heavy 1", "Sweep", "Giant Slayer 1"] } },
         { "tier": 5,
-          "base":    { "name": "Knight",            "cost": 12, "building": 10, "attack": 3, "health":  5, "keywords": ["Armor 1", "Mounted"] },
-          "upgrade": { "name": "Paladin",           "cost": 17, "building": 15, "attack": 4, "health":  5, "keywords": ["Armor 2", "Mounted", "Spear"] } }
+          "base":    { "name": "Knight",            "cost": 14, "building": 14, "attack": 3, "health":  5, "keywords": ["Armor 1", "Mounted", "Spear"] },
+          "upgrade": { "name": "Paladin",           "cost": 20, "building": 15, "attack": 4, "health":  6, "keywords": ["Armor 2", "Mounted", "Spear"] } }
       ]
     },
     {
@@ -45,7 +45,7 @@
           "upgrade": { "name": "Ironkin",           "cost":  7, "building":  9, "attack": 2, "health":  6, "keywords": ["Shield"] } },
         { "tier": 3,
           "base":    { "name": "Pegasus",           "cost":  3, "building":  7, "attack": 2, "health":  2, "keywords": ["Flying"] },
-          "upgrade": { "name": "Unicorn",           "cost": 10, "building": 14, "attack": 3, "health":  3, "keywords": ["Flying", "Heavy 1", "Spear"] } },
+          "upgrade": { "name": "Unicorn",           "cost":  9, "building": 12, "attack": 2, "health":  4, "keywords": ["Flying", "Heavy 1", "Spear"] } },
         { "tier": 4,
           "base":    { "name": "Longbowman",        "cost":  6, "building":  7, "attack": 3, "health":  3, "keywords": ["Ranged", "Hunter"] },
           "upgrade": { "name": "Sniper",            "cost": 11, "building": 12, "attack": 2, "health":  3, "keywords": ["Ranged", "Attacks 2", "Pierce", "Hunter"] } },
@@ -59,7 +59,7 @@
       "lines": [
         { "tier": 1,
           "base":    { "name": "Grunt",             "cost":  3,                 "attack": 1, "health":  2, "keywords": ["Heavy 1"] },
-          "upgrade": { "name": "Berserker",         "cost":  6, "building":  7, "attack": 2, "health":  4, "keywords": ["Heavy 1"] } },
+          "upgrade": { "name": "Berserker",         "cost":  7, "building":  7, "attack": 2, "health":  4, "keywords": ["Heavy 1"] } },
         { "tier": 2,
           "base":    { "name": "Wolf Rider",        "cost":  5, "building":  5, "attack": 2, "health":  2, "keywords": ["Mounted"] },
           "upgrade": { "name": "Warg Rider",        "cost":  8, "building":  8, "attack": 3, "health":  4, "keywords": ["Mounted", "Wound"] } },

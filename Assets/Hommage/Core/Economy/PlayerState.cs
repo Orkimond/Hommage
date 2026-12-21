@@ -18,6 +18,8 @@ namespace Hommage.Core.Economy
         /// <summary>Cost of a tier's building (after hero and item discounts).</summary>
         int BuildCost(int tier, bool upgrade);
         int FactionBuildingCost(int k);
+        /// <summary>Price of a unit for this player (after hero discounts).</summary>
+        int UnitPrice(UnitDef unit);
         /// <summary>Arthur: base buildings in tier order.</summary>
         bool BuildingsInOrder { get; }
         /// <summary>Smaug: this tier's upgrade building can't be bought.</summary>
@@ -166,10 +168,17 @@ namespace Hommage.Core.Economy
         public bool UpgradeBuildingBlocked(int tier) =>
             Hero?.SingleUnit != null && Faction.LineForTier(tier)?.Base.Name == Hero.SingleUnit;
 
+        public int UnitPrice(UnitDef unit)
+        {
+            var u = unit.Original ?? unit;
+            return Math.Max(1, u.Cost + (Hero != null && Hero.UnitCostDelta.TryGetValue(u.Name, out int d) ? d : 0));
+        }
+
         public int BuildCost(int tier, bool upgrade)
         {
             var line = Line(tier);
             int cost = upgrade ? line.UpgradeBuildingCost : line.BuildingCost;
+            if (Hero != null && Hero.BuildingCostDelta.TryGetValue((upgrade ? line.Upgrade : line.Base).Name, out int bd)) cost += bd;   // The Grafter
             if (!upgrade && rules.TierSkipPenalty > 0)   // brief 2a: +x per unbuilt lower-tier base building
                 cost += rules.TierSkipPenalty * Tiers.Count(t => t < tier && t != Faction.Lines[0].Tier && !building[t]);
             if (!upgrade && Hero?.SingleUnit == line.Base.Name) cost += Hero.SingleUnitBuildingExtra;   // Smaug
@@ -259,8 +268,8 @@ namespace Hommage.Core.Economy
             {
                 case TurnActionKind.Build: return BuildCost(a.Tier, false);
                 case TurnActionKind.BuildUpgrade: return BuildCost(a.Tier, true);
-                case TurnActionKind.Buy: return a.Unit.Cost;
-                default: return line.UpgradeCost;
+                case TurnActionKind.Buy: return UnitPrice(a.Unit);
+                default: return Math.Max(0, UnitPrice(line.Upgrade) - UnitPrice(line.Base));
             }
         }
 

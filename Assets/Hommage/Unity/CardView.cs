@@ -22,6 +22,7 @@ namespace Hommage.UnityUI
         {
             ["Armor"] = "Armor x: takes x less damage from every hit.",
             ["Heavy"] = "Heavy: its hits ignore all armor. Heavy x: ignores x armor.",
+            ["Heavy Armor"] = "Heavy Armor x: takes x less damage from every hit, and Heavy does not reduce it (Pierce still deals at least 1).",
             ["Pierce"] = "Pierce: its hits always deal at least 1 damage, whatever the armor.",
             ["Spear"] = "Spear: when killed by a non-ranged attack, it strikes its killer back.",
             ["Shield"] = "Shield: one Shield unit waits aside and is placed at the back of your queue when you play your first card.",
@@ -46,11 +47,11 @@ namespace Hommage.UnityUI
         };
 
         /// <summary>Short forms so long keywords fit a card chip (the tooltip shows the full rules).</summary>
-        static string ChipText(string k) => k.Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng");
+        static string ChipText(string k) => k.Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng").Replace("Heavy Armor", "Hvy Armor");
 
         public static string Explain(string keyword)
         {
-            string word = keyword.Split(' ')[0];
+            string word = keyword.StartsWith("Heavy Armor") ? "Heavy Armor" : keyword.Split(' ')[0];
             return KeywordText.TryGetValue(word, out var t) ? t : keyword;
         }
 
@@ -125,7 +126,7 @@ namespace Hommage.UnityUI
             // Stats: attack left, armour centre, health right.
             bool labels = width >= 130;   // narrow cards show just the numbers (colour says which is which)
             Stat(card, 0f, 0.34f, AttackColor, Ui.IconKind.Sword, u.Attack.ToString(), small);
-            if (u.Armor > 0) Stat(card, 0.34f, 0.66f, ArmorColor, Ui.IconKind.Shield, u.Armor.ToString(), small);
+            if (u.Armor + u.HeavyArmor > 0) Stat(card, 0.34f, 0.66f, ArmorColor, Ui.IconKind.Shield, (u.Armor + u.HeavyArmor).ToString(), small);
             string health = hp.HasValue ? $"{System.Math.Max(0, hp.Value)}/{max}" : u.Health.ToString();
             Stat(card, 0.66f, 1f, HealthColor, Ui.IconKind.Heart, health, small);
             if (hp.HasValue && hp.Value < max)

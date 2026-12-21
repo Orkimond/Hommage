@@ -441,7 +441,7 @@ namespace Hommage.Core.Combat
             int before = target.Health;
             target.Health -= dmg;
             Emit(kind, source, target, dmg, target.Health);
-            if (kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = Math.Max(0, target.Def.Armor - source.Def.Heavy);
+            if (kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = target.Def.HeavyArmor + Math.Max(0, target.Def.Armor - source.Def.Heavy);
             if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
             if (target.Health > 0) return;
 
@@ -536,10 +536,10 @@ namespace Hommage.Core.Combat
 
     public static class CombatMath
     {
-        /// <summary>Damage after armor: max(0, raw − max(0, armor − heavy)); Pierce makes it at least 1.</summary>
+        /// <summary>Damage after armor: max(0, raw − heavyArmor − max(0, armor − heavy)); Pierce makes it at least 1.</summary>
         public static int Damage(UnitDef attacker, UnitDef target, int raw)
         {
-            int effectiveArmor = Math.Max(0, target.Armor - attacker.Heavy);
+            int effectiveArmor = target.HeavyArmor + Math.Max(0, target.Armor - attacker.Heavy);
             int dmg = Math.Max(0, raw - effectiveArmor);
             return attacker.Pierce && raw > 0 ? Math.Max(1, dmg) : dmg;
         }

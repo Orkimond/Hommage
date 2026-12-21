@@ -24,6 +24,17 @@ namespace Hommage.Core.Tests
             var target = armor == 0 ? U("Tgt", 1, 9) : U("Tgt", 1, 9, "Armor " + armor);
             Assert.That(CombatMath.Damage(attacker, target, attack), Is.EqualTo(expected));
         }
+
+        [TestCase("Heavy 1", 2)]   // Heavy Armor 1 ignores Heavy 1
+        [TestCase("Heavy", 2)]     // and plain Heavy
+        [TestCase("Pierce", 2)]
+        [TestCase("", 2)]
+        public void HeavyArmor(string attackerKeyword, int expected)
+        {
+            var attacker = attackerKeyword == "" ? U("Att", 3, 1) : U("Att", 3, 1, attackerKeyword);
+            Assert.That(CombatMath.Damage(attacker, U("Tgt", 1, 9, "Heavy Armor 1"), 3), Is.EqualTo(expected));
+            Assert.That(CombatMath.Damage(U("P", 1, 1, "Pierce"), U("Tgt", 1, 9, "Heavy Armor 1"), 1), Is.EqualTo(1), "Pierce: still at least 1");
+        }
     }
 
     public class TargetingTests

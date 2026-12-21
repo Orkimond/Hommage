@@ -23,6 +23,8 @@ namespace Hommage.Core.Data
 
         public int Armor { get; private set; }
         public int Heavy { get; private set; }
+        /// <summary>"Heavy Armor x": armor that Heavy does not reduce (Pierce still makes a hit deal at least 1).</summary>
+        public int HeavyArmor { get; private set; }
         public int Heal { get; private set; }
         public int AttackCount { get; private set; } = 1;
         public bool Spear { get; private set; }
@@ -143,6 +145,7 @@ namespace Hommage.Core.Data
             {
                 case "armor": case "armour": Armor = Require(number, text); break;
                 case "heavy": Heavy = number ?? HeavyAll; break;
+                case "heavyarmor": case "heavyarmour": HeavyArmor = Require(number, text); break;
                 case "heal": Heal = Require(number, text); break;
                 case "attacks": AttackCount = Require(number, text); break;
                 case "spear": Spear = true; break;
