@@ -115,6 +115,7 @@
 <div class="layout">
 <nav class="toc">
   <a href="#progress">0. Progress</a>
+  <a href="#stageB">Stage B results</a>
   <a href="#round2">Round 2: new ideas</a>
   <a href="#findings">1. What the data says</a>
   <a href="#f-rush" class="sub">T5 rush</a>
@@ -148,6 +149,29 @@
   <div class="callout ok"><b>Decided and done:</b> Skeleton cost 1, Cave Troll 4 health, Ogre building 6, Lich building 7, Demilich cost and building 14, Pegasus cost 3 (now equal to the Dwarf's 3). Building prices: Elves Pairing I 12; Orc Pairing I back to 8 (and the search may not go below 8); Undead Pairing II 9 and Pairing III 16; Humans Pairing I stays 15 (not searched). New in the code, tested in stage B: Hunter (still prefers a T5 it can kill) on Longbowman/Sniper and Ogre/Rockthrower; Giant Slayer 1 on Spearman/Pikeman, Lich/Demilich and Heavy Swordsman; tier-skip penalty +1; both Knight variants. Content added: Marshal Edric (−x gold, tunable), Thalia the Warden, Dragonbane, Watchtower, Tower Shield, the Drill modifier and the modifier popup. Mobile: Android APK build (landscape first; portrait is M2), press-and-hold tooltips, safe area for the Pixel 6 Pro.</div>
   <div class="callout ok"><b>Round 2 answers (chat, 21 Dec):</b> R1 keep Pegasus at 3 (raise its building cost if a round-1 Pegasus becomes a problem); R2 portrait for both screens with the same features as landscape; R3 Edric starts at -3 gold, tuned.</div>
   <div class="callout"><b>Running:</b> stage A (retrain 30 generations, then the building-price pass, then evaluation), then stage B (7 A/B experiments, each with its own 10-generation retrain against a control, then the T5 item check). Logs: <code>TestResults/stageA.txt</code> and <code>stageB.txt</code>. Success criteria (your revision): T5 built later, sometimes very late, and more often after other tiers; a T5 rush and a mid-tier plan both among the winning AIs; worst matchup ≤ 70%; heroes 45–55%.</div>
+
+  <h2 id="stageB">Stage B results (21 Dec, 16:54). Log: <code>TestResults/stageB.txt</code></h2>
+  <p>Each variant had its own 10-generation retrain from stage A's AI; 2 seeds × 600 games per pairing (±2–3 points). Win rates are against the other factions.</p>
+  <table>
+    <tr><th>Variant</th><th>Worst</th><th>H / E / O / U</th><th>T5 round (H/E/O/U)</th><th>T4 built (H/E/O/U)</th><th>Heroes (Arthur / Gwendalyn / Edric)</th><th>Adoption</th></tr>
+    <tr><td>Control</td><td class="num">83%</td><td>39 / 50 / 42 / 69</td><td>3.3 / 5.3 / 7.2 / 6.2</td><td>96 / 29 / 49 / 32</td><td>45 / 36 / 38</td><td></td></tr>
+    <tr><td>Skip penalty +1</td><td class="num">91%</td><td>34 / 55 / 43 / 67</td><td>3.7 / 5.4 / 8.0 / 6.3</td><td>68 / 5 / 35 / 36</td><td>45 / 30 / 28</td><td>Orc T3 built 25% → 60%</td></tr>
+    <tr><td><b>Counters</b> (Hunter + Giant Slayer)</td><td class="num"><b>79%</b></td><td>41 / 51 / 47 / 62</td><td>3.3 / 5.2 / 7.2 / 6.2</td><td>68 / 4 / 50 / 45</td><td>44 / 40 / 38</td><td>Rockthrower 41% (was ~14%), Spearman 48%, Lich 21%; Longbowman 4%, Sniper 0%, Heavy Swordsman 0%</td></tr>
+    <tr><td>Penalty +1 and counters</td><td class="num">80%</td><td>32 / 52 / 49 / 68</td><td><b>4.7</b> / 5.4 / 7.9 / 6.4</td><td>97 / 19 / 42 / 48</td><td>46 / 22 / 29</td><td>Rockthrower 54%, Spearman 56%</td></tr>
+    <tr><td><b>Knight +1 hp, +3 cost</b></td><td class="num">80%</td><td>42 / 52 / 42 / 64</td><td>3.3 / 5.3 / 7.1 / 6.3</td><td>95 / 3 / 54 / 37</td><td><b>49</b> / 32 / <b>44</b></td><td>Knight still 99%</td></tr>
+    <tr><td>Knight +1 hp, +2 cost</td><td class="num">85%</td><td>42 / 53 / 40 / 65</td><td>3.4 / 5.3 / 7.2 / 6.2</td><td>94 / 3 / 48 / 38</td><td>48 / 35 / 44</td><td>Knight 98%</td></tr>
+    <tr><td>Hunter on extra lines (+ Crossbowman/Arbelist, Lich/Demilich)</td><td class="num">82%</td><td>50 / 40 / 47 / 62</td><td>4.1 / 5.3 / 6.7 / 6.2</td><td>91 / 0 / 66 / 44</td><td>53 / 45 / 54</td><td>Orc T3 built 80%; Elves fall to 40% (their Dragons get hunted)</td></tr>
+  </table>
+  <p><b>T5 items</b> (items every 3 rounds, 3 seeds × 800 games): Gold Mountain −4.6, Shroud of Turin −1.5, Spear of Damocles +4.4, Terracotta Army +0.7. None is beyond ±10, so none is flagged.</p>
+  <p><b>Readings:</b></p>
+  <ul>
+    <li><b>Counters are the best single change:</b> the worst matchup falls from 83% to 79%, Undead from 69% to 62%, Orcs rise 5 points, and Orc T3 and Undead T4 get built more. They don't make T5 come later.</li>
+    <li><b>The penalty alone hurts balance</b> (worst 91%, mostly Humans). With counters it is the only variant that delays the Human T5 (round 3.3 → 4.7), but Gwendalyn falls to 22%.</li>
+    <li><b>Knight +1/+3 helps Arthur and Edric</b> (+4 and +6 points). The Knight is still bought in every game.</li>
+    <li><b>Hunter on Arbelist and Lich</b> balances Humans and Orcs well, but crushes Elves (40%). Your earlier "No" to Arbelist Hunter looks right.</li>
+    <li>Longbowman, Sniper and Heavy Swordsman still go unbought even with Hunter or Giant Slayer.</li>
+    <li>Undead's 69% in the control comes from stage A's cheaper Pairing II/III. Stage C's tuning should correct it.</li>
+  </ul>
 
   <h2 id="round2">Round 2: new ideas you asked for</h2>
   <h3>Orc and Undead heroes (subtler; no "T2–T4" wording)</h3>
