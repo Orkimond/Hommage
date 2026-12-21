@@ -63,13 +63,13 @@ namespace Hommage.Core.Economy
         {
             new HeroDef
             {
-                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -5, StartUnits = new[] { "Spearman", "Crossbowman" },
+                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -4, StartUnits = new[] { "Spearman", "Crossbowman" },
                 EarlyGrowthUnits = new[] { "Priest" },
                 Description = "Start with a Spearman and a Crossbowman (not the building) and {gold} gold. Priests' bank grows from the start of the game.",
             },
             new HeroDef
             {
-                Name = "Arthur", Faction = "Humans", GoldDelta = 4, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
+                Name = "Arthur", Faction = "Humans", GoldDelta = 6, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
                 Description = "Start with {gold} gold. Knights' and Swordsmen's banks grow from the start of the game. Buildings must be bought in tier order.",
             },
             new HeroDef
@@ -89,7 +89,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Smaug", Faction = "Elves", SingleUnit = "Dragon", SingleUnitBuildingExtra = 0,
+                Name = "Smaug", Faction = "Elves", SingleUnit = "Dragon", SingleUnitBuildingExtra = -4,
                 UnitMods = { new UnitMod { Unit = "Dragon", Add = new[] { "Super Cleave" } } },
                 Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building} more. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack and +{hp} health instead.",
             },
@@ -123,7 +123,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = -1, SurchargeUpgrade = 5,   // tuned 21 Dec (after Grim Leech 1)
+                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = 0, SurchargeUpgrade = 2,   // tuned 22 Dec (stage C second pass)
                 UnitMods =
                 {
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 1" }, Remove = new[] { "Revive" } },
