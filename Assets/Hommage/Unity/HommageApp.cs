@@ -1105,6 +1105,8 @@ namespace Hommage.UnityUI
             int fi = Array.IndexOf(demoArgs, "-hommageDemoFactions");
             yourFaction = fi >= 0 && fi + 2 < demoArgs.Length ? demoArgs[fi + 1] : "Humans";
             opponentChoice = fi >= 0 && fi + 2 < demoArgs.Length ? demoArgs[fi + 2] : "Orcs";
+            int ai = Array.IndexOf(demoArgs, "-hommageDemoAI");   // optional: Easy / Medium / Hard
+            if (ai >= 0 && ai + 1 < demoArgs.Length) aiChoice = demoArgs[ai + 1];
             session.StartGame(yourFaction, opponentChoice, 7, opponent: MakeOpponent(), yourHero: fi >= 0 && fi + 3 < demoArgs.Length && !demoArgs[fi + 3].StartsWith("-") ? demoArgs[fi + 3] : null);
             yield return Shot(dir, "buy-round1");
             session.AutoBuy();
