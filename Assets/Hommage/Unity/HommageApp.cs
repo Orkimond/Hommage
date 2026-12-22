@@ -191,7 +191,7 @@ namespace Hommage.UnityUI
                     string ob = Text(openingBook, "Assets/Hommage/Data/opening-book.json");
                     hardBook = string.IsNullOrEmpty(ob) ? null : OpeningBook.FromJson(ob);
                 }
-                return new NeuralAI(hardBrain, hardValues, "Hard AI") { Book = hardBook };
+                return new NeuralAI(hardBrain, hardValues, "Hard AI") { Book = hardBook, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = valueTable };   // look-ahead: +5-10 points (22 Dec)
             }
             catch (Exception e)
             {

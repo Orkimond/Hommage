@@ -32,6 +32,8 @@ namespace Hommage.Core.Sim
             public ulong Seed = 1;
             /// <summary>Opponents to train against (e.g. a league). Null = the current value AI and the Trivial AI.</summary>
             public List<(string name, Func<IPlayerController> make)> Opponents;
+            /// <summary>Train only these factions (null = all), e.g. an Elves-focused run.</summary>
+            public string[] OnlyFactions;
         }
 
         public static ValueTable Tune(GameData data, ValueTable start, Settings s, Action<string> log = null)
@@ -42,6 +44,7 @@ namespace Hommage.Core.Sim
             {
                 foreach (var f in data.Factions)
                 {
+                    if (s.OnlyFactions != null && !s.OnlyFactions.Contains(f.Name)) continue;
                     ulong seed = rng.NextULong();
                     var parent = current.For(f);
                     double parentScore = Score(data, current, f, parent, seed, s);

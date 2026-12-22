@@ -68,6 +68,9 @@ namespace Hommage.Tools
                     case "--ladder": hardMode = "ladder"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--easy-share": EasyShare = double.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--ann-dir": AnnDir = Next(); break;
+                    case "--train-factions": TrainFactions = Next().Split(','); break;
+                    case "--lookahead": LookaheadList = Next().Split(',').Select(s => s.Split(':').Select(t => int.Parse(t, CultureInfo.InvariantCulture)).ToArray()).ToArray(); break;   // depth[:variations[:rollouts]]
+                    case "--rollouts": Rollouts = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--es": { var e = Next().Split(','); EsSigma = double.Parse(e[0], CultureInfo.InvariantCulture); EsAlpha = double.Parse(e[1], CultureInfo.InvariantCulture); EsGames = int.Parse(e[2], CultureInfo.InvariantCulture); } break;
                     case "--values-file": ValuesFile = Next(); break;
                     case "--skip-penalty": GameRules.DefaultTierSkipPenalty = int.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -313,7 +316,7 @@ namespace Hommage.Tools
             }
             Console.WriteLine($"Retraining main AI for {gens} generations against {league.Count} bank AIs [{DateTime.Now:HH:mm}]");
             var main = Hommage.Core.Sim.ValueTuner.Tune(Data(), values, new Hommage.Core.Sim.ValueTuner.Settings
-                { Generations = gens, Candidates = 24, GamesPerMatch = 2, Seed = 4242, Opponents = league },
+                { Generations = gens, Candidates = 24, GamesPerMatch = TrainFactions != null ? 4 : 2, Seed = 4242, Opponents = league, OnlyFactions = TrainFactions },
                 s => { if (s.StartsWith($"gen {gens} ")) Console.WriteLine("   " + s); });
             File.WriteAllText(ValuesPath(root), main.ToJson(Data()));
             var tag = "r" + DateTime.Now.ToString("MMddHHmm", CultureInfo.InvariantCulture) + "-main";
@@ -530,6 +533,9 @@ namespace Hommage.Tools
         static int hardN;
         static double EasyShare = 0.8;
         static string AnnDir;
+        static string[] TrainFactions;
+        static int[][] LookaheadList;
+        static int Rollouts = 6;
         static double EsSigma = 0.05, EsAlpha = 0.05;
         static int EsGames = 2;
 
@@ -570,7 +576,7 @@ namespace Hommage.Tools
                 var trainBook = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
                 var always = trainBook == null ? null : new List<Func<IPlayerController>> { () => new Hommage.Core.AI.ValueAI(values, "medium"), () => new Hommage.Core.AI.ValueAI(values, "medium") };
                 if (trainBook != null) Console.WriteLine("Fine-tuning with the opening book, against the Medium AI every generation");
-                brain = HardTraining.Train(data, annBase, brain, bank, openings, n, 12, EsSigma, EsAlpha, trainBook == null ? 6 : 4, EsGames, seed, s => Console.WriteLine(s), always, trainBook);
+                brain = HardTraining.Train(data, annBase, brain, bank, openings, n, 12, EsSigma, EsAlpha, trainBook == null ? 6 : 4, EsGames, seed, s => Console.WriteLine(s), always, trainBook, TrainFactions);
                 File.WriteAllText(annPath, brain.ToJson());
                 File.WriteAllText(basePath, annBase.ToJson(data));
                 Console.WriteLine($"Saved {annPath} and {basePath} [{T()}]");
@@ -594,6 +600,12 @@ namespace Hommage.Tools
                 ("Neural, no book", () => new Hommage.Core.AI.NeuralAI(brain, annBase)),
                 ("Hard (neural + book)", () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = bookNow }),
             };
+            foreach (var la in LookaheadList ?? Array.Empty<int[]>())
+            {
+                int l = la[0], va = la.Length > 1 ? la[1] : 4, ro = la.Length > 2 ? la[2] : Rollouts;
+                ais.Add(($"Look-ahead {l}:{va}:{ro}", () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = bookNow, Lookahead = l, Rollouts = ro, OpponentModel = values, Variations = va }));
+            }
+            if (LookaheadList != null) { ais.RemoveAt(3); ais.RemoveAt(1); ais.RemoveAt(0); }   // look-ahead runs: Medium, Hard and the variants only
             var m = HardTraining.Ladder(data, ais, n, seed);
             Console.WriteLine($"Ladder ({n} games per faction pairing per AI pair; row's win rate vs column) [{T()}]");
             Console.WriteLine(string.Format("{0,-22}", "") + string.Join("", ais.Select(a => string.Format("{0,22}", a.Item1))));

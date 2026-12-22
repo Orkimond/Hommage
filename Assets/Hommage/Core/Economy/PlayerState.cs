@@ -95,6 +95,27 @@ namespace Hommage.Core.Economy
             pool[t1] = rules.Tier1StartingPool;
         }
 
+        /// <summary>A deep copy for look-ahead simulation (Hard AI).</summary>
+        internal PlayerState Clone(GameRules withRules)
+        {
+            var c = new PlayerState(Index, Faction, withRules) { Gold = Gold, Points = Points, Hero = Hero, PendingOffer = PendingOffer, SingleUnitBuffs = SingleUnitBuffs };
+            c.army.AddRange(army);
+            Array.Copy(building, c.building, building.Length);
+            Array.Copy(upgradeBuilding, c.upgradeBuilding, upgradeBuilding.Length);
+            Array.Copy(builtRound, c.builtRound, builtRound.Length);
+            Array.Copy(upgradeBuiltRound, c.upgradeBuiltRound, upgradeBuiltRound.Length);
+            Array.Copy(pool, c.pool, pool.Length);
+            Array.Copy(factionBuilding, c.factionBuilding, factionBuilding.Length);
+            Array.Copy(factionBuiltRound, c.factionBuiltRound, factionBuiltRound.Length);
+            Array.Copy(growthStart, c.growthStart, growthStart.Length);
+            Array.Copy(earlyGrowth, c.earlyGrowth, earlyGrowth.Length);
+            Array.Copy(watchPending, c.watchPending, watchPending.Length);
+            foreach (var t in waystoneTicked) c.waystoneTicked.Add(t);
+            c.items.AddRange(items);
+            c.ItemHistory.AddRange(ItemHistory);
+            return c;
+        }
+
         // ---------- heroes and items ----------
 
         internal void SetHero(HeroDef hero)

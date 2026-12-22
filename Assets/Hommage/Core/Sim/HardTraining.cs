@@ -44,7 +44,7 @@ namespace Hommage.Core.Sim
         public static NeuralBrain Train(GameData data, ValueTable baseValues, NeuralBrain start, List<GrandTraining.Member> bank,
             Dictionary<string, List<List<string>>> practice, int generations, int pairs, double sigma, double alpha,
             int opponentsPerGen, int gamesPerMatch, ulong seed, Action<string> log,
-            IList<Func<IPlayerController>> always = null, OpeningBook book = null)
+            IList<Func<IPlayerController>> always = null, OpeningBook book = null, string[] onlyFactions = null)
         {
             var brain = start.Clone();
             var rng = new SeededRng(seed);
@@ -52,6 +52,7 @@ namespace Hommage.Core.Sim
             {
                 foreach (var f in data.Factions)
                 {
+                    if (onlyFactions != null && !onlyFactions.Contains(f.Name)) continue;
                     var net = brain.Nets[f.Name];
                     int d = net.Size;
                     var eps = new double[pairs][];

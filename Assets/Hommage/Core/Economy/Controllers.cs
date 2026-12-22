@@ -56,6 +56,8 @@ namespace Hommage.Core.Economy
         public PlayerState Player => game.Players[PlayerIndex];
         public PlayerState Opponent => game.Players[1 - PlayerIndex];
         public SeededRng Rng => game.Rng;
+        /// <summary>The game (for look-ahead copies; see <see cref="Economy.Game.ForLookahead"/>).</summary>
+        public Game Game => game;
         public IReadOnlyList<TurnAction> Taken => taken;
         /// <summary>The army the opponent fought with last round (what you have seen; empty in round 1).</summary>
         public IReadOnlyList<Data.UnitDef> OpponentLastArmy =>

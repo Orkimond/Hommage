@@ -134,6 +134,18 @@ namespace Hommage.Core.AI
         /// <summary>Evaluation: always open with this.</summary>
         public List<string> Forced;
 
+        /// <summary>
+        /// Look-ahead (Hard AI): rounds simulated for each candidate plan, this one included (0 = off, 1 = this round's fight, 2 = this and the next). Each candidate is played
+        /// out <see cref="Rollouts"/> times on a copy of the game (the opponent modelled by the value AI, from its state at the
+        /// start of the round, so this turn's purchases are not seen), and the plan with the best average outcome is taken.
+        /// </summary>
+        public int Lookahead;
+        public int Rollouts = 12;
+        /// <summary>Extra candidate plans from randomly varied unit values.</summary>
+        public int Variations = 4;
+        /// <summary>Values the opponent is modelled with in the look-ahead (default: this AI's own base values).</summary>
+        public ValueTable OpponentModel;
+
         public NeuralAI(NeuralBrain brain, ValueTable baseValues, string name = "Neural AI")
         {
             this.brain = brain;
@@ -155,10 +167,8 @@ namespace Hommage.Core.AI
             return options == null || options.Count == 0 ? null : options[turn.Rng.Next(options.Count)];
         }
 
-        public void TakeTurn(TurnContext turn)
+        FactionValues Modulated(TurnContext turn)
         {
-            var opening = OpeningFor(turn);
-            if (opening != null) { Openings.Play(turn, opening); return; }
             var f = turn.Player.Faction;
             var v = baseValues.For(f).Clone();
             if (brain.Nets.TryGetValue(f.Name, out var net))
@@ -173,7 +183,80 @@ namespace Hommage.Core.AI
                     else if (v.Buildings.TryGetValue(keys[i], out var rb)) v.Buildings[keys[i]] = new Ramp(rb.Start * m, rb.End * m, rb.From, rb.To);
                 }
             }
-            foreach (var a in ValueAI.PlanTurn(turn.Player, turn.Round, turn.Rules, v).Actions) turn.TryApply(a);
+            return v;
         }
+
+        public void TakeTurn(TurnContext turn)
+        {
+            var opening = OpeningFor(turn);
+            if (opening != null) { Openings.Play(turn, opening); return; }
+            var v = Modulated(turn);
+            var plan = ValueAI.PlanTurn(turn.Player, turn.Round, turn.Rules, v).Actions.ToList();
+            if (Lookahead > 0) plan = Choose(turn, v, plan);
+            foreach (var a in plan) turn.TryApply(a);
+        }
+
+        /// <summary>Candidate plans: the network's, the base values', spend-more and save-more variants, and saving everything.</summary>
+        List<TurnAction> Choose(TurnContext turn, FactionValues v, List<TurnAction> networkPlan)
+        {
+            var candidates = new List<List<TurnAction>> { networkPlan };
+            void Add(FactionValues values) => candidates.Add(ValueAI.PlanTurn(turn.Player, turn.Round, turn.Rules, values).Actions.ToList());
+            Add(baseValues.For(turn.Player.Faction));
+            foreach (double k in new[] { 0.5, 2.0 })
+            {
+                var w = v.Clone();
+                w.Gold = new Ramp(v.Gold.Start * k, v.Gold.End * k, v.Gold.From, v.Gold.To);
+                Add(w);
+            }
+            candidates.Add(new List<TurnAction>());
+            int me = turn.PlayerIndex, opp = 1 - me;
+            ulong seed = turn.Rng.NextULong();   // from the game's random numbers, so a replayed game decides the same way
+            var vr = new SeededRng(seed ^ 0x5DEECE66DUL);
+            for (int k = 0; k < Variations; k++)
+            {
+                var w = v.Clone();
+                foreach (var key in w.Units.Keys.ToList())
+                {
+                    var r0 = w.Units[key];
+                    double m = Math.Exp(0.35 * Sim.GrandTraining.Gauss(vr));
+                    w.Units[key] = new Ramp(r0.Start * m, r0.End * m, r0.From, r0.To);
+                }
+                Add(w);
+            }
+            candidates = candidates.GroupBy(c => string.Join(",", c.Select(Openings.Encode))).Select(g => g.First()).ToList();
+            if (candidates.Count == 1) return networkPlan;
+
+            var oppValues = OpponentModel ?? baseValues;
+            var best = networkPlan;
+            double bestScore = double.NegativeInfinity;
+            foreach (var cand in candidates)
+            {
+                double total = 0;
+                for (int r = 0; r < Rollouts; r++)
+                {
+                    // Same random numbers for every candidate (common random numbers): differences come from the plans.
+                    var g = turn.Game.ForLookahead(me, new NeuralAI(brain, baseValues), new ValueAI(oppValues), seed ^ ((ulong)(r + 1) * 0x9E3779B97F4A7C15UL));
+                    var t = g.BuyTurn(me);
+                    foreach (var a in cand) t.TryApply(a);
+                    g.RunController(opp);
+                    g.BeginFight().Run();
+                    g.EndRound();
+                    for (int h = 1; h < Lookahead && g.PlayRound(); h++) { }
+                    total += Outcome(g, me);
+                }
+                if (total > bestScore) { bestScore = total; best = cand; }
+            }
+            return best;
+        }
+
+        /// <summary>Points first, then army cost and gold. (Scoring positions by the value tables was tried and made it much weaker.)</summary>
+        static double Outcome(Game g, int me)
+        {
+            if (g.IsOver) return g.Winner == me ? 1000 : g.Winner < 0 ? 0 : -1000;
+            var a = g.Players[me];
+            var b = g.Players[1 - me];
+            return 10.0 * (a.Points - b.Points) + 0.25 * (a.ArmyValue - b.ArmyValue) + 0.1 * (a.Gold - b.Gold);
+        }
+
     }
 }

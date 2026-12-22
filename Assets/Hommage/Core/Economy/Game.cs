@@ -75,6 +75,43 @@ namespace Hommage.Core.Economy
                 }
         }
 
+        /// <summary>Each player's state at the start of the current round (after income, growth and the modifier),
+        /// before anyone bought: what a look-ahead may assume about the opponent without peeking at this turn's purchases.</summary>
+        PlayerState[] roundStart;
+
+        Game(Game from, int me, IPlayerController myController, IPlayerController opponentController, SeededRng rng)
+        {
+            Rules = from.Rules.Clone();
+            Rules.KeepFights = false;
+            Rng = rng;
+            int opp = 1 - me;
+            players = new PlayerState[2];
+            players[me] = from.players[me].Clone(Rules);
+            players[opp] = (from.roundStart?[opp] ?? from.players[opp]).Clone(Rules);
+            controllers = new IPlayerController[2];
+            controllers[me] = myController;
+            controllers[opp] = opponentController;
+            Round = from.Round;
+            NextFirstSide = from.NextFirstSide;
+            Winner = from.Winner;
+            EndReason = from.EndReason;
+            history.AddRange(from.history);
+            ActiveModifier = from.ActiveModifier;
+            if (from.current != null)
+            {
+                current = new RoundRecord { Round = from.current.Round, Income = from.current.Income, Modifier = from.current.Modifier };
+                turns = new[] { new TurnContext(this, 0), new TurnContext(this, 1) };
+            }
+        }
+
+        /// <summary>
+        /// A copy of a game in a buy phase, for the Hard AI's look-ahead: player <paramref name="me"/> as now (before its
+        /// purchases), the opponent as at the start of this round (its purchases this turn are not visible), new controllers,
+        /// and its own random numbers (the real game's are untouched).
+        /// </summary>
+        public Game ForLookahead(int me, IPlayerController myController, IPlayerController opponentController, ulong seed) =>
+            new Game(this, me, myController, opponentController, new SeededRng(seed));
+
         public Game Run()
         {
             while (!IsOver) PlayRound();
@@ -208,6 +245,7 @@ namespace Hommage.Core.Economy
                 }
             }
             turns = new[] { new TurnContext(this, 0), new TurnContext(this, 1) };
+            roundStart = new[] { players[0].Clone(Rules), players[1].Clone(Rules) };
         }
 
         /// <summary>The buy phase of <paramref name="player"/> in the current round (apply actions through it).</summary>
@@ -269,6 +307,7 @@ namespace Hommage.Core.Economy
             current = null;
             currentFight = null;
             turns = null;
+            roundStart = null;
 
             rec.FightResult = fight.Result;
             if (Rules.KeepFights) rec.Fight = fight;

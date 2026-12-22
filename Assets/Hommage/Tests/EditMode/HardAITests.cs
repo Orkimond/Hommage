@@ -70,6 +70,35 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void LookaheadCopiesLeaveTheRealGameAlone()
+        {
+            var values = ValueTable.Default(T.Data);
+            var g = new Game(Fac("Humans"), Fac("Orcs"), new ValueAI(values), new ValueAI(values), FullRules(), new SeededRng(21));
+            for (int i = 0; i < 4; i++) g.PlayRound();
+            g.BeginRound();
+            g.RunController(0);   // the opponent (seat 0) buys first
+            var before = (g.Players[0].Gold, g.Players[0].Army.Count, g.Players[1].Gold, g.Players[1].Army.Count, g.Players[0].Points, g.Players[1].Points);
+            var copy = g.ForLookahead(1, new ValueAI(values), new ValueAI(values), 99);
+            Assert.That(copy.Players[0].Army.Count, Is.LessThanOrEqualTo(g.Players[0].Army.Count), "the copy sees the opponent as at the start of the round");
+            copy.RunController(1);
+            copy.RunController(0);
+            copy.BeginFight().Run();
+            copy.EndRound();
+            copy.PlayRound();
+            Assert.That((g.Players[0].Gold, g.Players[0].Army.Count, g.Players[1].Gold, g.Players[1].Army.Count, g.Players[0].Points, g.Players[1].Points), Is.EqualTo(before));
+            Assert.That(g.Round, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void HardWithLookaheadPlaysAWholeGame()
+        {
+            var values = ValueTable.Default(T.Data);
+            var hard = new NeuralAI(NeuralBrain.Zero(T.Data), values, "Hard AI") { Lookahead = 1, Rollouts = 2 };
+            var g = new Game(Fac("Undead"), Fac("Elves"), hard, new ValueAI(values), FullRules(), new SeededRng(5)).Run();
+            Assert.That(g.IsOver, Is.True);
+        }
+
+        [Test]
         public void EasyAndHardPlayWholeGames()
         {
             var values = ValueTable.Default(T.Data);

@@ -15,6 +15,14 @@ namespace Hommage.Core.Economy
     /// <summary>Tunable numbers for a game. Defaults are the locked rules.</summary>
     public sealed class GameRules
     {
+        /// <summary>A copy (look-ahead simulation). The cost dictionary is copied too.</summary>
+        public GameRules Clone()
+        {
+            var c = (GameRules)MemberwiseClone();
+            c.FactionBuildingCosts = new System.Collections.Generic.Dictionary<string, int>(FactionBuildingCosts);
+            return c;
+        }
+
         public int StartingGold { get; set; } = 10;
         public int PointsToWin { get; set; } = 10;
         public IncomeMode Income { get; set; } = IncomeMode.Fixed;
