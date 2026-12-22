@@ -310,6 +310,19 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void TierEffectsIncludeTheUpgradedUnit()
+        {
+            var g = NewGame("Elves", "Galadriel");
+            var p = g.Players[0];
+            p.AddItem(Items.Named("Golden Fleece"), 1);   // "Your T2 units gain +1 health"
+            var dwarf = Unit("Elves", "Dwarf");
+            var ironkin = Unit("Elves", "Ironkin");
+            Assert.That(dwarf.Tier, Is.EqualTo(ironkin.Tier), "T2 and T2.5 share the tier number");
+            Assert.That(p.FightDef(dwarf).Health, Is.EqualTo(dwarf.Health + 1));
+            Assert.That(p.FightDef(ironkin).Health, Is.EqualTo(ironkin.Health + 1), "T2 effects apply to T2.5 too");
+        }
+
+        [Test]
         public void GrafterPricesAndBobWargRiders()
         {
             var g = NewGame("Undead", "The Grafter");
