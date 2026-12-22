@@ -66,9 +66,11 @@ namespace Hommage.Tools
                     case "--train-hard": hardMode = "train"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--opening-book": hardMode = "book"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--ladder": hardMode = "ladder"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--hero-report": hardMode = "report"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--easy-share": EasyShare = double.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--ann-dir": AnnDir = Next(); break;
                     case "--train-factions": TrainFactions = Next().Split(','); break;
+                    case "--focus-opponent": FocusOpponent = Next(); break;
                     case "--lookahead": LookaheadList = Next().Split(',').Select(s => s.Split(':').Select(t => int.Parse(t, CultureInfo.InvariantCulture)).ToArray()).ToArray(); break;   // depth[:variations[:rollouts]]
                     case "--rollouts": Rollouts = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--es": { var e = Next().Split(','); EsSigma = double.Parse(e[0], CultureInfo.InvariantCulture); EsAlpha = double.Parse(e[1], CultureInfo.InvariantCulture); EsGames = int.Parse(e[2], CultureInfo.InvariantCulture); } break;
@@ -316,7 +318,7 @@ namespace Hommage.Tools
             }
             Console.WriteLine($"Retraining main AI for {gens} generations against {league.Count} bank AIs [{DateTime.Now:HH:mm}]");
             var main = Hommage.Core.Sim.ValueTuner.Tune(Data(), values, new Hommage.Core.Sim.ValueTuner.Settings
-                { Generations = gens, Candidates = 24, GamesPerMatch = TrainFactions != null ? 4 : 2, Seed = 4242, Opponents = league, OnlyFactions = TrainFactions },
+                { Generations = gens, Candidates = 24, GamesPerMatch = TrainFactions != null ? 4 : 2, Seed = 4242, Opponents = league, OnlyFactions = TrainFactions, FocusOpponent = FocusOpponent },
                 s => { if (s.StartsWith($"gen {gens} ")) Console.WriteLine("   " + s); });
             File.WriteAllText(ValuesPath(root), main.ToJson(Data()));
             var tag = "r" + DateTime.Now.ToString("MMddHHmm", CultureInfo.InvariantCulture) + "-main";
@@ -534,6 +536,7 @@ namespace Hommage.Tools
         static double EasyShare = 0.8;
         static string AnnDir;
         static string[] TrainFactions;
+        static string FocusOpponent;
         static int[][] LookaheadList;
         static int Rollouts = 6;
         static double EsSigma = 0.05, EsAlpha = 0.05;
@@ -588,6 +591,31 @@ namespace Hommage.Tools
                 var book = HardTraining.BuildBook(data, brain, annBase, openings, n, 4 * n, 8, seed, s => Console.WriteLine(s + " [" + T() + "]"));
                 File.WriteAllText(bookPath, book.ToJson());
                 Console.WriteLine($"Saved {bookPath} [{T()}]");
+                return 0;
+            }
+            if (mode == "report")
+            {
+                var rb = Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath));
+                Console.WriteLine($"Hero report: every hero matchup, each book opening, {n} games each [{T()}]");
+                var stats = HardTraining.HeroReport(data, brain, annBase, rb, n, seed);
+                string Q(string s) => "\"" + s.Replace("\"", "'") + "\"";
+                var sb = new System.Text.StringBuilder("[\n");
+                for (int i = 0; i < stats.Count; i++)
+                {
+                    var s = stats[i];
+                    sb.Append("{\"hero\":").Append(Q(s.Hero)).Append(",\"opponent\":").Append(Q(s.Opponent))
+                      .Append(",\"opening\":").Append(Q(Hommage.Core.AI.Openings.Describe(s.Opening)))
+                      .Append(",\"games\":").Append(s.Games).Append(",\"win\":").Append(s.WinRate.ToString("0.####", CultureInfo.InvariantCulture))
+                      .Append(",\"rounds\":").Append((s.RoundsSum / Math.Max(1, s.Games)).ToString("0.##", CultureInfo.InvariantCulture))
+                      .Append(",\"t5share\":").Append((s.T5Games / (double)Math.Max(1, s.Games)).ToString("0.###", CultureInfo.InvariantCulture))
+                      .Append(",\"t5round\":").Append((s.T5RoundSum / Math.Max(1, s.T5Games)).ToString("0.##", CultureInfo.InvariantCulture))
+                      .Append(",\"bought\":{").Append(string.Join(",", s.BoughtIn.Select(kv => Q(kv.Key) + ":" + (kv.Value / (double)s.Games).ToString("0.###", CultureInfo.InvariantCulture)))).Append("}")
+                      .Append(",\"final\":{").Append(string.Join(",", s.FinalCopies.Select(kv => Q(kv.Key) + ":" + (kv.Value / (double)s.Games).ToString("0.##", CultureInfo.InvariantCulture)))).Append("}}")
+                      .Append(i < stats.Count - 1 ? ",\n" : "\n");
+                }
+                string outPath = Path.Combine(root, "TestResults", "hero-report.json");
+                File.WriteAllText(outPath, sb.Append("]\n").ToString());
+                Console.WriteLine($"Saved {outPath} ({stats.Count} strategies) [{T()}]");
                 return 0;
             }
             // ladder

@@ -138,6 +138,68 @@ namespace Hommage.Core.Sim
             return book;
         }
 
+        /// <summary>One opening of one hero matchup, played out by the network on both sides (the opponent uses the book).</summary>
+        public sealed class StrategyStats
+        {
+            public string Hero, Opponent;
+            public List<string> Opening;
+            public int Games;
+            public double Points;
+            /// <summary>Unit -> games in which it was bought at least once; and copies owned at the end.</summary>
+            public Dictionary<string, int> BoughtIn = new Dictionary<string, int>();
+            public Dictionary<string, int> FinalCopies = new Dictionary<string, int>();
+            public int T5Games;
+            public double T5RoundSum;
+            public double RoundsSum;
+            public double WinRate => Games == 0 ? 0 : Points / Games;
+        }
+
+        /// <summary>Every hero-vs-hero matchup: each of the first hero's book openings, <paramref name="games"/> games each.</summary>
+        public static List<StrategyStats> HeroReport(GameData data, NeuralBrain brain, ValueTable baseValues, OpeningBook book, int games, ulong seed)
+        {
+            var heroes = data.Factions.SelectMany(f => Heroes.For(f.Name).Select(h => (f, h))).ToList();
+            var jobs = new List<StrategyStats>();
+            foreach (var a in heroes)
+                foreach (var b in heroes)
+                    foreach (var o in book.For(a.h.Name, b.h.Name) ?? new List<List<string>>())
+                        jobs.Add(new StrategyStats { Hero = a.h.Name, Opponent = b.h.Name, Opening = o });
+            var byHero = heroes.ToDictionary(x => x.h.Name, x => x);
+            Parallel.For(0, jobs.Count, j =>
+            {
+                var st = jobs[j];
+                var (fa, ha) = byHero[st.Hero];
+                var (fb, hb) = byHero[st.Opponent];
+                for (int g = 0; g < games; g++)
+                {
+                    var rules = GameRules.Simulation();
+                    rules.RoundLimit = 120;
+                    var rng = new SeededRng(new SeededRng(seed ^ ((ulong)(j * 1009 + g + 1) * 0x9E3779B97F4A7C15UL)).NextULong());
+                    var me = new NeuralAI(brain, baseValues) { Forced = st.Opening };
+                    var them = new NeuralAI(brain, baseValues) { Book = book };
+                    bool first = g % 2 == 0;
+                    var game = first ? new Game(fa, fb, me, them, rules, rng, ha, hb) : new Game(fb, fa, them, me, rules, rng, hb, ha);
+                    game.Run();
+                    int seat = first ? 0 : 1;
+                    st.Games++;
+                    st.Points += game.Winner == seat ? 1 : game.Winner < 0 ? 0.5 : 0;
+                    st.RoundsSum += game.Round;
+                    var bought = new HashSet<string>();
+                    int t5 = 0;
+                    foreach (var r in game.History)
+                        foreach (var act in r.Actions[seat])
+                        {
+                            if (act.Kind == TurnActionKind.Buy) bought.Add(act.Unit.Name);
+                            if (act.Kind == TurnActionKind.Upgrade) bought.Add(act.Unit.Line.Upgrade.Name);
+                            if (act.Kind == TurnActionKind.Build && act.Tier == 5 && t5 == 0) t5 = r.Round;
+                        }
+                    foreach (var u in bought) st.BoughtIn[u] = st.BoughtIn.TryGetValue(u, out int c) ? c + 1 : 1;
+                    foreach (var u in game.Players[seat].Army) st.FinalCopies[u.Name] = st.FinalCopies.TryGetValue(u.Name, out int c) ? c + 1 : 1;
+                    if (t5 > 0) { st.T5Games++; st.T5RoundSum += t5; }
+                }
+            });
+            return jobs;
+        }
+
         /// <summary>Win rate of row vs column over every faction pairing and both seats (random heroes).</summary>
         public static double[,] Ladder(GameData data, IList<(string name, Func<IPlayerController> make)> ais, int gamesPerPairing, ulong seed)
         {

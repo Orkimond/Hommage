@@ -34,6 +34,9 @@ namespace Hommage.Core.Sim
             public List<(string name, Func<IPlayerController> make)> Opponents;
             /// <summary>Train only these factions (null = all), e.g. an Elves-focused run.</summary>
             public string[] OnlyFactions;
+            /// <summary>Opponent faction played <see cref="FocusGames"/> times as often (e.g. extra games against Elves).</summary>
+            public string FocusOpponent;
+            public int FocusGames = 3;
         }
 
         public static ValueTable Tune(GameData data, ValueTable start, Settings s, Action<string> log = null)
@@ -79,7 +82,7 @@ namespace Hommage.Core.Sim
             foreach (var other in data.Factions)
                 foreach (var opp in opponents)
                     for (int seat = 0; seat < 2; seat++)
-                        for (int i = 0; i < s.GamesPerMatch; i++)
+                        for (int i = 0; i < s.GamesPerMatch * (other.Name == s.FocusOpponent ? s.FocusGames : 1); i++)
                         {
                             var gameSeed = new SeededRng(seed ^ ((ulong)(++k) * 0x9E3779B97F4A7C15UL)).NextULong();
                             var rules = GameRules.Simulation();
