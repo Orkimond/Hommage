@@ -68,6 +68,7 @@ namespace Hommage.Tools
                     case "--ladder": hardMode = "ladder"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--easy-share": EasyShare = double.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--ann-dir": AnnDir = Next(); break;
+                    case "--es": { var e = Next().Split(','); EsSigma = double.Parse(e[0], CultureInfo.InvariantCulture); EsAlpha = double.Parse(e[1], CultureInfo.InvariantCulture); EsGames = int.Parse(e[2], CultureInfo.InvariantCulture); } break;
                     case "--values-file": ValuesFile = Next(); break;
                     case "--skip-penalty": GameRules.DefaultTierSkipPenalty = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--item-interval": GameRules.DefaultItemInterval = int.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -529,6 +530,8 @@ namespace Hommage.Tools
         static int hardN;
         static double EasyShare = 0.8;
         static string AnnDir;
+        static double EsSigma = 0.05, EsAlpha = 0.05;
+        static int EsGames = 2;
 
         /// <summary>Hard AI (22 Dec): openings, training with opening practice, the opening book, and the difficulty ladder.</summary>
         static int Hard(string root, Hommage.Core.AI.ValueTable values, string mode, int n, ulong seed)
@@ -563,7 +566,11 @@ namespace Hommage.Tools
                 bank.Add(new GrandTraining.Member { Name = "main", Make = () => new Hommage.Core.AI.ValueAI(values, "main") });
                 annBase = values;   // the Hard AI keeps its own copy of the values it was trained on
                 Console.WriteLine($"Training the Hard AI for {n} generations against {bank.Count} bank AIs (6 per generation) and itself [{T()}]");
-                brain = HardTraining.Train(data, annBase, brain, bank, openings, n, 12, 0.05, 0.05, 6, 2, seed, s => Console.WriteLine(s));
+                // With a book already built: fine-tune with the book's openings, always against the Medium AI (twice) as well.
+                var trainBook = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
+                var always = trainBook == null ? null : new List<Func<IPlayerController>> { () => new Hommage.Core.AI.ValueAI(values, "medium"), () => new Hommage.Core.AI.ValueAI(values, "medium") };
+                if (trainBook != null) Console.WriteLine("Fine-tuning with the opening book, against the Medium AI every generation");
+                brain = HardTraining.Train(data, annBase, brain, bank, openings, n, 12, EsSigma, EsAlpha, trainBook == null ? 6 : 4, EsGames, seed, s => Console.WriteLine(s), always, trainBook);
                 File.WriteAllText(annPath, brain.ToJson());
                 File.WriteAllText(basePath, annBase.ToJson(data));
                 Console.WriteLine($"Saved {annPath} and {basePath} [{T()}]");

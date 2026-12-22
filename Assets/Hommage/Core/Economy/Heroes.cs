@@ -67,7 +67,7 @@ namespace Hommage.Core.Economy
         {
             new HeroDef
             {
-                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -4, StartUnits = new[] { "Spearman", "Crossbowman" },
+                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -2, StartUnits = new[] { "Spearman", "Crossbowman" },
                 EarlyGrowthUnits = new[] { "Priest" },
                 Description = "Start with a Spearman and a Crossbowman (not the building) and {gold} gold. Priests' bank grows from the start of the game.",
             },
@@ -78,7 +78,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Marshal Edric", Faction = "Humans", GoldDelta = -3, MusterTiers = new[] { 2, 3, 4 },
+                Name = "Marshal Edric", Faction = "Humans", GoldDelta = -5, MusterTiers = new[] { 2, 3, 4 },
                 Description = "Muster: whenever you build a T2, T3 or T4 building, gain one of its base unit free (outside the bank). Start with {gold} gold.",
             },
             new HeroDef
@@ -129,7 +129,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = 0, SurchargeUpgrade = 2,   // tuned 22 Dec (stage C second pass)
+                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = 2, SurchargeUpgrade = 4,   // tuned 22 Dec (stage D)
                 UnitMods =
                 {
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 1" }, Remove = new[] { "Revive" } },

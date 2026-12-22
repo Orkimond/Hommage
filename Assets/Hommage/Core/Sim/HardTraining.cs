@@ -43,7 +43,8 @@ namespace Hommage.Core.Sim
         /// </summary>
         public static NeuralBrain Train(GameData data, ValueTable baseValues, NeuralBrain start, List<GrandTraining.Member> bank,
             Dictionary<string, List<List<string>>> practice, int generations, int pairs, double sigma, double alpha,
-            int opponentsPerGen, int gamesPerMatch, ulong seed, Action<string> log)
+            int opponentsPerGen, int gamesPerMatch, ulong seed, Action<string> log,
+            IList<Func<IPlayerController>> always = null, OpeningBook book = null)
         {
             var brain = start.Clone();
             var rng = new SeededRng(seed);
@@ -59,7 +60,8 @@ namespace Hommage.Core.Sim
                     var pool = bank.ToList();
                     var opponents = new List<Func<IPlayerController>>();
                     for (int k = 0; k < opponentsPerGen && pool.Count > 0; k++) { int r = rng.Next(pool.Count); opponents.Add(pool[r].Make); pool.RemoveAt(r); }
-                    opponents.Add(() => new NeuralAI(current, baseValues, "hard (self)") { Practice = practice });
+                    if (always != null) opponents.AddRange(always);
+                    opponents.Add(() => new NeuralAI(current, baseValues, "hard (self)") { Practice = practice, Book = book });
                     ulong genSeed = rng.NextULong();
                     var fit = new double[2 * pairs];
                     Parallel.For(0, 2 * pairs, c =>
@@ -68,7 +70,7 @@ namespace Hommage.Core.Sim
                         var w = b.Nets[f.Name].W;
                         double sign = c % 2 == 0 ? 1 : -1;
                         for (int j = 0; j < d; j++) w[j] += sign * sigma * eps[c / 2][j];
-                        fit[c] = GrandTraining.Score(data, f, () => new NeuralAI(b, baseValues) { Practice = practice }, opponents, genSeed, gamesPerMatch);
+                        fit[c] = GrandTraining.Score(data, f, () => new NeuralAI(b, baseValues) { Practice = practice, Book = book }, opponents, genSeed, gamesPerMatch);
                     });
                     var order = Enumerable.Range(0, fit.Length).OrderBy(i => fit[i]).ToArray();
                     var rank = new double[fit.Length];
