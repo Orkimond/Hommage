@@ -134,6 +134,19 @@ namespace Hommage.Tools
                 config.ControllerB = league;
                 BalanceTuner.Controller = league;
             }
+            if (aiKind == "hard")
+            {
+                // The Hard AI on both sides (network + opening book, no look-ahead): balance measured by the trained network.
+                string dir = AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data");
+                var brain = Hommage.Core.AI.NeuralBrain.FromJson(File.ReadAllText(Path.Combine(dir, "ann-weights.json")));
+                var basePath = Path.Combine(dir, "ann-base-values.json");
+                var annBase = File.Exists(basePath) ? Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(basePath)) : values;
+                var bookPath = Path.Combine(dir, "opening-book.json");
+                var book = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
+                config.ControllerA = () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = book };
+                config.ControllerB = () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = book };
+                BalanceTuner.Controller = () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = book };
+            }
             if (aiKind == "value")
             {
                 config.ControllerA = () => new Hommage.Core.AI.ValueAI(values);
