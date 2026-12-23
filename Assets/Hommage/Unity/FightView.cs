@@ -89,13 +89,14 @@ namespace Hommage.UnityUI
 
         static RectTransform CardBack(Transform parent, string faction)
         {
-            var outer = Ui.Box(parent, Ui.Border, "Back");
+            var outer = Ui.Round(Ui.Box(parent, Ui.Border, "Back"), 7, Ui.Shape.Flat, shadow: true);
             Ui.Stretch(outer.rectTransform);
-            var inner = Ui.Box(outer.transform, Color.Lerp(Ui.Page, Ui.CardTint(faction), faction == "Undead" ? 0.3f : 0.35f), "Inner");
+            var inner = Ui.Round(Ui.Box(outer.transform, Color.Lerp(Ui.Page, Ui.CardTint(faction), faction == "Undead" ? 0.3f : 0.35f), "Inner"), 5, Ui.Shape.Panel);
             Ui.Stretch(inner.rectTransform, 4, 4, 4, 4);
             var band = Ui.Box(inner.transform, Color.Lerp(Ui.Panel2, Ui.CardTint(faction), faction == "Undead" ? 0.2f : 0.6f), "Band");
             Ui.Place(band.rectTransform, 0, 0.44f, 1, 0.56f);
-            var title = Ui.Label(inner.transform, "<b>HOMMAGE</b>", 14, Ui.Ink, TextAnchor.MiddleCenter);
+            var title = Ui.Label(inner.transform, "Hommage", 15, Ui.Accent, TextAnchor.MiddleCenter);
+            title.font = Ui.LogoFont;
             Ui.Stretch(title.rectTransform);
             return inner.rectTransform;
         }
@@ -327,6 +328,7 @@ namespace Hommage.UnityUI
                     if (e.Type == FightEventType.Played) deckCount[s] = Math.Max(0, deckCount[s] - 1);
                     else shieldAside[s] = null;
                     if (widgets.ContainsKey(e.Actor)) break;
+                    Sound("card", 0.8f);
                     var w = Make(e.Actor, DeckPos(s), faceDown: true);
                     w.Root.localScale = Vector3.one * LaneScale(s);
                     if (e.Type == FightEventType.Played) display[s].Insert(0, e.Actor); else display[s].Add(e.Actor);
@@ -366,6 +368,7 @@ namespace Hommage.UnityUI
                         if (actor == e.Target) actor = e.Actor;
                         w.Key = null;
                         Refresh(w);
+                        Sound("pair", 0.7f);
                         yield return Tween(0.1f, x => w.Lift.localScale = Vector3.one * (1 + 0.1f * x));
                         yield return Tween(0.1f, x => w.Lift.localScale = Vector3.one * (1.1f - 0.1f * x));
                     }
@@ -380,6 +383,8 @@ namespace Hommage.UnityUI
                     Refresh(w);
                     StartCoroutine(Flash(w, Ui.Good));
                     Float(w, $"+{e.Amount}", Ui.Good, 0);
+                    Sound(e.Type == FightEventType.Revived ? "revive" : "heal", e.Type == FightEventType.Revived ? 0.5f : 0.6f);
+                    Burst(w, Ui.Good, 0.7f);
                     yield return Wait(0.3f);
                     break;
                 }
@@ -397,6 +402,16 @@ namespace Hommage.UnityUI
                     if (lunge)
                         yield return Tween(0.13f, x => { a.Lift.anchoredPosition = new Vector2(0, 18 * x) + delta * x; a.Lift.localScale = Vector3.one * (1 + 0.08f * x); });
                     hpShown[e.Target] = e.HealthAfter;
+                    if (e.Type != FightEventType.PairSpill)
+                        Sound(e.Type == FightEventType.SpearStrike ? "spear" : e.Type == FightEventType.Machine ? "machine" : e.Type == FightEventType.Cleave ? "cleave"
+                            : e.Amount <= 0 ? "block" : (e.Actor != null && (e.Actor.Def.Ranged || e.Actor.Def.HalfRanged)) ? "shoot" : e.Amount >= 4 ? "heavyhit" : "hit");
+                    bool big = e.Amount >= 4 || (e.Amount > 0 && e.HealthAfter <= 0 && e.Type == FightEventType.Attack);
+                    if (t != null && e.Amount > 0) Burst(t, e.Type == FightEventType.Machine ? Ui.Accent : Ui.Bad, big ? 1.25f : 0.9f);
+                    if (big && Speed <= 1.6f)
+                    {
+                        StartCoroutine(BoardShake(e.Amount >= 6 ? 9f : 5f));
+                        yield return new WaitForSecondsRealtime(0.07f);   // hit-stop: a beat to let the blow land
+                    }
                     if (t != null)
                     {
                         Refresh(t);
@@ -412,6 +427,7 @@ namespace Hommage.UnityUI
                 }
                 case FightEventType.Death:
                 {
+                    Sound("death", 0.85f);
                     if (!widgets.TryGetValue(e.Actor, out var w))
                     {
                         var owner = WidgetFor(e.Actor);   // a unit underneath a stack died: just update the badge
@@ -453,6 +469,69 @@ namespace Hommage.UnityUI
                     if (widgets.TryGetValue(e.Actor, out var ws)) Refresh(ws);
                     break;
             }
+        }
+
+        /// <summary>Plays a sound, quieter when the fight is being fast-forwarded.</summary>
+        void Sound(string key, float volume = 1f) => Sfx.Play(key, volume * (Speed > 2.4f ? 0.5f : 1f));
+
+        /// <summary>An expanding ring and a flash of light where a hit (or a heal) lands.</summary>
+        void Burst(Widget w, Color c, float size)
+        {
+            if (fx == null || w?.Root == null) return;
+            var ringImg = Ui.Node("Burst", fx).gameObject.AddComponent<Image>();
+            ringImg.sprite = Ui.RingSprite();
+            ringImg.raycastTarget = false;
+            var glowImg = Ui.Node("Flash", fx).gameObject.AddComponent<Image>();
+            glowImg.sprite = Ui.GlowSprite();
+            glowImg.raycastTarget = false;
+            var at = w.Root.anchoredPosition + new Vector2(0, 10 * w.Root.localScale.y);
+            foreach (var img in new[] { ringImg, glowImg })
+            {
+                var r = img.rectTransform;
+                r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f);
+                r.anchoredPosition = at;
+                r.sizeDelta = new Vector2(150, 150) * size * Mathf.Max(0.5f, w.Root.localScale.x);
+            }
+            StartCoroutine(BurstPlay(ringImg, glowImg, c));
+        }
+
+        IEnumerator BurstPlay(Image ringImg, Image glowImg, Color c)
+        {
+            float t = 0, life = 0.32f;
+            while (t < life && ringImg != null)
+            {
+                t += Time.deltaTime * Mathf.Max(1, Speed * 0.7f);
+                float x = Mathf.Clamp01(t / life);
+                ringImg.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.25f, 1.15f, Ease.OutCubic(x));
+                ringImg.color = new Color(Mathf.Lerp(1, c.r, x), Mathf.Lerp(1, c.g, x), Mathf.Lerp(1, c.b, x), 0.9f * (1 - x));
+                glowImg.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.5f, 0.8f, x);
+                glowImg.color = new Color(c.r, c.g, c.b, 0.55f * (1 - x) * (1 - x));
+                yield return null;
+            }
+            if (ringImg != null) Destroy(ringImg.gameObject);
+            if (glowImg != null) Destroy(glowImg.gameObject);
+        }
+
+        Vector2 restPosition;
+        bool shaking;
+
+        /// <summary>Shakes the whole table: strength squared-decaying over a fifth of a second (heavier hits shake more).</summary>
+        IEnumerator BoardShake(float strength)
+        {
+            if (layer == null || shaking) yield break;
+            shaking = true;
+            restPosition = layer.anchoredPosition;
+            float t = 0, life = 0.2f;
+            while (t < life)
+            {
+                t += Time.unscaledDeltaTime;
+                float k = 1 - t / life;
+                k *= k;
+                layer.anchoredPosition = restPosition + new Vector2(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f)) * strength * k;
+                yield return null;
+            }
+            layer.anchoredPosition = restPosition;
+            shaking = false;
         }
 
         IEnumerator Flash(Widget w, Color c)

@@ -7,8 +7,167 @@ namespace Hommage.UnityUI
     /// <summary>Helpers for building uGUI from code: no prefabs or imported assets needed.</summary>
     public static class Ui
     {
-        static Font font;
+        static Font font, titleFont, logoFont;
         public static Font Font => font != null ? font : (font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
+        /// <summary>Headings: Marcellus (SIL OFL, Assets/Hommage/Fonts); the logo: Cinzel Decorative (SIL OFL). Body text stays plain for legibility.</summary>
+        public static Font TitleFont => titleFont != null ? titleFont : (titleFont = Resources.Load<Font>("Fonts/Marcellus-Regular") ?? Font);
+        public static Font LogoFont => logoFont != null ? logoFont : (logoFont = Resources.Load<Font>("Fonts/CinzelDecorative-Bold") ?? Font);
+
+        /// <summary>A heading in the title font (no bold: the face is already strong).</summary>
+        public static UnityEngine.UI.Text Title(Transform parent, string text, int size = 24, Color? color = null, TextAnchor align = TextAnchor.MiddleLeft)
+        {
+            var t = Label(parent, text, size, color, align);
+            t.font = TitleFont;
+            return t;
+        }
+
+        // ---------- drawn sprites: rounded panels and buttons, background, rings ----------
+
+        public enum Shape { Panel, Button, Flat }
+        static readonly System.Collections.Generic.Dictionary<(int, Shape), Sprite> rounded = new System.Collections.Generic.Dictionary<(int, Shape), Sprite>();
+
+        /// <summary>
+        /// A 9-sliced rounded rectangle, white so the Image colour tints it. Button: a vertical sheen (lighter top), a light
+        /// rim at the top and a darker one at the bottom (a soft bevel). Panel: a faint light rim. Flat: plain.
+        /// </summary>
+        public static Sprite RoundedSprite(int radius, Shape shape)
+        {
+            if (rounded.TryGetValue((radius, shape), out var sp)) return sp;
+            int n = radius * 2 + 8;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    // signed distance to the rounded rectangle (negative inside)
+                    float cx = Mathf.Clamp(x + 0.5f, radius, n - radius), cy = Mathf.Clamp(y + 0.5f, radius, n - radius);
+                    float d = Mathf.Sqrt((x + 0.5f - cx) * (x + 0.5f - cx) + (y + 0.5f - cy) * (y + 0.5f - cy)) - radius;
+                    float inside = Mathf.Clamp01(0.5f - d);
+                    if (inside <= 0) { px[y * n + x] = new Color32(255, 255, 255, 0); continue; }
+                    float v = 1f, fy = y / (float)(n - 1);   // 0 bottom .. 1 top
+                    float edge = -d;                         // distance inside the edge
+                    if (shape == Shape.Button)
+                    {
+                        v = Mathf.Lerp(0.80f, 0.97f, fy);
+                        if (edge < 1.6f) v = fy > 0.5f ? 1f : 0.62f;
+                    }
+                    else if (shape == Shape.Panel)
+                    {
+                        v = 0.93f;
+                        if (edge < 1.3f) v = 1f;
+                    }
+                    byte b = (byte)Mathf.RoundToInt(255 * v);
+                    px[y * n + x] = new Color32(b, b, b, (byte)Mathf.RoundToInt(255 * inside));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            int border = radius + 3;
+            sp = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(border, border, border, border));
+            rounded[(radius, shape)] = sp;
+            return sp;
+        }
+
+        /// <summary>Gives an Image rounded corners (and the Panel or Button look), optionally with a soft drop shadow.</summary>
+        public static Image Round(Image img, int radius = 10, Shape shape = Shape.Panel, bool shadow = false)
+        {
+            img.sprite = RoundedSprite(radius, shape);
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = 1;
+            if (shadow && img.GetComponent<Shadow>() == null)
+            {
+                var sh = img.gameObject.AddComponent<Shadow>();
+                sh.effectColor = new Color(0, 0, 0, 0.45f);
+                sh.effectDistance = new Vector2(0, -3);
+            }
+            return img;
+        }
+
+        static Sprite background;
+
+        /// <summary>The page backdrop: dark slate with a soft warm glow at the top, mottled like old stone, and a vignette.</summary>
+        public static Sprite BackgroundSprite()
+        {
+            if (background != null) return background;
+            const int w = 320, h = 180;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var rng = new System.Random(7);
+            // value noise: two octaves on coarse grids, smoothly interpolated
+            float[,] g1 = new float[17, 11], g2 = new float[41, 24];
+            for (int i = 0; i < 17; i++) for (int j = 0; j < 11; j++) g1[i, j] = (float)rng.NextDouble();
+            for (int i = 0; i < 41; i++) for (int j = 0; j < 24; j++) g2[i, j] = (float)rng.NextDouble();
+            float Noise(float[,] g, float u, float v)
+            {
+                int gw = g.GetLength(0) - 1, gh = g.GetLength(1) - 1;
+                float fx = u * gw, fy = v * gh;
+                int x0 = Mathf.Min(gw - 1, (int)fx), y0 = Mathf.Min(gh - 1, (int)fy);
+                float tx = Mathf.SmoothStep(0, 1, fx - x0), ty = Mathf.SmoothStep(0, 1, fy - y0);
+                float a = Mathf.Lerp(g[x0, y0], g[x0 + 1, y0], tx), b = Mathf.Lerp(g[x0, y0 + 1], g[x0 + 1, y0 + 1], tx);
+                return Mathf.Lerp(a, b, ty);
+            }
+            Color top = Hex("#1d2331"), bottom = Hex("#0d0f14"), warm = Hex("#3a2a1a");
+            var px = new Color[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1), v = y / (float)(h - 1);
+                    var c = Color.Lerp(bottom, top, Mathf.SmoothStep(0, 1, v));
+                    float glow = Mathf.Exp(-((u - 0.5f) * (u - 0.5f) * 3.5f + (1 - v) * (1 - v) * 5f));
+                    c = Color.Lerp(c, warm, 0.45f * glow);
+                    float n = 0.65f * Noise(g1, u, v) + 0.35f * Noise(g2, u, v);
+                    c *= 0.9f + 0.2f * n;
+                    float dx = (u - 0.5f) * 1.6f, dy = (v - 0.5f) * 1.9f;
+                    c *= Mathf.Lerp(1f, 0.55f, Mathf.Clamp01(dx * dx + dy * dy - 0.15f));
+                    c.a = 1;
+                    px[y * w + x] = c;
+                }
+            tex.SetPixels(px);
+            tex.Apply();
+            background = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100);
+            return background;
+        }
+
+        static Sprite ring, glowDot;
+
+        /// <summary>A soft white ring (hit bursts).</summary>
+        public static Sprite RingSprite()
+        {
+            if (ring != null) return ring;
+            const int n = 96;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Sqrt((x - n / 2f + 0.5f) * (x - n / 2f + 0.5f) + (y - n / 2f + 0.5f) * (y - n / 2f + 0.5f)) / (n / 2f);
+                    float a = Mathf.Clamp01(1 - Mathf.Abs(d - 0.78f) / 0.16f);
+                    a *= a;
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * a));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            ring = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100);
+            return ring;
+        }
+
+        /// <summary>A soft round glow (sparks, highlights).</summary>
+        public static Sprite GlowSprite()
+        {
+            if (glowDot != null) return glowDot;
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Sqrt((x - n / 2f + 0.5f) * (x - n / 2f + 0.5f) + (y - n / 2f + 0.5f) * (y - n / 2f + 0.5f)) / (n / 2f);
+                    float a = Mathf.Clamp01(1 - d);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * a * a));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            glowDot = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100);
+            return glowDot;
+        }
 
         /// <summary>Phone layout: true on phones, or with -mobileLayout on the command line (for testing on PC).</summary>
         public static readonly bool Mobile = Application.isMobilePlatform || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mobileLayout") >= 0;
@@ -171,6 +330,7 @@ namespace Hommage.UnityUI
                 case "Elves": return Hex("#e76624");
                 case "Orcs": return Hex("#00a888");
                 case "Undead": return Hex("#9887ef");
+                case "Mercenary": return Hex("#c99a5b");
                 default: return Muted;
             }
         }
@@ -184,6 +344,7 @@ namespace Hommage.UnityUI
                 case "Elves": return Hex("#3c9a4a");
                 case "Orcs": return Hex("#c4453a");
                 case "Undead": return Hex("#0e0f12");
+                case "Mercenary": return Hex("#a8743a");   // bronze: neutral hired swords
                 default: return Panel2;
             }
         }
@@ -226,10 +387,17 @@ namespace Hommage.UnityUI
             return t;
         }
 
-        /// <summary>A flat button. <paramref name="dim"/> greys it out but keeps it clickable (so a click can explain why it can't be done).</summary>
-        public static Button Btn(Transform parent, string label, UnityAction onClick, Color? color = null, int size = 16, bool dim = false)
+        /// <summary>
+        /// A rounded, bevelled button that grows under the pointer and clicks. <paramref name="dim"/> greys it out but keeps it
+        /// clickable (so a click can explain why it can't be done). <paramref name="sound"/>: played on click (null: silent,
+        /// for buttons whose action plays its own sound).
+        /// </summary>
+        public static Button Btn(Transform parent, string label, UnityAction onClick, Color? color = null, int size = 16, bool dim = false, string sound = "click")
         {
-            var img = Box(parent, color ?? Raised, "Button");
+            var baseColor = color ?? Raised;
+            var img = Box(parent, new Color(Mathf.Min(1, baseColor.r * 1.12f), Mathf.Min(1, baseColor.g * 1.12f), Mathf.Min(1, baseColor.b * 1.12f), baseColor.a), "Button");
+            Round(img, 8, Shape.Button, shadow: !dim);
+            img.gameObject.AddComponent<ButtonFeel>();
             img.raycastTarget = true;
             var b = img.gameObject.AddComponent<Button>();
             b.targetGraphic = img;
@@ -242,6 +410,7 @@ namespace Hommage.UnityUI
             cb.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.6f);
             cb.fadeDuration = 0.06f;
             b.colors = cb;
+            if (sound != null) b.onClick.AddListener(() => Sfx.Play(sound));
             if (onClick != null) b.onClick.AddListener(onClick);
             var t = Label(img.transform, label, size, dim ? Muted : Ink, TextAnchor.MiddleCenter);
             Stretch(t.rectTransform, 8, 2, 8, 2);

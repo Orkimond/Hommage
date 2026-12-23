@@ -240,10 +240,15 @@ namespace Hommage.UnityUI
             portrait = Screen.height > Screen.width;
             ApplyScaler();
 
-            Ui.Stretch(Ui.Box(canvasGo.transform, Ui.Page, "Background").rectTransform);
+            var backdrop = Ui.Box(canvasGo.transform, Color.white, "Background");
+            backdrop.sprite = Ui.BackgroundSprite();
+            Ui.Stretch(backdrop.rectTransform);
+            var embers = Ui.Node("Embers", canvasGo.transform);
+            Ui.Stretch(embers);
+            embers.gameObject.AddComponent<Embers>();
             safeArea = Ui.Node("Safe area", canvasGo.transform);   // keeps the UI clear of notches / camera holes
             ApplySafeArea();
-            topBar = Ui.Box(safeArea, Ui.Panel, "Top bar").rectTransform;
+            topBar = Ui.Box(safeArea, new Color(Ui.Panel.r * 0.8f, Ui.Panel.g * 0.8f, Ui.Panel.b * 0.8f, 0.88f), "Top bar").rectTransform;
             topBar.anchorMin = new Vector2(0, 1);
             topBar.anchorMax = Vector2.one;
             topBar.pivot = new Vector2(0.5f, 1);
@@ -317,7 +322,14 @@ namespace Hommage.UnityUI
                 if (session.Game.ActiveModifier != null && modifierSeenRound != session.Round) { modifierSeenRound = session.Round; Render(); }   // Enter closes the popup first
                 else session.EndTurn();
             }
-            else if (session.Phase == SessionPhase.FightOver) session.NextRound();
+            else if (session.Phase == SessionPhase.FightOver) NextRound();
+        }
+
+        /// <summary>Next round, with the sound of the round's income.</summary>
+        void NextRound()
+        {
+            Sfx.Play("income");
+            session.NextRound();
         }
 
         bool fastForward;
@@ -387,12 +399,15 @@ namespace Hommage.UnityUI
             midArea = null;
             shopScrollArea = null;
             setupScrollArea = null;
+            modalThisRender = null;
             switch (session.Phase)
             {
                 case SessionPhase.Setup: RenderSetup(); break;
                 case SessionPhase.Buying: RenderBuy(); break;
                 default: RenderFight(); break;
             }
+            modalLastRender = modalThisRender;
+            bumpUnit = null;
             TutorialTip();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         }
@@ -508,11 +523,23 @@ namespace Hommage.UnityUI
             }
             var row = Ui.Row(host, portrait ? 16 : 28, 0, "Top row");
             if (portrait) Ui.Layout(row, prefH: 50); else Ui.Stretch((RectTransform)row.transform, 22, 6, 16, 6);
+            var trim = Ui.Box(topBar, new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, 0.45f), "Trim");
+            trim.rectTransform.anchorMin = Vector2.zero; trim.rectTransform.anchorMax = new Vector2(1, 0);
+            trim.rectTransform.pivot = new Vector2(0.5f, 0); trim.rectTransform.sizeDelta = new Vector2(0, 2);
             if (!(portrait && session.Game != null))   // portrait in a game: no room for the title
-                Ui.Layout(Ui.Label(row.transform, "HOMMAGE", 26, Ui.Accent, style: FontStyle.Bold), prefW: 160 * Ui.TextScale);
+            {
+                var logo = Ui.Label(row.transform, "Hommage", 28, Ui.Accent);
+                logo.font = Ui.LogoFont;
+                logo.horizontalOverflow = HorizontalWrapMode.Overflow;
+                var glow = logo.gameObject.AddComponent<Shadow>();
+                glow.effectColor = new Color(0, 0, 0, 0.7f);
+                glow.effectDistance = new Vector2(2, -2);
+                Ui.Layout(logo, prefW: 190 * Ui.TextScale);
+            }
             if (session.Game == null)
             {
                 Ui.Layout(Ui.Label(row.transform, "Auto-battler prototype · you against an AI", 16, Ui.Muted), flexW: 1);
+                SoundToggle(row.transform);
                 return;
             }
             var you = session.Player(GameSession.You);
@@ -521,6 +548,14 @@ namespace Hommage.UnityUI
             Ui.Layout(Ui.Label(row.transform, Stat("YOU", $"<color={Ui.FactionHex(you.Faction.Name)}>{you.Faction.Name}</color>"), 20), prefW: 100 * Ui.TextScale);
             var gold = Ui.Label(row.transform, Stat("GOLD", "     " + you.Gold), 20);
             Ui.Layout(gold, prefW: 76 * Ui.TextScale);
+            if (shownGold >= 0 && shownGold != you.Gold)   // the gold count rolls to its new value
+            {
+                var roll = gold.gameObject.AddComponent<RollingNumber>();
+                roll.Label = gold; roll.From = shownGold; roll.To = you.Gold;
+                roll.Format = Stat("GOLD", "     {0}").Replace("{", "{{").Replace("}", "}}").Replace("{{0}}", "{0}");
+                gold.gameObject.AddComponent<Bump>().Peak = 1.08f;
+            }
+            shownGold = you.Gold;
             var coinIcon = Ui.Icon(gold.transform, Ui.IconKind.Coin, 20 * Ui.TextScale);
             coinIcon.rectTransform.anchorMin = coinIcon.rectTransform.anchorMax = new Vector2(0, 0.28f);
             coinIcon.rectTransform.anchoredPosition = new Vector2(10 * Ui.TextScale, 0);
@@ -536,14 +571,25 @@ namespace Hommage.UnityUI
             Ui.Layout(Ui.Label(row.transform, Stat("OPPONENT · " + session.OpponentController.Name.ToUpperInvariant(), $"<color={Ui.FactionHex(opp.Faction.Name)}>{opp.Faction.Name}</color>"), 20), prefW: 150 * Ui.TextScale);
             Ui.Layout(Ui.Label(row.transform, Stat("POINTS", opp.Points.ToString()), 20), prefW: 64 * Ui.TextScale);
             Ui.Layout(Ui.Label(row.transform, Stat("ARMY", opp.Army.Count.ToString()), 20), prefW: 54 * Ui.TextScale);
+            SoundToggle(row.transform);
             if (!portrait) Ui.Layout(Ui.Btn(row.transform, "New game", () => { autoPlay = false; session.Reset(); }, size: 15), prefW: 120, prefH: 40);
+        }
+
+        /// <summary>Gold shown in the top bar last time (-1: none), so a change can roll.</summary>
+        int shownGold = -1;
+
+        void SoundToggle(Transform parent)
+        {
+            var b = Ui.Btn(parent, Sfx.Muted ? "Sound off" : "Sound on", () => { Sfx.Muted = !Sfx.Muted; Render(); }, Ui.Raised, 14, dim: Sfx.Muted);
+            Ui.Layout(b, prefW: 104, prefH: 40, flexW: 0);
         }
 
         // ------------------------------------------------------------ setup
 
         void RenderSetup()
         {
-            var panel = Ui.Box(body, Ui.Panel, "Setup");
+            shownGold = -1;
+            var panel = Ui.Round(Ui.Box(body, new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 0.94f), "Setup"), 16, Ui.Shape.Panel, shadow: true);
             var r = panel.rectTransform;
             r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
             r.sizeDelta = portrait ? new Vector2(860, 1420) : new Vector2(1060, 820);
@@ -563,16 +609,16 @@ namespace Hommage.UnityUI
                 Ui.Stretch((RectTransform)col.transform);
             }
 
-            Ui.Label(col.transform, "Choose your faction", 30, style: FontStyle.Bold);
+            Ui.Title(col.transform, "Choose your faction", 32, Ui.Accent);
             var mine = Ui.Row(col.transform, 16);
-            Ui.Layout(mine, prefH: 120);
+            Ui.Layout(mine, prefH: Ui.Mobile ? 150 : 170);
             foreach (var f in Factions.Concat(new[] { "Random" }))
             {
                 string faction = f;
                 FactionButton(mine.transform, faction, faction == "Random" ? "any of the four,\nchosen at the start" : Blurb[faction], yourFaction == faction, () => { yourFaction = faction; heroChoice = "Random"; Render(); });
             }
 
-            Ui.Label(col.transform, "Your hero", 22, style: FontStyle.Bold);
+            Ui.Title(col.transform, "Your hero", 24, Ui.Accent);
             var heroes = Ui.Row(col.transform, 16);
             Ui.Layout(heroes, prefH: 74);
             foreach (var h in Heroes.For(yourFaction).Select(h => h.Name).Concat(new[] { "Random" }))
@@ -590,7 +636,7 @@ namespace Hommage.UnityUI
                 : yourFaction == "Random" ? "A random faction and hero: you'll see which at the start. The opponent's hero is always random."
                 : "A random hero: you'll see which at the start. The opponent's hero is always random.", 14, Ui.Muted), prefH: 36);
 
-            Ui.Label(col.transform, "Opponent", 22, style: FontStyle.Bold);
+            Ui.Title(col.transform, "Opponent", 24, Ui.Accent);
             var theirs = Ui.Row(col.transform, 16);
             Ui.Layout(theirs, prefH: 60);
             foreach (var f in Factions.Concat(new[] { "Random" }))
@@ -635,17 +681,53 @@ namespace Hommage.UnityUI
             Ui.Layout(buttons, prefH: 58);
             var tut = Ui.Btn(buttons.transform, "<b>Tutorial</b>  <size=13>a guided first game</size>", StartTutorial, Ui.Raised, 18);
             Ui.Layout(tut, flexW: 1, flexH: 1);
-            var start = Ui.Btn(buttons.transform, "Start game", () => { tutorialOn = false; StartGame(); }, Ui.Accent, 22);
+            var start = Ui.Btn(buttons.transform, "Start game", () => { tutorialOn = false; StartGame(); }, Ui.Accent, 22, sound: "confirm");
             Ui.Layout(start, flexW: 2, flexH: 1);
             start.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
         }
 
+        /// <summary>A faction card: its tier 5 unit's art behind a dark fade, the name in the title font, the blurb below.</summary>
         void FactionButton(Transform parent, string faction, string blurb, bool selected, UnityEngine.Events.UnityAction onClick)
         {
-            var b = Ui.Btn(parent, $"<size=24><b>{faction}</b></size>\n<size=14>{blurb}</size>", onClick,
-                selected ? (faction == "Random" ? Ui.Accent : Ui.FactionColor(faction)) : Ui.Raised, 18);
-            if (selected && faction == "Random") b.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+            bool random = faction == "Random";
+            Color tint = random ? Ui.Accent : Ui.FactionColor(faction);
+            var b = Ui.Btn(parent, "", onClick, selected ? Color.Lerp(Ui.Raised, tint, 0.75f) : Color.Lerp(Ui.Raised, tint, 0.18f), 18);
             Ui.Layout(b, flexW: 1, flexH: 1);
+            var root = b.transform;
+            var caption = b.GetComponentInChildren<UnityEngine.UI.Text>();
+            if (caption != null) caption.gameObject.SetActive(false);
+            var t5 = random ? null : session.Data.Faction(faction).Lines.Last().Base;
+            var tex = t5 == null ? null : CardView.ArtFor(t5.Name);
+            if (tex != null)
+            {
+                var pic = Ui.Node("Art", root).gameObject.AddComponent<RawImage>();
+                pic.texture = tex;
+                pic.raycastTarget = false;
+                pic.color = new Color(1, 1, 1, selected ? 0.95f : 0.55f);
+                var pr = pic.rectTransform;
+                pr.anchorMin = new Vector2(0.5f, 0.5f); pr.anchorMax = new Vector2(0.5f, 1);
+                pr.pivot = new Vector2(0.5f, 1);
+                pr.offsetMin = new Vector2(-46, 0); pr.offsetMax = new Vector2(46, -8);
+                pic.gameObject.AddComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.HeightControlsWidth;
+            }
+            else
+            {
+                var mono = Ui.Title(root, random ? "?" : faction.Substring(0, 1), 48, new Color(1, 1, 1, selected ? 0.9f : 0.35f), TextAnchor.UpperCenter);
+                Ui.Stretch(mono.rectTransform, 4, 6, 4, 0);
+            }
+            var fade = Ui.Box(root, new Color(0, 0, 0, 0.45f), "Fade");
+            Ui.Place(fade.rectTransform, 0, 0, 1, 0.5f, 3, 3, 3, 0);
+            var name = Ui.Title(root, faction, 24, selected && random ? Ui.Page : Ui.Ink, TextAnchor.MiddleCenter);
+            Ui.Place(name.rectTransform, 0, 0.25f, 1, 0.5f, 4, 0, 4, 0);
+            name.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.8f);
+            var info = Ui.Label(root, blurb.Replace("\n", " "), 12, new Color(1, 1, 1, 0.85f), TextAnchor.UpperCenter);
+            Ui.Place(info.rectTransform, 0, 0, 1, 0.23f, 6, 4, 6, 0);
+            if (selected)
+            {
+                var ring = Ui.Round(Ui.Box(root, new Color(tint.r, tint.g, tint.b, 0.9f), "Selected"), 8, Ui.Shape.Flat);
+                Ui.Stretch(ring.rectTransform, -3, -3, -3, -3);
+                ring.transform.SetAsFirstSibling();
+            }
         }
 
         // ------------------------------------------------------------ buy phase
@@ -677,7 +759,12 @@ namespace Hommage.UnityUI
             string bf = game.ActiveBattlefield != null
                 ? $"   <color={Ui.AccentHex}><size=15>Battlefield: {game.ActiveBattlefield.Name} ({game.ActiveBattlefield.Description}) · {game.BattlefieldRoundsLeft} round{(game.BattlefieldRoundsLeft == 1 ? "" : "s")} left</size></color>"
                 : "";
-            Ui.Layout(Ui.Label(col.transform, $"<b>Build</b>  <color={Ui.MutedHex}><size=14>Tap Recruit to buy a tier's units.</size></color>{bf}", 20), prefH: header);
+            if (portrait)
+            {
+                Ui.Layout(Ui.Title(col.transform, "Build", 22, Ui.Accent), prefH: header);
+                if (bf.Length > 0) Ui.Layout(Ui.Label(col.transform, bf.Trim(), 13), prefH: 36 * Ui.TextScale);
+            }
+            else Ui.Layout(Ui.Title(col.transform, $"Build  <color={Ui.MutedHex}><size=14>Tap Recruit to buy a tier's units.</size></color>{bf}", 22, Ui.Accent), prefH: header);
             for (int i = 0; i < lines.Count; i += twoCol ? 2 : 1)
             {
                 if (!twoCol) { BuildRow(col.transform, you, lines[i], rowH); continue; }
@@ -700,7 +787,7 @@ namespace Hommage.UnityUI
                 }
             }
 
-            var side = Ui.Box(body, Ui.Panel, "Side");
+            var side = Ui.Round(Ui.Box(body, new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 0.92f), "Side"), 12, Ui.Shape.Panel, shadow: true);
             if (portrait) Ui.Place(side.rectTransform, 0, 0, 1, 0, 10, 8, 10, -bottomH);
             else Ui.Place(side.rectTransform, 1 - sideFrac, 0, 1, 1, 6, 12, 14, 10);
             var sc = Ui.Column(side.transform, 8, 12);
@@ -735,7 +822,7 @@ namespace Hommage.UnityUI
             if (portrait) Ui.Layout((Component)controls, prefH: 46 * Ui.TextScale);
             var auto = Ui.Btn(controls, "Auto-buy", () => session.AutoBuy(), size: 15);
             Ui.Layout(auto, prefH: 42, flexW: 1);
-            var end = Ui.Btn(controls, "End turn · Enter", session.EndTurn, Ui.Accent, 18);
+            var end = Ui.Btn(controls, "End turn · Enter", () => { Sfx.Play("card"); session.EndTurn(); }, Ui.Accent, 18, sound: "confirm");
             end.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
             Ui.Layout(end, prefH: 52, flexW: 1);
 
@@ -754,6 +841,9 @@ namespace Hommage.UnityUI
             else if (armyPopup != 0) ArmyPopup(armyPopup == 1 ? you : opp, armyPopup == 1);
         }
 
+        /// <summary>The modal drawn by the current render and the one before (a modal eases in only when it first appears).</summary>
+        string modalThisRender, modalLastRender;
+
         /// <summary>Recruit window open for this tier (0 = closed).</summary>
         int recruitTier;
         int campSeenRound, merchantSeenRound;
@@ -771,11 +861,17 @@ namespace Hommage.UnityUI
             shade.raycastTarget = true;
             Ui.Stretch(shade.rectTransform);
             if (onShadeClick != null) shade.gameObject.AddComponent<Button>().onClick.AddListener(onShadeClick);
-            var panel = Ui.Box(shade.transform, Ui.Panel, "Panel");
+            var panel = Ui.Round(Ui.Box(shade.transform, Ui.Panel, "Panel"), 16, Ui.Shape.Panel, shadow: true);
             panel.raycastTarget = true;
             var r = panel.rectTransform;
             r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
             r.sizeDelta = new Vector2(Mathf.Min(width, body.rect.width - 24), Mathf.Min(height, body.rect.height - 24));
+            modalThisRender = name;
+            if (name != modalLastRender)   // newly opened: ease in with a sound (not on every redraw)
+            {
+                panel.gameObject.AddComponent<PopIn>();
+                Sfx.Play(name == "Mercenary camp" || name == "Merchant" || name == "Item offer" ? "event" : "open");
+            }
             var col = Ui.Column(panel.transform, 12, 22);
             Ui.Stretch((RectTransform)col.transform);
             return col;
@@ -786,7 +882,7 @@ namespace Hommage.UnityUI
         {
             int t = line.Tier;
             bool built = you.HasBuilding(t);
-            var bg = Ui.Box(parent, Ui.Panel, "Tier " + t);
+            var bg = Ui.Round(Ui.Box(parent, new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 0.92f), "Tier " + t), 10, Ui.Shape.Panel, shadow: true);
             Ui.Layout(bg, prefH: rowH, flexW: 1);
             var row = Ui.Row(bg.transform, 8, 5);
             Ui.Stretch((RectTransform)row.transform);
@@ -808,14 +904,16 @@ namespace Hommage.UnityUI
             {
                 var u = upgrade ? line.Upgrade : line.Base;
                 bool unlocked = upgrade ? you.HasUpgradeBuilding(t) : built;
-                var cell = Ui.Box(row.transform, unlocked ? Ui.CardColor(u.Faction, 0.35f) : Ui.Panel2, u.Name);
+                var cell = Ui.Round(Ui.Box(row.transform, unlocked ? Ui.CardColor(u.Faction, 0.35f) : Ui.Panel2, u.Name), 8, Ui.Shape.Flat);
                 Ui.Layout(cell, flexW: 1);
                 var inner = Ui.Row(cell.transform, 6, 3);
                 inner.childForceExpandHeight = false;
                 inner.childAlignment = TextAnchor.MiddleLeft;
                 Ui.Stretch((RectTransform)inner.transform);
-                var card = CardView.Build(inner.transform, you.FightDef(u), null, cardW, cardH, unlocked ? Ui.Border : Ui.Panel);
+                float tile = Mathf.Min(cardH, 118);
+                var card = Portrait(inner.transform, you.FightDef(u), tile, unlocked);
                 if (!unlocked) LockOverlay(card);
+                if (bumpUnit == u.Name) card.gameObject.AddComponent<Bump>().Peak = 1.15f;
                 int owned = you.Count(u);
                 if (owned > 0) OwnedBadge(card, owned);
                 var info = Ui.Column(inner.transform, 3, 0);
@@ -823,12 +921,13 @@ namespace Hommage.UnityUI
                 info.childAlignment = TextAnchor.MiddleLeft;
                 Ui.Layout(info, flexW: 1, prefH: cardH, minW: 110 * Ui.TextScale);
                 Ui.Spacer(info.transform, flexH: 1);
-                Ui.Label(info.transform, $"<b>{u.Name}</b>\n<color={Ui.MutedHex}><size=12>T{u.TierLabel} · {you.UnitPrice(u)} gold{(owned > 0 ? $" · own {owned}" : "")}</size></color>", 14);
+                var fdu = you.FightDef(u);
+                Ui.Label(info.transform, $"<b>{u.Name}</b>  <color=#e08a80>{fdu.Attack}</color>/<color=#8fd18f>{fdu.Health}</color>\n<color={Ui.MutedHex}><size=12>T{u.TierLabel} · {you.UnitPrice(u)} gold{(owned > 0 ? $" · own {owned}" : "")}</size></color>", 14);
                 if (upgrade && you.UpgradeBuildingBlocked(t)) Ui.Label(info.transform, $"<color={Ui.MutedHex}>Not with {you.Hero.Name}</color>", 12);
                 else if (!unlocked) ActionButton(info.transform, "Build", upgrade ? TurnAction.BuildUpgrade(t) : TurnAction.Build(t));
                 else Ui.Label(info.transform, $"<color={Ui.AccentHex}>Built</color>", 13);
             }
-            var rec = Ui.Btn(row.transform, "Recruit ›", () => { recruitTier = t; Render(); }, built ? Color.Lerp(Ui.Raised, Ui.Accent, 0.35f) : Ui.Raised, 15);
+            var rec = Ui.Btn(row.transform, "Recruit ›", () => { recruitTier = t; Render(); }, built ? Color.Lerp(Ui.Raised, Ui.Accent, 0.35f) : Ui.Raised, 15, sound: "open");
             Ui.Layout(rec, prefW: 96 * Ui.TextScale, flexW: 0, prefH: 44);
         }
 
@@ -846,10 +945,10 @@ namespace Hommage.UnityUI
             var prev = Ui.Btn(head.transform, "‹", () => { recruitTier = tiers[(idx + tiers.Count - 1) % tiers.Count]; Render(); }, Ui.Raised, 22);
             Ui.Layout(prev, prefW: 48, prefH: 44);
             string bank = you.HasBuilding(t) ? $"bank {you.Pool(t)} · +1 every {you.Cycle(t)} rounds" : "building not built";
-            Ui.Layout(Ui.Label(head.transform, $"<b>Recruit · Tier {t}</b>   <color={Ui.MutedHex}><size=15>{bank} · you have {you.Gold} gold{(you.HasExtra(Extras.Graveyard) ? $", {you.Corpses} corpses" : "")}</size></color>", 24), flexW: 1);
+            Ui.Layout(Ui.Title(head.transform, $"Recruit · Tier {t}   <color={Ui.MutedHex}><size=15>{bank} · you have {you.Gold} gold{(you.HasExtra(Extras.Graveyard) ? $", {you.Corpses} corpses" : "")}</size></color>", 24), flexW: 1);
             var next = Ui.Btn(head.transform, "›", () => { recruitTier = tiers[(idx + 1) % tiers.Count]; Render(); }, Ui.Raised, 22);
             Ui.Layout(next, prefW: 48, prefH: 44);
-            var close = Ui.Btn(head.transform, "Close", () => { recruitTier = 0; Render(); }, Ui.Accent, 16);
+            var close = Ui.Btn(head.transform, "Close", () => { recruitTier = 0; Render(); }, Ui.Accent, 16, sound: "close");
             close.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
             Ui.Layout(close, prefW: 96, prefH: 44);
 
@@ -872,6 +971,7 @@ namespace Hommage.UnityUI
                 var fd = you.FightDef(u);
                 var card = CardView.Build(c.transform, fd, null, cardW, cardH, unlocked ? Ui.Border : Ui.Panel);
                 if (!you.AllowedIgnoringGold(TurnAction.Buy(u), out _)) LockOverlay(card);
+                if (bumpUnit == u.Name) card.gameObject.AddComponent<Bump>().Peak = 1.08f;
                 int owned = you.Count(u);
                 if (owned > 0) OwnedBadge(card, owned);
                 var text = new StringBuilder();
@@ -889,6 +989,13 @@ namespace Hommage.UnityUI
                 else
                 {
                     ActionButton(buttons.transform, "Buy", TurnAction.Buy(u));
+                    // HoMM's recruit dialog: buy as many as the bank and your gold allow.
+                    int canBuy = Math.Min(you.Pool(t), you.UnitPrice(u) > 0 ? you.Gold / you.UnitPrice(u) : 0);
+                    if (canBuy >= 2)
+                    {
+                        var max = Ui.Btn(buttons.transform, $"Max ×{canBuy}", () => BuyMax(u), Ui.Raised, 14, sound: null);
+                        Ui.Layout(max, prefW: 92, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
+                    }
                     if (upgrade && you.Count(line.Base) > 0) ActionButton(buttons.transform, "Upgrade", TurnAction.Upgrade(line.Base));
                 }
                 if (you.HasExtra(Extras.Graveyard) && t <= 2 && unlocked)
@@ -900,13 +1007,37 @@ namespace Hommage.UnityUI
             if (!string.IsNullOrEmpty(session.Message)) Ui.Layout(Ui.Label(col.transform, session.Message, 14, Ui.Accent), prefH: 22);
         }
 
+        /// <summary>Buys copies of a unit until the bank or your gold runs out (HoMM's Max).</summary>
+        void BuyMax(UnitDef u)
+        {
+            int n = 0;
+            while (session.CanApply(TurnAction.Buy(u)) && n < 50) { session.Apply(TurnAction.Buy(u)); n++; }
+            if (n > 0) { Sfx.Play("coins"); bumpUnit = u.Name; Render(); }
+        }
+
+        /// <summary>The sound an action makes when it succeeds.</summary>
+        static string SoundFor(TurnAction a)
+        {
+            switch (a.Kind)
+            {
+                case TurnActionKind.Build: case TurnActionKind.BuildUpgrade: case TurnActionKind.BuildFaction: return "build";
+                case TurnActionKind.BuildExtra: return Extras.Named(a.Extra)?.Potion ?? false ? "potion" : "build";
+                case TurnActionKind.BuyItem: return "item";
+                case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: return "revive";
+                default: return "coins";
+            }
+        }
+
+        /// <summary>Unit to bump (a quick grow) when the screen is next drawn: the one just bought.</summary>
+        string bumpUnit;
+
         /// <summary>A Graveyard purchase: paid in corpses.</summary>
         void CorpseButton(Transform parent, string label, TurnAction action)
         {
             var you = session.Player(GameSession.You);
             bool ok = session.CanApply(action);
             int cost = you.CorpseCostOf(action);
-            var b = Ui.Btn(parent, $"{label} · {cost} corpses", () => session.Apply(action), ok ? Ui.Raised : Ui.Panel, 14, dim: !ok);
+            var b = Ui.Btn(parent, $"{label} · {cost} corpses", () => { if (session.Apply(action)) { Sfx.Play("revive"); bumpUnit = action.Unit.Name; } else Sfx.Play("error"); }, ok ? Ui.Raised : Ui.Panel, 14, dim: !ok, sound: null);
             Ui.Layout(b, prefW: 170 * Ui.TextScale, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
         }
 
@@ -914,7 +1045,7 @@ namespace Hommage.UnityUI
         void ExtraCell(Transform parent, PlayerState you, ExtraDef e)
         {
             bool built = you.HasExtra(e.Name);
-            var cell = Ui.Box(parent, built ? Color.Lerp(Ui.Panel2, Ui.FactionColor(you.Faction.Name), 0.15f) : Ui.Panel2, e.Name);
+            var cell = Ui.Round(Ui.Box(parent, built ? Color.Lerp(Ui.Panel2, Ui.FactionColor(you.Faction.Name), 0.15f) : Ui.Panel2, e.Name), 10, Ui.Shape.Panel, shadow: true);
             cell.raycastTarget = true;
             cell.gameObject.AddComponent<KeywordHover>().Text = e.Description;
             Ui.Layout(cell, flexW: 1);
@@ -944,7 +1075,7 @@ namespace Hommage.UnityUI
         {
             var offer = you.CampOffer;
             var col = Modal("Mercenary camp", 900, portrait ? 980 : 640);
-            Ui.Label(col.transform, $"<b>Round {session.Round}: Mercenary Camp</b>", 26);
+            Ui.Title(col.transform, $"Round {session.Round}: Mercenary Camp", 28, Ui.Accent);
             Ui.Label(col.transform, "Hire one mercenary (optional). Mercenaries join your army for good: no building, no bank, never paired or upgraded.", 15, Ui.Muted);
             var row = Ui.Row(col.transform, 18);
             Ui.Layout(row, flexH: 1);
@@ -966,7 +1097,7 @@ namespace Hommage.UnityUI
                 Ui.Layout(hireRow, prefH: 40, flexH: 0);
                 ActionButton(hireRow.transform, "Hire", TurnAction.Hire(m));
             }
-            var skip = Ui.Btn(col.transform, "Not now", () => { campSeenRound = session.Round; Render(); }, Ui.Raised, 16);
+            var skip = Ui.Btn(col.transform, "Not now", () => { campSeenRound = session.Round; Render(); }, Ui.Raised, 16, sound: "close");
             Ui.Layout(skip, prefH: 44);
         }
 
@@ -975,7 +1106,7 @@ namespace Hommage.UnityUI
         {
             var offer = you.MerchantOffer;
             var col = Modal("Merchant", 980, 520);
-            Ui.Label(col.transform, $"<b>Round {session.Round}: Travelling Merchant</b>", 26);
+            Ui.Title(col.transform, $"Round {session.Round}: Travelling Merchant", 28, Ui.Accent);
             Ui.Label(col.transform, "Buy one item (optional). Items last for the rest of the game.", 15, Ui.Muted);
             var row = Ui.Row(col.transform, 14);
             Ui.Layout(row, flexH: 1);
@@ -991,7 +1122,7 @@ namespace Hommage.UnityUI
                 Ui.Layout(Ui.Label(c.transform, o.Item.Description, 15), flexH: 1);
                 ActionButton(c.transform, "Buy", TurnAction.BuyItem(o.Item));
             }
-            var skip = Ui.Btn(col.transform, "Not now", () => { merchantSeenRound = session.Round; Render(); }, Ui.Raised, 16);
+            var skip = Ui.Btn(col.transform, "Not now", () => { merchantSeenRound = session.Round; Render(); }, Ui.Raised, 16, sound: "close");
             Ui.Layout(skip, prefH: 44);
         }
 
@@ -1004,22 +1135,12 @@ namespace Hommage.UnityUI
             Ui.Layout(b, prefH: 40 * Ui.TextScale, flexW: 1);
         }
 
-        /// <summary>Army, hero and items (yours, or the opponent''s last fight), over the shop; tap anywhere to close.</summary>
+        /// <summary>Army, hero and items (yours, or the opponent's last fight), over the shop; tap anywhere to close.</summary>
         void ArmyPopup(PlayerState p, bool yours)
         {
-            var shade = Ui.Box(body, new Color(0, 0, 0, 0.6f), "Army");
-            shade.raycastTarget = true;
-            Ui.Stretch(shade.rectTransform);
-            var close = shade.gameObject.AddComponent<Button>();
-            close.onClick.AddListener(() => { armyPopup = 0; Render(); });
-            var panel = Ui.Box(shade.transform, Ui.Panel, "Panel");
-            panel.raycastTarget = true;
-            var r = panel.rectTransform;
-            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
-            r.sizeDelta = new Vector2(Mathf.Min(760, body.rect.width - 24), Mathf.Min(620, body.rect.height - 24));
-            var col = Ui.Column(panel.transform, 10, 24);
-            Ui.Stretch((RectTransform)col.transform);
-            Ui.Label(col.transform, yours ? "<b>Your army</b>" : $"<b>Opponent · <color={Ui.FactionHex(p.Faction.Name)}>{p.Faction.Name}</color></b>", 24);
+            var col = Modal("Army", 760, 620, () => { armyPopup = 0; Render(); });
+            col.spacing = 10;
+            Ui.Title(col.transform, yours ? "Your army" : $"Opponent · <color={Ui.FactionHex(p.Faction.Name)}>{p.Faction.Name}</color>", 26, Ui.Accent);
             HeroAndItems(col.transform, p, yours ? "Your" : "Their");
             if (yours)
             {
@@ -1031,11 +1152,11 @@ namespace Hommage.UnityUI
             else
             {
                 var last = session.LastRound;
-                Ui.Label(col.transform, last == null ? "You haven''t fought yet." : $"Their army in round {last.Round}''s fight:", 14, Ui.Muted);
+                Ui.Label(col.transform, last == null ? "You haven't fought yet." : $"Their army in round {last.Round}'s fight:", 14, Ui.Muted);
                 if (last != null) Ui.Label(col.transform, ArmyList(last.Armies[GameSession.Opponent]), 16);
             }
             Ui.Spacer(col.transform, flexH: 1);
-            var ok = Ui.Btn(col.transform, "Close", () => { armyPopup = 0; Render(); }, Ui.Raised, 16);
+            var ok = Ui.Btn(col.transform, "Close", () => { armyPopup = 0; Render(); }, Ui.Raised, 16, sound: "close");
             Ui.Layout(ok, prefH: 44);
         }
         int modifierSeenRound;
@@ -1078,21 +1199,14 @@ namespace Hommage.UnityUI
             if (sr != null) position = sr.verticalNormalizedPosition;
         }
 
-        /// <summary>Today's modifier, shown over the shop at the start of the buy phase until dismissed.</summary>
+        /// <summary>Today's modifier (and a new battlefield), shown over the shop at the start of the buy phase until dismissed.</summary>
         void ModifierPopup(string text)
         {
-            var shade = Ui.Box(body, new Color(0, 0, 0, 0.6f), "Modifier");
-            shade.raycastTarget = true;
-            Ui.Stretch(shade.rectTransform);
-            var panel = Ui.Box(shade.transform, Ui.Panel, "Panel");
-            var r = panel.rectTransform;
-            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
-            r.sizeDelta = new Vector2(Mathf.Min(portrait ? 820 : 720, body.rect.width - 24), 280);
-            var col = Ui.Column(panel.transform, 14, 26);
-            Ui.Stretch((RectTransform)col.transform);
-            Ui.Label(col.transform, $"<b>Round {session.Round}: today's modifier</b>", 26);
-            Ui.Layout(Ui.Label(col.transform, text, 20, Ui.Accent), flexH: 1);
-            var ok = Ui.Btn(col.transform, "Got it", () => { modifierSeenRound = session.Round; Render(); }, Ui.Accent, 20);
+            var col = Modal("Modifier", portrait ? 820 : 720, 300);
+            col.spacing = 14;
+            Ui.Title(col.transform, $"Round {session.Round}", 28, Ui.Accent);
+            Ui.Layout(Ui.Label(col.transform, text, 20, Ui.Ink), flexH: 1);
+            var ok = Ui.Btn(col.transform, "Got it", () => { modifierSeenRound = session.Round; Render(); }, Ui.Accent, 20, sound: "close");
             ok.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
             Ui.Layout(ok, prefH: 52);
         }
@@ -1122,24 +1236,17 @@ namespace Hommage.UnityUI
         /// <summary>Item round: a choice of two, shown over the shop until you pick.</summary>
         void ItemOffer(PlayerState you)
         {
-            var shade = Ui.Box(body, new Color(0, 0, 0, 0.6f), "Item offer");
-            shade.raycastTarget = true;
-            Ui.Stretch(shade.rectTransform);
-            var panel = Ui.Box(shade.transform, Ui.Panel, "Panel");
-            var r = panel.rectTransform;
-            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
-            r.sizeDelta = portrait ? new Vector2(Mathf.Min(840, body.rect.width - 24), 560) : new Vector2(820, 360);
-            var col = Ui.Column(panel.transform, 14, 26);
-            Ui.Stretch((RectTransform)col.transform);
             var offer = you.PendingOffer;
-            Ui.Label(col.transform, $"<b>Round {session.Round}: choose a tier {offer[0].Tier} item</b>", 26);
+            var col = Modal("Item offer", portrait ? 840 : 820, portrait ? 560 : 380);
+            col.spacing = 14;
+            Ui.Title(col.transform, $"Round {session.Round}: choose a tier {offer[0].Tier} item", 28, Ui.Accent);
             Ui.Label(col.transform, "Items last for the rest of the game.", 15, Ui.Muted);
             var row = Ui.Row(col.transform, 18);
             Ui.Layout(row, flexH: 1);
             for (int i = 0; i < offer.Length; i++)
             {
                 int k = i;
-                var b = Ui.Btn(row.transform, $"<size=24><b>{offer[k].Name}</b></size>\n\n<size=16>{offer[k].Description}</size>", () => session.ChooseItem(k), Ui.Raised, 16);
+                var b = Ui.Btn(row.transform, $"<size=24><b>{offer[k].Name}</b></size>\n\n<size=16>{offer[k].Description}</size>", () => { Sfx.Play("item"); session.ChooseItem(k); }, Ui.Raised, 16, sound: null);
                 Ui.Layout(b, flexW: 1, flexH: 1);
             }
         }
@@ -1167,6 +1274,44 @@ namespace Hommage.UnityUI
                 Ui.Place(seg.rectTransform, i / (float)cycle, 0, (i + 1) / (float)cycle, 1, i == 0 ? 0 : 1, 0, i == cycle - 1 ? 0 : 1, 0);
             }
             Ui.Layout(Ui.Label(parent, $"<color={Ui.MutedHex}>+1 in {left} round{(left == 1 ? "" : "s")}</color>", 11, Ui.Ink, TextAnchor.MiddleCenter), prefH: 14);
+        }
+
+        /// <summary>
+        /// A unit's portrait tile for the Build screen (like a HoMM dwelling): its picture (or monogram) in a rounded frame
+        /// tinted by faction, with the tier in the corner. The full card is in the Recruit window.
+        /// </summary>
+        static RectTransform Portrait(Transform parent, UnitDef u, float size, bool unlocked)
+        {
+            var frame = Ui.Round(Ui.Box(parent, unlocked ? Ui.Border : Ui.Panel, u.Name), 8, Ui.Shape.Flat, shadow: true);
+            Ui.Layout(frame, prefW: size, minW: size, prefH: size, minH: size, flexW: 0);
+            var bg = Ui.Round(Ui.Box(frame.transform, Ui.CardColor(u.Faction), "Back"), 6, Ui.Shape.Panel);
+            Ui.Stretch(bg.rectTransform, 3, 3, 3, 3);
+            bg.gameObject.AddComponent<RectMask2D>();
+            var tex = CardView.ArtFor(u.Name);
+            if (tex != null)
+            {
+                var raw = Ui.Node("Picture", bg.transform).gameObject.AddComponent<RawImage>();
+                raw.texture = tex;
+                raw.raycastTarget = false;
+                Ui.Stretch(raw.rectTransform);
+                var fit = raw.gameObject.AddComponent<AspectRatioFitter>();
+                fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+                fit.aspectRatio = tex.width / (float)tex.height;
+            }
+            else
+            {
+                var words = u.Name.Split(' ');
+                string mono = words.Length > 1 ? string.Concat(words.Select(w => w[0])) : u.Name.Substring(0, Math.Min(2, u.Name.Length));
+                var m = Ui.Title(bg.transform, mono, 30, new Color(1, 1, 1, 0.85f), TextAnchor.MiddleCenter);
+                Ui.Stretch(m.rectTransform);
+            }
+            var tierTag = Ui.Round(Ui.Box(bg.transform, new Color(0, 0, 0, 0.6f), "Tier"), 6, Ui.Shape.Flat);
+            var tr = tierTag.rectTransform;
+            tr.anchorMin = tr.anchorMax = tr.pivot = new Vector2(1, 0);
+            tr.sizeDelta = new Vector2(38, 20);
+            tr.anchoredPosition = new Vector2(-2, 2);
+            Ui.Stretch(Ui.Label(tierTag.transform, "T" + u.TierLabel, 12, Ui.Ink, TextAnchor.MiddleCenter).rectTransform);
+            return frame.rectTransform;
         }
 
         /// <summary>"×N owned" pill on a card.</summary>
@@ -1226,7 +1371,16 @@ namespace Hommage.UnityUI
             bool ok = session.CanApply(action);
             bool allowed = you.AllowedIgnoringGold(action, out _);
             int cost = you.CostOf(action);
-            var b = Ui.Btn(parent, "", () => session.Apply(action), allowed ? Ui.Raised : Ui.Panel, 14, dim: !allowed);
+            var b = Ui.Btn(parent, "", () =>
+            {
+                if (session.Apply(action))
+                {
+                    Sfx.Play(SoundFor(action));
+                    if (action.Unit != null) bumpUnit = action.Kind == TurnActionKind.Upgrade ? action.Unit.Line.Upgrade.Name : action.Unit.Name;
+                    if (action.Kind == TurnActionKind.Hire || action.Kind == TurnActionKind.BuyItem) { campSeenRound = merchantSeenRound = session.Round; Render(); }
+                }
+                else Sfx.Play("error");
+            }, allowed ? Ui.Raised : Ui.Panel, 14, dim: !allowed, sound: null);
             var empty = b.GetComponentInChildren<UnityEngine.UI.Text>();
             if (empty != null) empty.gameObject.SetActive(false);
             var row = Ui.Row(b.transform, 4, 0);
@@ -1279,13 +1433,43 @@ namespace Hommage.UnityUI
             fightView.Advance();
         }
 
+        /// <summary>Each battlefield tints the fight lanes (a soft glow of its terrain colour).</summary>
+        static Color BattlefieldTint(string name)
+        {
+            switch (name)
+            {
+                case "Open Plains": return Ui.Hex("#d9b45a");
+                case "Old Forest": return Ui.Hex("#2f8a45");
+                case "Marsh": return Ui.Hex("#4e8a7a");
+                case "River Ford": return Ui.Hex("#3f86c9");
+                case "Narrow Pass": return Ui.Hex("#8a6a4a");
+                case "War Drums": return Ui.Hex("#b5453a");
+                case "Fresh Recruits": return Ui.Hex("#7fbf6a");
+                case "Drill": return Ui.Hex("#8f9aa8");
+                default: return Ui.Hex("#5a6478");
+            }
+        }
+
         (RectTransform table, UnityEngine.UI.Text header, string headerText) Lane(RectTransform area, FightSide side, string who, string faction)
         {
-            var bg = Ui.Box(area, Ui.Panel, who);
+            var bg = Ui.Round(Ui.Box(area, new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 0.88f), who), 14, Ui.Shape.Panel, shadow: true);
             Ui.Stretch(bg.rectTransform);
+            // Terrain glow: the battlefield's colour (a neutral slate without one), and the faction's colour along the front.
+            var bfName = session.Game?.ActiveBattlefield?.Name;
+            var terrain = Ui.Box(bg.transform, BattlefieldTint(bfName) * new Color(1, 1, 1, bfName != null ? 0.32f : 0.16f), "Terrain");
+            terrain.sprite = Ui.GlowSprite();
+            Ui.Place(terrain.rectTransform, 0, 0, 1, 1, 20, -30, 20, 10);
+            var band = Ui.Box(bg.transform, Ui.FactionColor(faction) * new Color(1, 1, 1, 0.09f), "Faction glow");
+            band.sprite = Ui.GlowSprite();
+            Ui.Place(band.rectTransform, 0, 0, 0.45f, 1, -160, -40, 0, -40);
+            if (bfName != null && who == "Opponent")
+            {
+                var bf = Ui.Label(bg.transform, $"<color={Ui.AccentHex}>Battlefield: {bfName}</color>  <color={Ui.MutedHex}><size=13>{session.Game.ActiveBattlefield.Description}</size></color>", 15, Ui.Ink, TextAnchor.UpperRight);
+                Ui.Place(bf.rectTransform, 0.4f, 1, 1, 1, 0, -34, 16, 8);
+            }
 
-            string text = $"<b>{who}</b> · <color={Ui.FactionHex(faction)}>{faction}</color>";
-            var header = Ui.Label(bg.transform, text, 19);
+            string text = $"{who} · <color={Ui.FactionHex(faction)}>{faction}</color>";
+            var header = Ui.Title(bg.transform, text, 21);
             Ui.Place(header.rectTransform, 0, 1, 1, 1, 14, -36, 14, 6);
 
             var table = Ui.Node("Table", bg.transform);
@@ -1324,7 +1508,8 @@ namespace Hommage.UnityUI
         void Middle(RectTransform area, Fight f)
         {
             // Log of recent events; the latest activation in full colour.
-            var log = Ui.Box(area, Ui.Panel, "Log");
+            var log = Ui.Round(Ui.Box(area, new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 0.9f), "Log"), 12, Ui.Shape.Panel, shadow: true);
+            log.gameObject.AddComponent<RectMask2D>();   // older lines scroll off the top instead of spilling over the lanes
             if (portrait) Ui.Place(log.rectTransform, 0, 0.42f, 1, 1, 0, 4, 0, 0);
             else Ui.Place(log.rectTransform, 0, 0, 0.62f, 1, 0, 0, 8, 0);
             var lines = new List<string>();
@@ -1340,7 +1525,7 @@ namespace Hommage.UnityUI
             var logText = Ui.Label(log.transform, string.Join("\n", lines.Skip(Math.Max(0, lines.Count - 11))), 14, Ui.Ink, TextAnchor.LowerLeft);
             Ui.Stretch(logText.rectTransform, 14, 10, 14, 10);
 
-            var ctl = Ui.Box(area, Ui.Panel, "Controls");
+            var ctl = Ui.Round(Ui.Box(area, new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 0.9f), "Controls"), 12, Ui.Shape.Panel, shadow: true);
             if (portrait) Ui.Place(ctl.rectTransform, 0, 0, 1, 0.42f, 0, 0, 0, 4);
             else Ui.Place(ctl.rectTransform, 0.62f, 0, 1, 1, 8, 0, 0, 0);
             var col = Ui.Column(ctl.transform, 8, 16);
@@ -1351,7 +1536,7 @@ namespace Hommage.UnityUI
 
             if (session.Phase == SessionPhase.Fighting)
             {
-                Ui.Label(col.transform, $"<b>Fight · round {session.Round}</b>", 20);
+                Ui.Title(col.transform, $"Fight · round {session.Round}", 24, Ui.Accent);
                 Ui.Label(col.transform, $"Activation {f.Activations}{first}", 14, Ui.Muted);
                 Ui.Spacer(col.transform, flexH: 1);
                 var buttons = Ui.Row(col.transform, 8);
@@ -1377,15 +1562,53 @@ namespace Hommage.UnityUI
                 headline = r.Outcome == FightOutcome.AWins ? "Fight won" : r.Outcome == FightOutcome.BWins ? "Fight lost" : "Fight drawn";
                 colour = r.Outcome == FightOutcome.AWins ? Ui.Good : r.Outcome == FightOutcome.BWins ? Ui.Bad : Ui.Accent;
             }
-            Ui.Label(col.transform, $"<b>{headline}</b>", 26, colour);
+            Ui.Title(col.transform, headline, 30, colour);
             Ui.Label(col.transform, session.Message, 15, Ui.Ink);
             Ui.Label(col.transform, $"{r.Activations} activations · {ReasonText(r.Reason)}{first}", 13, Ui.Muted);
             Ui.Spacer(col.transform, flexH: 1);
             var next = gameOver
                 ? Ui.Btn(col.transform, "New game", () => session.Reset(), Ui.Accent, 20)
-                : Ui.Btn(col.transform, "Next round  ·  Enter", session.NextRound, Ui.Accent, 20);
+                : Ui.Btn(col.transform, "Next round  ·  Enter", NextRound, Ui.Accent, 20, sound: null);
             next.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
             Ui.Layout(next, prefH: 52);
+            ResultBannerFor(area, f, gameOver);
+        }
+
+        /// <summary>
+        /// A banner across the middle once the fight animation has caught up: VICTORY / DEFEAT / DRAW with its jingle
+        /// (the game result stays; a fight result fades after a moment).
+        /// </summary>
+        void ResultBannerFor(RectTransform area, Fight f, bool gameOver)
+        {
+            int w = gameOver ? session.Game.Winner : f.Result.Outcome == FightOutcome.AWins ? 0 : f.Result.Outcome == FightOutcome.BWins ? 1 : -1;
+            string word = gameOver ? (w == 0 ? "Victory" : w == 1 ? "Defeat" : "Draw") : (w == 0 ? "Fight won" : w == 1 ? "Fight lost" : "Fight drawn");
+            Color c = w == 0 ? Ui.Good : w == 1 ? Ui.Bad : Ui.Accent;
+            var host = Ui.Node("Result banner", area);
+            Ui.Stretch(host);
+            var strip = Ui.Box(host, new Color(0.04f, 0.05f, 0.07f, 0.96f), "Strip");
+            strip.sprite = Ui.RoundedSprite(14, Ui.Shape.Panel);
+            strip.type = Image.Type.Sliced;
+            var sr = strip.rectTransform;
+            // Over the log, leaving the result controls (Next round / New game) clear.
+            if (portrait) { sr.anchorMin = new Vector2(0.03f, 0.5f); sr.anchorMax = new Vector2(0.97f, 0.96f); }
+            else { sr.anchorMin = new Vector2(0.03f, 0.14f); sr.anchorMax = new Vector2(0.59f, 0.86f); }
+            sr.offsetMin = sr.offsetMax = Vector2.zero;
+            var glow = Ui.Box(strip.transform, new Color(c.r, c.g, c.b, 0.35f), "Glow");
+            glow.sprite = Ui.GlowSprite();
+            Ui.Stretch(glow.rectTransform, -40, -30, -40, -30);
+            var title = Ui.Title(strip.transform, word.ToUpperInvariant(), gameOver ? 56 : 44, c, TextAnchor.MiddleCenter);
+            title.font = Ui.LogoFont;
+            title.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Ui.Stretch(title.rectTransform);
+            var sh = title.gameObject.AddComponent<Shadow>();
+            sh.effectColor = new Color(0, 0, 0, 0.9f);
+            sh.effectDistance = new Vector2(3, -3);
+            var banner = host.gameObject.AddComponent<ResultBanner>();
+            banner.Ready = () => fightView == null || !fightView.Busy;
+            banner.Stay = gameOver;
+            banner.Strip = sr;
+            banner.For = gameOver ? (object)session.Game : f;
+            banner.Sound = gameOver ? (w == 0 ? "wingame" : w == 1 ? "losegame" : "draw") : (w == 0 ? "winfight" : w == 1 ? "losefight" : "draw");
         }
 
         // ------------------------------------------------------------ scripted demo (screenshots)
@@ -1440,6 +1663,7 @@ namespace Hommage.UnityUI
             if (session.Game.ActiveModifier != null) { modifierSeenRound = session.Round; Render(); }
             yield return Shot(dir, "buy-round1");
             recruitTier = 1; Render();
+            yield return new WaitForSeconds(0.35f);
             yield return Shot(dir, "recruit-t1");
             recruitTier = 0; Render();
             session.AutoBuy();
@@ -1452,12 +1676,14 @@ namespace Hommage.UnityUI
             }
             yield return Shot(dir, "fight-round1-step3");
             SkipFight();
+            yield return new WaitForSeconds(0.6f);   // the result banner sweeps in
             yield return Shot(dir, "fight-round1-result");
 
             PlayOn(1);
             if (session.Phase == SessionPhase.Buying && session.Player(GameSession.You).CampOffer != null)
             {
-                yield return Shot(dir, "camp-round2");
+                yield return new WaitForSeconds(0.35f);
+            yield return Shot(dir, "camp-round2");
                 var merc = session.Player(GameSession.You).CampOffer.OrderBy(m => m.Cost).First();
                 session.Apply(TurnAction.Hire(merc));
                 campSeenRound = session.Round; Render();
@@ -1466,20 +1692,23 @@ namespace Hommage.UnityUI
             PlayOn(3);
             if (session.Phase == SessionPhase.Buying && session.Player(GameSession.You).PendingOffer != null)
             {
-                yield return Shot(dir, "item-offer-round4");
+                yield return new WaitForSeconds(0.35f);
+            yield return Shot(dir, "item-offer-round4");
                 session.ChooseItem(0);
             }
             PlayOn(5);
             if (session.Phase == SessionPhase.Buying && session.Player(GameSession.You).MerchantOffer != null)
             {
-                yield return Shot(dir, "merchant-round6");
+                yield return new WaitForSeconds(0.35f);
+            yield return Shot(dir, "merchant-round6");
                 merchantSeenRound = session.Round;
                 foreach (var e in Extras.For(session.Player(GameSession.You).Faction.Name, session.Game.Rules)) session.Apply(TurnAction.BuildExtra(e.Name));
                 if (session.Game.ActiveModifier != null) modifierSeenRound = session.Round;
                 Render();
                 yield return Shot(dir, "buy-round6-extras");
                 recruitTier = 2; Render();
-                yield return Shot(dir, "recruit-t2");
+                yield return new WaitForSeconds(0.35f);
+            yield return Shot(dir, "recruit-t2");
                 recruitTier = 0; Render();
             }
             PlayOn(7);
@@ -1508,6 +1737,7 @@ namespace Hommage.UnityUI
             }
 
             PlayOn(int.MaxValue);
+            yield return new WaitForSeconds(0.6f);   // the result banner sweeps in
             yield return Shot(dir, "game-over");
             Application.Quit();
         }

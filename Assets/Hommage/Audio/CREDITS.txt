@@ -1,0 +1,7 @@
+Sound effects and jingles (Assets/Hommage/Audio/Resources/Sfx)
+
+All from Kenney (www.kenney.nl), licensed Creative Commons Zero (CC0 1.0):
+http://creativecommons.org/publicdomain/zero/1.0/
+Packs: Interface Sounds, RPG Audio, Impact Sounds, Music Jingles (Pizzicato), Casino Audio.
+Downloaded 23 Dec 2026. Files renamed by the game event they are used for (e.g. hit_1.ogg).
+Credit is not required by the licence; it is given here as thanks.

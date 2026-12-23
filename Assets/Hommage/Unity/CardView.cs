@@ -67,6 +67,9 @@ namespace Hommage.UnityUI
             return KeywordText.TryGetValue(word, out var t) ? t : keyword;
         }
 
+        /// <summary>The unit's picture from Resources/UnitArt, or null.</summary>
+        public static Texture2D ArtFor(string unit) => Art(unit);
+
         static Texture2D Art(string unit)
         {
             if (!art.TryGetValue(unit, out var t)) art[unit] = t = Resources.Load<Texture2D>("UnitArt/" + unit);
@@ -92,9 +95,9 @@ namespace Hommage.UnityUI
 
         static RectTransform BuildCard(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge, int max)
         {
-            var outer = Ui.Box(parent, border, u.Name);
+            var outer = Ui.Round(Ui.Box(parent, border, u.Name), 7, Ui.Shape.Flat, shadow: true);
             Ui.Layout(outer, prefW: width, minW: width, prefH: height, minH: height);
-            var card = Ui.Box(outer.transform, Ui.CardColor(u.Faction), "Card").rectTransform;
+            var card = Ui.Round(Ui.Box(outer.transform, Ui.CardColor(u.Faction), "Card"), 5, Ui.Shape.Panel).rectTransform;
             Ui.Stretch(card, 3, 3, 3, 3);
             bool small = width < 110;
 
