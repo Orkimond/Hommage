@@ -84,16 +84,17 @@ namespace Hommage.UnityUI
 
         /// <param name="hp">Current health in a fight (null in the shop).</param>
         /// <param name="maxHp">Full health in a fight (card health plus bonuses); defaults to the card's health.</param>
-        public static RectTransform Build(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge = null, int? maxHp = null)
+        /// <param name="ghostHp">Health just before the last hit: the lost part shows as a pale segment that drains away.</param>
+        public static RectTransform Build(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge = null, int? maxHp = null, int? ghostHp = null)
         {
             int max = maxHp ?? u.Health;
             bool wasSuspended = Ui.SuspendScale;
             Ui.SuspendScale = true;   // card text keeps its designed size (cards have a fixed layout)
-            try { return BuildCard(parent, u, hp, width, height, border, badge, max); }
+            try { return BuildCard(parent, u, hp, width, height, border, badge, max, ghostHp); }
             finally { Ui.SuspendScale = wasSuspended; }
         }
 
-        static RectTransform BuildCard(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge, int max)
+        static RectTransform BuildCard(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge, int max, int? ghostHp = null)
         {
             var outer = Ui.Round(Ui.Box(parent, border, u.Name), 7, Ui.Shape.Flat, shadow: true);
             Ui.Layout(outer, prefW: width, minW: width, prefH: height, minH: height);
@@ -151,6 +152,14 @@ namespace Hommage.UnityUI
                 Ui.Place(bar.rectTransform, 0, 0.3f, 1, 0.3f, 4, -2, 4, -3);
                 var fill = Ui.Box(bar.transform, ratio > 0.6f ? Ui.Good : ratio > 0.3f ? Ui.Accent : Ui.Bad, "Fill");
                 Ui.Place(fill.rectTransform, 0, 0, ratio, 1);
+                if (ghostHp.HasValue && ghostHp.Value > hp.Value)
+                {
+                    float from = Mathf.Clamp01(ghostHp.Value / (float)max);
+                    var ghost = Ui.Box(bar.transform, new Color(1f, 0.95f, 0.85f, 0.85f), "Ghost");
+                    Ui.Place(ghost.rectTransform, ratio, 0, from, 1);
+                    var drain = ghost.gameObject.AddComponent<GhostBar>();
+                    drain.From = from; drain.To = ratio;
+                }
             }
 
             // Keywords (hover for rules text).

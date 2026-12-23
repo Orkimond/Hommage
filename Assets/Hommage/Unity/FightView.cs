@@ -56,6 +56,8 @@ namespace Hommage.UnityUI
             public CanvasGroup Group;
             public string Key;
             public bool Snap = true;
+            /// <summary>Health shown last time (for the draining damage ghost).</summary>
+            public int? LastHp;
         }
 
         // ------------------------------------------------------------ setup
@@ -112,6 +114,7 @@ namespace Hommage.UnityUI
                 SkipNext = false;
                 StopAllCoroutines();
                 playing = false;
+                if (shaking) { layer.anchoredPosition = restPosition; shaking = false; }   // a shake cut short: back to rest
                 pending.Clear();
                 seen = Fight.Events.Count;
                 actor = null;
@@ -211,7 +214,9 @@ namespace Hommage.UnityUI
             if (key == w.Key) return;
             w.Key = key;
             Ui.Clear(w.Content);
-            var card = CardView.Build(w.Content, u.Def, Hp(u), CardW, CardH, border, badge, u.MaxHealth);
+            int? ghost = w.LastHp.HasValue && w.LastHp.Value > Hp(u) ? w.LastHp : null;
+            w.LastHp = Hp(u);
+            var card = CardView.Build(w.Content, u.Def, Hp(u), CardW, CardH, border, badge, u.MaxHealth, ghost);
             Ui.Stretch(card);
             Ui.Clear(w.Shadows);
             for (int i = under.Count; i >= 1; i--)

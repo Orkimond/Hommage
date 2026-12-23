@@ -74,6 +74,26 @@ namespace Hommage.UnityUI
         }
     }
 
+    /// <summary>The pale "damage ghost" on a health bar: it drains from the old health to the new after a short pause.</summary>
+    public sealed class GhostBar : MonoBehaviour
+    {
+        public float From, To, Delay = 0.15f, Duration = 0.4f;
+        float t;
+        Image img;
+
+        void Start() => img = GetComponent<Image>();
+
+        void Update()
+        {
+            t += Time.deltaTime;
+            float x = Mathf.Clamp01((t - Delay) / Duration);
+            var r = (RectTransform)transform;
+            r.anchorMax = new Vector2(Mathf.Lerp(From, To, Ease.OutCubic(x)), 1);
+            if (img != null) { var c = img.color; c.a = 0.85f * (1 - x * 0.5f); img.color = c; }
+            if (x >= 1) Destroy(gameObject);
+        }
+    }
+
     /// <summary>A number that rolls from one value to another (the gold counter).</summary>
     public sealed class RollingNumber : MonoBehaviour
     {

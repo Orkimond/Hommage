@@ -1320,6 +1320,9 @@ namespace Hommage.UnityUI
         {
             var frame = Ui.Round(Ui.Box(parent, unlocked ? Ui.Border : Ui.Panel, u.Name), 8, Ui.Shape.Flat, shadow: true);
             Ui.Layout(frame, prefW: size, minW: size, prefH: size, minH: size, flexW: 0);
+            frame.raycastTarget = true;   // hover (or press and hold) for the unit's stats and rules
+            frame.gameObject.AddComponent<KeywordHover>().Text = $"{u.Name}  T{u.TierLabel} · {u.Attack} attack, {u.Health} health · {u.Cost} gold"
+                + (u.Keywords.Count == 0 ? "" : "\n" + string.Join("\n", u.Keywords.Select(CardView.Explain)));
             var bg = Ui.Round(Ui.Box(frame.transform, Ui.CardColor(u.Faction), "Back"), 6, Ui.Shape.Panel);
             Ui.Stretch(bg.rectTransform, 3, 3, 3, 3);
             bg.gameObject.AddComponent<RectMask2D>();
@@ -1457,6 +1460,7 @@ namespace Hommage.UnityUI
             var (tableA, headerA, textA) = Lane(bottom, f.A, "You", you.Faction.Name);
             midArea = mid;
             Middle(mid, f);
+            if (f.Activations == 0) FightIntro(mid, you.Faction.Name, opp.Faction.Name);
 
             // Cards live on one layer above the lanes so they can move between them; floating numbers above that.
             var cards = Ui.Node("Cards", body);
@@ -1608,6 +1612,30 @@ namespace Hommage.UnityUI
             next.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
             Ui.Layout(next, prefH: 52);
             ResultBannerFor(area, f, gameOver);
+        }
+
+        /// <summary>A short title card as a fight begins: the round, the two factions and the battlefield.</summary>
+        void FightIntro(RectTransform area, string mine, string theirs)
+        {
+            var host = Ui.Node("Fight intro", area);
+            Ui.Stretch(host);
+            var strip = Ui.Box(host, new Color(0.04f, 0.05f, 0.07f, 0.94f), "Strip");
+            strip.sprite = Ui.RoundedSprite(14, Ui.Shape.Panel);
+            strip.type = Image.Type.Sliced;
+            var sr = strip.rectTransform;
+            if (portrait) { sr.anchorMin = new Vector2(0.03f, 0.5f); sr.anchorMax = new Vector2(0.97f, 0.96f); }
+            else { sr.anchorMin = new Vector2(0.03f, 0.14f); sr.anchorMax = new Vector2(0.59f, 0.86f); }
+            sr.offsetMin = sr.offsetMax = Vector2.zero;
+            var title = Ui.Label(strip.transform, $"Round {session.Round}", 34, Ui.Accent, TextAnchor.MiddleCenter);
+            title.font = Ui.LogoFont;
+            Ui.Place(title.rectTransform, 0, 0.45f, 1, 1);
+            var bf = session.Game.ActiveBattlefield;
+            var sub = Ui.Title(strip.transform, $"<color={Ui.FactionHex(mine)}>{mine}</color>  vs  <color={Ui.FactionHex(theirs)}>{theirs}</color>" + (bf != null ? $"   <color={Ui.MutedHex}>· {bf.Name}</color>" : ""), 20, Ui.Ink, TextAnchor.MiddleCenter);
+            Ui.Place(sub.rectTransform, 0, 0.08f, 1, 0.48f);
+            var card = host.gameObject.AddComponent<ResultBanner>();
+            card.Ready = () => true;
+            card.Hold = 1.0f;
+            card.Strip = sr;
         }
 
         /// <summary>
