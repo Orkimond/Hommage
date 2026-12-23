@@ -119,6 +119,7 @@
   <a href="#round2">Round 2: new ideas</a>
   <a href="#round3">Round 3: more ideas</a>
   <a href="#round4">Round 4: variety mechanics</a>
+  <a href="#round5">Round 5: from your answers</a>
   <a href="#findings">1. What the data says</a>
   <a href="#f-rush" class="sub">T5 rush</a>
   <a href="#f-units" class="sub">Underused units</a>
@@ -295,6 +296,71 @@
   </table>
   <div class="callout"><b>My recommendation:</b> fix the AI's value range first (S73). Then the cheap, high-variety four: <b>choose your unique building</b> (S75), <b>battlefields</b> (S74), <b>ages</b> (S92) and <b>sell units</b> (S86). Then the big HoMM feature, <b>hero levels and skills</b> (S90). Then the decision events: <b>Mercenary Camp</b> (S77), <b>Travelling Merchant</b> (S78) and <b>Creature Bank</b> (S82). Each would be tested against the variety score, with an AI retrain, before the next goes in.</div>
 
+  <h2 id="round5">Round 5: from your round 4 answers (23 Dec)</h2>
+  <p>Your answers are saved in this page (and in <code>Plan Advanced answers 4.txt</code>). <b>Save to file</b> now shows a download link if the save dialog fails. Below: the details I'd use for what you said yes to, the mercenary cards you asked for, and the plans for "Test first". Tick to confirm or change.</p>
+
+  <h3>Battlefields as multi-round modifiers (your S74 comment)</h3>
+  <table>
+    <tr><th>Item</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S95" data-label="Battlefields: a fight-changing modifier that lasts 3 rounds, alongside the daily modifier"><td><b>How they work</b></td><td>Some rounds draw a battlefield instead of a one-day modifier; it lasts <b>3 rounds</b> and is shown with the rounds left. Only one battlefield at a time. Daily economy modifiers carry on as now.</td></tr>
+    <tr data-pick="S96" data-label="Battlefield list: Drill, Fresh Recruits, War Drums, Narrow Pass, Open Plains, Old Forest, Marsh, River Ford"><td><b>The list</b></td><td>The fight modifiers already in the game (Drill, Fresh Recruits, War Drums, Narrow Pass) plus <i>Open Plains</i> (Mounted +1 attack on first attack), <i>Old Forest</i> (Ranged +1 health), <i>Marsh</i> (Mounted &minus;1 attack) and <i>River Ford</i> (each side's first card +2 health). No Haunted Field.</td></tr>
+  </table>
+
+  <h3>Travelling Merchant (your S78 comment)</h3>
+  <table>
+    <tr><th>Item</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S97" data-label="Merchant: rounds 2, 6, 10, 14, 18; 3 items you can use and don't own; one +1 short supply, one -1 on sale; tune prices"><td><b>Rules</b></td><td>The merchant visits in the rounds between item rounds (2, 6, 10, 14, 18). It offers 3 items, only ones you are allowed and able to use (not excluded for your faction, not already owned), of tiers up to the next item round's tier. One is <b>short supply</b> (+1 gold) and one <b>on sale</b> (&minus;1). Buy at most one. Starting prices T1 6, T2 10, T3 14, T4 18, T5 25, then tuned. Items you can't afford are shown with a red price, like units.</td></tr>
+  </table>
+
+  <h3>Mercenary Camp: cards aimed at today's problem matchups (your S77 comment)</h3>
+  <p>The problems they target (latest self-play): Humans weakest (lose to Orcs' Heavy attackers and to Elf Ranged and Flying), Elves strongest (Flying Dragon and Ranged), Orcs losing to Undead stacks and revives. Mercenaries are neutral: anyone can hire them, but each one patches a particular weakness. Two are offered per camp; hire at most one; no building or bank; at most one of each.</p>
+  <table>
+    <tr><th>Mercenary</th><th>Card</th><th>Targets</th><th>Your call</th></tr>
+    <tr data-pick="S98" data-label="Mercenary: Dwarven Ballista (7g, 2/3, Ranged, Skyhunter 2)"><td><b>Dwarven Ballista</b></td><td>7 gold, 2/3, Ranged, <b>Skyhunter 2</b> (new: +2 attack against Flying).</td><td>Anyone against Elf Dragons, Pegasi and Undead Wights.</td></tr>
+    <tr data-pick="S99" data-label="Mercenary: Shieldbearer (5g, 1/5, Armor 1, Taunt)"><td><b>Shieldbearer</b></td><td>5 gold, 1/5, Armor 1, <b>Taunt</b> (new: while it lives, enemy Ranged and Flying units must target it).</td><td>Protects back rows from Elf archers and Ogre Hunters; a Human-style answer to Elves.</td></tr>
+    <tr data-pick="S100" data-label="Mercenary: Exorcist (6g, 2/3, Ranged, Purge)"><td><b>Exorcist</b></td><td>6 gold, 2/3, Ranged, <b>Purge</b> (new: +1 attack against Horde units; units it kills can't be revived).</td><td>Orcs (and others) against Undead stacks and revives.</td></tr>
+    <tr data-pick="S101" data-label="Mercenary: Siege Breaker (8g, 3/4, Heavy 1, Breaker)"><td><b>Siege Breaker</b></td><td>8 gold, 3/4, Heavy 1, <b>Breaker</b> (new: each hit removes 1 Armor from the target for the rest of the fight).</td><td>Against armoured lines (Human Knights and Paladins, Ironkin).</td></tr>
+    <tr data-pick="S102" data-label="Mercenary: Field Surgeon (6g, 0/3, Ranged, Heal 2)"><td><b>Field Surgeon</b></td><td>6 gold, 0/3, Ranged, Heal 2.</td><td>Healing for factions without it (Orcs, Elves).</td></tr>
+    <tr data-pick="S103" data-label="Mercenary: Battle Mage (11g, 3/4, Ranged, Sweep)"><td><b>Battle Mage</b></td><td>11 gold, 3/4, Ranged, Sweep.</td><td>Against swarms (Undead Horde, mass Grunts).</td></tr>
+    <tr data-pick="S104" data-label="Mercenary: Nomad Outriders (5g, 2/3, Mounted, First Strike 1)"><td><b>Nomad Outriders</b></td><td>5 gold, 2/3, Mounted, First Strike 1.</td><td>Early tempo for anyone; a good early hire for a player who is behind.</td></tr>
+    <tr data-pick="S105" data-label="Mercenary: Hill Giant (16g, 5/8, Heavy 1)"><td><b>Hill Giant</b></td><td>16 gold, 5/8, Heavy 1. Only offered from round 10.</td><td>A late-game T5 for factions whose own T5 isn't working that game.</td></tr>
+    <tr data-pick="S106" data-label="Mercenary rule: contracts last 4 rounds, at about 60% of the price (instead of permanent)"><td><b>Option: contracts</b></td><td>Instead of permanent, a mercenary stays 4 rounds and costs about 60% as much.</td><td>A timing decision: hire for the push, not for good.</td></tr>
+  </table>
+
+  <h3>Workshop-style buildings (your S85 comment)</h3>
+  <p>Humans get your <b>Workshop</b>: three one-off machines, bought separately (one of each): <i>Ballista</i> (the first enemy each fight left on 1 health after being attacked is shot and killed), <i>First Aid Tent</i> (the first allied unit each fight injured but not killed by an attack is healed 1), <i>Catapult</i> (a 1-attack hit with Sweep when your deck is emptied). Ideas in the same style for the others:</p>
+  <table>
+    <tr><th>Faction</th><th>Building and machines</th><th>Your call</th></tr>
+    <tr data-pick="S107" data-label="Humans: Workshop (Ballista, First Aid Tent, Catapult)"><td>Humans</td><td><b>Workshop</b>, as you described.</td></tr>
+    <tr data-pick="S108" data-label="Elves: Sacred Grove (Entangling Roots, Hawk Roost, Moonwell)"><td>Elves</td><td><b>Sacred Grove</b>: <i>Entangling Roots</i> (the first enemy unit played each fight loses its first attack), <i>Hawk Roost</i> (when your deck is emptied, 1 damage to the enemy's last unit), <i>Moonwell</i> (the first allied unit each fight left on 1 health heals 2).</td></tr>
+    <tr data-pick="S109" data-label="Orcs: War Camp (Boulder Pile, Shaman Hut, Trophy Rack)"><td>Orcs</td><td><b>War Camp</b>: <i>Boulder Pile</i> (when your deck is emptied, a 2-attack hit on the enemy front unit), <i>Shaman Hut</i> (the first allied unit killed each fight deals 1 damage to its killer), <i>Trophy Rack</i> (the first enemy killed each fight gives the killer +1 attack this fight).</td></tr>
+    <tr data-pick="S110" data-label="Undead: Charnel Works (Bone Pile, Plague Cart, Soul Cage)"><td>Undead</td><td><b>Charnel Works</b>: <i>Bone Pile</i> (the first allied unit killed each fight returns as a 1/1 at the back), <i>Plague Cart</i> (when your deck is emptied, 1 damage to every enemy unit), <i>Soul Cage</i> (the first enemy killed each fight adds 1 to your T1 bank).</td></tr>
+  </table>
+
+  <h3>"Test first" plans</h3>
+  <ul>
+    <li data-pick="S111" data-label="Selling as events: 'Sell 1 unit for full value' and 'Sell any number of units for half value'"><b>Selling (your S86 comment):</b> two events in the modifier bank: "Sell 1 unit for its full price" and "Sell any number of units for half price". Sold units go back to their bank.</li>
+    <li data-pick="S112" data-label="Economy buildings test: Market (+2 income), Treasury (interest), Recruiting Hall (banks tick sooner)"><b>Economy buildings:</b> Market (+2 income per round), Treasury (+1 per 5 unspent gold at the end of the round, max +3) and Recruiting Hall (every bank ticks a round sooner, once), tested with and without.</li>
+    <li data-pick="S113" data-label="Doctrines test: choose 1 of 2 keywords per upgraded unit"><b>Doctrines:</b> when you build an upgrade building, choose 1 of 2 keywords for that unit for the game (a list per unit for you to approve before the test).</li>
+    <li data-pick="S114" data-label="Vanguard test: choose the unit played first each fight"><b>Vanguard:</b> tap a unit to make it lead this round's fight.</li>
+    <li data-pick="S115" data-label="Later: T3-T5 buildings need 2-4 other buildings first (once there are more buildings)"><b>Later (your S92 comment):</b> once there are more buildings, T3, T4 and T5 buildings need 2, 3 and 4 other buildings first (upgrade and non-unit buildings count).</li>
+  </ul>
+  <p>Each test runs with the AIs retrained, against a control, and is measured on balance (factions 45&ndash;55%) and the variety score. "Test first" items only stay if they pass.</p>
+
+  <h3>Screens for more buildings (your note)</h3>
+  <div class="card" data-pick="S116" data-label="UI: Build screen with all buildings; tap a tier to open a Recruit window with large unit cards"><h4>Build screen plus Recruit window</h4>
+  <pre style="font-size:12px;line-height:1.3">BUILD (main screen)                          RECRUIT T2 (window, tap a tier)
++--------------------------------------+     +------------------------------------+
+| T1 [built] [T1.5 6g]  bank 2  > Recruit|     |  [ Crossbowman ]   [ Arbelist ]    |
+| T2 [6g]    [T2.5 6g]  bank -  > Recruit|     |   large cards, full keyword text   |
+| T3 ...                                |     |   Buy 4g   Upgrade 3g   Buy 7g     |
+| Faction: [Pairing I] [Pairing II] [U] |     |  bank 2 (+1 in 2 rounds)   [Close] |
+| Workshop: [Ballista] [Tent] [Catapult]|     +------------------------------------+
+| Economy: [Market] [Treasury] [Hall]   |
+| Your army 9 >   Orcs army >  End turn |
++--------------------------------------+</pre>
+  <p>Buildings and their prices stay on the main screen; units move into a window per tier, with cards about twice today's size and their keywords written out.</p></div>
+
   <h2 id="findings">1. What the data says (and corrections to the brief)</h2>
   <p>From this morning's 48,000-game evaluation (main AI, 3 seeds × 1,000 games per pairing) and the buff tests. Where the brief and the data disagree, the data probably reflects how the <em>AI</em> plays. Your games may feel different.</p>
 
@@ -461,7 +527,146 @@
 </div>
 
 <!-- Saved answers are embedded here by the "Save to file" button. -->
-<script id="saved-answers" type="application/json">{}</script>
+<script id="saved-answers" type="application/json">{
+ "savedAt": "2026-12-23T21:00:00",
+ "answers": {
+  "S73": {
+   "sel": [
+    0
+   ],
+   "note": ""
+  },
+  "S74": {
+   "sel": [
+    1
+   ],
+   "note": "Instead, lets apply battlefields from modifiers for multiple rounds. I like the ones already in the game, and the ones you have suggested EXCEPT hunted field, which only affects Undead."
+  },
+  "S75": {
+   "sel": [
+    1
+   ],
+   "note": ""
+  },
+  "S76": {
+   "sel": [
+    1
+   ],
+   "note": ""
+  },
+  "S77": {
+   "sel": [
+    0
+   ],
+   "note": "Please suggest new cards and mechanics which would help solve issues with currently problematic matchups."
+  },
+  "S78": {
+   "sel": [
+    0
+   ],
+   "note": "But have those costs as a starting point, then tune. Ensure items are only shown that are purchasable. And have one of the items be \"short supply\" at +1 cost and one of the items be \"on sale\" at -1 cost. This way individual items won't be as easily routinely ignored."
+  },
+  "S79": {
+   "sel": [
+    1
+   ],
+   "note": ""
+  },
+  "S80": {
+   "sel": [
+    1
+   ],
+   "note": ""
+  },
+  "S81": {
+   "sel": [
+    1
+   ],
+   "note": ""
+  },
+  "S82": {
+   "sel": [
+    1
+   ],
+   "note": ""
+  },
+  "S83": {
+   "sel": [
+    2
+   ],
+   "note": ""
+  },
+  "S84": {
+   "sel": [
+    2
+   ],
+   "note": ""
+  },
+  "S85": {
+   "sel": [
+    2
+   ],
+   "note": "I think Humans can have something like this. Or a \"workshop\" where you can purchase (or get given) 3 siege weapons (only one of each): Ballista: the first enemy each fight left on 1 health after it is attacked is shot and killed. First Aid Tent: The first allied unit each fight injured not killed when attacked is healed 1. Catapult: a 1 attack with Sweep made when your deck is emptied. Other teams can have other different building options to this."
+  },
+  "S86": {
+   "sel": [
+    2
+   ],
+   "note": "I think make this an event. \"Sell 1 unit for full value\", or a different one \"sell any number of units for half their value\""
+  },
+  "S87": {
+   "sel": [
+    1
+   ],
+   "note": ""
+  },
+  "S88": {
+   "sel": [
+    1
+   ],
+   "note": ""
+  },
+  "S89": {
+   "sel": [
+    2
+   ],
+   "note": ""
+  },
+  "S90": {
+   "sel": [
+    1
+   ],
+   "note": "Maybe later"
+  },
+  "S91": {
+   "sel": [
+    1
+   ],
+   "note": ""
+  },
+  "S92": {
+   "sel": [
+    1
+   ],
+   "note": "If we end up with more building options, we may make it so that T3-T5 buildings need 2-4 other buildings built before they can be built, this would include upgraded and non-unit-buildings"
+  },
+  "S93": {
+   "sel": [
+    1
+   ],
+   "note": ""
+  },
+  "S94": {
+   "sel": [
+    1
+   ],
+   "note": ""
+  },
+  "_general": {
+   "note": "There may also need to be a UI change for more buildings, such as buildings being on the main purchase screen, with a tappable window to bring up a screen to purchase units. This would also allow units and their text/keywords to be larger on this second screen."
+  }
+ }
+}</script>
 
 <script>
 const QUESTIONS = [
@@ -639,29 +844,32 @@ function buildFileHtml() {
 async function saveToFile() {
   if (!updatedAt) updatedAt = new Date().toISOString();
   const html = buildFileHtml();
-  if (window.showSaveFilePicker) {
-    try {
-      if (!fileHandle) {
-        fileHandle = await window.showSaveFilePicker({
-          suggestedName: "Plan Advanced answers 2.html",
-          types: [{ description: "HTML file", accept: { "text/html": [".html"] } }],
-        });
-      }
-      const w = await fileHandle.createWritable();
-      await w.write(html);
-      await w.close();
-      setStatus("Saved to " + fileHandle.name);
-      return;
-    } catch (e) {
-      if (e && e.name === "AbortError") { setStatus("Save cancelled"); return; }
-      console.warn(e);
-    }
+  const name = "Plan Advanced answers " + new Date().toISOString().slice(0, 10) + ".html";
+  const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  const offerLink = (why) => {
+    const st = document.getElementById("status");
+    st.innerHTML = `${why} <a href="${url}" download="${name}"><b>Click here to download your answers</b></a> (then move the file into Plan\), or use Copy answers.`;
+  };
+  if (!window.showSaveFilePicker) {
+    // No save dialog in this browser: download now, while this still counts as your click.
+    const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+    offerLink("Downloaded (check your Downloads folder).");
+    return;
   }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-  a.download = "Plan Advanced answers 2.html";
-  a.click();
-  setStatus("Downloaded – move it into Plan\\");
+  try {
+    if (!fileHandle) {
+      fileHandle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "HTML file", accept: { "text/html": [".html"] } }] });
+    }
+    const w = await fileHandle.createWritable();
+    await w.write(html);
+    await w.close();
+    setStatus("Saved to " + fileHandle.name);
+  } catch (e) {
+    if (e && e.name === "AbortError") { setStatus("Save cancelled"); return; }
+    fileHandle = null;
+    console.warn(e);
+    offerLink(`Couldn't save directly (${e && e.name ? e.name + ": " + e.message : e}).`);
+  }
 }
 
 function load() {

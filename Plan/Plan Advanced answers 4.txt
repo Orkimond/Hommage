@@ -1,0 +1,30 @@
+S73 Prerequisite: keep AI values in range (0.2x-5x cost), repair today's tables, retrain: Yes
+S74 Battlefields: one per game, changes fights all game: No
+    Comment: Instead, lets apply battlefields from modifiers for multiple rounds. I like the ones already in the game, and the ones you have suggested EXCEPT hunted field, which only affects Undead.
+S75 Choose your unique building (1 of 3 per faction): No
+S76 Starting boon: choose 1 of 3 at the start: No
+S77 Mercenary Camp: buy 1 of 2 neutral mercenaries: Yes
+    Comment: Please suggest new cards and mechanics which would help solve issues with currently problematic matchups.
+S78 Travelling Merchant: buy 1 of 3 items for gold: Yes
+    Comment: But have those costs as a starting point, then tune. Ensure items are only shown that are purchasable. And have one of the items be "short supply" at +1 cost and one of the items be "on sale" at -1 cost. This way individual items won't be as easily routinely ignored.
+S79 Auction: secret gold bids for one prize: No
+S80 Crossroads: the player behind picks 1 of 2 modifiers: No
+S81 Contracts: optional goals for gold or bank units: No
+S82 Creature Bank: optional raid on neutral guardians for treasure, army weary afterwards: No
+S83 Economy buildings: Market, Treasury, Recruiting Hall: Test first
+S84 Doctrines: choose 1 of 2 keywords for each upgraded unit: Test first
+S85 Fortifications: Guard Tower, Walls, Stables: Test first
+    Comment: I think Humans can have something like this. Or a "workshop" where you can purchase (or get given) 3 siege weapons (only one of each): Ballista: the first enemy each fight left on 1 health after it is attacked is shot and killed. First Aid Tent: The first allied unit each fight injured not killed when attacked is healed 1. Catapult: a 1 attack with Sweep made when your deck is emptied. Other teams can have other different building options to this.
+S86 Sell units for half cost (back to the bank): Test first
+    Comment: I think make this an event. "Sell 1 unit for full value", or a different one "sell any number of units for half their value"
+S87 Army limit (e.g. 12 cards): No
+S88 Veterans: a card that survives 3 fights gets +1 attack: No
+S89 Vanguard: choose the unit that leads each fight: Test first
+S90 Hero levels and skills: choose 1 of 2 at rounds 3, 6, 9, 12: No
+    Comment: Maybe later
+S91 Spells: one spell per fight from a small spellbook: No
+S92 Ages: no T5 buildings in rounds 1-5; later ages change income: No
+    Comment: If we end up with more building options, we may make it so that T3-T5 buildings need 2-4 other buildings built before they can be built, this would include upgraded and non-unit-buildings
+S93 Underdog bounty: +2 gold per round when 2+ points behind: No
+S94 Secret objectives: 1 of 2 cards at the start: No
+General (chat): There may also need to be a UI change for more buildings, such as buildings being on the main purchase screen, with a tappable window to bring up a screen to purchase units. This would also allow units and their text/keywords to be larger on this second screen.
