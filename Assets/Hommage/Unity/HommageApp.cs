@@ -393,13 +393,15 @@ namespace Hommage.UnityUI
                 if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
                 return;
             }
-            if (session.Phase == SessionPhase.Buying) Remember(shopScrollArea, ref shopScroll); else { shopScroll = 1; armyPopup = 0; recruitTier = 0; }
+            if (session.Phase == SessionPhase.Buying) { Remember(shopScrollArea, ref shopScroll); Remember(recruitAllArea, ref recruitAllScroll); }
+            else { shopScroll = 1; armyPopup = 0; recruitTier = 0; recruitAll = false; recruitAllScroll = 1; }
             Remember(setupScrollArea, ref setupScroll);
             Ui.Clear(body);
             fightView = null;
             midArea = null;
             shopScrollArea = null;
             setupScrollArea = null;
+            recruitAllArea = null;
             modalThisRender = null;
             switch (session.Phase)
             {
@@ -806,6 +808,8 @@ namespace Hommage.UnityUI
             if (portrait) Ui.Layout((Component)armies, prefH: 40 * Ui.TextScale);
             ArmyButton(armies, $"Your army · {you.Army.Count} ›", 1);
             ArmyButton(armies, $"<color={Ui.FactionHex(opp.Faction.Name)}>{opp.Faction.Name}</color> army ›", 2);
+            var all = Ui.Btn(armies, "All units ›", () => { recruitAll = true; Render(); }, Color.Lerp(Ui.Raised, Ui.Accent, 0.35f), 15, sound: "open");
+            Ui.Layout(all, prefH: 40 * Ui.TextScale, flexW: 1);
             if (you.CampOffer != null) EventButton(armies, $"Mercenary camp ›", () => { campSeenRound = 0; Render(); });
             if (you.MerchantOffer != null) EventButton(armies, $"Merchant ›", () => { merchantSeenRound = 0; Render(); });
 
@@ -870,6 +874,7 @@ namespace Hommage.UnityUI
                     game.ActiveModifier?.Name,
                     newBattlefield ? $"Battlefield for {Battlefields.Duration} rounds: {game.ActiveBattlefield.Name}. {game.ActiveBattlefield.Description}." : null,
                 }.Where(t => t != null)));
+            else if (recruitAll) RecruitAllWindow(you);
             else if (recruitTier > 0) RecruitWindow(you, recruitTier);
             else if (armyPopup != 0) ArmyPopup(armyPopup == 1 ? you : opp, armyPopup == 1);
         }
@@ -879,6 +884,107 @@ namespace Hommage.UnityUI
 
         /// <summary>Last round whose title card was shown.</summary>
         int roundCardShown;
+
+        /// <summary>The All units window: open, showing only what can be bought now, and its scroll position.</summary>
+        bool recruitAll, recruitAllBuyableOnly = true;
+        RectTransform recruitAllArea;
+        float recruitAllScroll = 1;
+
+        /// <summary>
+        /// Every unit in one window (user, 23 Dec): a row per tier with each unit's portrait, stats, keywords and its
+        /// Buy / Max / Upgrade buttons (and corpse purchases with a Graveyard). "Buyable now" hides what you can't buy this turn.
+        /// </summary>
+        void RecruitAllWindow(PlayerState you)
+        {
+            var col = Modal("All units", 1220, 900, null);
+            var head = Ui.Row(col.transform, 10);
+            head.childForceExpandWidth = false;
+            Ui.Layout(head, prefH: 44, flexH: 0);
+            Ui.Layout(Ui.Title(head.transform, $"All units   <color={Ui.MutedHex}><size=15>you have {you.Gold} gold{(you.HasExtra(Extras.Graveyard) ? $", {you.Corpses} corpses" : "")}</size></color>", 24, Ui.Accent), flexW: 1);
+            var filter = Ui.Btn(head.transform, recruitAllBuyableOnly ? "Showing: buyable now" : "Showing: all units",
+                () => { recruitAllBuyableOnly = !recruitAllBuyableOnly; recruitAllScroll = 1; Render(); }, Ui.Raised, 14);
+            Ui.Layout(filter, prefW: 200, prefH: 44);
+            var close = Ui.Btn(head.transform, "Close", () => { recruitAll = false; Render(); }, Ui.Accent, 16, sound: "close");
+            close.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+            Ui.Layout(close, prefW: 96, prefH: 44);
+
+            var area = Ui.Node("Units", col.transform);
+            Ui.Layout(area, flexH: 1, flexW: 1);
+            recruitAllArea = area;
+            var list = ScrollColumn(area, 8, ref recruitAllScroll);
+
+            bool Buyable(UnitLine line, UnitDef u) =>
+                you.CanApply(TurnAction.Buy(u), out _)
+                || (u.IsUpgrade && you.CanApply(TurnAction.Upgrade(line.Base), out _))
+                || you.CanApply(TurnAction.CorpseBuy(u), out _);
+
+            int shown = 0;
+            float tile = 92;
+            foreach (var line in you.Faction.Lines)
+            {
+                var units = new[] { line.Base, line.Upgrade }.Where(u => !recruitAllBuyableOnly || Buyable(line, u)).ToList();
+                if (units.Count == 0) continue;
+                int t = line.Tier;
+                string bank = you.HasBuilding(t) ? $"bank {you.Pool(t)}" : "not built";
+                // A row per tier (both units side by side); on a phone, a row per unit so each has the full width.
+                HorizontalLayoutGroup NewRow(string tag)
+                {
+                    var rowBg = Ui.Round(Ui.Box(list.transform, new Color(Ui.Panel2.r, Ui.Panel2.g, Ui.Panel2.b, 0.9f), "Tier " + t), 10, Ui.Shape.Panel);
+                    Ui.Layout(rowBg, prefH: tile + 16);
+                    var r = Ui.Row(rowBg.transform, 10, 8);
+                    Ui.Stretch((RectTransform)r.transform);
+                    Ui.Layout(Ui.Label(r.transform, $"<size=24><b>{tag}</b></size>\n<color={Ui.MutedHex}><size=12>{bank}</size></color>", 15, Ui.Ink, TextAnchor.MiddleCenter), prefW: 70 * Ui.TextScale, flexW: 0);
+                    return r;
+                }
+                var row = portrait ? null : NewRow("T" + t);
+                foreach (var u in units)
+                {
+                    if (portrait) row = NewRow("T" + u.TierLabel);
+                    shown++;
+                    bool unlocked = u.IsUpgrade ? you.HasUpgradeBuilding(t) : you.HasBuilding(t);
+                    var cell = Ui.Round(Ui.Box(row.transform, unlocked ? Ui.CardColor(u.Faction, 0.3f) : Ui.Panel, u.Name), 8, Ui.Shape.Flat);
+                    Ui.Layout(cell, flexW: 1);
+                    var inner = Ui.Row(cell.transform, 8, 4);
+                    inner.childForceExpandHeight = false;
+                    inner.childAlignment = TextAnchor.MiddleLeft;
+                    Ui.Stretch((RectTransform)inner.transform);
+                    var fd = you.FightDef(u);
+                    var pic = Portrait(inner.transform, fd, tile, unlocked);
+                    if (!you.AllowedIgnoringGold(TurnAction.Buy(u), out _) && !Buyable(line, u)) LockOverlay(pic);
+                    if (bumpUnit == u.Name) pic.gameObject.AddComponent<Bump>().Peak = 1.12f;
+                    int owned = you.Count(u);
+                    if (owned > 0) OwnedBadge(pic, owned);
+                    var info = Ui.Column(inner.transform, 3, 0);
+                    info.childForceExpandWidth = false;
+                    Ui.Layout(info, flexW: 1, minW: portrait ? 0 : 200);
+                    string kws = fd.Keywords.Count == 0 ? "" : $"\n<color={Ui.MutedHex}><size=12>{string.Join(", ", fd.Keywords)}</size></color>";
+                    Ui.Label(info.transform, $"<b>{u.Name}</b>  <color=#e08a80>{fd.Attack}</color>/<color=#8fd18f>{fd.Health}</color>  <color={Ui.MutedHex}><size=12>{you.UnitPrice(u)} gold{(owned > 0 ? $" · own {owned}" : "")}</size></color>{kws}", 14);
+                    var buttons = Ui.Row(info.transform, 6);
+                    buttons.childForceExpandWidth = false;
+                    Ui.Layout(buttons, prefH: Ui.Mobile ? 38 : 32, flexH: 0);
+                    if (u.IsUpgrade && you.UpgradeBuildingBlocked(t)) Ui.Label(buttons.transform, $"<color={Ui.MutedHex}>Not with {you.Hero.Name}</color>", 12);
+                    else if (!unlocked) ActionButton(buttons.transform, "Build", u.IsUpgrade ? TurnAction.BuildUpgrade(t) : TurnAction.Build(t));
+                    else
+                    {
+                        ActionButton(buttons.transform, "Buy", TurnAction.Buy(u));
+                        int canBuy = Math.Min(you.Pool(t), you.UnitPrice(u) > 0 ? you.Gold / you.UnitPrice(u) : 0);
+                        if (canBuy >= 2)
+                        {
+                            var max = Ui.Btn(buttons.transform, $"Max ×{canBuy}", () => BuyMax(u), Ui.Raised, 14, sound: null);
+                            Ui.Layout(max, prefW: 92, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
+                        }
+                        if (u.IsUpgrade && you.Count(line.Base) > 0) ActionButton(buttons.transform, "Upgrade", TurnAction.Upgrade(line.Base));
+                        if (you.HasExtra(Extras.Graveyard) && t <= 2) CorpseButton(buttons.transform, "Raise", TurnAction.CorpseBuy(u));
+                    }
+                }
+                if (units.Count == 1 && !portrait) Ui.Layout(Ui.Node("Empty", row.transform), flexW: 1);
+            }
+            if (shown == 0)
+                Ui.Layout(Ui.Label(list.transform, recruitAllBuyableOnly
+                    ? "Nothing you can buy right now: build a tier's building, wait for its bank, or save gold. Tap \"Showing: buyable now\" to see every unit."
+                    : "No units.", 16, Ui.Muted, TextAnchor.MiddleCenter), prefH: 80);
+            if (!string.IsNullOrEmpty(session.Message)) Ui.Layout(Ui.Label(col.transform, session.Message, 14, Ui.Accent), prefH: 22, flexH: 0);
+        }
 
         /// <summary>Recruit window open for this tier (0 = closed).</summary>
         int recruitTier;
@@ -1774,6 +1880,12 @@ namespace Hommage.UnityUI
                 yield return new WaitForSeconds(0.35f);
             yield return Shot(dir, "recruit-t2");
                 recruitTier = 0; Render();
+                recruitAll = true; Render();
+                yield return new WaitForSeconds(0.35f);
+                yield return Shot(dir, "all-units-buyable");
+                recruitAllBuyableOnly = false; Render();
+                yield return Shot(dir, "all-units-every");
+                recruitAllBuyableOnly = true; recruitAll = false; Render();
             }
             PlayOn(7);
             if (session.Phase == SessionPhase.Buying)
