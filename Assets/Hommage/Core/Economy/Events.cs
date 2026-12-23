@@ -78,11 +78,11 @@ namespace Hommage.Core.Economy
 
         static readonly List<Spec> specs = new List<Spec>
         {
-            // Round 2 camp (T1.5)
-            new Spec { Name = "Nomad Outriders", Tier = 1, Cost = 5, Attack = 2, Health = 3, Keywords = new[] { "Mounted", "First Strike 1" } },
-            new Spec { Name = "Shieldbearer", Tier = 1, Cost = 5, Attack = 1, Health = 5, Keywords = new[] { "Armor 1", "Taunt" } },
-            new Spec { Name = "Field Surgeon", Tier = 1, Cost = 6, Attack = 0, Health = 3, Keywords = new[] { "Ranged", "Heal 2" } },
-            new Spec { Name = "Gargoyle", Tier = 1, Cost = 6, Attack = 2, Health = 2, Keywords = new[] { "Flying", "Armor 1" } },
+            // Round 2 camp (T1.5); user, 23 Dec: each 1 cheaper so a hire is always affordable (see GameRules.IncomeRange, round 2)
+            new Spec { Name = "Nomad Outriders", Tier = 1, Cost = 4, Attack = 2, Health = 3, Keywords = new[] { "Mounted", "First Strike 1" } },
+            new Spec { Name = "Shieldbearer", Tier = 1, Cost = 4, Attack = 1, Health = 5, Keywords = new[] { "Armor 1", "Taunt" } },
+            new Spec { Name = "Field Surgeon", Tier = 1, Cost = 5, Attack = 0, Health = 3, Keywords = new[] { "Ranged", "Heal 2" } },
+            new Spec { Name = "Gargoyle", Tier = 1, Cost = 5, Attack = 2, Health = 2, Keywords = new[] { "Flying", "Armor 1" } },
             // Round 10 camp (T3.5)
             new Spec { Name = "Dwarven Ballista", Tier = 3, Cost = 9, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Pierce", "Skyhunter 2" } },
             new Spec { Name = "Siege Breaker", Tier = 3, Cost = 9, Attack = 3, Health = 5, Keywords = new[] { "Heavy 1", "Breaker" } },

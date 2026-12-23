@@ -108,6 +108,20 @@ namespace Hommage.Core.Economy
         public (int min, int max) IncomeRange(int round)
         {
             if (round <= 1) return (0, 0);
+            var (lo, hi) = BaseIncomeRange(round);
+            // Round 2 has the first mercenary camp (user, 23 Dec): its income is at least the dearest T1.5 mercenary's price,
+            // so every player can hire one even after spending everything in round 1.
+            if (UseEvents && Calendar.CampRounds.TryGetValue(round, out int campTier) && round == 2)
+            {
+                int dearest = 0;
+                foreach (var m in Mercenaries.ForTier(campTier)) dearest = Math.Max(dearest, m.Cost);
+                return (Math.Max(lo, dearest), Math.Max(hi, dearest));
+            }
+            return (lo, hi);
+        }
+
+        (int min, int max) BaseIncomeRange(int round)
+        {
             if (Income == IncomeMode.Fixed) return (2 * round, 2 * round);
             int min = (int)Math.Ceiling(RandomIncomeMin * round), max = (int)Math.Floor(RandomIncomeMax * round);
             if (min <= max) return (min, max);

@@ -204,6 +204,28 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void Round2_EveryoneCanAffordAMercenary_EvenAfterSpendingEverything()
+        {
+            foreach (var faction in T.Data.Factions)
+                for (ulong seed = 1; seed <= 12; seed++)
+                {
+                    var rules = Rules(10);
+                    rules.Income = IncomeMode.RandomShared;
+                    var g = new Game(faction, T.Data.Faction("Orcs"), new RandomController(), new PassController(), rules, new SeededRng(seed));
+                    g.BeginRound();
+                    var p = g.Players[0];
+                    p.Gold = 0;   // spent everything in round 1
+                    FinishRound(g);
+                    g.BeginRound();
+                    Assert.That(p.CampOffer, Is.Not.Null);
+                    Assert.That(p.CampOffer.All(m => m.Cost <= p.Gold), $"{faction.Name} seed {seed}: {p.Gold} gold, offer {string.Join(", ", p.CampOffer.Select(m => m.Name + " " + m.Cost))}");
+                }
+            Assert.That(Rules().IncomeRange(2).min, Is.GreaterThanOrEqualTo(Mercenaries.ForTier(1).Max(m => m.Cost)));
+            var off = Rules(); off.UseEvents = false;
+            Assert.That(off.IncomeRange(2), Is.EqualTo(new GameRules().IncomeRange(2)), "without the camp, round 2 income is unchanged");
+        }
+
+        [Test]
         public void Merchant_OffersThreeUsableItems_OneShortSupplyOneOnSale()
         {
             var g = NewGame("Elves", "Undead", Rules());
