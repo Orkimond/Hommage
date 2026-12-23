@@ -101,6 +101,8 @@ namespace Hommage.UnityUI
         public Func<bool> Ready;
         public string Sound;
         public bool Stay;
+        /// <summary>Seconds fully shown before fading (when not staying).</summary>
+        public float Hold = 2.2f;
         public RectTransform Strip;
         CanvasGroup group;
         float t = -1;
@@ -125,10 +127,10 @@ namespace Hommage.UnityUI
             t += Time.unscaledDeltaTime;
             float inX = Mathf.Clamp01(t / 0.35f);
             float a = Ease.OutCubic(inX);
-            if (!Stay && t > 2.2f) a *= 1 - Mathf.Clamp01((t - 2.2f) / 0.5f);
+            if (!Stay && t > Hold) a *= 1 - Mathf.Clamp01((t - Hold) / 0.5f);
             group.alpha = a;
             if (Strip != null) Strip.localScale = new Vector3(Mathf.Lerp(0.6f, 1f, Ease.OutBack(inX)), Mathf.Lerp(0.3f, 1f, Ease.OutCubic(inX)), 1);
-            if (!Stay && t > 2.8f) gameObject.SetActive(false);
+            if (!Stay && t > Hold + 0.6f) gameObject.SetActive(false);
         }
     }
 

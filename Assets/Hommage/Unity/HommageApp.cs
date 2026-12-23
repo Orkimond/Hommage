@@ -243,6 +243,7 @@ namespace Hommage.UnityUI
             var backdrop = Ui.Box(canvasGo.transform, Color.white, "Background");
             backdrop.sprite = Ui.BackgroundSprite();
             Ui.Stretch(backdrop.rectTransform);
+            Music.Begin();
             var embers = Ui.Node("Embers", canvasGo.transform);
             Ui.Stretch(embers);
             embers.gameObject.AddComponent<Embers>();
@@ -578,10 +579,18 @@ namespace Hommage.UnityUI
         /// <summary>Gold shown in the top bar last time (-1: none), so a change can roll.</summary>
         int shownGold = -1;
 
+        /// <summary>One audio button that cycles: everything on, music off (effects only), all muted.</summary>
         void SoundToggle(Transform parent)
         {
-            var b = Ui.Btn(parent, Sfx.Muted ? "Sound off" : "Sound on", () => { Sfx.Muted = !Sfx.Muted; Render(); }, Ui.Raised, 14, dim: Sfx.Muted);
-            Ui.Layout(b, prefW: 104, prefH: 40, flexW: 0);
+            string label = Sfx.Muted ? "Audio: muted" : Music.Muted ? "Audio: effects" : "Audio: on";
+            var b = Ui.Btn(parent, label, () =>
+            {
+                if (!Sfx.Muted && !Music.Muted) Music.Muted = true;
+                else if (!Sfx.Muted) Sfx.Muted = true;
+                else { Sfx.Muted = false; Music.Muted = false; }
+                Render();
+            }, Ui.Raised, 14, dim: Sfx.Muted);
+            Ui.Layout(b, prefW: 128, prefH: 40, flexW: 0);
         }
 
         // ------------------------------------------------------------ setup
@@ -826,6 +835,30 @@ namespace Hommage.UnityUI
             end.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
             Ui.Layout(end, prefH: 52, flexW: 1);
 
+            // Round title card: sweeps in at the start of each buy phase (not round 1), fades on its own.
+            if (roundCardShown != session.Round && session.Round > 1 && session.TakenThisTurn.Count == 0)
+            {
+                roundCardShown = session.Round;
+                var host = Ui.Node("Round card", shop);
+                Ui.Stretch(host);
+                var strip = Ui.Box(host, new Color(0.04f, 0.05f, 0.07f, 0.9f), "Strip");
+                strip.sprite = Ui.RoundedSprite(14, Ui.Shape.Panel);
+                strip.type = Image.Type.Sliced;
+                var sr = strip.rectTransform;
+                sr.anchorMin = new Vector2(0.18f, 0.42f); sr.anchorMax = new Vector2(0.82f, 0.58f);
+                sr.offsetMin = sr.offsetMax = Vector2.zero;
+                var title = Ui.Label(strip.transform, $"Round {session.Round}", 34, Ui.Accent, TextAnchor.MiddleCenter);
+                title.font = Ui.LogoFont;
+                title.horizontalOverflow = HorizontalWrapMode.Overflow;
+                Ui.Place(title.rectTransform, 0, 0.38f, 1, 1);
+                var sub = Ui.Label(strip.transform, $"+{session.Game.CurrentIncome} gold" + (game.ActiveBattlefield != null ? $" · {game.ActiveBattlefield.Name}" : ""), 15, Ui.Ink, TextAnchor.MiddleCenter);
+                Ui.Place(sub.rectTransform, 0, 0.05f, 1, 0.42f);
+                var card = host.gameObject.AddComponent<ResultBanner>();
+                card.Ready = () => true;
+                card.Hold = 1.1f;
+                card.Strip = sr;
+            }
+
             // One popup at a time, most urgent first.
             bool newBattlefield = game.ActiveBattlefield != null && game.BattlefieldLastRound - Battlefields.Duration + 1 == session.Round;
             if (you.PendingOffer != null) ItemOffer(you);
@@ -843,6 +876,9 @@ namespace Hommage.UnityUI
 
         /// <summary>The modal drawn by the current render and the one before (a modal eases in only when it first appears).</summary>
         string modalThisRender, modalLastRender;
+
+        /// <summary>Last round whose title card was shown.</summary>
+        int roundCardShown;
 
         /// <summary>Recruit window open for this tier (0 = closed).</summary>
         int recruitTier;
@@ -1074,12 +1110,12 @@ namespace Hommage.UnityUI
         void CampPopup(PlayerState you)
         {
             var offer = you.CampOffer;
-            var col = Modal("Mercenary camp", 900, portrait ? 980 : 640);
+            var col = Modal("Mercenary camp", 940, portrait ? 980 : 720);
             Ui.Title(col.transform, $"Round {session.Round}: Mercenary Camp", 28, Ui.Accent);
             Ui.Label(col.transform, "Hire one mercenary (optional). Mercenaries join your army for good: no building, no bank, never paired or upgraded.", 15, Ui.Muted);
             var row = Ui.Row(col.transform, 18);
             Ui.Layout(row, flexH: 1);
-            float cardH = portrait ? Mathf.Min(230, body.rect.height * 0.26f) : Mathf.Min(300, body.rect.height * 0.36f), cardW = Mathf.Round(cardH * 0.86f);
+            float cardH = portrait ? Mathf.Min(230, body.rect.height * 0.26f) : Mathf.Min(250, body.rect.height * 0.3f), cardW = Mathf.Round(cardH * 0.86f);
             foreach (var m in offer)
             {
                 var cell = Ui.Box(row.transform, Ui.Panel2, m.Name);
@@ -1091,7 +1127,7 @@ namespace Hommage.UnityUI
                 CardView.Build(c.transform, m, null, cardW, cardH, Ui.Border);
                 var text = new StringBuilder($"<b>{m.Name}</b>  <color={Ui.MutedHex}>T{m.TierLabel} · {m.Attack}/{m.Health}</color>");
                 foreach (var k in m.Keywords) text.Append("\n" + CardView.ExplainBold(k));
-                Ui.Layout(Ui.Label(c.transform, text.ToString(), portrait ? 13 : 14), flexH: 1);
+                Ui.Layout(Ui.Label(c.transform, text.ToString(), 13), flexH: 1);
                 var hireRow = Ui.Row(c.transform, 0);
                 hireRow.childAlignment = TextAnchor.MiddleCenter;
                 Ui.Layout(hireRow, prefH: 40, flexH: 0);

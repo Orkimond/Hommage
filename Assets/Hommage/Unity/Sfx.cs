@@ -96,4 +96,69 @@ namespace Hommage.UnityUI
             v.PlayOneShot(clip, Mathf.Clamp01(volume * fileVol * Group(key) * MasterVolume));
         }
     }
+
+    /// <summary>
+    /// Background music (RandomMind's CC0 medieval loops, Resources/Music): the tracks play in turn, quietly, fading in at
+    /// the start. Its own on/off switch, separate from the sound effects.
+    /// </summary>
+    public sealed class Music : MonoBehaviour
+    {
+        static Music instance;
+        AudioSource source;
+        AudioClip[] tracks;
+        int next;
+        float fade;
+
+        /// <summary>Per-track level (the loops differ in loudness).</summary>
+        static float TrackVolume(string name) => name.Contains("tower") ? 0.24f : 0.32f;
+
+        public static bool Muted
+        {
+            get => PlayerPrefs.GetInt("hommage.music.muted", 0) == 1;
+            set
+            {
+                PlayerPrefs.SetInt("hommage.music.muted", value ? 1 : 0);
+                PlayerPrefs.Save();
+                if (instance != null && instance.source != null) { if (value) instance.source.Stop(); else instance.PlayNext(); }
+            }
+        }
+
+        public static void Begin()
+        {
+            if (instance != null) return;
+            var go = new GameObject("Music");
+            DontDestroyOnLoad(go);
+            instance = go.AddComponent<Music>();
+        }
+
+        void Start()
+        {
+            source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = false;
+            source.spatialBlend = 0;
+            tracks = Resources.LoadAll<AudioClip>("Music");
+            System.Array.Sort(tracks, (a, b) => string.CompareOrdinal(a.name, b.name));
+            if (!Muted) PlayNext();
+        }
+
+        void PlayNext()
+        {
+            if (tracks == null || tracks.Length == 0 || source == null) return;
+            var clip = tracks[next % tracks.Length];
+            next++;
+            source.clip = clip;
+            source.volume = 0;
+            fade = 0;
+            source.Play();
+        }
+
+        void Update()
+        {
+            if (source == null || Muted || tracks == null || tracks.Length == 0) return;
+            if (!source.isPlaying) { PlayNext(); return; }
+            fade = Mathf.Min(1, fade + Time.unscaledDeltaTime / 3f);   // 3-second fade-in for each track
+            source.volume = TrackVolume(source.clip.name) * fade;
+        }
+    }
 }

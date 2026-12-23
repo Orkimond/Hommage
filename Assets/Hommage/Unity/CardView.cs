@@ -207,7 +207,7 @@ namespace Hommage.UnityUI
 
         public static void Create(Canvas canvas)
         {
-            var box = Ui.Box(canvas.transform, new Color(0.08f, 0.09f, 0.11f, 0.97f), "Tooltip");
+            var box = Ui.Round(Ui.Box(canvas.transform, new Color(0.08f, 0.09f, 0.11f, 0.97f), "Tooltip"), 8, Ui.Shape.Panel, shadow: true);
             instance = box.gameObject.AddComponent<Tooltip>();
             instance.canvas = canvas;
             instance.rect = box.rectTransform;

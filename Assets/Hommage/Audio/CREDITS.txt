@@ -5,3 +5,11 @@ http://creativecommons.org/publicdomain/zero/1.0/
 Packs: Interface Sounds, RPG Audio, Impact Sounds, Music Jingles (Pizzicato), Casino Audio.
 Downloaded 23 Dec 2026. Files renamed by the game event they are used for (e.g. hit_1.ogg).
 Credit is not required by the licence; it is given here as thanks.
+
+Music (Assets/Hommage/Audio/Resources/Music)
+
+"Medieval: King's Feast" and "Medieval: The Old Tower Inn" (loop versions) by RandomMind, OpenGameArt.org,
+licensed Creative Commons Zero (CC0 1.0):
+https://opengameart.org/content/medieval-kings-feast
+https://opengameart.org/content/medieval-the-old-tower-inn
+Converted to mono 32 kHz to keep the repository small. Credit is not required by the licence; it is given here as thanks.
