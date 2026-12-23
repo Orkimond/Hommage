@@ -51,7 +51,7 @@
           "upgrade": { "name": "Sniper",            "cost": 11, "building": 12, "attack": 2, "health":  3, "keywords": ["Ranged", "Attacks 2", "Pierce", "Hunter"] } },
         { "tier": 5,
           "base":    { "name": "Dragon",            "cost": 14, "building": 15, "attack": 4, "health":  5, "keywords": ["Armor 1", "Flying", "Heavy 1"] },
-          "upgrade": { "name": "Elder Dragon",      "cost": 20, "building": 18, "attack": 5, "health":  8, "keywords": ["Armor 1", "Flying", "Heavy 1"] } }
+          "upgrade": { "name": "Elder Dragon",      "cost": 20, "building": 18, "attack": 5, "health":  7, "keywords": ["Armor 1", "Flying", "Heavy 1"] } }
       ]
     },
     {
@@ -67,8 +67,8 @@
           "base":    { "name": "Ogre",              "cost":  6, "building":  6, "attack": 2, "health":  3, "keywords": ["Armor 1", "Ranged", "Hunter"] },
           "upgrade": { "name": "Ogre Rockthrower",  "cost": 10, "building":  9, "attack": 3, "health":  4, "keywords": ["Armor 1", "Ranged", "Pierce", "Sweep", "Hunter"] } },
         { "tier": 4,
-          "base":    { "name": "Cave Troll",        "cost":  7, "building":  6, "attack": 2, "health":  4, "keywords": ["Cleave", "Heavy 1", "Sweep"] },
-          "upgrade": { "name": "Mountain Troll",    "cost": 13, "building": 15, "attack": 3, "health":  6, "keywords": ["Cleave", "Heavy 1", "Sweep"] } },
+          "base":    { "name": "Cave Troll",        "cost":  7, "building":  5, "attack": 2, "health":  4, "keywords": ["Cleave", "Heavy 1", "Sweep"] },
+          "upgrade": { "name": "Mountain Troll",    "cost": 13, "building": 14, "attack": 3, "health":  6, "keywords": ["Cleave", "Heavy 1", "Sweep"] } },
         { "tier": 5,
           "base":    { "name": "Giant",             "cost": 12, "building": 15, "attack": 3, "health":  6, "keywords": ["Half-Ranged", "Heavy 1"] },
           "upgrade": { "name": "Giant Warrior",     "cost": 18, "building": 21, "attack": 4, "health":  8, "keywords": ["Half-Ranged", "Heavy 1", "Cleave"] } }

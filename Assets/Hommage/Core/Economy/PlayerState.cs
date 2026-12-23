@@ -356,7 +356,6 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.Build:
                     building[a.Tier] = true;
                     builtRound[a.Tier] = round;
-                    if (Hero != null && Hero.MusterTiers.Contains(a.Tier)) army.Add(Line(a.Tier).Base);   // Edric
                     if (!earlyGrowth[a.Tier]) growthStart[a.Tier] = round;
                     pool[a.Tier] += a.Tier == Faction.Lines[0].Tier ? rules.Tier1StartingPool : rules.NewBuildingPool;
                     break;
@@ -365,6 +364,11 @@ namespace Hommage.Core.Economy
                     upgradeBuiltRound[a.Tier] = round;
                     fightDefs.Clear();   // The Grafter
                     if (Hero?.UpgradeBuildingAddsUnit ?? false) pool[a.Tier]++;
+                    if (Hero != null && Hero.MusterTiers.Contains(a.Tier))   // Edric: one base unit of this tier upgraded free
+                    {
+                        int i = army.IndexOf(Line(a.Tier).Base);
+                        if (i >= 0) army[i] = Line(a.Tier).Upgrade;
+                    }
                     if (watchPending[a.Tier]) { watchPending[a.Tier] = false; ShiftPoolTimer(a.Tier, 1, round); }
                     break;
                 case TurnActionKind.Buy:

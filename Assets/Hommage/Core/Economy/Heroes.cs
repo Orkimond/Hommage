@@ -38,7 +38,7 @@ namespace Hommage.Core.Economy
         public bool UpgradeDiscount;
         /// <summary>Bob: upgrade buildings cost this much less per lower-tier upgraded building owned.</summary>
         public int UpgradeDiscountPerBuilding = 2;
-        /// <summary>Edric: building a base building of these tiers gives one of its base unit free (outside the bank).</summary>
+        /// <summary>Edric (23 Dec): building the upgrade building of these tiers upgrades one of your base units of that tier free.</summary>
         public int[] MusterTiers = Array.Empty<int>();
         /// <summary>Thalia: buying a unit of these tiers makes that bank tick 1 round sooner (once per tier per round).</summary>
         public int[] WaystoneTiers = Array.Empty<int>();
@@ -67,24 +67,24 @@ namespace Hommage.Core.Economy
         {
             new HeroDef
             {
-                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -2, StartUnits = new[] { "Spearman", "Crossbowman" },
+                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -1, StartUnits = new[] { "Spearman", "Crossbowman" },
                 EarlyGrowthUnits = new[] { "Priest" },
                 Description = "Start with a Spearman and a Crossbowman (not the building) and {gold} gold. Priests' bank grows from the start of the game.",
             },
             new HeroDef
             {
-                Name = "Arthur", Faction = "Humans", GoldDelta = 6, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
+                Name = "Arthur", Faction = "Humans", GoldDelta = 7, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
                 Description = "Start with {gold} gold. Knights' and Swordsmen's banks grow from the start of the game. Buildings must be bought in tier order.",
             },
             new HeroDef
             {
                 Name = "Marshal Edric", Faction = "Humans", GoldDelta = -3, MusterTiers = new[] { 2, 3, 4 },
-                Description = "Muster: whenever you build a T2, T3 or T4 building, gain one of its base unit free (outside the bank). Start with {gold} gold.",
+                Description = "Muster: whenever you build a T2, T3 or T4 upgrade building, one of your units of that tier is upgraded free. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Thalia the Warden", Faction = "Elves", WaystoneTiers = new[] { 2, 3, 4 },
-                Description = "Waystones: each round you buy a T2, T3 or T4 unit, that bank ticks a round sooner (once per tier per round).",
+                Name = "Thalia the Warden", Faction = "Elves", WaystoneTiers = new[] { 3, 4 },
+                Description = "Waystones: each round you buy a T3 or T4 unit, that bank ticks a round sooner (once per tier per round).",
             },
             new HeroDef
             {

@@ -284,16 +284,24 @@ namespace Hommage.Core.Tests
             int before = p.Army.Count;
             g.BuyTurn(0).TryApply(TurnAction.Build(2));
             Assert.That(p.BuildCost(5, false), Is.EqualTo(t5 + 2));
-            Assert.That(p.Army.Count, Is.EqualTo(before + 1), "Edric: free base unit when building T2");
+            Assert.That(p.Army.Count, Is.EqualTo(before), "Edric: building T2 itself gives nothing");
+            var line2 = p.Faction.LineForTier(2);
+            g.BuyTurn(0).TryApply(TurnAction.Buy(line2.Base));
+            g.BuyTurn(0).TryApply(TurnAction.BuildUpgrade(2));
+            Assert.That(p.Count(line2.Upgrade), Is.EqualTo(1), "Edric: building T2.5 upgrades a T2 unit free");
+            Assert.That(p.Count(line2.Base), Is.EqualTo(0));
             var e = new Game(Fac("Elves"), Fac("Orcs"), new PassController(), new PassController(), rules, new SeededRng(4), Heroes.Named("Thalia the Warden"));
             e.BeginRound();
             var q = e.Players[0];
             e.BuyTurn(0).TryApply(TurnAction.Build(2));
-            int start = q.GrowthStart(2);
+            e.BuyTurn(0).TryApply(TurnAction.Build(3));
+            int start2 = q.GrowthStart(2), start = q.GrowthStart(3);
             e.BuyTurn(0).TryApply(TurnAction.Buy(q.Faction.LineForTier(2).Base));
-            Assert.That(q.GrowthStart(2), Is.EqualTo(start - 1), "Thalia: buying a T2 unit ticks the T2 bank");
-            e.BuyTurn(0).TryApply(TurnAction.Buy(q.Faction.LineForTier(2).Base));
-            Assert.That(q.GrowthStart(2), Is.EqualTo(start - 1), "once per tier per round");
+            Assert.That(q.GrowthStart(2), Is.EqualTo(start2), "Thalia: T2 no longer ticks");
+            e.BuyTurn(0).TryApply(TurnAction.Buy(q.Faction.LineForTier(3).Base));
+            Assert.That(q.GrowthStart(3), Is.EqualTo(start - 1), "Thalia: buying a T3 unit ticks the T3 bank");
+            e.BuyTurn(0).TryApply(TurnAction.Buy(q.Faction.LineForTier(3).Base));
+            Assert.That(q.GrowthStart(3), Is.EqualTo(start - 1), "once per tier per round");
         }
 
         [Test]
