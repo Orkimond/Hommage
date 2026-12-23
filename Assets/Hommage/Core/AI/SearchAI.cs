@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Sim;
+
+namespace Hommage.Core.AI
+{
+    /// <summary>
+    /// Hard AI v2 (23 Dec): search with a learned position judge.
+    /// Each turn it builds candidate plans from several strategy styles (its network's plan, the strategy bank's styles, spend-more
+    /// and save-more versions, random variations, saving everything), plays each out to the end of next round on copies of the
+    /// game (the opponent modelled by the value AI, as it stood at the start of the round), scores where each play-out ends with
+    /// the position judge, and picks at random among the plans close to the best. Items are chosen by the judge as well.
+    /// Round 1 uses the opening book.
+    /// </summary>
+    public sealed class SearchAI : IPlayerController, IItemChooser
+    {
+        readonly NeuralBrain brain;
+        readonly ValueTable baseValues;
+        readonly ValueNet judge;
+        readonly PositionFeatures features;
+        readonly IReadOnlyList<(string name, ValueTable table)> styles;
+        public string Name { get; }
+        public OpeningBook Book;
+        /// <summary>Values the opponent is modelled with (default: this AI's base values).</summary>
+        public ValueTable OpponentModel;
+        public int Rollouts = 8;
+        /// <summary>Rounds simulated per play-out, this one included.</summary>
+        public int Depth = 2;
+        public int Variations = 3;
+        /// <summary>Plans within this much win chance of the best are treated as equal; one is picked at random (variety).</summary>
+        public double Margin = 0.015;
+        /// <summary>Run candidates in parallel (on in the app; off in the simulator, which runs games in parallel already).</summary>
+        public bool Parallel;
+        /// <summary>The style behind the last plan chosen (for reports).</summary>
+        public string LastStyle { get; private set; }
+
+        public SearchAI(GameData data, NeuralBrain brain, ValueTable baseValues, ValueNet judge,
+            IReadOnlyList<(string name, ValueTable table)> styles, string name = "Hard AI")
+        {
+            this.brain = brain;
+            this.baseValues = baseValues;
+            this.judge = judge;
+            this.styles = styles ?? Array.Empty<(string, ValueTable)>();
+            features = new PositionFeatures(data);
+            Name = name;
+        }
+
+        /// <summary>The judge's chance that <paramref name="me"/> wins from here.</summary>
+        public double Judge(PlayerState me, PlayerState opp, int round, ulong seed) => judge.Predict(features.Of(me, opp, round, seed));
+
+        public int ChooseItem(PlayerState me, PlayerState opponent, IReadOnlyList<ItemDef> offer, int round, SeededRng rng)
+        {
+            // Judge the position with each item added (on a copy); the better one is preferred, at most 3:1 (user rule).
+            var prefs = offer.Select(item =>
+            {
+                var copy = me.Clone(me.Rules);
+                copy.AddItem(item, round);
+                return Judge(copy, opponent, round - 1, 17) * 20;   // a 5-point edge in win chance is a strong preference
+            }).ToList();
+            return ItemChoice.Pick(prefs, rng);
+        }
+
+        public void TakeTurn(TurnContext turn)
+        {
+            if (turn.Round == 1)
+            {
+                var options = Book?.For(turn.Player.Hero?.Name, turn.Opponent.Hero?.Name);
+                if (options != null && options.Count > 0) { Openings.Play(turn, options[turn.Rng.Next(options.Count)]); LastStyle = "book"; return; }
+            }
+            ulong seed = turn.Rng.NextULong();   // from the game's random numbers, so a replayed game decides the same way
+            var cands = Candidates(turn, seed);
+            int me = turn.PlayerIndex, opp = 1 - me;
+            var oppValues = OpponentModel ?? baseValues;
+            var scores = new double[cands.Count];
+            void Score(int c)
+            {
+                double total = 0;
+                for (int r = 0; r < Rollouts; r++)
+                {
+                    ulong rs = seed ^ ((ulong)(r + 1) * 0x9E3779B97F4A7C15UL);
+                    var g = turn.Game.ForLookahead(me, new NeuralAI(brain, baseValues), new ValueAI(oppValues), rs);
+                    var t = g.BuyTurn(me);
+                    foreach (var a in cands[c].plan) t.TryApply(a);
+                    g.RunController(opp);
+                    g.BeginFight().Run();
+                    g.EndRound();
+                    for (int h = 1; h < Depth && g.PlayRound(); h++) { }
+                    total += g.IsOver ? (g.Winner == me ? 1 : g.Winner < 0 ? 0.5 : 0)
+                        : judge.Predict(features.Of(g.Players[me], g.Players[opp], g.Round, rs));   // same point as the training data: after a round
+                }
+                scores[c] = total / Rollouts;
+            }
+            if (Parallel) System.Threading.Tasks.Parallel.For(0, cands.Count, Score);
+            else for (int c = 0; c < cands.Count; c++) Score(c);
+            double best = scores.Max();
+            var near = Enumerable.Range(0, cands.Count).Where(c => scores[c] >= best - Margin).ToList();
+            int pick = near[new SeededRng(seed ^ 0xA5A5A5A5UL).Next(near.Count)];
+            LastStyle = cands[pick].style;
+            foreach (var a in cands[pick].plan) turn.TryApply(a);
+        }
+
+        List<(string style, List<TurnAction> plan)> Candidates(TurnContext turn, ulong seed)
+        {
+            var list = new List<(string, List<TurnAction>)>();
+            var f = turn.Player.Faction;
+            List<TurnAction> Plan(FactionValues v) => ValueAI.PlanTurn(turn.Player, turn.Round, turn.Rules, v).Actions.ToList();
+            var net = new NeuralAI(brain, baseValues).ModulatedValues(turn);
+            list.Add(("network", Plan(net)));
+            foreach (var (name, table) in styles) list.Add((name, Plan(table.For(f))));
+            foreach (double k in new[] { 0.5, 2.0 })
+            {
+                var w = net.Clone();
+                w.Gold = new Ramp(net.Gold.Start * k, net.Gold.End * k, net.Gold.From, net.Gold.To);
+                list.Add((k < 1 ? "spend" : "save", Plan(w)));
+            }
+            var vr = new SeededRng(seed ^ 0x5DEECE66DUL);
+            for (int i = 0; i < Variations; i++)
+            {
+                var w = net.Clone();
+                foreach (var key in w.Units.Keys.ToList())
+                {
+                    var r0 = w.Units[key];
+                    double m = Math.Exp(0.4 * GrandTraining.Gauss(vr));
+                    w.Units[key] = new Ramp(r0.Start * m, r0.End * m, r0.From, r0.To);
+                }
+                list.Add(("variation", Plan(w)));
+            }
+            list.Add(("save all", new List<TurnAction>()));
+            return list.GroupBy(c => string.Join(",", c.Item2.Select(Openings.Encode))).Select(g => g.First()).ToList();
+        }
+    }
+}

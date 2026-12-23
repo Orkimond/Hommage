@@ -284,9 +284,18 @@ namespace Hommage.Core.AI
 
         // ---------------- JSON ----------------
 
-        public static ValueTable FromJson(string json)
+        public static ValueTable FromJson(string json) =>
+            FromParsed(MiniJson.Parse(json) as Dictionary<string, object> ?? throw new FormatException("ai-values: root must be an object"));
+
+        /// <summary>Several named tables in one file: {"styles": {"rush": {table}, ...}} (the Hard AI's strategy portfolio).</summary>
+        public static List<(string name, ValueTable table)> StylesFromJson(string json)
         {
-            var root = MiniJson.Parse(json) as Dictionary<string, object> ?? throw new FormatException("ai-values: root must be an object");
+            var root = (Dictionary<string, object>)MiniJson.Parse(json);
+            return ((Dictionary<string, object>)root["styles"]).Select(kv => (kv.Key, FromParsed((Dictionary<string, object>)kv.Value))).ToList();
+        }
+
+        public static ValueTable FromParsed(Dictionary<string, object> root)
+        {
             var factions = root.TryGetValue("factions", out var fo) ? fo as Dictionary<string, object> : null;
             if (factions == null) throw new FormatException("ai-values: missing \"factions\"");
             var t = new ValueTable();

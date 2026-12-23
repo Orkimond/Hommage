@@ -200,6 +200,89 @@ namespace Hommage.Core.Sim
             return jobs;
         }
 
+        /// <summary>
+        /// Positions for the position judge: games between AIs drawn from <paramref name="pool"/> (random factions and heroes);
+        /// after every round, both players' view of the position, labelled with how that game ended for them.
+        /// </summary>
+        public static (List<double[]> xs, List<double> ys) ValueData(GameData data, IList<Func<IPlayerController>> pool, int games, ulong seed)
+        {
+            var feats = new PositionFeatures(data);
+            var bag = new ConcurrentBag<(int game, List<double[]> xs, List<double> ys)>();
+            Parallel.For(0, games, gi =>
+            {
+                var rng = new SeededRng(new SeededRng(seed ^ ((ulong)(gi + 1) * 0x9E3779B97F4A7C15UL)).NextULong());
+                var fa = data.Factions[rng.Next(data.Factions.Count)];
+                var fb = data.Factions[rng.Next(data.Factions.Count)];
+                var rules = GameRules.Simulation();
+                rules.RoundLimit = 60;
+                var game = new Game(fa, fb, pool[rng.Next(pool.Count)](), pool[rng.Next(pool.Count)](), rules, rng);
+                var xs = new List<double[]>();
+                var marks = new List<int>();
+                while (game.PlayRound())
+                {
+                    xs.Add(feats.Of(game.Players[0], game.Players[1], game.Round, (ulong)gi * 131 + (ulong)game.Round));
+                    xs.Add(feats.Of(game.Players[1], game.Players[0], game.Round, (ulong)gi * 137 + (ulong)game.Round));
+                }
+                double r0 = game.Winner == 0 ? 1 : game.Winner < 0 ? 0.5 : 0;
+                var ys = xs.Select((_, i) => i % 2 == 0 ? r0 : 1 - r0).ToList();
+                bag.Add((gi, xs, ys));
+            });
+            var all = bag.OrderBy(b => b.game).ToList();
+            return (all.SelectMany(b => b.xs).ToList(), all.SelectMany(b => b.ys).ToList());
+        }
+
+        /// <summary>
+        /// How varied an AI's play is (its own games against itself, every faction pairing): per faction, the share of games using
+        /// the most common set of units, the average difference between two games' unit sets (0 = identical, 1 = nothing shared),
+        /// the T5 timing, and how much the buying mix changes between the first and second half of a game.
+        /// </summary>
+        public static List<string> Variety(GameData data, Func<IPlayerController> ai, int gamesPerPairing, ulong seed)
+        {
+            var bag = new ConcurrentBag<(string faction, HashSet<string> set, int t5, double shift)>();
+            var jobs = (from fa in data.Factions from fb in data.Factions from g in Enumerable.Range(0, gamesPerPairing) select (fa, fb, g)).ToList();
+            Parallel.For(0, jobs.Count, j =>
+            {
+                var (fa, fb, g) = jobs[j];
+                var rules = GameRules.Simulation();
+                rules.RoundLimit = 120;
+                var game = new Game(fa, fb, ai(), ai(), rules, new SeededRng(new SeededRng(seed ^ ((ulong)(j + 1) * 0x9E3779B97F4A7C15UL)).NextULong())).Run();
+                for (int side = 0; side < 2; side++)
+                {
+                    var buys = game.History.SelectMany(r => r.Actions[side].Where(a => a.Kind == TurnActionKind.Buy || a.Kind == TurnActionKind.Upgrade)
+                        .Select(a => (r.Round, unit: a.Kind == TurnActionKind.Buy ? a.Unit.Name : a.Unit.Line.Upgrade.Name))).ToList();
+                    int t5 = game.History.Where(r => r.Actions[side].Any(a => a.Kind == TurnActionKind.Build && a.Tier == 5)).Select(r => r.Round).DefaultIfEmpty(0).First();
+                    int mid = Math.Max(1, game.Round / 2);
+                    var early = buys.Where(b => b.Round <= mid).GroupBy(b => b.unit).ToDictionary(x => x.Key, x => (double)x.Count());
+                    var late = buys.Where(b => b.Round > mid).GroupBy(b => b.unit).ToDictionary(x => x.Key, x => (double)x.Count());
+                    double se = Math.Max(1, early.Values.Sum()), sl = Math.Max(1, late.Values.Sum());
+                    double shift = late.Count == 0 || early.Count == 0 ? 0
+                        : 0.5 * early.Keys.Union(late.Keys).Sum(k => Math.Abs((early.TryGetValue(k, out var a) ? a : 0) / se - (late.TryGetValue(k, out var b) ? b : 0) / sl));
+                    bag.Add((game.Players[side].Faction.Name, new HashSet<string>(buys.Select(b => b.unit)), t5, shift));
+                }
+            });
+            var lines = new List<string>();
+            foreach (var f in data.Factions)
+            {
+                var rows = bag.Where(b => b.faction == f.Name).ToList();
+                var sets = rows.Select(r => string.Join("+", r.set.OrderBy(s => s))).ToList();
+                double top = sets.GroupBy(s => s).Max(gr => gr.Count()) / (double)sets.Count;
+                double dist = 0; int pairs = 0;
+                for (int i = 0; i < rows.Count && i < 300; i++)
+                    for (int k = i + 1; k < rows.Count && k < 300; k++)
+                    {
+                        var a = rows[i].set; var b = rows[k].set;
+                        int union = a.Union(b).Count();
+                        dist += union == 0 ? 0 : 1 - a.Intersect(b).Count() / (double)union;
+                        pairs++;
+                    }
+                var t5s = rows.Where(r => r.t5 > 0).Select(r => (double)r.t5).ToList();
+                double mean = t5s.Count > 0 ? t5s.Average() : 0, sd = t5s.Count > 1 ? Math.Sqrt(t5s.Sum(v => (v - mean) * (v - mean)) / (t5s.Count - 1)) : 0;
+                lines.Add($"{f.Name,-7} distinct unit sets {sets.Distinct().Count(),3} of {sets.Count}, most common {top:P0}, difference between games {dist / Math.Max(1, pairs):0.00}, " +
+                          $"T5 built {t5s.Count / (double)rows.Count:P0} (round {mean:0.0} +/- {sd:0.0}), mix change through the game {rows.Average(r => r.shift):0.00}");
+            }
+            return lines;
+        }
+
         /// <summary>Win rate of row vs column over every faction pairing and both seats (random heroes).</summary>
         public static double[,] Ladder(GameData data, IList<(string name, Func<IPlayerController> make)> ais, int gamesPerPairing, ulong seed)
         {

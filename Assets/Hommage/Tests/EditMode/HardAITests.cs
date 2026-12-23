@@ -116,6 +116,34 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void ValueNetLearnsAndRoundTrips()
+        {
+            // A toy task: the first feature decides the winner.
+            var rng = new SeededRng(3);
+            var xs = new List<double[]>(); var ys = new List<double>();
+            for (int i = 0; i < 2000; i++) { double a = rng.Next(1000) / 500.0 - 1; xs.Add(new[] { a, rng.Next(1000) / 1000.0 }); ys.Add(a > 0 ? 1 : 0); }
+            var net = new ValueNet(2, 8, 5);
+            net.Train(xs.Take(1600).ToList(), ys.Take(1600).ToList(), 20, 0.01, 7, null, xs.Skip(1600).ToList(), ys.Skip(1600).ToList());
+            Assert.That(net.Predict(new[] { 0.8, 0.5 }), Is.GreaterThan(0.8));
+            Assert.That(net.Predict(new[] { -0.8, 0.5 }), Is.LessThan(0.2));
+            var back = ValueNet.FromJson(net.ToJson());
+            Assert.That(back.Predict(new[] { 0.3, 0.2 }), Is.EqualTo(net.Predict(new[] { 0.3, 0.2 })).Within(1e-4));
+        }
+
+        [Test]
+        public void SearchAIPlaysWholeGamesAndChoosesItems()
+        {
+            var values = ValueTable.Default(T.Data);
+            var feats = new PositionFeatures(T.Data);
+            var judge = new ValueNet(feats.Count, 8, 2);
+            var styles = new List<(string, ValueTable)> { ("default", ValueTable.Default(T.Data)) };
+            var hard = new SearchAI(T.Data, NeuralBrain.Zero(T.Data), values, judge, styles) { Rollouts = 2 };
+            var g = new Game(Fac("Orcs"), Fac("Humans"), hard, new ValueAI(values), FullRules(), new SeededRng(8)).Run();
+            Assert.That(g.IsOver, Is.True);
+            Assert.That(g.Players[0].ItemHistory.Count, Is.GreaterThan(0), "items chosen through the judge");
+        }
+
+        [Test]
         public void EasyAndHardPlayWholeGames()
         {
             var values = ValueTable.Default(T.Data);

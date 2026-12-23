@@ -167,6 +167,9 @@ namespace Hommage.Core.AI
             return options == null || options.Count == 0 ? null : options[turn.Rng.Next(options.Count)];
         }
 
+        /// <summary>This turn's values: the base table scaled by the network's outputs.</summary>
+        public FactionValues ModulatedValues(TurnContext turn) => Modulated(turn);
+
         FactionValues Modulated(TurnContext turn)
         {
             var f = turn.Player.Faction;

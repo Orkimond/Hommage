@@ -68,6 +68,9 @@ namespace Hommage.Tools
                     case "--opening-book": hardMode = "book"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--ladder": hardMode = "ladder"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--hero-report": hardMode = "report"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--write-styles": hardMode = "styles"; break;
+                    case "--train-value": hardMode = "value"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--variety": hardMode = "variety"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--easy-share": EasyShare = double.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--ann-dir": AnnDir = Next(); break;
                     case "--train-factions": TrainFactions = Next().Split(','); break;
@@ -581,6 +584,23 @@ namespace Hommage.Tools
             string dir = AnnDir ?? Path.Combine(root, "Assets/Hommage/Data");
             string annPath = Path.Combine(dir, "ann-weights.json"), basePath = Path.Combine(dir, "ann-base-values.json"), bookPath = Path.Combine(dir, "opening-book.json");
             string T() => DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+            string stylesPath = Path.Combine(dir, "hard-styles.json"), judgePath = Path.Combine(dir, "value-net.json");
+            if (mode == "styles")
+            {
+                // The Hard AI v2 strategy portfolio: distinct styles from the bank (value ranges fixed on load).
+                var picks = new[] { ("rush", "c12220111-rush"), ("midtier", "c12220111-midtier"), ("swarm", "c12220111-swarm"),
+                                    ("tech", "r12200309-y-tech"), ("saver", "r12200004-x04-saver"), ("balanced", "r12200004-x05-balanced") };
+                var sbs = new System.Text.StringBuilder("{\n\"_comment\": \"Hard AI v2 strategy portfolio: value tables of distinct styles from the AI bank (HommageSim --write-styles).\",\n\"styles\": {\n");
+                for (int i = 0; i < picks.Length; i++)
+                {
+                    var t = Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/AILeague", picks[i].Item2 + ".json")));
+                    foreach (var f in data.Factions) t.For(f);   // in range
+                    sbs.Append($"\"{picks[i].Item1}\": ").Append(t.ToJson(data)).Append(i < picks.Length - 1 ? ",\n" : "\n");
+                }
+                File.WriteAllText(stylesPath, sbs.Append("}\n}\n").ToString());
+                Console.WriteLine("Saved " + stylesPath);
+                return 0;
+            }
             var openings = HardTraining.AllOpenings(data);
             if (mode == "openings")
             {
@@ -624,6 +644,52 @@ namespace Hommage.Tools
                 Console.WriteLine($"Saved {bookPath} [{T()}]");
                 return 0;
             }
+            Func<IPlayerController> HardV1() { var b = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null; return () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = b }; }
+            Func<IPlayerController> HardV2()
+            {
+                if (!File.Exists(judgePath) || !File.Exists(stylesPath)) return null;
+                var judge = Hommage.Core.AI.ValueNet.FromJson(File.ReadAllText(judgePath));
+                var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(stylesPath));
+                var b = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
+                return () => new Hommage.Core.AI.SearchAI(data, brain, annBase, judge, styles) { Book = b, OpponentModel = values };
+            }
+            if (mode == "value")
+            {
+                var pool = new List<Func<IPlayerController>> { () => new Hommage.Core.AI.ValueAI(values), HardV1(), () => new Hommage.Core.AI.EasyAI(values) };
+                foreach (var f in Directory.GetFiles(Path.Combine(root, "Assets/Hommage/Data/AILeague"), "*.json").OrderBy(p => p))
+                {
+                    var tb = Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(f));
+                    pool.Add(() => new Hommage.Core.AI.ValueAI(tb));
+                }
+                var v2 = HardV2();
+                if (v2 != null) { pool.Add(v2); pool.Add(v2); pool.Add(v2); }   // later rounds: positions from the Hard AI v2's own games too
+                Console.WriteLine($"Generating positions from {n} games ({pool.Count} AIs in the pool) [{T()}]");
+                var (xs, ys) = HardTraining.ValueData(data, pool, n, seed);
+                int cut = xs.Count * 9 / 10;   // later games held out (whole games, so no leakage within a game)
+                Console.WriteLine($"{xs.Count} positions; training on {cut}, checking on {xs.Count - cut} [{T()}]");
+                var net = new Hommage.Core.AI.ValueNet(xs[0].Length, 64, seed);
+                net.Train(xs.Take(cut).ToList(), ys.Take(cut).ToList(), 12, 0.002, seed, s => Console.WriteLine(s + " [" + T() + "]"), xs.Skip(cut).ToList(), ys.Skip(cut).ToList());
+                // Baseline for comparison: the score alone (leader wins).
+                var vx = xs.Skip(cut).ToList(); var vy = ys.Skip(cut).ToList();
+                int pi = xs[0].Length - 4;   // points difference feature
+                double accPts = vx.Select((v, k) => (v, k)).Where(t => vy[t.k] != 0.5 && t.v[pi] != 0).Average(t => (t.v[pi] > 0) == (vy[t.k] > 0.5) ? 1.0 : 0.0);
+                Console.WriteLine($"Baseline (whoever leads on points wins): accuracy {accPts:P1} on positions with a leader");
+                File.WriteAllText(judgePath, net.ToJson());
+                Console.WriteLine($"Saved {judgePath} [{T()}]");
+                return 0;
+            }
+            if (mode == "variety")
+            {
+                var list = new List<(string, Func<IPlayerController>)> { ("Medium", () => new Hommage.Core.AI.ValueAI(values)), ("Hard v1", HardV1()) };
+                var v2 = HardV2();
+                if (v2 != null) list.Add(("Hard v2", v2));
+                foreach (var (name, make) in list)
+                {
+                    Console.WriteLine($"{name} [{T()}]");
+                    foreach (var l in HardTraining.Variety(data, make, n, seed)) Console.WriteLine("   " + l);
+                }
+                return 0;
+            }
             if (mode == "report")
             {
                 var rb = Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath));
@@ -665,6 +731,8 @@ namespace Hommage.Tools
                 ais.Add(($"Look-ahead {l}:{va}:{ro}", () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = bookNow, Lookahead = l, Rollouts = ro, OpponentModel = values, Variations = va }));
             }
             if (LookaheadList != null) { ais.RemoveAt(3); ais.RemoveAt(1); ais.RemoveAt(0); }   // look-ahead runs: Medium, Hard and the variants only
+            var hv2 = HardV2();
+            if (hv2 != null) ais.Add(("Hard v2 (search + judge)", hv2));
             var m = HardTraining.Ladder(data, ais, n, seed);
             Console.WriteLine($"Ladder ({n} games per faction pairing per AI pair; row's win rate vs column) [{T()}]");
             Console.WriteLine(string.Format("{0,-22}", "") + string.Join("", ais.Select(a => string.Format("{0,22}", a.Item1))));

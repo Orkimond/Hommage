@@ -34,6 +34,9 @@ namespace Hommage.UnityUI
         [Tooltip("Hard AI: Data/ann-weights.json, Data/ann-base-values.json and Data/opening-book.json")]
         public TextAsset annWeights, annBaseValues, openingBook;
 
+        [Tooltip("Hard AI v2: Data/value-net.json (position judge) and Data/hard-styles.json (strategy portfolio)")]
+        public TextAsset valueNet, hardStyles;
+
         [Tooltip("Seconds between activations when auto-playing a fight")]
         public float autoPlayDelay = 0.2f;   // pause after the animations of one step finish
 
@@ -69,6 +72,7 @@ namespace Hommage.UnityUI
             EnsureCamera();
             BuildShell();
             var data = LoadData();
+            gameData = data;
             valueTable = LoadValues(data);
             session = new GameSession(data);
             session.Changed += Render;
@@ -166,6 +170,9 @@ namespace Hommage.UnityUI
         NeuralBrain hardBrain;
         ValueTable hardValues;
         OpeningBook hardBook;
+        ValueNet hardJudge;
+        List<(string name, ValueTable table)> hardStyleTables;
+        GameData gameData;
 
         /// <summary>The Hard AI: the trained network on its own value table, with the opening book (null if the files are missing).</summary>
         IPlayerController MakeHard()
@@ -190,7 +197,12 @@ namespace Hommage.UnityUI
                     hardValues = string.IsNullOrEmpty(b) ? valueTable : ValueTable.FromJson(b);
                     string ob = Text(openingBook, "Assets/Hommage/Data/opening-book.json");
                     hardBook = string.IsNullOrEmpty(ob) ? null : OpeningBook.FromJson(ob);
+                    string vn = Text(valueNet, "Assets/Hommage/Data/value-net.json");
+                    string hs = Text(hardStyles, "Assets/Hommage/Data/hard-styles.json");
+                    if (!string.IsNullOrEmpty(vn) && !string.IsNullOrEmpty(hs)) { hardJudge = ValueNet.FromJson(vn); hardStyleTables = ValueTable.StylesFromJson(hs); }
                 }
+                if (hardJudge != null)   // Hard AI v2 (23 Dec): search over strategy styles, judged by the position network
+                    return new SearchAI(gameData, hardBrain, hardValues, hardJudge, hardStyleTables) { Book = hardBook, OpponentModel = valueTable, Parallel = true };
                 return new NeuralAI(hardBrain, hardValues, "Hard AI") { Book = hardBook, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = valueTable };   // look-ahead: +5-10 points (22 Dec)
             }
             catch (Exception e)
@@ -595,7 +607,7 @@ namespace Hommage.UnityUI
                 string choice = ai;
                 string label = ai == "Easy" ? "<b>Easy</b>  <size=13>sometimes buys carelessly</size>"
                     : ai == "Medium" ? "<b>Medium</b>  <size=13>weighs every purchase</size>"
-                    : "<b>Hard</b>  <size=13>trained network, studied openings</size>";
+                    : "<b>Hard</b>  <size=13>plans ahead, adapts its strategy</size>";
                 var b = Ui.Btn(ais.transform, label, () => { aiChoice = choice; Render(); }, aiChoice == choice ? Ui.Accent : Ui.Raised, 17);
                 if (aiChoice == choice) b.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
                 Ui.Layout(b, prefW: portrait ? 250 : 300, flexH: 1, flexW: 1);

@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using Hommage.Core.Combat;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Sim;
+
+namespace Hommage.Core.AI
+{
+    /// <summary>
+    /// What the position judge sees (Hard AI v2, 23 Dec): both sides' faction, hero, army (unit by unit), buildings, banks,
+    /// gold and items, the score and round, and a quick test fight between the two current armies.
+    /// </summary>
+    public sealed class PositionFeatures
+    {
+        readonly Dictionary<string, int> unitIndex = new Dictionary<string, int>();
+        readonly Dictionary<string, int> factionIndex = new Dictionary<string, int>();
+        readonly Dictionary<string, int> heroIndex = new Dictionary<string, int>();
+        readonly Dictionary<string, int> itemIndex = new Dictionary<string, int>();
+        readonly int perSide;
+        public int Count { get; }
+        public const int ProbeFights = 2;
+
+        public PositionFeatures(GameData data)
+        {
+            foreach (var f in data.Factions)
+            {
+                factionIndex[f.Name] = factionIndex.Count;
+                foreach (var u in f.Units) unitIndex[u.Name] = unitIndex.Count;
+            }
+            foreach (var h in Heroes.All) heroIndex[h.Name] = heroIndex.Count;
+            foreach (var i in Items.All) itemIndex[i.Name] = itemIndex.Count;
+            // faction, hero, units, base + upgrade buildings (T1-T5), faction buildings, banks, gold, items, army size and value
+            perSide = factionIndex.Count + heroIndex.Count + unitIndex.Count + 10 + FactionBuildings.Count + 5 + 1 + itemIndex.Count + 2;
+            Count = 2 * perSide + 4 + 3;
+        }
+
+        /// <summary>Features from <paramref name="me"/>'s point of view, between rounds or in a buy phase.</summary>
+        public double[] Of(PlayerState me, PlayerState opp, int round, ulong probeSeed)
+        {
+            var x = new double[Count];
+            int o = 0;
+            Side(me, x, ref o);
+            Side(opp, x, ref o);
+            x[o++] = round / 20.0;
+            x[o++] = me.Points / 10.0;
+            x[o++] = opp.Points / 10.0;
+            x[o++] = (me.Points - opp.Points) / 10.0;
+            // A quick test fight between the two armies as they stand (both first-side orders, no modifier).
+            double win = 0, mine = 0, theirs = 0;
+            var a = me.FightArmy();
+            var b = opp.FightArmy();
+            double va = Math.Max(1, a.Sum(u => u.Cost)), vb = Math.Max(1, b.Sum(u => u.Cost));
+            for (int k = 0; k < ProbeFights; k++)
+            {
+                var fight = new Fight(a, b, k % 2, new SeededRng(probeSeed + (ulong)k * 7919UL), bonuses: new[] { Game.BonusFor(me), Game.BonusFor(opp) });
+                fight.Run();
+                win += fight.Result.Outcome == FightOutcome.AWins ? 1 : fight.Result.Outcome == FightOutcome.Draw ? 0.5 : 0;
+                mine += Left(fight.A) / va;
+                theirs += Left(fight.B) / vb;
+            }
+            x[o++] = win / ProbeFights;
+            x[o++] = mine / ProbeFights;
+            x[o++] = theirs / ProbeFights;
+            return x;
+        }
+
+        static double Left(FightSide s) =>
+            s.Queue.Concat(s.Deck).Where(u => u.IsAlive).Sum(u => (double)u.Def.Cost) + (s.SetAsideShield != null && s.SetAsideShield.IsAlive ? s.SetAsideShield.Def.Cost : 0);
+
+        void Side(PlayerState p, double[] x, ref int o)
+        {
+            if (factionIndex.TryGetValue(p.Faction.Name, out int fi)) x[o + fi] = 1;
+            o += factionIndex.Count;
+            if (p.Hero != null && heroIndex.TryGetValue(p.Hero.Name, out int hi)) x[o + hi] = 1;
+            o += heroIndex.Count;
+            foreach (var u in p.Army) if (unitIndex.TryGetValue(u.Name, out int ui)) x[o + ui] += 0.25;
+            o += unitIndex.Count;
+            for (int t = 1; t <= 5; t++) { x[o + t - 1] = p.HasBuilding(t) ? 1 : 0; x[o + 4 + t] = p.HasUpgradeBuilding(t) ? 1 : 0; }
+            o += 10;
+            for (int k = 1; k <= FactionBuildings.Count; k++) x[o + k - 1] = p.HasFactionBuilding(k) ? 1 : 0;
+            o += FactionBuildings.Count;
+            for (int t = 1; t <= 5; t++) x[o + t - 1] = p.Pool(t) / 4.0;
+            o += 5;
+            x[o++] = p.Gold / 20.0;
+            foreach (var i in p.Items) if (itemIndex.TryGetValue(i.Name, out int ii)) x[o + ii] = 1;
+            o += itemIndex.Count;
+            x[o++] = p.Army.Count / 15.0;
+            x[o++] = p.ArmyValue / 100.0;
+        }
+    }
+
+    /// <summary>
+    /// The position judge: a small network (one hidden tanh layer) giving the chance that the first player wins from a
+    /// position. Trained by gradient descent (Adam, cross-entropy) on positions from finished games.
+    /// </summary>
+    public sealed class ValueNet
+    {
+        public int Inputs, Hidden;
+        public double[] W1, B1, W2;
+        public double B2;
+        // feature scaling (learned from the data): x' = (x - mean) / sd
+        public double[] Mean, Sd;
+
+        public ValueNet(int inputs, int hidden, ulong seed = 1)
+        {
+            Inputs = inputs; Hidden = hidden;
+            W1 = new double[inputs * hidden]; B1 = new double[hidden]; W2 = new double[hidden];
+            Mean = new double[inputs]; Sd = Enumerable.Repeat(1.0, inputs).ToArray();
+            var rng = new SeededRng(seed);
+            double s = 1 / Math.Sqrt(inputs);
+            for (int i = 0; i < W1.Length; i++) W1[i] = (rng.Next(20001) / 10000.0 - 1) * s;
+            for (int j = 0; j < hidden; j++) W2[j] = (rng.Next(20001) / 10000.0 - 1) / Math.Sqrt(hidden);
+        }
+
+        public double Predict(double[] x)
+        {
+            double z = B2;
+            for (int j = 0; j < Hidden; j++)
+            {
+                double a = B1[j];
+                int row = j * Inputs;
+                for (int i = 0; i < Inputs; i++) a += W1[row + i] * (x[i] - Mean[i]) / Sd[i];
+                z += W2[j] * Math.Tanh(a);
+            }
+            return 1 / (1 + Math.Exp(-z));
+        }
+
+        /// <summary>Fits the network to (features, result) pairs: result 1 = won, 0 = lost, 0.5 = draw.</summary>
+        public void Train(IList<double[]> xs, IList<double> ys, int epochs, double lr, ulong seed, Action<string> log, IList<double[]> valX = null, IList<double> valY = null)
+        {
+            int n = xs.Count;
+            for (int i = 0; i < Inputs; i++)
+            {
+                double m = 0; for (int k = 0; k < n; k++) m += xs[k][i]; m /= n;
+                double v = 0; for (int k = 0; k < n; k++) { double d = xs[k][i] - m; v += d * d; }
+                Mean[i] = m; Sd[i] = Math.Max(1e-3, Math.Sqrt(v / n));
+            }
+            int P = W1.Length + B1.Length + W2.Length + 1;
+            var mom = new double[P]; var vel = new double[P];
+            double b1 = 0.9, b2 = 0.999, eps = 1e-8; long step = 0;
+            var order = Enumerable.Range(0, n).ToArray();
+            var rng = new SeededRng(seed);
+            const int batch = 256;
+            var grad = new double[P];
+            var h = new double[Hidden]; var xn = new double[Inputs];
+            double bestVal = double.MaxValue;
+            (double[] w1, double[] b1, double[] w2, double b2) best = (null, null, null, 0);
+            for (int ep = 1; ep <= epochs; ep++)
+            {
+                for (int i = n - 1; i > 0; i--) { int j = rng.Next(i + 1); (order[i], order[j]) = (order[j], order[i]); }
+                double lossSum = 0;
+                for (int start = 0; start < n; start += batch)
+                {
+                    Array.Clear(grad, 0, P);
+                    int end = Math.Min(n, start + batch);
+                    for (int bi = start; bi < end; bi++)
+                    {
+                        var x = xs[order[bi]]; double y = ys[order[bi]];
+                        for (int i = 0; i < Inputs; i++) xn[i] = (x[i] - Mean[i]) / Sd[i];
+                        double z = B2;
+                        for (int j = 0; j < Hidden; j++)
+                        {
+                            double a = B1[j]; int row = j * Inputs;
+                            for (int i = 0; i < Inputs; i++) a += W1[row + i] * xn[i];
+                            h[j] = Math.Tanh(a); z += W2[j] * h[j];
+                        }
+                        double p = 1 / (1 + Math.Exp(-z));
+                        lossSum += -(y * Math.Log(Math.Max(p, 1e-9)) + (1 - y) * Math.Log(Math.Max(1 - p, 1e-9)));
+                        double dz = p - y;
+                        int g = 0;
+                        for (int j = 0; j < Hidden; j++)
+                        {
+                            double dh = dz * W2[j] * (1 - h[j] * h[j]);
+                            int row = j * Inputs;
+                            for (int i = 0; i < Inputs; i++) grad[row + i] += dh * xn[i];
+                            grad[W1.Length + j] += dh;
+                        }
+                        g = W1.Length + Hidden;
+                        for (int j = 0; j < Hidden; j++) grad[g + j] += dz * h[j];
+                        grad[P - 1] += dz;
+                    }
+                    step++;
+                    int m2 = end - start;
+                    for (int k = 0; k < P; k++)
+                    {
+                        double gk = grad[k] / m2 + (k < W1.Length ? 1e-5 * W1[k] : 0);   // light weight decay on the first layer
+                        mom[k] = b1 * mom[k] + (1 - b1) * gk;
+                        vel[k] = b2 * vel[k] + (1 - b2) * gk * gk;
+                        double upd = lr * (mom[k] / (1 - Math.Pow(b1, step))) / (Math.Sqrt(vel[k] / (1 - Math.Pow(b2, step))) + eps);
+                        if (k < W1.Length) W1[k] -= upd;
+                        else if (k < W1.Length + Hidden) B1[k - W1.Length] -= upd;
+                        else if (k < P - 1) W2[k - W1.Length - Hidden] -= upd;
+                        else B2 -= upd;
+                    }
+                }
+                string val = "";
+                if (valX != null && valX.Count > 0)
+                {
+                    double vl = 0, acc = 0;
+                    for (int k = 0; k < valX.Count; k++)
+                    {
+                        double p = Predict(valX[k]), y = valY[k];
+                        vl += -(y * Math.Log(Math.Max(p, 1e-9)) + (1 - y) * Math.Log(Math.Max(1 - p, 1e-9)));
+                        if (y != 0.5) acc += (p > 0.5) == (y > 0.5) ? 1 : 0;
+                    }
+                    val = $", held-out loss {vl / valX.Count:0.0000}, accuracy {acc / Math.Max(1, valY.Count(t => t != 0.5)):P1}";
+                    if (vl < bestVal) { bestVal = vl; best = ((double[])W1.Clone(), (double[])B1.Clone(), (double[])W2.Clone(), B2); val += " (best so far)"; }
+                }
+                log?.Invoke($"   epoch {ep}: loss {lossSum / n:0.0000}{val}");
+            }
+            if (best.w1 != null) { W1 = best.w1; B1 = best.b1; W2 = best.w2; B2 = best.b2; }   // keep the epoch that judged held-out games best
+        }
+
+        public string ToJson()
+        {
+            string A(double[] a) => "[" + string.Join(",", a.Select(v => v.ToString("0.######", CultureInfo.InvariantCulture))) + "]";
+            return new StringBuilder("{\n  \"_comment\": \"Hard AI v2 position judge: chance to win from a position (see PositionValue.cs). Trained by HommageSim --train-value.\",\n")
+                .Append($"  \"inputs\": {Inputs}, \"hidden\": {Hidden}, \"b2\": {B2.ToString("0.######", CultureInfo.InvariantCulture)},\n")
+                .Append("  \"mean\": ").Append(A(Mean)).Append(",\n  \"sd\": ").Append(A(Sd)).Append(",\n")
+                .Append("  \"w1\": ").Append(A(W1)).Append(",\n  \"b1\": ").Append(A(B1)).Append(",\n  \"w2\": ").Append(A(W2)).Append("\n}\n").ToString();
+        }
+
+        public static ValueNet FromJson(string json)
+        {
+            var o = (Dictionary<string, object>)MiniJson.Parse(json);
+            double[] A(string k) => ((List<object>)o[k]).Select(v => (double)v).ToArray();
+            var net = new ValueNet((int)(double)o["inputs"], (int)(double)o["hidden"]) { B2 = (double)o["b2"] };
+            net.Mean = A("mean"); net.Sd = A("sd"); net.W1 = A("w1"); net.B1 = A("b1"); net.W2 = A("w2");
+            return net;
+        }
+    }
+}
