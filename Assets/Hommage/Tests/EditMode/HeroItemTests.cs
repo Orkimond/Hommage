@@ -331,6 +331,16 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void WitchKingSurcharges()
+        {
+            var p = NewGame("Undead", "Witch King").Players[0];
+            var wight = Unit("Undead", "Wight");
+            Assert.That(p.CostOf(TurnAction.Buy(wight)), Is.EqualTo(wight.Cost + 1));
+            Assert.That(p.FactionBuildingCost(2), Is.EqualTo(FactionBuildings.Cost(p.Rules, p.Faction, 2) + 1));
+            Assert.That(p.FactionBuildingCost(1), Is.EqualTo(FactionBuildings.Cost(p.Rules, p.Faction, 1)));
+        }
+
+        [Test]
         public void GrafterPricesAndBobWargRiders()
         {
             var g = NewGame("Undead", "The Grafter");

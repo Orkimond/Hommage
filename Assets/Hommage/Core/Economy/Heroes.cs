@@ -52,6 +52,8 @@ namespace Hommage.Core.Economy
         public Dictionary<string, int> UnitCostDelta = new Dictionary<string, int>();
         /// <summary>Building price changes by the unit it unlocks (The Grafter: Abomination building -2).</summary>
         public Dictionary<string, int> BuildingCostDelta = new Dictionary<string, int>();
+        /// <summary>Faction building price changes (1 = Pairing I, 2 = Pairing II, 3 = unique): Witch King Pairing II +1.</summary>
+        public Dictionary<int, int> FactionBuildingCostDelta = new Dictionary<int, int>();
 
         /// <summary>Rules text with the current tunable numbers filled in.</summary>
         public string Text => Description
@@ -78,7 +80,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Marshal Edric", Faction = "Humans", GoldDelta = -3, MusterTiers = new[] { 2, 3, 4 },
+                Name = "Marshal Edric", Faction = "Humans", GoldDelta = 0, MusterTiers = new[] { 2, 3, 4 },
                 Description = "Muster: whenever you build a T2, T3 or T4 upgrade building, one of your units of that tier is upgraded free. Start with {gold} gold.",
             },
             new HeroDef
@@ -125,11 +127,12 @@ namespace Hommage.Core.Economy
             {
                 Name = "Witch King", Faction = "Undead",
                 UnitMods = { new UnitMod { Unit = "Wight", Add = new[] { "Horde" } }, new UnitMod { Unit = "Banshee", Add = new[] { "Horde" } } },
-                Description = "Wights and Banshees have Horde.",
+                UnitCostDelta = { ["Wight"] = 1, ["Banshee"] = 1 }, FactionBuildingCostDelta = { [2] = 1 },
+                Description = "Wights and Banshees have Horde, but cost 1 more, and Pairing II costs 1 more.",
             },
             new HeroDef
             {
-                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = -2, SurchargeUpgrade = 8,   // tuned 23 Dec (overnight, measured with the Hard AI)
+                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = -1, SurchargeUpgrade = 9,   // tuned 23 Dec (overnight, measured with the Hard AI)
                 UnitMods =
                 {
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 1" }, Remove = new[] { "Revive" } },

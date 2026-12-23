@@ -217,6 +217,7 @@ namespace Hommage.Core.Economy
             int cost = FactionBuildings.Cost(rules, Faction, k);
             if (HasItem(i => i.Compass)) cost -= k == 1 ? 3 : k == 2 ? 4 : 5;
             if (Hero?.UpgradeDiscount ?? false) cost -= Tiers.Count(t => upgradeBuilding[t]);   // Bob: pairing and unique buildings
+            if (Hero != null && Hero.FactionBuildingCostDelta.TryGetValue(k, out int fd)) cost += fd;   // Witch King
             return Math.Max(1, cost);
         }
 
