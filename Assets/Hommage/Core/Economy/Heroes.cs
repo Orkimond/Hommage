@@ -80,13 +80,13 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Marshal Edric", Faction = "Humans", GoldDelta = 0, MusterTiers = new[] { 2, 3, 4 },
-                Description = "Muster: whenever you build a T2, T3 or T4 upgrade building, one of your units of that tier is upgraded free. Start with {gold} gold.",
+                Name = "Marshal Edric", Faction = "Humans", GoldDelta = 0, MusterTiers = new[] { 1, 2, 3, 4 },
+                Description = "Muster: whenever you build a T1, T2, T3 or T4 upgrade building, one of your units of that tier is upgraded free. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Thalia the Warden", Faction = "Elves", WaystoneTiers = new[] { 3, 4 },
-                Description = "Waystones: each round you buy a T3 or T4 unit, that bank ticks a round sooner (once per tier per round).",
+                Name = "Thalia the Warden", Faction = "Elves", GoldDelta = 1, WaystoneTiers = new[] { 3, 4 },
+                Description = "Waystones: each round you buy a T3 or T4 unit, that bank ticks a round sooner (once per tier per round). Start with {gold} gold.",
             },
             new HeroDef
             {

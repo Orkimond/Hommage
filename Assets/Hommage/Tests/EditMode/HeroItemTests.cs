@@ -290,6 +290,10 @@ namespace Hommage.Core.Tests
             g.BuyTurn(0).TryApply(TurnAction.BuildUpgrade(2));
             Assert.That(p.Count(line2.Upgrade), Is.EqualTo(1), "Edric: building T2.5 upgrades a T2 unit free");
             Assert.That(p.Count(line2.Base), Is.EqualTo(0));
+            var line1 = p.Faction.LineForTier(1);
+            g.BuyTurn(0).TryApply(TurnAction.Buy(line1.Base));
+            g.BuyTurn(0).TryApply(TurnAction.BuildUpgrade(1));
+            Assert.That(p.Count(line1.Upgrade), Is.GreaterThanOrEqualTo(1), "Edric: T1.5 counts too");
             var e = new Game(Fac("Elves"), Fac("Orcs"), new PassController(), new PassController(), rules, new SeededRng(4), Heroes.Named("Thalia the Warden"));
             e.BeginRound();
             var q = e.Players[0];
