@@ -122,6 +122,7 @@
   <a href="#round5">Round 5: from your answers</a>
   <a href="#round6">Round 6: from your answers</a>
   <a href="#round7">Round 7: from your answers</a>
+  <a href="#uipass">UI and sound pass</a>
   <a href="#findings">1. What the data says</a>
   <a href="#f-rush" class="sub">T5 rush</a>
   <a href="#f-units" class="sub">Underused units</a>
@@ -464,6 +465,35 @@
     <tr data-pick="S146" data-label="Harass: the second attack goes to a different enemy than the first (normal targeting, skipping the unit just hit); if only one enemy is left, both hit it"><td><b>Harass</b> (Wyvern)</td><td>Its second attack goes to a different enemy than the first. It uses its normal targeting but skips the unit it just hit. If only one enemy is left, both attacks hit it.</td></tr>
     <tr data-pick="S147" data-label="Tree of Life: 10 gold; level 2 three rounds after building, level 3 three rounds after that; tunable"><td><b>Tree of Life</b> (Elves)</td><td>10 gold. Level 1 when built (T1 units +1 health), level 2 three rounds later (T1–T2), level 3 three rounds after that (T1–T3). Price tunable.</td></tr>
   </table>
+
+  <h2 id="uipass">UI and sound pass (23 Dec, night)</h2>
+  <div class="callout"><b>Critique before the pass:</b> flat grey rectangles and a system font made it read as a debug tool, not a fantasy game. There was no backdrop, depth or texture. Buttons had no shape, shading or press feedback. The fight log spilled over the opponent's lane. Fight and game results were a line of text in a corner. The Build screen's mini-cards were too small to read. There was no sound at all.</div>
+  <div class="callout ok"><b>What I took from other games:</b>
+  <ul>
+    <li><b>Auto-battlers</b> (Teamfight Tactics' shop work, card-battler devlogs): unit readability in the shop matters most. Keep the board open and the round information to one side.</li>
+    <li><b>Game feel</b> ("juice" guides, Balatro breakdowns): each hit combines a short freeze (60&ndash;120 ms), a flash, a small shake that grows with the damage, and a number that pops up. Values roll rather than snap, and cards enter with a spring. Too much juice hides the mechanics, so keep it short.</li>
+    <li><b>Heroes of Might and Magic</b>: the town screen shows buildings, and a dwelling opens a recruit dialog with the cost per unit and a <i>Max</i> button. Your Build screen and Recruit window already follow this. Max is now added.</li>
+  </ul></div>
+  <div class="callout ok"><b>Done (commits 2e08198, a32cb7f):</b>
+  <ul>
+    <li><b>Look:</b> a textured slate backdrop with a warm glow and slowly drifting embers, and a gold-trimmed top bar. Rounded, bevelled buttons grow under the pointer and press in. Panels are rounded with soft shadows. Headings use Marcellus and the logo Cinzel Decorative (both SIL Open Font License).</li>
+    <li><b>Setup:</b> faction cards show their tier 5 unit's art.</li>
+    <li><b>Build screen:</b> portrait tiles in place of the tiny cards. The Recruit window has a <b>Max</b> button. Popups ease in once, a bought unit bumps, the gold count rolls, and a round title card ("Round 5 &middot; +9 gold &middot; Marsh") sweeps in at each round start.</li>
+    <li><b>Fight:</b> lanes glow in the battlefield's colour, with its name and rule shown. Hits have impact rings, and big hits get a short freeze and a board shake (skipped in fast forward). The log is clipped to its panel. A VICTORY / DEFEAT / FIGHT WON banner plays with a jingle. Mercenaries have bronze cards.</li>
+    <li><b>Sound:</b> 37 effects from Kenney's CC0 packs: clicks, coins, building, potions, cards, hits by kind (melee, heavy, ranged, armour-blocked, spear, cleave, machines), deaths, heals and revives. Pizzicato jingles for wins, losses and events, chosen by measuring their pitch: rising for wins, falling for losses. Volumes are evened out by measured loudness.</li>
+    <li><b>Music:</b> two CC0 medieval loops by RandomMind, quiet, with fade-ins. One audio button cycles on, effects only and muted. Credits are in <code>Assets/Hommage/Audio/CREDITS.txt</code>.</li>
+  </ul></div>
+  <div class="callout"><b>Further ideas (not done):</b>
+  <ul>
+    <li>Art for the mercenaries (they show monograms) and a proper card back.</li>
+    <li>Health bars that drain smoothly.</li>
+    <li>Gold coins that fly to the counter when income arrives.</li>
+    <li>A short fight intro ("Round 8: Orcs vs Humans").</li>
+    <li>A settings panel with volume sliders.</li>
+    <li>Phone vibration on big hits.</li>
+    <li>A colour-blind check of the faction colours.</li>
+    <li>Hover previews of a unit's full card on the Build screen (PC).</li>
+  </ul></div>
 
   <h2 id="findings">1. What the data says (and corrections to the brief)</h2>
   <p>From this morning's 48,000-game evaluation (main AI, 3 seeds × 1,000 games per pairing) and the buff tests. Where the brief and the data disagree, the data probably reflects how the <em>AI</em> plays. Your games may feel different.</p>
