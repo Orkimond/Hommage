@@ -20,7 +20,7 @@ namespace Hommage.Core.AI
         readonly Dictionary<string, int> factionIndex = new Dictionary<string, int>();
         readonly Dictionary<string, int> heroIndex = new Dictionary<string, int>();
         readonly Dictionary<string, int> itemIndex = new Dictionary<string, int>();
-        readonly int perSide;
+        readonly int perSide, varietyPerSide;
         public int Count { get; }
         public const int ProbeFights = 2;
 
@@ -35,7 +35,10 @@ namespace Hommage.Core.AI
             foreach (var i in Items.All) itemIndex[i.Name] = itemIndex.Count;
             // faction, hero, units, base + upgrade buildings (T1-T5), faction buildings, banks, gold, items, army size and value
             perSide = factionIndex.Count + heroIndex.Count + unitIndex.Count + 10 + FactionBuildings.Count + 5 + 1 + itemIndex.Count + 2;
-            Count = 2 * perSide + 4 + 3;
+            // Variety mechanics (23 Dec), appended at the very end so judges trained before them still read their own inputs:
+            // per side the extra buildings, corpses and mercenaries; then the battlefield and the rounds it has left.
+            varietyPerSide = Extras.All.Count + 3;
+            Count = 2 * perSide + 4 + 3 + 2 * varietyPerSide + Battlefields.All.Count + 1;
         }
 
         /// <summary>Features from <paramref name="me"/>'s point of view, between rounds or in a buy phase.</summary>
@@ -65,11 +68,28 @@ namespace Hommage.Core.AI
             x[o++] = win / ProbeFights;
             x[o++] = mine / ProbeFights;
             x[o++] = theirs / ProbeFights;
+            VarietySide(me, x, ref o);
+            VarietySide(opp, x, ref o);
+            var bf = me.Battlefield;
+            for (int k = 0; k < Battlefields.All.Count; k++) x[o + k] = bf == Battlefields.All[k] ? 1 : 0;
+            o += Battlefields.All.Count;
+            x[o++] = me.BattlefieldRoundsLeft / 3.0;
             return x;
         }
 
         static double Left(FightSide s) =>
             s.Queue.Concat(s.Deck).Where(u => u.IsAlive).Sum(u => (double)u.Def.Cost) + (s.SetAsideShield != null && s.SetAsideShield.IsAlive ? s.SetAsideShield.Def.Cost : 0);
+
+        void VarietySide(PlayerState p, double[] x, ref int o)
+        {
+            for (int k = 0; k < Extras.All.Count; k++) x[o + k] = p.HasExtra(Extras.All[k].Name) ? 1 : 0;
+            o += Extras.All.Count;
+            x[o++] = p.Corpses / 30.0;
+            int mercs = 0, mercValue = 0;
+            foreach (var u in p.Army) if (u.IsMercenary) { mercs++; mercValue += u.Cost; }
+            x[o++] = mercs / 3.0;
+            x[o++] = mercValue / 40.0;
+        }
 
         void Side(PlayerState p, double[] x, ref int o)
         {

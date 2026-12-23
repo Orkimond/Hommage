@@ -62,6 +62,7 @@ namespace Hommage.Core.Play
                             Apply(kind == TurnActionKind.Build ? TurnAction.Build(tier) : kind == TurnActionKind.BuildUpgrade ? TurnAction.BuildUpgrade(tier)
                                 : kind == TurnActionKind.BuildFaction ? TurnAction.BuildFaction(tier) : kind == TurnActionKind.Buy ? TurnAction.Buy(unit) : TurnAction.Upgrade(unit));
                             break;
+                        case "act": Apply(Openings.Decode(Game.Players[You].Faction, line.Substring(4))); break;   // any action, by its opening-book code
                         case "auto": AutoBuy(); break;
                         case "item": ChooseItem(int.Parse(p[1])); break;
                         case "end": EndTurn(); break;
@@ -92,7 +93,8 @@ namespace Hommage.Core.Play
         public int NextIncome => Game == null ? 0 : Game.Rules.IncomeRange(Game.Round + 1).max;
 
         /// <summary>Rules for a game against the AI: random shared income (the balance has only been tuned with it).</summary>
-        public static GameRules DefaultRules() => new GameRules { Income = IncomeMode.RandomShared, UseModifiers = true, UseFactionBuildings = true, UseHeroes = true, UseItems = true };
+        public static GameRules DefaultRules() => new GameRules { Income = IncomeMode.RandomShared, UseModifiers = true, UseFactionBuildings = true, UseHeroes = true, UseItems = true,
+            UseEvents = true, UseBattlefields = true, UseExtraBuildings = true };   // variety mechanics (Plan Advanced rounds 5-6)
 
         /// <param name="yourHero">Hero name, or null / "Random" for a random one. The opponent's hero is always random.</param>
         public void StartGame(string yourFaction, string opponentFaction, ulong seed, GameRules rules = null, IPlayerController opponent = null, string yourHero = null)
@@ -140,10 +142,10 @@ namespace Hommage.Core.Play
                 Notify();
                 return false;
             }
-            int cost = Game.Players[You].CostOf(action);
+            int cost = Game.Players[You].CostOf(action), corpses = Game.Players[You].CorpseCostOf(action);
             Game.BuyTurn(You).Apply(action);
-            Record($"apply|{action.Kind}|{action.Tier}|{action.Unit?.Name ?? ""}");
-            Message = $"You {Describe(action)} for {cost} gold.";
+            Record("act|" + Openings.Encode(action));
+            Message = corpses > 0 ? $"You {Describe(action)} for {corpses} corpses." : $"You {Describe(action)} for {cost} gold.";
             Notify();
             return true;
         }
@@ -225,7 +227,8 @@ namespace Hommage.Core.Play
             Game.BeginRound();
             Fight = null;
             Phase = SessionPhase.Buying;
-            Message = $"Round {Game.Round}: both players get +{Game.CurrentIncome} gold." + (Game.CurrentModifier != null ? $" Modifier: {Game.CurrentModifier}." : "");
+            Message = $"Round {Game.Round}: both players get +{Game.CurrentIncome} gold." + (Game.CurrentModifier != null ? $" {Game.CurrentModifier}." : "")
+                + (Game.ActiveBattlefield != null ? $" Battlefield: {Game.ActiveBattlefield.Name} ({Game.BattlefieldRoundsLeft} round{(Game.BattlefieldRoundsLeft == 1 ? "" : "s")} left)." : "");
             Notify();
         }
 
@@ -241,6 +244,11 @@ namespace Hommage.Core.Play
                 case TurnActionKind.BuildUpgrade: return $"build the T{a.Tier}.5 building";
                 case TurnActionKind.Buy: return $"buy a {a.Unit.Name}";
                 case TurnActionKind.BuildFaction: return a.Tier == 3 ? "build your faction's unique building" : $"build Pairing {(a.Tier == 1 ? "I" : "II")}";
+                case TurnActionKind.Hire: return $"hire the {a.Unit.Name}";
+                case TurnActionKind.BuyItem: return $"buy the {a.Item.Name}";
+                case TurnActionKind.BuildExtra: return Extras.Named(a.Extra)?.Potion ?? false ? $"brew a {a.Extra}" : $"build the {a.Extra}";
+                case TurnActionKind.CorpseBuy: return $"raise a {a.Unit.Name}";
+                case TurnActionKind.CorpseUpgrade: return $"upgrade a {a.Unit.Name} to {a.Unit.Line.Upgrade.Name} with corpses";
                 default: return $"upgrade a {a.Unit.Name} to {a.Unit.Line.Upgrade.Name}";
             }
         }

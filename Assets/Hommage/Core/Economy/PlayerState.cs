@@ -78,6 +78,10 @@ namespace Hommage.Core.Economy
         readonly HashSet<string> extras = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, int> extraBuiltRound = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         readonly HashSet<string> potions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The battlefield this round (shared by both players; set by the game), and the last round it lasts.</summary>
+        public BattlefieldDef Battlefield { get; internal set; }
+        public int BattlefieldLastRound { get; internal set; }
+        public int BattlefieldRoundsLeft => Battlefield == null ? 0 : Math.Max(0, BattlefieldLastRound - Round + 1);
         /// <summary>Graveyard corpses (3 per gold of price).</summary>
         public int Corpses { get; internal set; }
         /// <summary>Recruiting Hall: index (into the faction's lines) of the tier it ticks next.</summary>
@@ -123,7 +127,7 @@ namespace Hommage.Core.Economy
         internal PlayerState Clone(GameRules withRules)
         {
             var c = new PlayerState(Index, Faction, withRules) { Gold = Gold, Points = Points, Hero = Hero, PendingOffer = PendingOffer, SingleUnitBuffs = SingleUnitBuffs,
-                Round = Round, Corpses = Corpses, CampOffer = CampOffer, MerchantOffer = MerchantOffer };
+                Round = Round, Corpses = Corpses, CampOffer = CampOffer, MerchantOffer = MerchantOffer, Battlefield = Battlefield, BattlefieldLastRound = BattlefieldLastRound };
             c.hallNext = hallNext;
             foreach (var e in extras) c.extras.Add(e);
             foreach (var kv in extraBuiltRound) c.extraBuiltRound[kv.Key] = kv.Value;

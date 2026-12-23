@@ -22,6 +22,9 @@ namespace Hommage.Core.Economy
         public string Battlefield { get; internal set; }
         /// <summary>This round's calendar event.</summary>
         public RoundEvent Event { get; internal set; }
+        /// <summary>Each player's mercenary camp and merchant offers this round (null if none), for statistics.</summary>
+        public UnitDef[][] CampOffers { get; } = new UnitDef[2][];
+        public MerchantOffer[][] MerchantOffers { get; } = new MerchantOffer[2][];
         public int FirstSide { get; internal set; }
         public IReadOnlyList<TurnAction>[] Actions { get; } = new IReadOnlyList<TurnAction>[2];
         /// <summary>Gold left after each player's buy phase.</summary>
@@ -261,6 +264,7 @@ namespace Hommage.Core.Economy
                     }
                 }
                 current.Battlefield = ActiveBattlefield?.Name;
+                foreach (var p in players) { p.Battlefield = ActiveBattlefield; p.BattlefieldLastRound = BattlefieldLastRound; }
             }
             current.Event = Calendar.EventAt(Round, Rules);
             if (current.Event == RoundEvent.Camp)
@@ -272,12 +276,13 @@ namespace Hommage.Core.Economy
                     var offer = new List<UnitDef>();
                     while (offer.Count < 2 && pool.Count > 0) { int k = Rng.Next(pool.Count); offer.Add(pool[k]); pool.RemoveAt(k); }
                     p.CampOffer = offer.ToArray();
+                    current.CampOffers[p.Index] = p.CampOffer;
                 }
                 current.Modifier = $"Mercenary Camp: hire a T{tier}.5 mercenary";
             }
             else if (current.Event == RoundEvent.Merchant)
             {
-                foreach (var p in players) p.MerchantOffer = Merchant.Offer(p, Round, Rules, Rng);
+                foreach (var p in players) { p.MerchantOffer = Merchant.Offer(p, Round, Rules, Rng); current.MerchantOffers[p.Index] = p.MerchantOffer; }
                 current.Modifier = "Travelling Merchant: buy an item";
             }
             else if (battlefieldStarts) { }   // a new battlefield replaces this round's daily modifier

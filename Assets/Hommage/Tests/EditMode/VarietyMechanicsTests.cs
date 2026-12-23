@@ -4,6 +4,7 @@ using Hommage.Core.AI;
 using Hommage.Core.Combat;
 using Hommage.Core.Data;
 using Hommage.Core.Economy;
+using Hommage.Core.Play;
 using Hommage.Core.Sim;
 using NUnit.Framework;
 using static Hommage.Core.Tests.T;
@@ -446,6 +447,31 @@ namespace Hommage.Core.Tests
             Assert.That(back.Factions["Orcs"].Units["Wyvern"].Start, Is.EqualTo(23));
             Assert.That(back.Factions["Orcs"].Buildings["X:" + Extras.Bigness].Start, Is.EqualTo(0.1).Within(1e-9));
             Assert.That(back.Factions["Orcs"].Buildings.ContainsKey("X:" + Extras.Workshop), Is.False, "Humans' Workshop isn't an Orc key");
+        }
+    }
+
+    public class VarietySessionTests
+    {
+        [Test]
+        public void Journal_ReplaysHiresExtrasAndItems()
+        {
+            var values = ValueTable.Default(T.Data);
+            var s = new GameSession(T.Data, new ValueAI(values));
+            s.StartGame("Humans", "Undead", 99, yourHero: "Arthur");
+            Assert.That(s.Apply(TurnAction.BuildExtra(Extras.Workshop)), s.Message);
+            s.EndTurn(); s.SkipFight(); s.NextRound();   // round 2: the mercenary camp
+            var you = s.Player(GameSession.You);
+            Assert.That(you.CampOffer, Is.Not.Null);
+            var merc = you.CampOffer.OrderBy(m => m.Cost).First();
+            Assert.That(s.Apply(TurnAction.Hire(merc)), s.Message);
+            s.Apply(TurnAction.BuildExtra(Extras.Ballista));
+            s.EndTurn(); s.SkipFight();
+            string summary = you.Summary();
+
+            var again = new GameSession(T.Data, new ValueAI(values));
+            Assert.That(again.Replay(s.Journal.ToList(), new ValueAI(values)), Is.True);
+            Assert.That(again.Player(GameSession.You).Summary(), Is.EqualTo(summary));
+            Assert.That(again.Player(GameSession.You).Army, Does.Contain(merc));
         }
     }
 }

@@ -115,6 +115,7 @@ namespace Hommage.UnityUI
                 if (asset != null) json = asset.text;
             }
 #endif
+            ValueTable.IncludeVarietyKeys = true;   // the AIs value mercenaries, merchant items and extra buildings (variety mechanics)
             if (string.IsNullOrEmpty(json)) return ValueTable.Default(data);
             try { return ValueTable.FromJson(json); }
             catch (Exception e)
@@ -201,6 +202,7 @@ namespace Hommage.UnityUI
                     string hs = Text(hardStyles, "Assets/Hommage/Data/hard-styles.json");
                     if (!string.IsNullOrEmpty(vn) && !string.IsNullOrEmpty(hs)) { hardJudge = ValueNet.FromJson(vn); hardStyleTables = ValueTable.StylesFromJson(hs); }
                 }
+                Debug.Log(hardJudge != null ? $"[Hommage] Hard AI v2: search over {hardStyleTables.Count} styles with the position judge" : "[Hommage] Hard AI v1: network + opening book");
                 if (hardJudge != null)   // Hard AI v2 (23 Dec): search over strategy styles, judged by the position network
                     return new SearchAI(gameData, hardBrain, hardValues, hardJudge, hardStyleTables) { Book = hardBook, OpponentModel = valueTable, Parallel = true };
                 return new NeuralAI(hardBrain, hardValues, "Hard AI") { Book = hardBook, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = valueTable };   // look-ahead: +5-10 points (22 Dec)
@@ -378,7 +380,7 @@ namespace Hommage.UnityUI
                 if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
                 return;
             }
-            if (session.Phase == SessionPhase.Buying) Remember(shopScrollArea, ref shopScroll); else { shopScroll = 1; armyPopup = 0; }
+            if (session.Phase == SessionPhase.Buying) Remember(shopScrollArea, ref shopScroll); else { shopScroll = 1; armyPopup = 0; recruitTier = 0; }
             Remember(setupScrollArea, ref setupScroll);
             Ui.Clear(body);
             fightView = null;
@@ -652,6 +654,7 @@ namespace Hommage.UnityUI
         {
             var you = session.Player(GameSession.You);
             var opp = session.Player(GameSession.Opponent);
+            var game = session.Game;
             float sideFrac = portrait ? 0 : 0.22f;
             float bottomH = portrait ? 128 * Ui.TextScale : 0;   // portrait: a compact control bar
 
@@ -660,30 +663,42 @@ namespace Hommage.UnityUI
             if (portrait) Ui.Place(shop, 0, 0, 1, 1, 10, bottomH + 14, 10, 8);
             else Ui.Place(shop, 0, 0, 1 - sideFrac, 1, 14, 12, 8, 10);
 
-            // Size the cards so every tier and the faction buildings fit without scrolling (scrolling stays as a fallback).
+            // Build screen (user's layout, 23 Dec): every building on the main screen; units are bought in a Recruit window per tier.
             float shopH = body.rect.height - (portrait ? bottomH + 22 : 22);
             float header = 28 * Ui.TextScale, facRow = (portrait ? 116 : 92) * Ui.TextScale;
-            // Landscape: tiers in two columns (T1|T2, T3|T4, T5) so the cards can be bigger.
-            bool twoCol = !portrait;
             var lines = you.Faction.Lines;
+            var extras = Extras.For(you.Faction.Name, game.Rules).Where(e => e.Requires == null).ToList();
+            int extraRows = extras.Count == 0 ? 0 : (portrait ? extras.Count : (extras.Count + 1) / 2);
+            float extraH = (portrait ? 92 : 100) * Ui.TextScale;
+            bool twoCol = false;   // one tier per row: room for each building's Build button beside its card
             int rows = twoCol ? (lines.Count + 1) / 2 : lines.Count;
-            float rowH = Mathf.Clamp((shopH - header - facRow - 8 * (rows + 2)) / rows, 104, 300);
-            float shopW = body.rect.width * (1 - sideFrac) - 26;
-            float tierW = twoCol ? (shopW - 8) / 2 : shopW;
-            float perCell = (tierW - 72 * Ui.TextScale - 24) / 2;
-            float cardH = Mathf.Min(rowH - 10, (perCell - 108 * Ui.TextScale) / 0.86f);
+            float rowH = Mathf.Clamp((shopH - header - facRow - extraRows * (extraH + 8) - 8 * (rows + 3)) / rows, 84, 180);
             var col = ScrollColumn(shop, 8, ref shopScroll);
-            Ui.Layout(Ui.Label(col.transform, $"<b>Buy phase</b>  <color={Ui.MutedHex}><size=14>A tier's base and upgraded unit share one bank.</size></color>", 20), prefH: header);
+            string bf = game.ActiveBattlefield != null
+                ? $"   <color={Ui.AccentHex}><size=15>Battlefield: {game.ActiveBattlefield.Name} ({game.ActiveBattlefield.Description}) · {game.BattlefieldRoundsLeft} round{(game.BattlefieldRoundsLeft == 1 ? "" : "s")} left</size></color>"
+                : "";
+            Ui.Layout(Ui.Label(col.transform, $"<b>Build</b>  <color={Ui.MutedHex}><size=14>Tap Recruit to buy a tier's units.</size></color>{bf}", 20), prefH: header);
             for (int i = 0; i < lines.Count; i += twoCol ? 2 : 1)
             {
-                if (!twoCol) { TierRow(col.transform, you, lines[i], rowH, cardH); continue; }
+                if (!twoCol) { BuildRow(col.transform, you, lines[i], rowH); continue; }
                 var pair = Ui.Row(col.transform, 8);
                 Ui.Layout(pair, prefH: rowH);
-                TierRow(pair.transform, you, lines[i], rowH, cardH);
-                if (i + 1 < lines.Count) TierRow(pair.transform, you, lines[i + 1], rowH, cardH);
+                BuildRow(pair.transform, you, lines[i], rowH);
+                if (i + 1 < lines.Count) BuildRow(pair.transform, you, lines[i + 1], rowH);
                 else Ui.Layout(Ui.Node("Empty", pair.transform), flexW: 1);
             }
             if (you.Rules.UseFactionBuildings) FactionBuildingRow(col.transform, you, facRow);
+            for (int i = 0; i < extras.Count; i += portrait ? 1 : 2)
+            {
+                var pair = Ui.Row(col.transform, 8);
+                Ui.Layout(pair, prefH: extraH);
+                ExtraCell(pair.transform, you, extras[i]);
+                if (!portrait)
+                {
+                    if (i + 1 < extras.Count) ExtraCell(pair.transform, you, extras[i + 1]);
+                    else Ui.Layout(Ui.Node("Empty", pair.transform), flexW: 1);
+                }
+            }
 
             var side = Ui.Box(body, Ui.Panel, "Side");
             if (portrait) Ui.Place(side.rectTransform, 0, 0, 1, 0, 10, 8, 10, -bottomH);
@@ -695,9 +710,12 @@ namespace Hommage.UnityUI
             if (portrait) Ui.Layout((Component)armies, prefH: 40 * Ui.TextScale);
             ArmyButton(armies, $"Your army · {you.Army.Count} ›", 1);
             ArmyButton(armies, $"<color={Ui.FactionHex(opp.Faction.Name)}>{opp.Faction.Name}</color> army ›", 2);
+            if (you.CampOffer != null) EventButton(armies, $"Mercenary camp ›", () => { campSeenRound = 0; Render(); });
+            if (you.MerchantOffer != null) EventButton(armies, $"Merchant ›", () => { merchantSeenRound = 0; Render(); });
 
             if (!portrait)
             {
+                if (you.HasExtra(Extras.Graveyard)) Ui.Label(sc.transform, $"Corpses: <b>{you.Corpses}</b> / {game.Rules.GraveyardCap}  <color={Ui.MutedHex}><size=12>({game.Rules.CorpsesPerGold} = 1 gold)</size></color>", 14);
                 var taken = session.TakenThisTurn;
                 if (taken.Count > 0)
                 {
@@ -721,9 +739,260 @@ namespace Hommage.UnityUI
             end.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
             Ui.Layout(end, prefH: 52, flexW: 1);
 
+            // One popup at a time, most urgent first.
+            bool newBattlefield = game.ActiveBattlefield != null && game.BattlefieldLastRound - Battlefields.Duration + 1 == session.Round;
             if (you.PendingOffer != null) ItemOffer(you);
-            else if (session.Game.ActiveModifier != null && modifierSeenRound != session.Round) ModifierPopup(session.Game.ActiveModifier.Name);
+            else if (you.CampOffer != null && campSeenRound != session.Round) CampPopup(you);
+            else if (you.MerchantOffer != null && merchantSeenRound != session.Round) MerchantPopup(you);
+            else if ((game.ActiveModifier != null || newBattlefield) && modifierSeenRound != session.Round)
+                ModifierPopup(string.Join("\n\n", new[]
+                {
+                    game.ActiveModifier?.Name,
+                    newBattlefield ? $"Battlefield for {Battlefields.Duration} rounds: {game.ActiveBattlefield.Name}. {game.ActiveBattlefield.Description}." : null,
+                }.Where(t => t != null)));
+            else if (recruitTier > 0) RecruitWindow(you, recruitTier);
             else if (armyPopup != 0) ArmyPopup(armyPopup == 1 ? you : opp, armyPopup == 1);
+        }
+
+        /// <summary>Recruit window open for this tier (0 = closed).</summary>
+        int recruitTier;
+        int campSeenRound, merchantSeenRound;
+
+        void EventButton(Transform parent, string label, UnityEngine.Events.UnityAction onClick)
+        {
+            var b = Ui.Btn(parent, label, onClick, Color.Lerp(Ui.Raised, Ui.Accent, 0.35f), 15);
+            Ui.Layout(b, prefH: 40 * Ui.TextScale, flexW: 1);
+        }
+
+        /// <summary>A shaded modal panel over the shop; returns its content column.</summary>
+        VerticalLayoutGroup Modal(string name, float width, float height, UnityEngine.Events.UnityAction onShadeClick = null)
+        {
+            var shade = Ui.Box(body, new Color(0, 0, 0, 0.6f), name);
+            shade.raycastTarget = true;
+            Ui.Stretch(shade.rectTransform);
+            if (onShadeClick != null) shade.gameObject.AddComponent<Button>().onClick.AddListener(onShadeClick);
+            var panel = Ui.Box(shade.transform, Ui.Panel, "Panel");
+            panel.raycastTarget = true;
+            var r = panel.rectTransform;
+            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
+            r.sizeDelta = new Vector2(Mathf.Min(width, body.rect.width - 24), Mathf.Min(height, body.rect.height - 24));
+            var col = Ui.Column(panel.transform, 12, 22);
+            Ui.Stretch((RectTransform)col.transform);
+            return col;
+        }
+
+        /// <summary>One tier on the Build screen: its two buildings, the bank, what you own, and Recruit.</summary>
+        void BuildRow(Transform parent, PlayerState you, UnitLine line, float rowH)
+        {
+            int t = line.Tier;
+            bool built = you.HasBuilding(t);
+            var bg = Ui.Box(parent, Ui.Panel, "Tier " + t);
+            Ui.Layout(bg, prefH: rowH, flexW: 1);
+            var row = Ui.Row(bg.transform, 8, 5);
+            Ui.Stretch((RectTransform)row.transform);
+
+            var tagCol = Ui.Column(row.transform, 3, 0);
+            tagCol.childAlignment = TextAnchor.MiddleCenter;
+            tagCol.childForceExpandWidth = false;
+            Ui.Layout(tagCol, prefW: 72 * Ui.TextScale, flexW: 0, minW: 72 * Ui.TextScale);
+            Ui.Spacer(tagCol.transform, flexH: 1);
+            string tag = built
+                ? $"<size=24><b>T{t}</b></size>\n<size=12>bank {you.Pool(t)}</size>"
+                : $"<size=24><b>T{t}</b></size>\n<size=11><color={Ui.MutedHex}>not built</color></size>";
+            Ui.Layout(Ui.Label(tagCol.transform, tag, 15, built ? Ui.Ink : Ui.Muted, TextAnchor.MiddleCenter), prefH: 50 * Ui.TextScale);
+            if (built) PoolBar(tagCol.transform, you, t);
+            Ui.Spacer(tagCol.transform, flexH: 1);
+
+            float cardH = Mathf.Min(rowH - 10, 130), cardW = Mathf.Round(cardH * 0.86f);
+            foreach (bool upgrade in new[] { false, true })
+            {
+                var u = upgrade ? line.Upgrade : line.Base;
+                bool unlocked = upgrade ? you.HasUpgradeBuilding(t) : built;
+                var cell = Ui.Box(row.transform, unlocked ? Ui.CardColor(u.Faction, 0.35f) : Ui.Panel2, u.Name);
+                Ui.Layout(cell, flexW: 1);
+                var inner = Ui.Row(cell.transform, 6, 3);
+                inner.childForceExpandHeight = false;
+                inner.childAlignment = TextAnchor.MiddleLeft;
+                Ui.Stretch((RectTransform)inner.transform);
+                var card = CardView.Build(inner.transform, you.FightDef(u), null, cardW, cardH, unlocked ? Ui.Border : Ui.Panel);
+                if (!unlocked) LockOverlay(card);
+                int owned = you.Count(u);
+                if (owned > 0) OwnedBadge(card, owned);
+                var info = Ui.Column(inner.transform, 3, 0);
+                info.childForceExpandWidth = false;
+                info.childAlignment = TextAnchor.MiddleLeft;
+                Ui.Layout(info, flexW: 1, prefH: cardH, minW: 110 * Ui.TextScale);
+                Ui.Spacer(info.transform, flexH: 1);
+                Ui.Label(info.transform, $"<b>{u.Name}</b>\n<color={Ui.MutedHex}><size=12>T{u.TierLabel} · {you.UnitPrice(u)} gold{(owned > 0 ? $" · own {owned}" : "")}</size></color>", 14);
+                if (upgrade && you.UpgradeBuildingBlocked(t)) Ui.Label(info.transform, $"<color={Ui.MutedHex}>Not with {you.Hero.Name}</color>", 12);
+                else if (!unlocked) ActionButton(info.transform, "Build", upgrade ? TurnAction.BuildUpgrade(t) : TurnAction.Build(t));
+                else Ui.Label(info.transform, $"<color={Ui.AccentHex}>Built</color>", 13);
+            }
+            var rec = Ui.Btn(row.transform, "Recruit ›", () => { recruitTier = t; Render(); }, built ? Color.Lerp(Ui.Raised, Ui.Accent, 0.35f) : Ui.Raised, 15);
+            Ui.Layout(rec, prefW: 96 * Ui.TextScale, flexW: 0, prefH: 44);
+        }
+
+        /// <summary>The Recruit window (user's layout): a tier's two units as large cards with their keywords written out.</summary>
+        void RecruitWindow(PlayerState you, int t)
+        {
+            var line = you.Faction.LineForTier(t);
+            if (line == null) { recruitTier = 0; return; }
+            var col = Modal("Recruit", 1120, 820);
+            var head = Ui.Row(col.transform, 10);
+            head.childForceExpandWidth = false;
+            Ui.Layout(head, prefH: 44, flexH: 0);
+            var tiers = you.Faction.Lines.Select(l => l.Tier).ToList();
+            int idx = tiers.IndexOf(t);
+            var prev = Ui.Btn(head.transform, "‹", () => { recruitTier = tiers[(idx + tiers.Count - 1) % tiers.Count]; Render(); }, Ui.Raised, 22);
+            Ui.Layout(prev, prefW: 48, prefH: 44);
+            string bank = you.HasBuilding(t) ? $"bank {you.Pool(t)} · +1 every {you.Cycle(t)} rounds" : "building not built";
+            Ui.Layout(Ui.Label(head.transform, $"<b>Recruit · Tier {t}</b>   <color={Ui.MutedHex}><size=15>{bank} · you have {you.Gold} gold{(you.HasExtra(Extras.Graveyard) ? $", {you.Corpses} corpses" : "")}</size></color>", 24), flexW: 1);
+            var next = Ui.Btn(head.transform, "›", () => { recruitTier = tiers[(idx + 1) % tiers.Count]; Render(); }, Ui.Raised, 22);
+            Ui.Layout(next, prefW: 48, prefH: 44);
+            var close = Ui.Btn(head.transform, "Close", () => { recruitTier = 0; Render(); }, Ui.Accent, 16);
+            close.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+            Ui.Layout(close, prefW: 96, prefH: 44);
+
+            var units = Ui.Row(col.transform, 16);
+            Ui.Layout(units, flexH: 1);
+            float panelW = Mathf.Min(1120, body.rect.width - 24), panelH = Mathf.Min(820, body.rect.height - 24);
+            float colW = (panelW - 44 - 16) / 2;
+            float cardW = Mathf.Min(300, colW - 12, (panelH - 330) * 0.86f);
+            float cardH = Mathf.Round(cardW / 0.86f);
+            foreach (bool upgrade in new[] { false, true })
+            {
+                var u = upgrade ? line.Upgrade : line.Base;
+                bool unlocked = upgrade ? you.HasUpgradeBuilding(t) : you.HasBuilding(t);
+                var cell = Ui.Box(units.transform, unlocked ? Ui.CardColor(u.Faction, 0.3f) : Ui.Panel2, u.Name);
+                Ui.Layout(cell, flexW: 1, flexH: 1);
+                var c = Ui.Column(cell.transform, 6, 10);
+                c.childAlignment = TextAnchor.UpperCenter;
+                c.childForceExpandWidth = false;
+                Ui.Stretch((RectTransform)c.transform);
+                var fd = you.FightDef(u);
+                var card = CardView.Build(c.transform, fd, null, cardW, cardH, unlocked ? Ui.Border : Ui.Panel);
+                if (!you.AllowedIgnoringGold(TurnAction.Buy(u), out _)) LockOverlay(card);
+                int owned = you.Count(u);
+                if (owned > 0) OwnedBadge(card, owned);
+                var text = new StringBuilder();
+                text.Append($"<b>{u.Name}</b>  <color={Ui.MutedHex}>T{u.TierLabel} · {fd.Attack} attack, {fd.Health} health · {you.UnitPrice(u)} gold</color>");
+                foreach (var k in fd.Keywords) text.Append("\n" + CardView.ExplainBold(k));
+                if (fd.Keywords.Count == 0) text.Append($"\n<color={Ui.MutedHex}>No keywords.</color>");
+                var lbl = Ui.Label(c.transform, text.ToString(), 15);
+                Ui.Layout(lbl, prefW: colW - 24, flexH: 1);
+                var buttons = Ui.Row(c.transform, 8);
+                buttons.childForceExpandWidth = false;
+                buttons.childAlignment = TextAnchor.MiddleCenter;
+                Ui.Layout(buttons, prefH: 40, flexH: 0);
+                if (upgrade && you.UpgradeBuildingBlocked(t)) Ui.Label(buttons.transform, $"<color={Ui.MutedHex}>Not with {you.Hero.Name}</color>", 13);
+                else if (!unlocked) ActionButton(buttons.transform, "Build", upgrade ? TurnAction.BuildUpgrade(t) : TurnAction.Build(t));
+                else
+                {
+                    ActionButton(buttons.transform, "Buy", TurnAction.Buy(u));
+                    if (upgrade && you.Count(line.Base) > 0) ActionButton(buttons.transform, "Upgrade", TurnAction.Upgrade(line.Base));
+                }
+                if (you.HasExtra(Extras.Graveyard) && t <= 2 && unlocked)
+                {
+                    CorpseButton(buttons.transform, "Raise", TurnAction.CorpseBuy(u));
+                    if (upgrade && you.Count(line.Base) > 0) CorpseButton(buttons.transform, "Upgrade", TurnAction.CorpseUpgrade(line.Base));
+                }
+            }
+            if (!string.IsNullOrEmpty(session.Message)) Ui.Layout(Ui.Label(col.transform, session.Message, 14, Ui.Accent), prefH: 22);
+        }
+
+        /// <summary>A Graveyard purchase: paid in corpses.</summary>
+        void CorpseButton(Transform parent, string label, TurnAction action)
+        {
+            var you = session.Player(GameSession.You);
+            bool ok = session.CanApply(action);
+            int cost = you.CorpseCostOf(action);
+            var b = Ui.Btn(parent, $"{label} · {cost} corpses", () => session.Apply(action), ok ? Ui.Raised : Ui.Panel, 14, dim: !ok);
+            Ui.Layout(b, prefW: 170 * Ui.TextScale, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
+        }
+
+        /// <summary>An extra building (Workshop, Tree of Life, Potion Tent, Graveyard, Recruiting Hall...) with what it unlocks.</summary>
+        void ExtraCell(Transform parent, PlayerState you, ExtraDef e)
+        {
+            bool built = you.HasExtra(e.Name);
+            var cell = Ui.Box(parent, built ? Color.Lerp(Ui.Panel2, Ui.FactionColor(you.Faction.Name), 0.15f) : Ui.Panel2, e.Name);
+            cell.raycastTarget = true;
+            cell.gameObject.AddComponent<KeywordHover>().Text = e.Description;
+            Ui.Layout(cell, flexW: 1);
+            var col = Ui.Column(cell.transform, 4, 8);
+            col.childForceExpandWidth = false;
+            Ui.Stretch((RectTransform)col.transform);
+            string state = !built ? "" :
+                e.Name == Extras.TreeOfLife ? $"  <color={Ui.AccentHex}>Level {you.TreeLevel}</color>" :
+                e.Name == Extras.Graveyard ? $"  <color={Ui.AccentHex}>{you.Corpses} corpses</color>" :
+                $"  <color={Ui.AccentHex}>Built</color>";
+            Ui.Label(col.transform, $"<b>{e.Name}</b>{state}  <color={Ui.MutedHex}><size=13>{e.Description}</size></color>", 15);
+            var row = Ui.Row(col.transform, 6);
+            row.childForceExpandWidth = false;
+            Ui.Layout(row, prefH: Ui.Mobile ? 38 : 32);
+            if (!built) ActionButton(row.transform, "Build", TurnAction.BuildExtra(e.Name));
+            foreach (var d in Extras.For(you.Faction.Name, session.Game.Rules).Where(x => x.Requires == e.Name))
+            {
+                bool have = d.Potion ? you.HasPotion(d.Name) : you.HasExtra(d.Name);
+                string shortName = d.Name.Replace("Potion of ", "");
+                if (have) Ui.Layout(Ui.Label(row.transform, $"<color={Ui.AccentHex}>✓ {shortName}</color>", 14, Ui.Ink, TextAnchor.MiddleLeft), prefW: shortName.Length * 9 + 24);
+                else ActionButton(row.transform, shortName, TurnAction.BuildExtra(d.Name));
+            }
+        }
+
+        /// <summary>Mercenary camp (rounds 2, 10, 18): two mercenaries, hire at most one.</summary>
+        void CampPopup(PlayerState you)
+        {
+            var offer = you.CampOffer;
+            var col = Modal("Mercenary camp", 900, portrait ? 980 : 640);
+            Ui.Label(col.transform, $"<b>Round {session.Round}: Mercenary Camp</b>", 26);
+            Ui.Label(col.transform, "Hire one mercenary (optional). Mercenaries join your army for good: no building, no bank, never paired or upgraded.", 15, Ui.Muted);
+            var row = Ui.Row(col.transform, 18);
+            Ui.Layout(row, flexH: 1);
+            float cardH = portrait ? Mathf.Min(230, body.rect.height * 0.26f) : Mathf.Min(300, body.rect.height * 0.36f), cardW = Mathf.Round(cardH * 0.86f);
+            foreach (var m in offer)
+            {
+                var cell = Ui.Box(row.transform, Ui.Panel2, m.Name);
+                Ui.Layout(cell, flexW: 1, flexH: 1);
+                var c = Ui.Column(cell.transform, 6, 10);
+                c.childAlignment = TextAnchor.UpperCenter;
+                c.childForceExpandWidth = false;
+                Ui.Stretch((RectTransform)c.transform);
+                CardView.Build(c.transform, m, null, cardW, cardH, Ui.Border);
+                var text = new StringBuilder($"<b>{m.Name}</b>  <color={Ui.MutedHex}>T{m.TierLabel} · {m.Attack}/{m.Health}</color>");
+                foreach (var k in m.Keywords) text.Append("\n" + CardView.ExplainBold(k));
+                Ui.Layout(Ui.Label(c.transform, text.ToString(), portrait ? 13 : 14), flexH: 1);
+                var hireRow = Ui.Row(c.transform, 0);
+                hireRow.childAlignment = TextAnchor.MiddleCenter;
+                Ui.Layout(hireRow, prefH: 40, flexH: 0);
+                ActionButton(hireRow.transform, "Hire", TurnAction.Hire(m));
+            }
+            var skip = Ui.Btn(col.transform, "Not now", () => { campSeenRound = session.Round; Render(); }, Ui.Raised, 16);
+            Ui.Layout(skip, prefH: 44);
+        }
+
+        /// <summary>Travelling Merchant (rounds 6, 14): three items, one short supply (+1), one on sale (-1); buy at most one.</summary>
+        void MerchantPopup(PlayerState you)
+        {
+            var offer = you.MerchantOffer;
+            var col = Modal("Merchant", 980, 520);
+            Ui.Label(col.transform, $"<b>Round {session.Round}: Travelling Merchant</b>", 26);
+            Ui.Label(col.transform, "Buy one item (optional). Items last for the rest of the game.", 15, Ui.Muted);
+            var row = Ui.Row(col.transform, 14);
+            Ui.Layout(row, flexH: 1);
+            foreach (var o in offer)
+            {
+                var cell = Ui.Box(row.transform, Ui.Panel2, o.Item.Name);
+                Ui.Layout(cell, flexW: 1, flexH: 1);
+                var c = Ui.Column(cell.transform, 6, 12);
+                c.childForceExpandWidth = false;
+                Ui.Stretch((RectTransform)c.transform);
+                string tag = o.Label == null ? "" : $"  <color={(o.Adjustment > 0 ? Ui.BadHex : Ui.GoodHex)}><size=13>{o.Label}</size></color>";
+                Ui.Label(c.transform, $"<size=20><b>{o.Item.Name}</b></size>{tag}\n<color={Ui.MutedHex}><size=13>Tier {o.Item.Tier} item</size></color>", 16);
+                Ui.Layout(Ui.Label(c.transform, o.Item.Description, 15), flexH: 1);
+                ActionButton(c.transform, "Buy", TurnAction.BuyItem(o.Item));
+            }
+            var skip = Ui.Btn(col.transform, "Not now", () => { merchantSeenRound = session.Round; Render(); }, Ui.Raised, 16);
+            Ui.Layout(skip, prefH: 44);
         }
 
         /// <summary>0 = closed, 1 = your army, 2 = the opponent's.</summary>
@@ -883,30 +1152,6 @@ namespace Hommage.UnityUI
                 .Select(g => $"{g.Count()}× {g.Key.Name}  <color={Ui.MutedHex}><size=13>{g.Key.Attack}/{g.Key.Health}{(g.Key.Keywords.Count > 0 ? " · " + string.Join(", ", g.Key.Keywords) : "")}</size></color>"));
         }
 
-        void TierRow(Transform parent, PlayerState you, UnitLine line, float rowH, float cardH)
-        {
-            int t = line.Tier;
-            bool built = you.HasBuilding(t);
-            var bg = Ui.Box(parent, Ui.Panel, "Tier " + t);
-            Ui.Layout(bg, prefH: rowH, flexW: 1);
-            var row = Ui.Row(bg.transform, 8, 5);
-            Ui.Stretch((RectTransform)row.transform);
-
-            var tagCol = Ui.Column(row.transform, 3, 0);
-            tagCol.childAlignment = TextAnchor.MiddleCenter;
-            tagCol.childForceExpandWidth = false;
-            Ui.Layout(tagCol, prefW: 72 * Ui.TextScale, flexW: 0, minW: 72 * Ui.TextScale);
-            Ui.Spacer(tagCol.transform, flexH: 1);
-            string tag = built
-                ? $"<size=24><b>T{t}</b></size>\n<size=12>bank {you.Pool(t)}</size>"
-                : $"<size=24><b>T{t}</b></size>\n<size=11><color={Ui.MutedHex}>not built</color></size>";
-            Ui.Layout(Ui.Label(tagCol.transform, tag, 15, built ? Ui.Ink : Ui.Muted, TextAnchor.MiddleCenter), prefH: 50 * Ui.TextScale);
-            if (built) PoolBar(tagCol.transform, you, t);
-            Ui.Spacer(tagCol.transform, flexH: 1);
-            float cardW = Mathf.Round(cardH * 0.86f);
-            UnitCell(row.transform, you, line, false, cardW, cardH);
-            UnitCell(row.transform, you, line, true, cardW, cardH);
-        }
         /// <summary>Progress to the next unit added to this tier's pool (+1 every tier+1 rounds after the building was built).</summary>
         void PoolBar(Transform parent, PlayerState you, int tier)
         {
@@ -922,43 +1167,6 @@ namespace Hommage.UnityUI
                 Ui.Place(seg.rectTransform, i / (float)cycle, 0, (i + 1) / (float)cycle, 1, i == 0 ? 0 : 1, 0, i == cycle - 1 ? 0 : 1, 0);
             }
             Ui.Layout(Ui.Label(parent, $"<color={Ui.MutedHex}>+1 in {left} round{(left == 1 ? "" : "s")}</color>", 11, Ui.Ink, TextAnchor.MiddleCenter), prefH: 14);
-        }
-
-        void UnitCell(Transform parent, PlayerState you, UnitLine line, bool upgrade, float cardW, float cardH)
-        {
-            var u = upgrade ? line.Upgrade : line.Base;
-            int t = line.Tier;
-            bool unlocked = upgrade ? you.HasUpgradeBuilding(t) : you.HasBuilding(t);
-            var cell = Ui.Box(parent, unlocked ? Ui.CardColor(u.Faction, 0.5f) : Ui.Panel2, u.Name);
-            Ui.Layout(cell, flexW: 1);
-            var row = Ui.Row(cell.transform, 6, 3);
-            row.childForceExpandHeight = false;
-            row.childAlignment = TextAnchor.MiddleLeft;
-            Ui.Stretch((RectTransform)row.transform);
-            var card = CardView.Build(row.transform, you.FightDef(u), null, cardW, cardH, unlocked ? Ui.Border : Ui.Panel);   // with your hero/item effects
-
-            // A lock over the card when a rule (not gold) stops you buying it: building not built, empty bank, hero rule.
-            bool buyAllowed = you.AllowedIgnoringGold(TurnAction.Buy(u), out string why);
-            if (!buyAllowed) LockOverlay(card);
-            int owned = you.Count(u);
-            if (owned > 0) OwnedBadge(card, owned);
-
-            var col = Ui.Column(row.transform, 3, 0);
-            col.childForceExpandWidth = false;
-            col.childAlignment = TextAnchor.LowerLeft;
-            Ui.Layout(col, flexW: 1, prefH: cardH);
-            Ui.Spacer(col.transform, flexH: 1);
-            if (!buyAllowed && unlocked) Ui.Label(col.transform, $"<color={Ui.MutedHex}>{ShortReason(why, u, t, upgrade, you)}</color>", 11);
-            if (upgrade && you.UpgradeBuildingBlocked(t))
-                Ui.Label(col.transform, $"<color={Ui.MutedHex}>Not with {you.Hero.Name}</color>", 12);
-            else if (!unlocked)
-                ActionButton(col.transform, "Build", upgrade ? TurnAction.BuildUpgrade(t) : TurnAction.Build(t));
-            else
-            {
-                ActionButton(col.transform, "Buy", TurnAction.Buy(u));
-                if (upgrade && you.Count(line.Base) > 0)
-                    ActionButton(col.transform, "Upgrade", TurnAction.Upgrade(line.Base));
-            }
         }
 
         /// <summary>"×N owned" pill on a card.</summary>
@@ -1229,7 +1437,11 @@ namespace Hommage.UnityUI
             if (ai >= 0 && ai + 1 < demoArgs.Length) aiChoice = demoArgs[ai + 1];
             if (Array.IndexOf(demoArgs, "-hommageDemoTutorial") >= 0) StartTutorial();
             else session.StartGame(yourFaction, opponentChoice, 7, opponent: MakeOpponent(), yourHero: fi >= 0 && fi + 3 < demoArgs.Length && !demoArgs[fi + 3].StartsWith("-") ? demoArgs[fi + 3] : null);
+            if (session.Game.ActiveModifier != null) { modifierSeenRound = session.Round; Render(); }
             yield return Shot(dir, "buy-round1");
+            recruitTier = 1; Render();
+            yield return Shot(dir, "recruit-t1");
+            recruitTier = 0; Render();
             session.AutoBuy();
             yield return Shot(dir, "buy-round1-autobuy");
             session.EndTurn();
@@ -1242,11 +1454,33 @@ namespace Hommage.UnityUI
             SkipFight();
             yield return Shot(dir, "fight-round1-result");
 
+            PlayOn(1);
+            if (session.Phase == SessionPhase.Buying && session.Player(GameSession.You).CampOffer != null)
+            {
+                yield return Shot(dir, "camp-round2");
+                var merc = session.Player(GameSession.You).CampOffer.OrderBy(m => m.Cost).First();
+                session.Apply(TurnAction.Hire(merc));
+                campSeenRound = session.Round; Render();
+                yield return Shot(dir, "buy-round2-hired");
+            }
             PlayOn(3);
             if (session.Phase == SessionPhase.Buying && session.Player(GameSession.You).PendingOffer != null)
             {
                 yield return Shot(dir, "item-offer-round4");
                 session.ChooseItem(0);
+            }
+            PlayOn(5);
+            if (session.Phase == SessionPhase.Buying && session.Player(GameSession.You).MerchantOffer != null)
+            {
+                yield return Shot(dir, "merchant-round6");
+                merchantSeenRound = session.Round;
+                foreach (var e in Extras.For(session.Player(GameSession.You).Faction.Name, session.Game.Rules)) session.Apply(TurnAction.BuildExtra(e.Name));
+                if (session.Game.ActiveModifier != null) modifierSeenRound = session.Round;
+                Render();
+                yield return Shot(dir, "buy-round6-extras");
+                recruitTier = 2; Render();
+                yield return Shot(dir, "recruit-t2");
+                recruitTier = 0; Render();
             }
             PlayOn(7);
             if (session.Phase == SessionPhase.Buying)

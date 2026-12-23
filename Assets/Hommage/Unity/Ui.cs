@@ -154,6 +154,8 @@ namespace Hommage.UnityUI
 
         public const string MutedHex = "#9aa1ab";
         public const string AccentHex = "#e0a85a";
+        public const string GoodHex = "#53c556";
+        public const string BadHex = "#eb6263";
 
         public static Color Hex(string hex)
         {

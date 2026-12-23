@@ -212,9 +212,81 @@ namespace Hommage.Core.Sim
             }
         }
 
+        /// <summary>
+        /// Variety mechanics (23 Dec), vs other factions: how often each mercenary, merchant item, extra building, potion and
+        /// corpse purchase is offered and taken, and the game win rate with and without it; battlefields by fight score.
+        /// </summary>
+        public sealed class VarietyStat
+        {
+            public string Kind, Faction, Name;
+            public int Offered, Taken, GamesTaken, WinsTaken;
+            public double Fights, FightScore;
+        }
+        public List<VarietyStat> Variety { get; } = new List<VarietyStat>();
+        readonly Dictionary<(string, string, string), VarietyStat> varietyIndex = new Dictionary<(string, string, string), VarietyStat>();
+        /// <summary>Games and wins per faction vs other factions (for "win rate without").</summary>
+        public Dictionary<string, int[]> VarietyGames { get; } = new Dictionary<string, int[]>();
+
+        VarietyStat V(string kind, string faction, string name)
+        {
+            var key = (kind, faction, name);
+            if (!varietyIndex.TryGetValue(key, out var v)) { varietyIndex[key] = v = new VarietyStat { Kind = kind, Faction = faction, Name = name }; Variety.Add(v); }
+            return v;
+        }
+
+        void AddVariety(Game g)
+        {
+            if (!(g.Rules.UseEvents || g.Rules.UseBattlefields || g.Rules.UseExtraBuildings || g.Rules.UseEconomyBuildings)) return;
+            for (int i = 0; i < 2; i++)
+            {
+                var p = g.Players[i];
+                if (p.Faction.Name == g.Players[1 - i].Faction.Name) continue;
+                int win = g.Winner == i ? 1 : 0;
+                var fs = new[] { "All", p.Faction.Name };
+                foreach (var f in fs)
+                {
+                    if (!VarietyGames.TryGetValue(f, out var gw)) VarietyGames[f] = gw = new int[2];
+                    gw[0]++; gw[1] += win;
+                }
+                var taken = new HashSet<(string, string)>();
+                foreach (var r in g.History)
+                {
+                    foreach (var f in fs)
+                    {
+                        if (r.CampOffers[i] != null) foreach (var m in r.CampOffers[i]) V("mercenary", f, m.Name).Offered++;
+                        if (r.MerchantOffers[i] != null) foreach (var o in r.MerchantOffers[i]) V("merchant", f, o.Item.Name).Offered++;
+                        if (r.Battlefield != null)
+                        {
+                            var b = V("battlefield", f, r.Battlefield);
+                            b.Fights++;
+                            var res = r.FightResult;
+                            b.FightScore += res.Outcome == FightOutcome.Draw ? 0.5 : (res.Outcome == FightOutcome.AWins) == (i == 0) ? 1 : 0;
+                        }
+                    }
+                    foreach (var a in r.Actions[i])
+                    {
+                        (string kind, string name) k;
+                        switch (a.Kind)
+                        {
+                            case TurnActionKind.Hire: k = ("mercenary", a.Unit.Name); break;
+                            case TurnActionKind.BuyItem: k = ("merchant", a.Item.Name); break;
+                            case TurnActionKind.BuildExtra: k = (Extras.Named(a.Extra).Potion ? "potion" : "extra", a.Extra); break;
+                            case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: k = ("corpses", a.Unit.Name); break;
+                            default: continue;
+                        }
+                        foreach (var f in fs) V(k.kind, f, k.name).Taken++;
+                        taken.Add(k);
+                    }
+                }
+                foreach (var k in taken)
+                    foreach (var f in fs) { var v = V(k.Item1, f, k.Item2); v.GamesTaken++; v.WinsTaken += win; }
+            }
+        }
+
         public void Add(Game g)
         {
             AddHeroesAndItems(g);
+            AddVariety(g);
             Games++;
             GameEnds[g.EndReason] = GameEnds.TryGetValue(g.EndReason, out int ge) ? ge + 1 : 1;
             string fa = g.Players[0].Faction.Name, fb = g.Players[1].Faction.Name;

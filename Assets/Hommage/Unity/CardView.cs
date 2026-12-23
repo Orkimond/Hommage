@@ -44,10 +44,22 @@ namespace Hommage.UnityUI
             ["Giant"] = "Giant Slayer x: +x attack against tier 5 units.",
             ["Sweep"] = "Sweep: +1 damage against a pair, +2 against a triple.",
             ["Reap"] = "Reap: once per activation, if an attack kills, it attacks again with 1 less attack.",
+            ["Taunt"] = "Taunt: while it is on the table, enemy Ranged and Flying units must attack it.",
+            ["Skyhunter"] = "Skyhunter x: +x attack against Flying units.",
+            ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight.",
+            ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
         };
 
         /// <summary>Short forms so long keywords fit a card chip (the tooltip shows the full rules).</summary>
         static string ChipText(string k) => k.Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng").Replace("Heavy Armor", "Hvy Armor");
+
+        /// <summary>The rules text with this card's own keyword (e.g. "First Strike 1") in bold in place of the generic "First Strike x".</summary>
+        public static string ExplainBold(string keyword)
+        {
+            string t = Explain(keyword);
+            int colon = t.IndexOf(':');
+            return colon > 0 ? $"<b>{keyword}</b>{t.Substring(colon)}" : $"<b>{keyword}</b>";
+        }
 
         public static string Explain(string keyword)
         {
