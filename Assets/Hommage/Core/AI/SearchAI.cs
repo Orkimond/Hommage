@@ -130,6 +130,20 @@ namespace Hommage.Core.AI
                 list.Add(("variation", Plan(w)));
             }
             list.Add(("save all", new List<TurnAction>()));
+            // Every camp and merchant offer gets its own candidate ("take this, then plan the rest"), so the play-outs judge it
+            // on results even when the learned values undervalue it: mercenaries and items are offered rarely, so their values
+            // are learned from few, noisy samples (user's note, 23 Dec).
+            var forced = new List<TurnAction>();
+            if (turn.Player.CampOffer != null) forced.AddRange(turn.Player.CampOffer.Select(TurnAction.Hire));
+            if (turn.Player.MerchantOffer != null) forced.AddRange(turn.Player.MerchantOffer.Select(o => TurnAction.BuyItem(o.Item)));
+            foreach (var take in forced)
+            {
+                if (!turn.Player.CanApply(take, out _)) continue;
+                var after = turn.Player.Clone(turn.Rules);
+                after.Apply(take, turn.Round);
+                var rest = ValueAI.PlanTurn(after, turn.Round, turn.Rules, net).Actions;
+                list.Add((take.Kind == TurnActionKind.Hire ? "hire" : "merchant", new[] { take }.Concat(rest).ToList()));
+            }
             return list.GroupBy(c => string.Join(",", c.Item2.Select(Openings.Encode))).Select(g => g.First()).ToList();
         }
     }
