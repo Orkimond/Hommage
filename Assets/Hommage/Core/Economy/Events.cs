@@ -79,20 +79,20 @@ namespace Hommage.Core.Economy
         static readonly List<Spec> specs = new List<Spec>
         {
             // Round 2 camp (T1.5); user, 23 Dec: each 1 cheaper so a hire is always affordable (see GameRules.IncomeRange, round 2)
-            new Spec { Name = "Nomad Outriders", Tier = 1, Cost = 4, Attack = 2, Health = 3, Keywords = new[] { "Mounted", "First Strike 1" } },
+            new Spec { Name = "Nomad Outriders", Tier = 1, Cost = 3, Attack = 2, Health = 3, Keywords = new[] { "Mounted", "First Strike 1" } },
             new Spec { Name = "Shieldbearer", Tier = 1, Cost = 4, Attack = 1, Health = 5, Keywords = new[] { "Armor 1", "Taunt" } },
-            new Spec { Name = "Field Surgeon", Tier = 1, Cost = 5, Attack = 0, Health = 3, Keywords = new[] { "Ranged", "Heal 2" } },
-            new Spec { Name = "Gargoyle", Tier = 1, Cost = 5, Attack = 2, Health = 2, Keywords = new[] { "Flying", "Armor 1" } },
+            new Spec { Name = "Field Surgeon", Tier = 1, Cost = 3, Attack = 0, Health = 3, Keywords = new[] { "Ranged", "Heal 2" } },
+            new Spec { Name = "Gargoyle", Tier = 1, Cost = 4, Attack = 2, Health = 2, Keywords = new[] { "Flying", "Armor 1" } },
             // Round 10 camp (T3.5)
-            new Spec { Name = "Dwarven Ballista", Tier = 3, Cost = 9, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Pierce", "Skyhunter 2" } },
-            new Spec { Name = "Siege Breaker", Tier = 3, Cost = 9, Attack = 3, Health = 5, Keywords = new[] { "Heavy 1", "Breaker" } },
-            new Spec { Name = "Battle Mage", Tier = 3, Cost = 11, Attack = 3, Health = 4, Keywords = new[] { "Ranged", "Sweep" } },
-            new Spec { Name = "Dwarven Chain Shooter", Tier = 3, Cost = 10, Attack = 1, Health = 5, Keywords = new[] { "Ranged", "Attacks 2", "Pierce", "Sweep" } },
+            new Spec { Name = "Dwarven Ballista", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Pierce", "Skyhunter 2" } },
+            new Spec { Name = "Siege Breaker", Tier = 3, Cost = 6, Attack = 3, Health = 5, Keywords = new[] { "Heavy 1", "Breaker" } },
+            new Spec { Name = "Battle Mage", Tier = 3, Cost = 7, Attack = 3, Health = 4, Keywords = new[] { "Ranged", "Sweep" } },
+            new Spec { Name = "Dwarven Chain Shooter", Tier = 3, Cost = 6, Attack = 1, Health = 5, Keywords = new[] { "Ranged", "Attacks 2", "Pierce", "Sweep" } },
             // Round 18 camp (T5.5)
-            new Spec { Name = "Hill Giant", Tier = 5, Cost = 18, Attack = 5, Health = 8, Keywords = new[] { "Heavy" } },
-            new Spec { Name = "Wyvern", Tier = 5, Cost = 19, Attack = 3, Health = 6, Keywords = new[] { "Flying", "Attacks 2", "Harass", "Wound" } },
-            new Spec { Name = "Steel Golem", Tier = 5, Cost = 18, Attack = 3, Health = 9, Keywords = new[] { "Armor 2", "Taunt" } },
-            new Spec { Name = "Oliphaunt", Tier = 5, Cost = 20, Attack = 4, Health = 7, Keywords = new[] { "Half-Ranged", "Sweep" } },
+            new Spec { Name = "Hill Giant", Tier = 5, Cost = 12, Attack = 5, Health = 8, Keywords = new[] { "Heavy" } },
+            new Spec { Name = "Wyvern", Tier = 5, Cost = 13, Attack = 3, Health = 6, Keywords = new[] { "Flying", "Attacks 2", "Harass", "Wound" } },
+            new Spec { Name = "Steel Golem", Tier = 5, Cost = 13, Attack = 3, Health = 9, Keywords = new[] { "Armor 2", "Taunt" } },
+            new Spec { Name = "Oliphaunt", Tier = 5, Cost = 12, Attack = 4, Health = 7, Keywords = new[] { "Half-Ranged", "Sweep" } },
         };
 
         static List<UnitDef> all;
@@ -201,17 +201,17 @@ namespace Hommage.Core.Economy
 
         public static readonly IReadOnlyList<ExtraDef> All = new List<ExtraDef>
         {
-            new ExtraDef { Name = Workshop, Faction = "Humans", DefaultCost = 5, Description = "Lets you buy the Ballista, First Aid Tent and Catapult (one of each)." },
-            new ExtraDef { Name = Ballista, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "The first enemy each fight left on 1 health after being attacked is shot and killed." },
-            new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "The first of your units each fight injured but not killed by an attack is healed 1." },
-            new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "When your deck runs out, a 1-attack hit with Sweep on the enemy's front unit." },
-            new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 10, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3." },
-            new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 6, Description = "Lets you buy potions for each fight." },
-            new ExtraDef { Name = Bloodlust, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 2, Description = "This fight: all your units +1 attack against injured enemies." },
-            new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 4, Description = "This fight: all your units +1 health." },
-            new ExtraDef { Name = Bravery, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 3, Description = "This fight: all your units have Giant Slayer 1." },
-            new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 12, Description = "Every death in a fight adds a corpse. 3 corpses = 1 gold, for T1-T2 units and upgrades bought only with corpses, outside the bank." },
-            new ExtraDef { Name = RecruitingHall, DefaultCost = 5, Description = "Each round, the next tier's bank gains 1: T1, T2 ... T5, then T1 again (unbuilt tiers skipped)." },
+            new ExtraDef { Name = Workshop, Faction = "Humans", DefaultCost = 9, Description = "Lets you buy the Ballista, First Aid Tent and Catapult (one of each)." },
+            new ExtraDef { Name = Ballista, Faction = "Humans", Requires = Workshop, DefaultCost = 7, Description = "The first enemy each fight left on 1 health after being attacked is shot and killed." },
+            new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, DefaultCost = 4, Description = "The first of your units each fight injured but not killed by an attack is healed 1." },
+            new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, DefaultCost = 4, Description = "When your deck runs out, a 1-attack hit with Sweep on the enemy's front unit." },
+            new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 8, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3." },
+            new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 11, Description = "Lets you buy potions for each fight." },
+            new ExtraDef { Name = Bloodlust, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 5, Description = "This fight: all your units +1 attack against injured enemies." },
+            new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 7, Description = "This fight: all your units +1 health." },
+            new ExtraDef { Name = Bravery, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 1, Description = "This fight: all your units have Giant Slayer 1." },
+            new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 17, Description = "Every death in a fight adds a corpse. 3 corpses = 1 gold, for T1-T2 units and upgrades bought only with corpses, outside the bank." },
+            new ExtraDef { Name = RecruitingHall, DefaultCost = 8, Description = "Each round, the next tier's bank gains 1: T1, T2 ... T5, then T1 again (unbuilt tiers skipped)." },
             new ExtraDef { Name = Market, EconomyTest = true, DefaultCost = 10, Description = "+2 income per round." },
             new ExtraDef { Name = Treasury, EconomyTest = true, DefaultCost = 8, Description = "At the end of each round, +1 gold per 5 unspent gold (max +3)." },
         };

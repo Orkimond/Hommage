@@ -85,7 +85,7 @@ namespace Hommage.Core.Economy
         public bool UseEconomyBuildings { get; set; }
         /// <summary>Merchant price per item tier (user's starting prices, to be tuned); one item +1, one -1.</summary>
         public Dictionary<int, int> MerchantPrices { get; set; } = new Dictionary<int, int>(DefaultMerchantPrices);
-        public static Dictionary<int, int> DefaultMerchantPrices = new Dictionary<int, int> { [1] = 6, [2] = 10, [3] = 14, [4] = 18, [5] = 25 };
+        public static Dictionary<int, int> DefaultMerchantPrices = new Dictionary<int, int> { [1] = 4, [2] = 7, [3] = 9, [4] = 14, [5] = 25 };   // tuned overnight 23-24 Dec (Hard v2)
         /// <summary>Extra building and potion prices by name (missing: the ExtraDef default).</summary>
         public Dictionary<string, int> ExtraCosts { get; set; } = new Dictionary<string, int>(DefaultExtraCosts);
         public static Dictionary<string, int> DefaultExtraCosts = new Dictionary<string, int>();
