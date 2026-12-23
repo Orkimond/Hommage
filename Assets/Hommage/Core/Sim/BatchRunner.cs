@@ -41,6 +41,10 @@ namespace Hommage.Core.Sim
             UseFactionBuildings = UseModifiers || GameRules.SimulateFullGame,
             UseHeroes = UseModifiers || GameRules.SimulateFullGame,
             UseItems = UseModifiers || GameRules.SimulateFullGame,
+            UseEvents = GameRules.SimulateVariety,
+            UseBattlefields = GameRules.SimulateVariety,
+            UseExtraBuildings = GameRules.SimulateVariety,
+            UseEconomyBuildings = GameRules.SimulateEconomyBuildings,
             KeepFights = true, // stats read every fight's events; each game is dropped after it is counted
         };
 

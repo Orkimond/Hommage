@@ -474,4 +474,27 @@ namespace Hommage.Core.Tests
             Assert.That(again.Player(GameSession.You).Army, Does.Contain(merc));
         }
     }
+
+    public class VarietyReportTests
+    {
+        [Test]
+        public void BatchStats_CountMercenariesExtrasAndBattlefields()
+        {
+            var config = new BatchConfig().UseAllPairings(T.Data);
+            var stats = new BatchStats(T.Data, config);
+            var values = ValueTable.Default(T.Data);
+            var rules = GameRules.Simulation();
+            rules.UseHeroes = true; rules.UseItems = true; rules.UseFactionBuildings = true; rules.UseModifiers = true;
+            rules.UseEvents = true; rules.UseBattlefields = true; rules.UseExtraBuildings = true; rules.KeepFights = true;
+            var f = T.Data.Factions;
+            for (int i = 0; i < 8; i++)
+                stats.Add(new Game(f[i % 4], f[(i + 1) % 4], new ValueAI(values), new ValueAI(values), rules, new SeededRng((ulong)(70 + i))).Run());
+            var csvs = Report.Csvs(stats);
+            Assert.That(csvs.Keys, Does.Contain("variety.csv"));
+            Assert.That(stats.Variety.Any(v => v.Kind == "mercenary" && v.Offered > 0));
+            Assert.That(stats.Variety.Any(v => v.Kind == "battlefield" && v.Fights > 0));
+            Assert.That(stats.Units.All(u => !u.Def.IsMercenary), "faction units only in units.csv");
+            if (stats.Mercenaries.Any(m => m.Fielded > 0)) Assert.That(csvs.Keys, Does.Contain("mercenaries.csv"));
+        }
+    }
 }

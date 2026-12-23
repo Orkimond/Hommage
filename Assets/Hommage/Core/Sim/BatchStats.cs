@@ -100,6 +100,8 @@ namespace Hommage.Core.Sim
         public Dictionary<string, List<RoundPoint>> Curves { get; } = new Dictionary<string, List<RoundPoint>>();
         public List<BuildingStat> Buildings { get; } = new List<BuildingStat>();
         public List<UnitStat> Units { get; } = new List<UnitStat>();
+        /// <summary>Mercenaries' fight stats (kept apart from the faction units).</summary>
+        public List<UnitStat> Mercenaries { get; } = new List<UnitStat>();
         public IReadOnlyList<string> FactionNames { get; }
 
         readonly Dictionary<(string, string), MatchupStat> matchupIndex = new Dictionary<(string, string), MatchupStat>();
@@ -133,6 +135,12 @@ namespace Hommage.Core.Sim
                         Units.Add(us);
                     }
                 }
+            }
+            foreach (var m in Economy.Mercenaries.All)   // mercenaries: fight stats only (they have no line, bank or building)
+            {
+                var us = new UnitStat { Def = m };
+                unitIndex[m] = us;
+                Mercenaries.Add(us);
             }
             foreach (var (a, b) in config.Pairings)
             {
@@ -396,8 +404,8 @@ namespace Hommage.Core.Sim
             {
                 foreach (var a in r.Actions[i])
                 {
-                    if (a.Kind == TurnActionKind.Buy) unitIndex[a.Unit].Bought++;
-                    else if (a.Kind == TurnActionKind.Upgrade) unitIndex[a.Unit.Line.Upgrade].UpgradedInto++;
+                    if (a.Kind == TurnActionKind.Buy) Stat(a.Unit).Bought++;
+                    else if (a.Kind == TurnActionKind.Upgrade) Stat(a.Unit.Line.Upgrade).UpgradedInto++;
                 }
                 foreach (var u in r.Armies[i].Distinct())
                     if (!firstRound.ContainsKey(u)) firstRound[u] = r.Round;
@@ -406,7 +414,7 @@ namespace Hommage.Core.Sim
             foreach (var line in p.Faction.Lines)
                 foreach (var u in new[] { line.Base, line.Upgrade })
                 {
-                    var us = unitIndex[u];
+                    var us = Stat(u);
                     us.GamesOfFaction++;
                     if (!firstRound.TryGetValue(u, out int fr)) continue;
                     us.GamesAcquired++;
@@ -425,6 +433,15 @@ namespace Hommage.Core.Sim
                 }
         }
 
+        readonly UnitStat discard = new UnitStat();
+
+        /// <summary>A unit's stats: faction units and mercenaries (registered up front); anything else (Workshop machines) goes nowhere.</summary>
+        UnitStat Stat(UnitDef d)
+        {
+            if (d != null && unitIndex.TryGetValue(d.Original ?? d, out var s)) return s;
+            return discard;
+        }
+
         void AddFightUnits(RoundRecord r, string factionA, string factionB)
         {
             var fight = r.Fight;
@@ -434,7 +451,7 @@ namespace Hommage.Core.Sim
                 double score = FightScore(r.FightResult, side);
                 foreach (var u in r.Armies[side])
                 {
-                    var us = unitIndex[u];
+                    var us = Stat(u);
                     us.Fielded++;
                     us.FieldedFightScore += score;
                     var vs = Vs(u, Opp(side));
@@ -443,7 +460,7 @@ namespace Hommage.Core.Sim
                 }
                 foreach (var survivor in fight.Survivors(side))
                 {
-                    unitIndex[survivor.Def.Original].Survived++;
+                    Stat(survivor.Def.Original).Survived++;
                     Vs(survivor.Def, Opp(side)).Survived++;
                 }
             }
@@ -459,22 +476,23 @@ namespace Hommage.Core.Sim
                     case FightEventType.PairSpill:
                         int overkill = Math.Max(0, -e.HealthAfter);
                         long effective = Math.Max(0, e.Amount - overkill);
-                        unitIndex[e.Actor.Def.Original].Damage += effective;
-                        unitIndex[e.Target.Def.Original].DamageTaken += effective;
+                        Stat(e.Actor.Def.Original).Damage += effective;
+                        Stat(e.Target.Def.Original).DamageTaken += effective;
                         Vs(e.Actor.Def, Opp(e.Actor.Side)).Damage += effective;
                         Vs(e.Target.Def, Opp(e.Target.Side)).DamageTaken += effective;
                         lastHitter = e.Actor;
                         break;
                     case FightEventType.Heal:
                     case FightEventType.Revived:
-                        unitIndex[e.Actor.Def.Original].Healing += e.Amount;
-                        if (e.Type == FightEventType.Revived) unitIndex[e.Actor.Def.Original].Revives++;
+                        if (e.Actor.Def.Faction == "Machine") break;   // the First Aid Tent
+                        Stat(e.Actor.Def.Original).Healing += e.Amount;
+                        if (e.Type == FightEventType.Revived) Stat(e.Actor.Def.Original).Revives++;
                         Vs(e.Actor.Def, Opp(e.Actor.Side)).Healing += e.Amount;
                         break;
                     case FightEventType.Death:
                         if (lastHitter != null)
                         {
-                            unitIndex[lastHitter.Def.Original].Kills++;
+                            Stat(lastHitter.Def.Original).Kills++;
                             Vs(lastHitter.Def, Opp(lastHitter.Side)).Kills++;
                         }
                         break;

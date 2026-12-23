@@ -206,6 +206,13 @@ namespace Hommage.Core.Sim
                     x.Bought, x.UpgradedInto, x.Fielded, Ratio(x.Kills, x.Fielded), Ratio(x.Damage, x.Fielded), Ratio(x.DamageTaken, x.Fielded), Ratio(x.Healing, x.Fielded), Ratio(x.Revives, x.Fielded), Rate(x.Survived, x.Fielded),
                     Rate(x.FieldedFightScore, x.Fielded), Rate(x.BeforeScore, x.BeforeFights), Rate(x.AfterScore, x.AfterFights));
             files["units.csv"] = u.ToString();
+            if (s.Mercenaries.Any(x => x.Fielded > 0))
+            {
+                var mc = new Csv("tier", "mercenary", "cost", "fielded", "kills_per_fight", "damage_per_fight", "damage_taken_per_fight", "healing_per_fight", "survival_rate", "fight_score_when_fielded");
+                foreach (var x in s.Mercenaries)
+                    mc.Row(x.Def.TierLabel, x.Def.Name, x.Def.Cost, x.Fielded, Ratio(x.Kills, x.Fielded), Ratio(x.Damage, x.Fielded), Ratio(x.DamageTaken, x.Fielded), Ratio(x.Healing, x.Fielded), Rate(x.Survived, x.Fielded), Rate(x.FieldedFightScore, x.Fielded));
+                files["mercenaries.csv"] = mc.ToString();
+            }
 
             var uv = new Csv("faction", "tier", "unit", "cost", "opponent", "fielded", "kills_per_fight", "damage_per_fight",
                 "damage_taken_per_fight", "healing_per_fight", "survival_rate", "fight_score_when_fielded");

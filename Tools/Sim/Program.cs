@@ -77,6 +77,7 @@ namespace Hommage.Tools
                     case "--focus-opponent": FocusOpponent = Next(); break;
                     case "--lookahead": LookaheadList = Next().Split(',').Select(s => s.Split(':').Select(t => int.Parse(t, CultureInfo.InvariantCulture)).ToArray()).ToArray(); break;   // depth[:variations[:rollouts]]
                     case "--rollouts": Rollouts = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--hard2-rollouts": Hard2Rollouts = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--es": { var e = Next().Split(','); EsSigma = double.Parse(e[0], CultureInfo.InvariantCulture); EsAlpha = double.Parse(e[1], CultureInfo.InvariantCulture); EsGames = int.Parse(e[2], CultureInfo.InvariantCulture); } break;
                     case "--values-file": ValuesFile = Next(); break;
                     case "--skip-penalty": GameRules.DefaultTierSkipPenalty = int.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -160,6 +161,23 @@ namespace Hommage.Tools
                 config.ControllerA = () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = book };
                 config.ControllerB = () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = book };
                 BalanceTuner.Controller = () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = book };
+            }
+            if (aiKind == "hard2")
+            {
+                // Hard v2 on both sides (search over strategy styles, play-outs scored by the position judge): the balance marker (user, 23 Dec).
+                string dir = AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data");
+                var gameData = GameData.FromJson(File.ReadAllText(UnitsFile ?? Path.Combine(projectRoot, "Assets/Hommage/Data/units.json")));
+                var brain = Hommage.Core.AI.NeuralBrain.FromJson(File.ReadAllText(Path.Combine(dir, "ann-weights.json")));
+                var basePath = Path.Combine(dir, "ann-base-values.json");
+                var annBase = File.Exists(basePath) ? Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(basePath)) : values;
+                var bookPath = Path.Combine(dir, "opening-book.json");
+                var book = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
+                var judge = Hommage.Core.AI.ValueNet.FromJson(File.ReadAllText(Path.Combine(dir, "value-net.json")));
+                var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(Path.Combine(dir, "hard-styles.json")));
+                Func<IPlayerController> make = () => new Hommage.Core.AI.SearchAI(gameData, brain, annBase, judge, styles) { Book = book, OpponentModel = values, Rollouts = Hard2Rollouts };
+                config.ControllerA = make;
+                config.ControllerB = make;
+                BalanceTuner.Controller = make;
             }
             if (aiKind == "value")
             {
@@ -579,6 +597,8 @@ namespace Hommage.Tools
         static int hardN;
         static double EasyShare = 0.8;
         static string AnnDir;
+        /// <summary>Play-outs per candidate plan for --ai hard2 (the app uses 8).</summary>
+        static int Hard2Rollouts = 8;
         static string[] TrainFactions;
         static string FocusOpponent;
         static int[][] LookaheadList;
