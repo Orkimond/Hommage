@@ -7,6 +7,8 @@
     "  buildings = value of owning that building (T2 = Tier 2 building, T2.5 = its upgrade building; T1 is free)",
     "  explore   = how much each game's strategy is randomly tilted (0 = always the same plan)",
     "  counters  = my unit: { enemy feature: weight } - value x (1 + share of the enemy's last army with that feature x weight)",
+    "  context   = hero:/item:/enemyhero:/enemyitem: name -> { unit or building or gold: multiplier } while that hero/item is in play",
+    "  all adjustments together are clamped to 0.33x - 3x of the base value",
     "              features: Armor, Flying, Ranged, Mounted, Spear, Cleave, Heavy, Tough (health 5+)",
     "Edit by hand, or let the tuner improve them: Tools/Sim  dotnet run -c Release -- --tune-ai 20"
   ],
@@ -21,6 +23,23 @@
         "Swordsman":         { "Ranged": 0.083, "Heavy": 0.303 },
         "Paladin":           { "Mounted": -0.059 },
         "Pikeman":           { "Flying": 0.076 }
+      },
+      "context": {
+        "hero:Arthur":               { "Knight": 1.2, "Paladin": 1.2, "Swordsman": 1.2, "Heavy Swordsman": 1.2 },
+        "hero:Gwendalyn":            { "Priest": 1.2, "Archpriest": 1.2 },
+        "item:Big Axe":              { "Spearman": 1.2, "Pikeman": 1.2, "Crossbowman": 1.2, "Arbelist": 1.2, "Priest": 1.2, "Archpriest": 1.2, "Swordsman": 1.2, "Heavy Swordsman": 1.2 },
+        "item:Cornucopia":           { "Swordsman": 1.1, "Heavy Swordsman": 1.1, "Knight": 1.1, "Paladin": 1.1 },
+        "item:Dragonbane":           { "Crossbowman": 1.2, "Arbelist": 1.2, "Priest": 1.2, "Archpriest": 1.2 },
+        "item:Elven Bread":          { "Priest": 1.1, "Archpriest": 1.1 },
+        "item:Getafixian Potion":    { "Spearman": 1.2, "Pikeman": 1.2 },
+        "item:Golden Compass":       { "B1": 1.3, "B2": 1.3, "B3": 1.3 },
+        "item:Golden Fleece":        { "Crossbowman": 1.2, "Arbelist": 1.2 },
+        "item:Great Attractor":      { "Priest": 1.2, "Archpriest": 1.2 },
+        "item:Ironshield":           { "Crossbowman": 1.2, "Arbelist": 1.2 },
+        "item:Spear of Damocles":    { "Crossbowman": 1.2, "Arbelist": 1.2, "Priest": 1.2, "Archpriest": 1.2 },
+        "item:Tree of Plenty":       { "Crossbowman": 1.1, "Arbelist": 1.1 },
+        "item:Watchtower":           { "Priest": 1.1, "Archpriest": 1.1, "Swordsman": 1.1, "Heavy Swordsman": 1.1 },
+        "item:Whetstone":            { "Spearman": 1.2, "Pikeman": 1.2 }
       },
       "units": {
         "Spearman":          [2.155, 1.516, 6, 6],
@@ -39,11 +58,14 @@
         "T2":    [5.015, 1.169, 4, 13],
         "T2.5":  [3.289, 3.889, 4, 4],
         "T3":    [6.982, 2.144, 1, 14],
-        "T3.5":  [0.777, 4.192, 1, 1],
+        "T3.5":  [0.891, 4.192, 1, 1],
         "T4":    [18.588, 1.965, 4, 12],
         "T4.5":  [3.388, 4.08, 2, 4],
         "T5":    [19.215, 30.904, 2, 9],
-        "T5.5":  [3.569, 7.682, 3, 3]
+        "T5.5":  [3.569, 7.682, 3, 3],
+        "B1":    [0.3, 0.3, 1, 1],
+        "B2":    [0.3, 0.3, 1, 1],
+        "B3":    [0.25, 0.25, 1, 1]
       }
     },
     "Elves": {
@@ -58,6 +80,23 @@
         "Woodsman":          { "Heavy": 0.082, "Ranged": -0.076 },
         "Dwarf":             { "Armor": -0.123, "Heavy": 0.213 },
         "Unicorn":           { "Cleave": 0.107 }
+      },
+      "context": {
+        "hero:Galadriel":            { "T1.5": 1.2, "T2.5": 1.2, "T3.5": 1.2, "T4.5": 1.2, "T5.5": 1.2 },
+        "hero:Smaug":                { "Dragon": 1.4, "Elder Dragon": 0.33, "T5.5": 0.33 },
+        "item:Big Axe":              { "Woodsman": 1.2, "Ranger": 1.2, "Dwarf": 1.2, "Ironkin": 1.2, "Pegasus": 1.2, "Unicorn": 1.2, "Longbowman": 1.2, "Sniper": 1.2 },
+        "item:Cornucopia":           { "Longbowman": 1.1, "Sniper": 1.1, "Dragon": 1.1, "Elder Dragon": 1.1 },
+        "item:Dragonbane":           { "Dwarf": 1.2, "Ironkin": 1.2, "Pegasus": 1.2, "Unicorn": 1.2 },
+        "item:Elven Bread":          { "Pegasus": 1.1, "Unicorn": 1.1 },
+        "item:Getafixian Potion":    { "Woodsman": 1.2, "Ranger": 1.2 },
+        "item:Golden Compass":       { "B1": 1.3, "B2": 1.3, "B3": 1.3 },
+        "item:Golden Fleece":        { "Dwarf": 1.2, "Ironkin": 1.2 },
+        "item:Golden Helm":          { "Dragon": 1.2, "Elder Dragon": 1.2 },
+        "item:Great Attractor":      { "Pegasus": 1.2, "Unicorn": 1.2 },
+        "item:Spear of Damocles":    { "Dwarf": 1.2, "Ironkin": 1.2, "Pegasus": 1.2, "Unicorn": 1.2 },
+        "item:Tree of Plenty":       { "Dwarf": 1.1, "Ironkin": 1.1 },
+        "item:Watchtower":           { "Pegasus": 1.1, "Unicorn": 1.1, "Longbowman": 1.1, "Sniper": 1.1 },
+        "item:Whetstone":            { "Woodsman": 1.2, "Ranger": 1.2 }
       },
       "units": {
         "Woodsman":          [1.705, 1.115, 2, 2],
@@ -76,11 +115,14 @@
         "T2":    [5.037, 2.49, 3, 10],
         "T2.5":  [2.867, 2.86, 1, 1],
         "T3":    [11.96, 4.981, 5, 11],
-        "T3.5":  [0.558, 4.087, 2, 2],
+        "T3.5":  [1.331, 4.087, 2, 2],
         "T4":    [2.165, 6.156, 4, 11],
         "T4.5":  [5.252, 4.096, 1, 3],
         "T5":    [43.435, 5.128, 2, 14],
-        "T5.5":  [5.745, 4.255, 2, 6]
+        "T5.5":  [5.745, 4.255, 2, 6],
+        "B1":    [0.3, 0.3, 1, 1],
+        "B2":    [0.3, 0.3, 1, 1],
+        "B3":    [0.25, 0.25, 1, 1]
       }
     },
     "Orcs": {
@@ -93,6 +135,23 @@
         "Wolf Rider":        { "Tough": 0.051, "Cleave": 0.114 },
         "Ogre":              { "Armor": -0.062, "Flying": -0.158 },
         "Warg Rider":        { "Flying": -0.078, "Heavy": 0.013 }
+      },
+      "context": {
+        "hero:Bob":                  { "Wolf Rider": 1.2, "Warg Rider": 1.3, "T1.5": 1.2, "T2.5": 1.2, "T3.5": 1.2, "T4.5": 1.2, "T5.5": 1.2, "B3": 1.15 },
+        "hero:Grog":                 { "Ogre": 1.2, "Ogre Rockthrower": 1.3, "Cave Troll": 1.2, "Mountain Troll": 1.3 },
+        "item:Cornucopia":           { "Cave Troll": 1.1, "Mountain Troll": 1.1, "Giant": 1.1, "Giant Warrior": 1.1 },
+        "item:Dragonbane":           { "Wolf Rider": 1.2, "Warg Rider": 1.2, "Ogre": 1.2, "Ogre Rockthrower": 1.2 },
+        "item:Elven Bread":          { "Ogre": 1.1, "Ogre Rockthrower": 1.1 },
+        "item:Getafixian Potion":    { "Grunt": 1.2, "Berserker": 1.2 },
+        "item:Golden Compass":       { "B1": 1.3, "B2": 1.3, "B3": 1.3 },
+        "item:Golden Fleece":        { "Wolf Rider": 1.2, "Warg Rider": 1.2 },
+        "item:Golden Helm":          { "Giant": 1.2, "Giant Warrior": 1.2 },
+        "item:Great Attractor":      { "Ogre": 1.2, "Ogre Rockthrower": 1.2 },
+        "item:Ironshield":           { "Wolf Rider": 1.2, "Warg Rider": 1.2 },
+        "item:Spear of Damocles":    { "Wolf Rider": 1.2, "Warg Rider": 1.2, "Ogre": 1.2, "Ogre Rockthrower": 1.2 },
+        "item:Tree of Plenty":       { "Wolf Rider": 1.1, "Warg Rider": 1.1 },
+        "item:Watchtower":           { "Ogre": 1.1, "Ogre Rockthrower": 1.1, "Cave Troll": 1.1, "Mountain Troll": 1.1 },
+        "item:Whetstone":            { "Grunt": 1.2, "Berserker": 1.2 }
       },
       "units": {
         "Grunt":             [6.949, 2.303, 3, 3],
@@ -115,7 +174,10 @@
         "T4":    [5.713, 2.887, 3, 12],
         "T4.5":  [8.32, 4.398, 1, 1],
         "T5":    [25.299, 8.462, 1, 10],
-        "T5.5":  [5.485, 13.868, 1, 1]
+        "T5.5":  [5.485, 13.868, 1, 1],
+        "B1":    [0.3, 0.3, 1, 1],
+        "B2":    [0.3, 0.3, 1, 1],
+        "B3":    [0.25, 0.25, 1, 1]
       }
     },
     "Undead": {
@@ -132,6 +194,23 @@
         "Skeleton":          { "Flying": -0.081 },
         "Zombie":            { "Ranged": -0.027 }
       },
+      "context": {
+        "hero:Dracula":              { "Reaper": 1.2, "Grim": 0.9 },
+        "hero:Witch King":           { "Wight": 1.3, "Banshee": 1.3 },
+        "item:Big Axe":              { "Skeleton": 1.2, "Skeleton Warrior": 1.2, "Zombie": 1.2, "Abomination": 1.2, "Wight": 1.2, "Banshee": 1.2, "Lich": 1.2, "Demilich": 1.2 },
+        "item:Cornucopia":           { "Lich": 1.1, "Demilich": 1.1, "Reaper": 1.1, "Grim": 1.1 },
+        "item:Dragonbane":           { "Zombie": 1.2, "Abomination": 1.2, "Wight": 1.2, "Banshee": 1.2 },
+        "item:Elven Bread":          { "Wight": 1.1, "Banshee": 1.1 },
+        "item:Getafixian Potion":    { "Skeleton": 1.2, "Skeleton Warrior": 1.2 },
+        "item:Golden Compass":       { "B1": 1.3, "B2": 1.3, "B3": 1.3 },
+        "item:Golden Fleece":        { "Zombie": 1.2, "Abomination": 1.2 },
+        "item:Golden Helm":          { "Reaper": 1.2, "Grim": 1.2 },
+        "item:Ironshield":           { "Zombie": 1.2, "Abomination": 1.2 },
+        "item:Spear of Damocles":    { "Zombie": 1.2, "Abomination": 1.2, "Wight": 1.2, "Banshee": 1.2 },
+        "item:Tree of Plenty":       { "Zombie": 1.1, "Abomination": 1.1 },
+        "item:Watchtower":           { "Wight": 1.1, "Banshee": 1.1, "Lich": 1.1, "Demilich": 1.1 },
+        "item:Whetstone":            { "Skeleton": 1.2, "Skeleton Warrior": 1.2 }
+      },
       "units": {
         "Skeleton":          [3.472, 1.204, 1, 1],
         "Skeleton Warrior":  [5.176, 5.564, 1, 2],
@@ -145,7 +224,7 @@
         "Grim":              [14.584, 56.353, 3, 3]
       },
       "buildings": {
-        "T1.5":  [0.572, 1.48, 1, 3],
+        "T1.5":  [1, 1.48, 1, 3],
         "T2":    [5.003, 2.671, 5, 14],
         "T2.5":  [1.172, 2.579, 2, 2],
         "T3":    [3.646, 1.339, 3, 12],
@@ -153,7 +232,10 @@
         "T4":    [7.589, 3.794, 3, 13],
         "T4.5":  [3.809, 7.423, 2, 2],
         "T5":    [62.427, 27.728, 3, 12],
-        "T5.5":  [5.768, 16.476, 2, 5]
+        "T5.5":  [5.768, 16.476, 2, 5],
+        "B1":    [0.3, 0.3, 1, 1],
+        "B2":    [0.3, 0.3, 1, 1],
+        "B3":    [0.25, 0.25, 1, 1]
       }
     }
   }

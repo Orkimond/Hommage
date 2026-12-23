@@ -27,10 +27,10 @@ namespace Hommage.Core.Tests
         public void ValueTableJsonRoundTrips()
         {
             var t = ValueTable.Default(T.RulesData);
-            t.For("Orcs").Units["Grunt"] = new Ramp(1.5, 0.25, 2, 9);
+            t.For("Orcs").Units["Grunt"] = new Ramp(1.5, 1.25, 2, 9);   // inside the value range (see FactionValues.Sanitise)
             string json = t.ToJson(T.RulesData);
             var back = ValueTable.FromJson(json);
-            Assert.That(back.For("Orcs").Units["Grunt"].ToString(), Is.EqualTo("[1.5, 0.25, 2, 9]"));
+            Assert.That(back.For("Orcs").Units["Grunt"].ToString(), Is.EqualTo("[1.5, 1.25, 2, 9]"));
             Assert.That(back.For("Humans").Buildings.Keys, Has.Member("T2.5"));
             Assert.That(back.For("Humans").Buildings.Keys, Has.No.Member("T1"), "the T1 building is free, so it has no value entry");
             Assert.That(back.ToJson(T.RulesData), Is.EqualTo(json));
@@ -191,8 +191,15 @@ namespace Hommage.Core.Tests
             // should not fritter gold away this turn if saving lets it afford the Knight line next turn.
             var table = ValueTable.Default(T.RulesData);
             var h = table.For("Humans");
-            h.Gold = Ramp.Flat(0.01);
-            h.Units["Swordsman"] = Ramp.Flat(200);
+            // Within the value range: gold is cheap, every unit is barely worth buying (1.2x), the Swordsman is worth the maximum (5x).
+            h.Gold = Ramp.Flat(0.2);
+            foreach (var u in T.RulesData.Faction("Humans").Units) h.Units[u.Name] = Ramp.Flat(1.2 * 0.2 * u.Cost);
+            h.Units["Swordsman"] = Ramp.Flat(FactionValues.MaxUnitRatio * 0.2 * T.RulesData.Faction("Humans").Units.First(u => u.Name == "Swordsman").Cost);
+            foreach (var l in T.RulesData.Faction("Humans").Lines)
+            {
+                h.Buildings[FactionValues.Key(l.Tier, false)] = Ramp.Flat((l.Tier == 4 ? 1.2 : FactionValues.MinBuildingRatio) * 0.2 * l.BuildingCost);
+                h.Buildings[FactionValues.Key(l.Tier, true)] = Ramp.Flat(FactionValues.MinBuildingRatio * 0.2 * l.UpgradeBuildingCost);
+            }
             foreach (var fv in table.Factions.Values) fv.Explore = 0;   // a fixed plan for this check
             var g = new Game(T.RulesData.Faction("Humans"), T.RulesData.Faction("Orcs"), new ValueAI(table, lookahead: true), new PassController(),
                 new GameRules(), new SeededRng(1));

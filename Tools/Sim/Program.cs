@@ -63,6 +63,7 @@ namespace Hommage.Tools
                         break;
                     case "--retrain-main": retrainMain = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--openings": hardMode = "openings"; break;
+                    case "--sanitise-values": return SanitiseValues(FindProjectRoot());
                     case "--train-hard": hardMode = "train"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--opening-book": hardMode = "book"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--ladder": hardMode = "ladder"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -544,6 +545,23 @@ namespace Hommage.Tools
 
         /// <summary>--values-file: read and write AI values here instead of ai-values.json (experiments; no bank entry is added).</summary>
         static string ValuesFile;
+
+        /// <summary>23 Dec fix: pull every saved value table (main, Hard AI base, the bank) back into the value range.</summary>
+        static int SanitiseValues(string root)
+        {
+            var data = GameData.FromJson(File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/units.json")));
+            var files = new List<string> { Path.Combine(root, "Assets/Hommage/Data/ai-values.json"), Path.Combine(root, "Assets/Hommage/Data/ann-base-values.json") };
+            files.AddRange(Directory.GetFiles(Path.Combine(root, "Assets/Hommage/Data/AILeague"), "*.json").OrderBy(f => f));
+            foreach (var path in files.Where(File.Exists))
+            {
+                var t = Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(path));
+                int n = 0;
+                foreach (var f in data.Factions) if (t.Factions.TryGetValue(f.Name, out var fv)) n += fv.Sanitise(f);
+                File.WriteAllText(path, t.ToJson(data));
+                Console.WriteLine($"{Path.GetFileName(path)}: {n} values pulled into range");
+            }
+            return 0;
+        }
         static string hardMode;
         static int hardN;
         static double EasyShare = 0.8;

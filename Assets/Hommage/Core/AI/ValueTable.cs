@@ -172,6 +172,47 @@ namespace Hommage.Core.AI
         public double FactionBuilding(int k, int round) => Buildings.TryGetValue(FactionBuildings.Key(k), out var r) ? r.At(round) : DefaultFactionBuildingShare(k);
         public static double DefaultFactionBuildingShare(int k) => k == 3 ? 0.25 : 0.3;
 
+        /// <summary>Value range (23 Dec): a unit is worth 0.2x-5x what its cost in gold is worth at that round; buildings 0.1x-5x.</summary>
+        public const double MinUnitRatio = 0.2, MaxUnitRatio = 5, MinBuildingRatio = 0.1, MaxBuildingRatio = 5, MinGoldShare = 0.05;
+        bool sanitised;
+
+        /// <summary>
+        /// Keeps values in a sensible range (23 Dec fix). Tuning multiplies values, so over hundreds of generations they drifted
+        /// to 0 (a unit never bought, and 0 can never grow back) or to thousands (always bought). Each ramp end is clamped
+        /// against the value of the unit's cost in gold at that round; unspent gold keeps at least 5% of its peak value.
+        /// Returns how many numbers changed.
+        /// </summary>
+        public int Sanitise(FactionDef f)
+        {
+            int changed = 0;
+            double Clamp(double v, double lo, double hi)
+            {
+                double c = Math.Max(lo, Math.Min(hi, v));
+                if (Math.Abs(c - v) > 0.005 * Math.Max(1e-3, Math.Abs(v))) changed++;   // ignore rounding in the saved files
+                return Math.Round(c, 4);
+            }
+            double peak = Math.Max(Math.Max(Gold.Start, Gold.End), 0.05);   // a floor, so "gold is worth nothing" still leaves a scale
+            Gold = new Ramp(Clamp(Gold.Start, MinGoldShare * peak, peak), Clamp(Gold.End, MinGoldShare * peak, peak), Gold.From, Gold.To);
+            Ramp Fit(Ramp r, double cost, double lo, double hi)
+            {
+                double gs = Gold.At(r.From) * cost, ge = Gold.At(Math.Max(r.From, r.To)) * cost;
+                return new Ramp(Clamp(r.Start, lo * gs, hi * gs), Clamp(r.End, lo * ge, hi * ge), r.From, r.To);
+            }
+            foreach (var u in f.Units)
+                if (Units.TryGetValue(u.Name, out var r)) Units[u.Name] = Fit(r, u.Cost, MinUnitRatio, MaxUnitRatio);
+            foreach (var l in f.Lines)
+            {
+                if (l.Tier != f.Lines[0].Tier && Buildings.TryGetValue(Key(l.Tier, false), out var b))
+                    Buildings[Key(l.Tier, false)] = Fit(b, l.BuildingCost, MinBuildingRatio, MaxBuildingRatio);
+                if (Buildings.TryGetValue(Key(l.Tier, true), out var bu))
+                    Buildings[Key(l.Tier, true)] = Fit(bu, l.UpgradeBuildingCost, MinBuildingRatio, MaxBuildingRatio);
+            }
+            sanitised = true;
+            return changed;
+        }
+
+        internal bool IsSanitised => sanitised;
+
         public FactionValues Clone()
         {
             var c = new FactionValues { Faction = Faction, Gold = Gold, Explore = Explore };
@@ -199,6 +240,7 @@ namespace Hommage.Core.AI
             {
                 if (!Factions.TryGetValue(faction.Name, out var f)) Factions[faction.Name] = f = DefaultFor(faction);
                 if (f.Context.Count == 0) f.Context = FactionValues.DefaultContext(faction);   // tables saved before heroes and items
+                if (!f.IsSanitised) f.Sanitise(faction);   // every AI that reads its values gets them in range
                 return f;
             }
         }

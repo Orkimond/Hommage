@@ -24,6 +24,23 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void ValuesAreKeptInRange()
+        {
+            var f = Fac("Humans");
+            var table = ValueTable.Default(T.Data);
+            var fv = table.Factions["Humans"];
+            fv.Gold = new Ramp(1, 1, 1, 1);
+            fv.Units["Heavy Swordsman"] = new Ramp(0, 0, 1, 1);
+            fv.Units["Knight"] = new Ramp(10000, 10000, 1, 1);
+            var got = table.For(f);   // looked up: clamped
+            var hs = f.Units.First(u => u.Name == "Heavy Swordsman");
+            var kn = f.Units.First(u => u.Name == "Knight");
+            Assert.That(got.Units["Heavy Swordsman"].Start, Is.EqualTo(FactionValues.MinUnitRatio * hs.Cost).Within(1e-6), "0 is raised to the floor, so it can grow back");
+            Assert.That(got.Units["Knight"].Start, Is.EqualTo(FactionValues.MaxUnitRatio * kn.Cost).Within(1e-6), "runaway values are capped");
+            Assert.That(got.Sanitise(f), Is.EqualTo(0), "already in range");
+        }
+
+        [Test]
         public void OpeningsAreDistinctAndIncludeSaving()
         {
             var hero = Heroes.Named("Arthur");
