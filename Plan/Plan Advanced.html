@@ -118,6 +118,7 @@
   <a href="#stageB">Stage B results</a>
   <a href="#round2">Round 2: new ideas</a>
   <a href="#round3">Round 3: more ideas</a>
+  <a href="#round4">Round 4: variety mechanics</a>
   <a href="#findings">1. What the data says</a>
   <a href="#f-rush" class="sub">T5 rush</a>
   <a href="#f-units" class="sub">Underused units</a>
@@ -235,6 +236,64 @@
     <li data-pick="S71" data-label="Modifier: Sharpened Steel (all attacks deal at least 1 damage)"><b>Sharpened Steel:</b> all attacks deal at least 1 damage (Pierce for everyone). Armour matters less that day.</li>
     <li data-pick="S72" data-label="Modifier: Narrow Pass (Ranged and Flying can only target the front 3 enemies)"><b>Narrow Pass:</b> Ranged and Flying units can only target the front 3 enemies. Protects the back row.</li>
   </ul>
+
+  <h2 id="round4">Round 4: mechanics for strategic variety (23 Dec)</h2>
+  <p><b>What the self-play data says about variety today:</b> every faction builds T5 in 99&ndash;100% of games; each faction buys the same 5&ndash;6 units in nearly every game; only the first turn varies (the opening book); and modifiers never ask anyone to decide anything. The ideas below add decisions that depend on the situation, and make games differ from each other. Only what you tick gets built.</p>
+  <div class="callout"><b>How we'd know it worked:</b> I'd add a <i>variety score</i> to the simulator: how many different army plans the trained AIs use in each matchup, how many of them win at least 45%, and how alike two games of the same matchup are. A mechanic stays if it raises variety without pushing any faction outside 45&ndash;55%.</div>
+  <div class="callout block"><b>Prerequisite:</b> the AI's unit values have drifted to 0 or to thousands, so it ignores whole units (Heavy Swordsman, Pegasus, Ogre) whatever their stats. Any new option (mercenaries, skills, buildings) would get locked out the same way.
+  <ul><li data-pick="S73" data-label="Prerequisite: keep AI values in range (0.2x-5x cost), repair today's tables, retrain"><b>Fix the AI's value range first:</b> keep every value between 0.2&times; and 5&times; its gold cost, pull today's tables back into range and retrain (about 1&frac12; hours).</li></ul></div>
+
+  <h3>A. Every game different (decided at the start)</h3>
+  <table>
+    <tr><th>Idea</th><th>What it does</th><th>Why it varies games</th><th>Size</th><th>Your call</th></tr>
+    <tr data-pick="S74" data-label="Battlefields: one per game, changes fights all game"><td><b>Battlefields</b></td><td>Each game draws a battlefield, shown at the start, that changes every fight. E.g. <i>Open Plains</i>: Mounted +1 attack on their first attack. <i>Old Forest</i>: Ranged +1 health. <i>Mountain Pass</i>: Narrow Pass all game. <i>Marsh</i>: Mounted &minus;1 attack. <i>Haunted Field</i>: Revive +1. <i>River Ford</i>: each side's first card +2 health.</td><td>The best units change from game to game, so one fixed shopping list stops working. Uses fight effects we already have. The AI gets the battlefield as an input.</td><td>S</td></tr>
+    <tr data-pick="S75" data-label="Choose your unique building (1 of 3 per faction)"><td><b>Choose your unique building</b></td><td>Each faction picks 1 of 3 unique buildings (the others are locked once built). <i>Humans</i>: Barracks (+1 health) / Archery Range (Ranged +1 attack) / Jousting Lists (+1 attack on first attack). <i>Elves</i>: Ambush Grove / Archery Range / Pairing III. <i>Orcs</i>: Trophy Hall / Blood Pit (+1 attack while injured) / Butcher's Yard (Wound). <i>Undead</i>: Pairing III / Crypt (Horde +1 health) / Necropolis (Revive +1).</td><td>Faction identity branches: an Archery Range Human army buys the Crossbowmen and Arbelists nobody uses now. All 11 effects already exist in the engine.</td><td>S</td></tr>
+    <tr data-pick="S76" data-label="Starting boon: choose 1 of 3 at the start"><td><b>Starting boon</b></td><td>At the start, choose 1 of 3 random boons: +6 gold, a free T2 building, a T1 item now, or a bank that starts at 2.</td><td>Openings vary beyond the 7&ndash;30 per hero the book knows, and boons combine with heroes.</td><td>S</td></tr>
+  </table>
+
+  <h3>B. Event rounds with a decision (replace some passive modifiers, e.g. every 3rd round that isn't an item round)</h3>
+  <table>
+    <tr><th>Idea</th><th>What it does</th><th>Why it varies games</th><th>Size</th><th>Your call</th></tr>
+    <tr data-pick="S77" data-label="Mercenary Camp: buy 1 of 2 neutral mercenaries"><td><b>Mercenary Camp</b></td><td>Two neutral mercenaries are offered; buy at most one. No building needed, outside the banks, priced a little above normal. E.g. Dwarf Ballista (T3, Ranged, Pierce), Nomad Outriders (T2, Mounted, First Strike 1), Sellsword (T2, 3/3, Armor 1), Battle Mage (T4, Ranged, Sweep), Hill Giant (T5).</td><td>Each game patches a faction's weak spot differently; armies become mixed. The AI learns a value for each mercenary like a unit.</td><td>M (new cards)</td></tr>
+    <tr data-pick="S78" data-label="Travelling Merchant: buy 1 of 3 items for gold"><td><b>Travelling Merchant</b></td><td>Three items for sale for gold (T1 6, T2 10, T3 14, T4 18, T5 25); buy at most one. On top of the free item every 4th round.</td><td>Saved gold becomes power, so economy play pays off, and item combinations differ every game.</td><td>S</td></tr>
+    <tr data-pick="S79" data-label="Auction: secret gold bids for one prize"><td><b>Auction</b></td><td>One prize (a T4&ndash;T5 item or a mercenary). Both players bid gold secretly; the higher bid pays and wins (a tie goes to the player behind).</td><td>Direct interaction and a bit of bluffing; gold gets a new use. The AI bids its value for the prize minus a learned margin.</td><td>M</td></tr>
+    <tr data-pick="S80" data-label="Crossroads: the player behind picks 1 of 2 modifiers"><td><b>Crossroads</b></td><td>Two modifiers are shown; the player behind on points picks which applies this round (a tie: random).</td><td>Modifiers become part of the plan, with a soft catch-up built in.</td><td>S</td></tr>
+    <tr data-pick="S81" data-label="Contracts: optional goals for gold or bank units"><td><b>Contracts</b></td><td>An optional contract, e.g. "win this round's fight with a T1 unit still standing: +6 gold" or "kill 4 units this fight: +1 to your T3 bank". Accept or ignore; failing costs 2 gold.</td><td>Small risk decisions that reward unusual armies.</td><td>M</td></tr>
+    <tr data-pick="S82" data-label="Creature Bank: optional raid on neutral guardians for treasure, army weary afterwards"><td><b>Creature Bank</b></td><td>A guarded treasure appears (e.g. a Griffin Nest). Before the real fight you may raid it: a separate fight against the guardians. Win and take the treasure (next-tier item, gold or a free unit), but your units start the real fight with &minus;1 health.</td><td>A real risk/reward choice, and very HoMM. Strong armies can snowball; weak ones can gamble.</td><td>M&ndash;L</td></tr>
+  </table>
+
+  <h3>C. Buildings</h3>
+  <table>
+    <tr><th>Idea</th><th>What it does</th><th>Why it varies games</th><th>Size</th><th>Your call</th></tr>
+    <tr data-pick="S83" data-label="Economy buildings: Market, Treasury, Recruiting Hall"><td><b>Economy buildings</b> (all factions)</td><td><i>Market</i>: +2 income per round. <i>Treasury</i>: +1 gold per 5 unspent at the end of the round (max +3). <i>Recruiting Hall</i>: every bank ticks a round sooner, once.</td><td>Greed against tempo: some games race, some build an economy, and the AI must judge which.</td><td>S</td></tr>
+    <tr data-pick="S84" data-label="Doctrines: choose 1 of 2 keywords for each upgraded unit"><td><b>Doctrines</b></td><td>When you build an upgrade building, choose 1 of 2 extra keywords for that upgraded unit for the game. E.g. Ironkin: Heavy 1 or Armor +1. Arbelist: Pierce or Hunter. Banshee: Wound or First Strike 1.</td><td>The same unit plays a different role from game to game, with no new art.</td><td>M</td></tr>
+    <tr data-pick="S85" data-label="Fortifications: Guard Tower, Walls, Stables"><td><b>Fortifications</b></td><td>Expensive, one of each per player. <i>Guard Tower</i>: hits the enemy front unit for 1 at the start of each fight. <i>Walls</i>: your first card +2 health. <i>Stables</i>: Mounted +1 attack.</td><td>Defensive plans and counters to rushes.</td><td>M</td></tr>
+  </table>
+
+  <h3>D. Army management</h3>
+  <table>
+    <tr><th>Idea</th><th>What it does</th><th>Why it varies games</th><th>Size</th><th>Your call</th></tr>
+    <tr data-pick="S86" data-label="Sell units for half cost (back to the bank)"><td><b>Sell units</b></td><td>Sell a unit for half its cost; it goes back to its bank.</td><td>Lets you change plan mid-game, so armies change shape instead of only growing.</td><td>S</td></tr>
+    <tr data-pick="S87" data-label="Army limit (e.g. 12 cards)"><td><b>Army limit</b></td><td>At most, say, 12 cards; buildings or items could raise it.</td><td>You choose what to keep, so late-game armies differ much more (best with Sell units). A big balance change.</td><td>S</td></tr>
+    <tr data-pick="S88" data-label="Veterans: a card that survives 3 fights gets +1 attack"><td><b>Veterans</b></td><td>A unit card that survives 3 fights becomes a Veteran: +1 attack, shown with a star.</td><td>Rewards keeping units alive (Shields, healers, back-row Ranged), and different cards get promoted each game.</td><td>M</td></tr>
+    <tr data-pick="S89" data-label="Vanguard: choose the unit that leads each fight"><td><b>Vanguard</b></td><td>Each round, pick one unit to be played first.</td><td>A small tactical choice every round: open with a tank, or with a striker.</td><td>S&ndash;M</td></tr>
+  </table>
+
+  <h3>E. Hero growth (HoMM)</h3>
+  <table>
+    <tr><th>Idea</th><th>What it does</th><th>Why it varies games</th><th>Size</th><th>Your call</th></tr>
+    <tr data-pick="S90" data-label="Hero levels and skills: choose 1 of 2 at rounds 3, 6, 9, 12"><td><b>Hero levels and skills</b></td><td>Your hero levels up at rounds 3, 6, 9 and 12; each time choose 1 of 2 skills from a faction-flavoured pool. E.g. Archery (Ranged +1 attack on first attack), Armorer (T1&ndash;T2 +1 health), Estates (+1 income), Logistics (a bank ticks now), Leadership (first card each fight +1 attack), Necromancy (Undead: the first enemy killed each fight adds 1 to your T1 bank).</td><td>The same hero plays differently each game. The AI learns skill preferences like item preferences.</td><td>M</td></tr>
+    <tr data-pick="S91" data-label="Spells: one spell per fight from a small spellbook"><td><b>Spells</b></td><td>Heroes have a small spellbook and cast one spell per fight (Bless, Haste, Slow, Stone Skin, Lightning Bolt), paid with mana that refills.</td><td>A tactical choice every round that can answer the opponent's last army.</td><td>L</td></tr>
+  </table>
+
+  <h3>F. The shape of a game</h3>
+  <table>
+    <tr><th>Idea</th><th>What it does</th><th>Why it varies games</th><th>Size</th><th>Your call</th></tr>
+    <tr data-pick="S92" data-label="Ages: no T5 buildings in rounds 1-5; later ages change income"><td><b>Ages</b></td><td>Age I (rounds 1&ndash;5): T5 buildings can't be built. Age II (rounds 6&ndash;10). Age III (round 11 on): income +50%.</td><td>Stops the round-4 T5 rush (your "T5 later" goal) and gives every game a three-act shape.</td><td>S</td></tr>
+    <tr data-pick="S93" data-label="Underdog bounty: +2 gold per round when 2+ points behind"><td><b>Underdog bounty</b></td><td>A player 2 or more points behind gets +2 gold each round.</td><td>Fewer runaway games; comebacks make both players change plan.</td><td>S</td></tr>
+    <tr data-pick="S94" data-label="Secret objectives: 1 of 2 cards at the start"><td><b>Secret objectives</b></td><td>Each player draws 1 of 2 objective cards at the start, e.g. "own 3 different T3+ units by round 8: +1 point" or "win a fight without losing a unit: +5 gold". Revealed when scored.</td><td>Each game has a different side goal pulling builds away from the default list.</td><td>M</td></tr>
+  </table>
+  <div class="callout"><b>My recommendation:</b> fix the AI's value range first (S73). Then the cheap, high-variety four: <b>choose your unique building</b> (S75), <b>battlefields</b> (S74), <b>ages</b> (S92) and <b>sell units</b> (S86). Then the big HoMM feature, <b>hero levels and skills</b> (S90). Then the decision events: <b>Mercenary Camp</b> (S77), <b>Travelling Merchant</b> (S78) and <b>Creature Bank</b> (S82). Each would be tested against the variety score, with an AI retrain, before the next goes in.</div>
 
   <h2 id="findings">1. What the data says (and corrections to the brief)</h2>
   <p>From this morning's 48,000-game evaluation (main AI, 3 seeds × 1,000 games per pairing) and the buff tests. Where the brief and the data disagree, the data probably reflects how the <em>AI</em> plays. Your games may feel different.</p>
