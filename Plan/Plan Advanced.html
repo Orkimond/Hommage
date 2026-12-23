@@ -121,6 +121,7 @@
   <a href="#round4">Round 4: variety mechanics</a>
   <a href="#round5">Round 5: from your answers</a>
   <a href="#round6">Round 6: from your answers</a>
+  <a href="#round7">Round 7: from your answers</a>
   <a href="#findings">1. What the data says</a>
   <a href="#f-rush" class="sub">T5 rush</a>
   <a href="#f-units" class="sub">Underused units</a>
@@ -436,6 +437,26 @@
     <li>Then AI training on all of it, a balance pass and the variety score. Each step gets its own tests, and the AIs learn values for every new thing they can buy.</li>
   </ol>
 
+  <h2 id="round7">Round 7: from your round 6 answers (23 Dec, night)</h2>
+  <p>Your round 6 answers are saved in this page (and in <code>Plan Advanced answers 2026-12-23 2.html</code>). Building has started on what's decided. A few details are still open below.</p>
+  <div class="callout ok"><b>Decided (round 6), being built:</b>
+  <ul>
+    <li><b>Calendar:</b> round 2 camp (T1.5), 4 item, 6 merchant, 8 item, 10 camp (T3.5), 12 item, 14 merchant, 16 item, 18 camp (T5.5), 20 item. Battlefields start in rounds 3, 7, 11 and 15 and last 3 rounds each, drawn at random with no repeats. Daily modifiers become economy-only.</li>
+    <li><b>Round 2 camp (T1.5):</b> Nomad Outriders (5 gold, 2/3, Mounted, First Strike 1), Shieldbearer (5, 1/5, Armor 1, Taunt), Field Surgeon (6, 0/3, Ranged, Heal 2), <b>Gargoyle</b> (6, 2/2, Flying, Armor 1; your swap for the Exorcist).</li>
+    <li><b>Round 10 camp (T3.5):</b> Dwarven Ballista (9, 2/4, Ranged, Pierce, Skyhunter 2), Siege Breaker (9, 3/5, Heavy 1, Breaker), Battle Mage (11, 3/4, Ranged, Sweep), <b>Dwarven Chain Shooter</b> (10, 1/5, Ranged, Attacks 2, Pierce, Sweep).</li>
+    <li><b>Round 18 camp (T5.5):</b> Hill Giant (18, 5/8, <b>Heavy</b>: plain Heavy already ignores all armour, like the Reaper's), <b>Wyvern</b> (19, 3/6, Flying, Attacks 2, Harass, Wound), <b>Steel Golem</b> (18, 3/9, Armor 2, Taunt), <b>Oliphaunt</b> (20, 4/7, Half-Ranged, Sweep).</li>
+    <li><b>Buildings:</b> Humans Workshop (5 gold; Ballista, First Aid Tent and Catapult at 3 each, tunable); Elves Tree of Life; Orcs <b>Potion Tent</b> (your design); Undead <b>Graveyard</b> (12 gold, 3 corpses per gold, units bought only with corpses and not from the bank). Recruiting Hall for everyone. Market and Treasury: test first.</li>
+  </ul></div>
+  <div class="callout"><b>Your Wyvern question:</b> "stops healing and revives on what it hits" is the Wound keyword. A unit the Wyvern damages can't be healed or revived for the rest of that fight. With your Harass and Attacks 2, it wounds two different units per activation.</div>
+  <table>
+    <tr><th>Item</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S143" data-label="Vanguard: drop it (you said yes in round 5, then No to its rules in round 6)"><td><b>Vanguard</b></td><td>You said yes to Vanguard in round 5, then ticked No to its rules in round 6, with no comment. "Yes" here drops Vanguard. "No" keeps it, and please say how it should work instead.</td></tr>
+    <tr data-pick="S144" data-label="Potion Tent: building 6 gold; potions bought in the buy phase for that round's fight, each at most once per round; Bloodlust 2, Bigness 4, Bravery 3; all tunable"><td><b>Potion Tent</b> (Orcs)</td><td>The tent costs 6 gold. In any buy phase you can buy each potion once, for that round's fight only: <i>Bloodlust</i> 2 (all units +1 attack against injured enemies), <i>Bigness</i> 4 (all units +1 health), <i>Bravery</i> 3 (all units Giant Slayer 1). All prices tunable.</td></tr>
+    <tr data-pick="S145" data-label="Graveyard: up to 30 corpses; corpses buy T1-T2 units (base or upgraded, building needed) and upgrades at 3 per gold of price, outside the bank; every death in a fight counts"><td><b>Graveyard</b> (Undead)</td><td>Holds up to <b>30</b> corpses (10 gold's worth). Every death in a fight counts, either side, including revived units dying again. Corpses buy T1 and T2 units (base or upgraded; their building is needed) at 3 corpses per gold of price, paid entirely in corpses and not taken from the bank. Upgrading a Skeleton or Zombie can also be paid in corpses.</td></tr>
+    <tr data-pick="S146" data-label="Harass: the second attack goes to a different enemy than the first (normal targeting, skipping the unit just hit); if only one enemy is left, both hit it"><td><b>Harass</b> (Wyvern)</td><td>Its second attack goes to a different enemy than the first. It uses its normal targeting but skips the unit it just hit. If only one enemy is left, both attacks hit it.</td></tr>
+    <tr data-pick="S147" data-label="Tree of Life: 10 gold; level 2 three rounds after building, level 3 three rounds after that; tunable"><td><b>Tree of Life</b> (Elves)</td><td>10 gold. Level 1 when built (T1 units +1 health), level 2 three rounds later (T1–T2), level 3 three rounds after that (T1–T3). Price tunable.</td></tr>
+  </table>
+
   <h2 id="findings">1. What the data says (and corrections to the brief)</h2>
   <p>From this morning's 48,000-game evaluation (main AI, 3 seeds × 1,000 games per pairing) and the buff tests. Where the brief and the data disagree, the data probably reflects how the <em>AI</em> plays. Your games may feel different.</p>
 
@@ -603,7 +624,7 @@
 
 <!-- Saved answers are embedded here by the "Save to file" button. -->
 <script id="saved-answers" type="application/json">{
-  "savedAt": "2026-12-23T09:34:45.071Z",
+  "savedAt": "2026-12-23T10:11:29.767Z",
   "answers": {
     "S73": {
       "sel": [
@@ -864,6 +885,156 @@
     "S116": {
       "sel": [
         0
+      ],
+      "note": ""
+    },
+    "S117": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S118": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S119": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S120": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S121": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S122": {
+      "sel": [
+        1
+      ],
+      "note": "Too targeted at 1 team. If we want an undead counter I suggest we swap with Griffin Rider. New name: Gargoyle. 6 gold. 2/2 Flying, Armor 1."
+    },
+    "S123": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S124": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S125": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S126": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S127": {
+      "sel": [
+        1
+      ],
+      "note": "Swapping use with Exorcist, new unit suggestion:\nDwarven Chain Shooter: 10 Gold. 1/5, Ranged, Attacks 2ce, Pierce, Sweep"
+    },
+    "S128": {
+      "sel": [
+        0
+      ],
+      "note": "Give it Heavy infinite. Armor counter moved from the archmage"
+    },
+    "S129": {
+      "sel": [
+        0
+      ],
+      "note": "What do you mean \"revives on what it hits\"? Also I think make it attack 3, and attacks 2, but give it a new keyword \"Harass\" which makes the 2 attacks always target different units (so it wounds multiple units)"
+    },
+    "S130": {
+      "sel": [
+        0
+      ],
+      "note": "Change name to Steel Golem"
+    },
+    "S131": {
+      "sel": [
+        0
+      ],
+      "note": "Same idea, but make it \"4/7, half-ranged, sweep\" without pierce, call it Oliphaunt"
+    },
+    "S133": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S134": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S135": {
+      "sel": [
+        1
+      ],
+      "note": "I suggest instead a \"Potion Tent\", it allows you to buy potions for the fight which themselves cost gold and give single fight benefits. Example \"Potion of Bloodlust: Cost 2. All units gain +1 attack against injured enemies this fight. Potion of Bigness: Cost 4. All units gain +1 health this fight. and Potion of Bravery: 3 Cost: All Units gain Giant Slayer 1 this fight.\""
+    },
+    "S136": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S137": {
+      "sel": [
+        0
+      ],
+      "note": "Base cost 12. 3 Corpses per gold, and units have to be bought entirely with corpses, but don't come from the bank when they are."
+    },
+    "S138": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S139": {
+      "sel": [
+        0
+      ],
+      "note": "Make the machine prices 3, and make them tunable"
+    },
+    "S140": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S141": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S142": {
+      "sel": [
+        1
       ],
       "note": ""
     },
