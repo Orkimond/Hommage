@@ -2,7 +2,20 @@ using Hommage.Core.Data;
 
 namespace Hommage.Core.Economy
 {
-    public enum TurnActionKind { Build, BuildUpgrade, Buy, Upgrade, BuildFaction }
+    public enum TurnActionKind
+    {
+        Build, BuildUpgrade, Buy, Upgrade, BuildFaction,
+        /// <summary>Hire a mercenary from this round's camp offer (23 Dec).</summary>
+        Hire,
+        /// <summary>Buy an item from the Travelling Merchant's offer.</summary>
+        BuyItem,
+        /// <summary>Build an extra building, a Workshop machine, or buy a potion for this fight (by name).</summary>
+        BuildExtra,
+        /// <summary>Graveyard: buy a T1-T2 unit with corpses, outside the bank.</summary>
+        CorpseBuy,
+        /// <summary>Graveyard: upgrade an owned T1-T2 base unit with corpses.</summary>
+        CorpseUpgrade,
+    }
 
     /// <summary>
     /// One choice in the buy phase. The AI and a human pick from the same list of legal actions;
@@ -14,12 +27,18 @@ namespace Hommage.Core.Economy
         public int Tier { get; }
         /// <summary>The unit bought, or the base unit being upgraded. Null for buildings.</summary>
         public UnitDef Unit { get; }
+        /// <summary>BuyItem: the item.</summary>
+        public ItemDef Item { get; }
+        /// <summary>BuildExtra: the extra building, machine or potion's name.</summary>
+        public string Extra { get; }
 
-        TurnAction(TurnActionKind kind, int tier, UnitDef unit)
+        TurnAction(TurnActionKind kind, int tier, UnitDef unit, ItemDef item = null, string extra = null)
         {
             Kind = kind;
             Tier = tier;
             Unit = unit;
+            Item = item;
+            Extra = extra;
         }
 
         public static TurnAction Build(int tier) => new TurnAction(TurnActionKind.Build, tier, null);
@@ -28,6 +47,14 @@ namespace Hommage.Core.Economy
         public static TurnAction BuildFaction(int k) => new TurnAction(TurnActionKind.BuildFaction, k, null);
         public static TurnAction Buy(UnitDef unit) => new TurnAction(TurnActionKind.Buy, unit.Tier, unit);
         public static TurnAction Upgrade(UnitDef baseUnit) => new TurnAction(TurnActionKind.Upgrade, baseUnit.Tier, baseUnit);
+        public static TurnAction Hire(UnitDef mercenary) => new TurnAction(TurnActionKind.Hire, mercenary.Tier, mercenary);
+        public static TurnAction BuyItem(ItemDef item) => new TurnAction(TurnActionKind.BuyItem, item.Tier, null, item);
+        public static TurnAction BuildExtra(string name) => new TurnAction(TurnActionKind.BuildExtra, 0, null, null, name);
+        public static TurnAction CorpseBuy(UnitDef unit) => new TurnAction(TurnActionKind.CorpseBuy, unit.Tier, unit);
+        public static TurnAction CorpseUpgrade(UnitDef baseUnit) => new TurnAction(TurnActionKind.CorpseUpgrade, baseUnit.Tier, baseUnit);
+
+        /// <summary>True for the kinds that buy a unit line's unit or building (the ones that existed before 23 Dec).</summary>
+        public bool IsLineAction => Kind <= TurnActionKind.Upgrade;
 
         public override string ToString()
         {
@@ -37,6 +64,11 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.BuildUpgrade: return $"build T{Tier}.5";
                 case TurnActionKind.Buy: return $"buy {Unit.Name}";
                 case TurnActionKind.BuildFaction: return $"build faction building {Tier}";
+                case TurnActionKind.Hire: return $"hire {Unit.Name}";
+                case TurnActionKind.BuyItem: return $"buy item {Item.Name}";
+                case TurnActionKind.BuildExtra: return $"build {Extra}";
+                case TurnActionKind.CorpseBuy: return $"raise {Unit.Name} with corpses";
+                case TurnActionKind.CorpseUpgrade: return $"upgrade {Unit.Name} with corpses";
                 default: return $"upgrade {Unit.Name} -> {Unit.Line?.Upgrade.Name}";
             }
         }

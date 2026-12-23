@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Hommage.Core.Combat;
+using Hommage.Core.Data;
+
+namespace Hommage.Core.Economy
+{
+    /// <summary>What happens at the start of a round besides income (user's round 5-6 answers, 23 Dec 2026).</summary>
+    public enum RoundEvent { None, Item, Merchant, Camp }
+
+    /// <summary>
+    /// The event calendar (user, 23 Dec): mercenary camps in rounds 2, 10 and 18 (T1.5, T3.5 and T5.5 strength),
+    /// the Travelling Merchant in rounds 6 and 14, items every 4th round as before. An event replaces the daily modifier.
+    /// </summary>
+    public static class Calendar
+    {
+        public static readonly IReadOnlyDictionary<int, int> CampRounds = new Dictionary<int, int> { [2] = 1, [10] = 3, [18] = 5 };
+        public static readonly IReadOnlyList<int> MerchantRounds = new[] { 6, 14 };
+
+        public static RoundEvent EventAt(int round, GameRules rules)
+        {
+            int interval = Math.Max(1, rules.ItemInterval);
+            if (rules.UseItems && round % interval == 0 && round / interval >= 1 && round / interval <= 5) return RoundEvent.Item;
+            if (!rules.UseEvents) return RoundEvent.None;
+            if (CampRounds.ContainsKey(round)) return RoundEvent.Camp;
+            if (MerchantRounds.Contains(round)) return RoundEvent.Merchant;
+            return RoundEvent.None;
+        }
+
+        /// <summary>Tier of the mercenaries at a camp round (1, 3 or 5: shown as T1.5, T3.5, T5.5), or 0.</summary>
+        public static int CampTier(int round) => CampRounds.TryGetValue(round, out int t) ? t : 0;
+    }
+
+    /// <summary>A fight modifier that lasts several rounds (user, 23 Dec).</summary>
+    public sealed class BattlefieldDef
+    {
+        public string Name { get; }
+        public string Description { get; }
+        public Action<FightBonus> FightEffect { get; }
+        public BattlefieldDef(string name, string description, Action<FightBonus> effect) { Name = name; Description = description; FightEffect = effect; }
+        public override string ToString() => Name;
+    }
+
+    /// <summary>
+    /// Battlefields (user, 23 Dec): one starts in rounds 3, 7, 11 and 15 and lasts 3 rounds, drawn at random without repeats.
+    /// The fight modifiers move here from the daily bank, so daily modifiers become economy-only.
+    /// </summary>
+    public static class Battlefields
+    {
+        public static readonly IReadOnlyList<int> StartRounds = new[] { 3, 7, 11, 15 };
+        public const int Duration = 3;
+
+        public static readonly IReadOnlyList<BattlefieldDef> All = new List<BattlefieldDef>
+        {
+            new BattlefieldDef("Drill", "T2-T4 units +1 health", b => { b.TierHealth = 1; b.TierHealthMin = 2; b.TierHealthMax = 4; }),
+            new BattlefieldDef("Fresh Recruits", "units bought this round +1 health", b => b.FreshRecruits = true),
+            new BattlefieldDef("War Drums", "units with a copy of themselves on their side's table +1 attack", b => b.WarDrums = true),
+            new BattlefieldDef("Narrow Pass", "Ranged and Flying units can only target the front 3 enemies", b => b.NarrowPass = true),
+            new BattlefieldDef("Open Plains", "Mounted and Flying units +1 attack on their first attack", b => b.OpenPlains = true),
+            new BattlefieldDef("Old Forest", "Ranged units +1 health", b => b.OldForest = true),
+            new BattlefieldDef("Marsh", "Mounted units -1 attack", b => b.Marsh = true),
+            new BattlefieldDef("River Ford", "each side's first card +2 health", b => b.RiverFord = true),
+        };
+
+        public static BattlefieldDef Named(string name) => All.FirstOrDefault(b => string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Neutral mercenaries (user's round 6 list, 23 Dec). Four per camp tier; a camp offers each player 2 of its 4, and a player
+    /// hires at most one. Mercenaries have no building and no bank, are never paired or upgraded, and count as their tier
+    /// (T1.5 = tier 1) for tier effects such as items and Drill. Prices and stats are tunable (see <see cref="Set"/>).
+    /// </summary>
+    public static class Mercenaries
+    {
+        sealed class Spec { public string Name; public int Tier, Cost, Attack, Health; public string[] Keywords; }
+
+        static readonly List<Spec> specs = new List<Spec>
+        {
+            // Round 2 camp (T1.5)
+            new Spec { Name = "Nomad Outriders", Tier = 1, Cost = 5, Attack = 2, Health = 3, Keywords = new[] { "Mounted", "First Strike 1" } },
+            new Spec { Name = "Shieldbearer", Tier = 1, Cost = 5, Attack = 1, Health = 5, Keywords = new[] { "Armor 1", "Taunt" } },
+            new Spec { Name = "Field Surgeon", Tier = 1, Cost = 6, Attack = 0, Health = 3, Keywords = new[] { "Ranged", "Heal 2" } },
+            new Spec { Name = "Gargoyle", Tier = 1, Cost = 6, Attack = 2, Health = 2, Keywords = new[] { "Flying", "Armor 1" } },
+            // Round 10 camp (T3.5)
+            new Spec { Name = "Dwarven Ballista", Tier = 3, Cost = 9, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Pierce", "Skyhunter 2" } },
+            new Spec { Name = "Siege Breaker", Tier = 3, Cost = 9, Attack = 3, Health = 5, Keywords = new[] { "Heavy 1", "Breaker" } },
+            new Spec { Name = "Battle Mage", Tier = 3, Cost = 11, Attack = 3, Health = 4, Keywords = new[] { "Ranged", "Sweep" } },
+            new Spec { Name = "Dwarven Chain Shooter", Tier = 3, Cost = 10, Attack = 1, Health = 5, Keywords = new[] { "Ranged", "Attacks 2", "Pierce", "Sweep" } },
+            // Round 18 camp (T5.5)
+            new Spec { Name = "Hill Giant", Tier = 5, Cost = 18, Attack = 5, Health = 8, Keywords = new[] { "Heavy" } },
+            new Spec { Name = "Wyvern", Tier = 5, Cost = 19, Attack = 3, Health = 6, Keywords = new[] { "Flying", "Attacks 2", "Harass", "Wound" } },
+            new Spec { Name = "Steel Golem", Tier = 5, Cost = 18, Attack = 3, Health = 9, Keywords = new[] { "Armor 2", "Taunt" } },
+            new Spec { Name = "Oliphaunt", Tier = 5, Cost = 20, Attack = 4, Health = 7, Keywords = new[] { "Half-Ranged", "Sweep" } },
+        };
+
+        static List<UnitDef> all;
+
+        /// <summary>Every mercenary card (Faction "Mercenary", tier 1/3/5 shown as T1.5/T3.5/T5.5).</summary>
+        public static IReadOnlyList<UnitDef> All => all ??= specs.Select(s =>
+            new UnitDef(s.Name, UnitDef.MercenaryFaction, s.Tier, true, s.Cost, s.Attack, s.Health, s.Keywords)).ToList();
+
+        public static IEnumerable<UnitDef> ForTier(int tier) => All.Where(u => u.Tier == tier);
+        public static UnitDef Named(string name) => All.FirstOrDefault(u => string.Equals(u.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Tuning: "Hill Giant.cost=19", "Wyvern.hp=7", "Gargoyle.atk=3". Rebuilds the cards (do it before games start).</summary>
+        public static void Set(string setting)
+        {
+            int eq = setting.IndexOf('='), dot = setting.LastIndexOf('.', eq < 0 ? setting.Length - 1 : eq);
+            if (eq < 0 || dot < 0) throw new FormatException($"mercenary setting '{setting}' should look like Name.cost=9");
+            string name = setting.Substring(0, dot).Trim(), field = setting.Substring(dot + 1, eq - dot - 1).Trim().ToLowerInvariant();
+            int value = int.Parse(setting.Substring(eq + 1).Trim(), CultureInfo.InvariantCulture);
+            var s = specs.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))
+                ?? throw new FormatException($"no mercenary '{name}'");
+            switch (field)
+            {
+                case "cost": s.Cost = value; break;
+                case "atk": case "attack": s.Attack = value; break;
+                case "hp": case "health": s.Health = value; break;
+                default: throw new FormatException($"mercenary field '{field}' (use cost, atk or hp)");
+            }
+            all = null;
+        }
+    }
+
+    /// <summary>One item on the Travelling Merchant's table for one player.</summary>
+    public sealed class MerchantOffer
+    {
+        public ItemDef Item;
+        public int Price;
+        /// <summary>+1 = short supply, -1 = on sale, 0 = normal price.</summary>
+        public int Adjustment;
+        public string Label => Adjustment > 0 ? "short supply" : Adjustment < 0 ? "on sale" : null;
+    }
+
+    /// <summary>
+    /// The Travelling Merchant (user, 23 Dec): 3 items each player may use and doesn't own, of tiers up to the next item
+    /// round's tier; one at +1 (short supply), one at -1 (on sale). Buy at most one. Prices per tier in GameRules.MerchantPrices.
+    /// </summary>
+    public static class Merchant
+    {
+        public const int OfferSize = 3;
+
+        /// <summary>The highest item tier on sale in this round: the tier of the next item round.</summary>
+        public static int MaxTier(int round, GameRules rules)
+        {
+            int interval = Math.Max(1, rules.ItemInterval);
+            return Math.Min(5, round / interval + 1);
+        }
+
+        public static int BasePrice(GameRules rules, int tier) =>
+            rules.MerchantPrices.TryGetValue(tier, out int p) ? p : 6 + 4 * (tier - 1);
+
+        public static MerchantOffer[] Offer(PlayerState p, int round, GameRules rules, Sim.SeededRng rng)
+        {
+            int max = MaxTier(round, rules);
+            var pool = Items.All.Where(i => i.Tier <= max && i.ExcludedFaction != p.Faction.Name && !p.Items.Contains(i)).ToList();
+            var offer = new List<MerchantOffer>();
+            while (offer.Count < OfferSize && pool.Count > 0)
+            {
+                int k = rng.Next(pool.Count);
+                offer.Add(new MerchantOffer { Item = pool[k] });
+                pool.RemoveAt(k);
+            }
+            // One random item is short supply (+1), another on sale (-1).
+            var order = Enumerable.Range(0, offer.Count).ToList();
+            rng.Shuffle(order);
+            if (order.Count > 0) offer[order[0]].Adjustment = 1;
+            if (order.Count > 1) offer[order[1]].Adjustment = -1;
+            foreach (var o in offer) o.Price = Math.Max(1, BasePrice(rules, o.Item.Tier) + o.Adjustment);
+            return offer.ToArray();
+        }
+    }
+
+    /// <summary>A building outside the unit lines and the Pairing/unique buildings (user's round 6 answers, 23 Dec).</summary>
+    public sealed class ExtraDef
+    {
+        public string Name, Description;
+        /// <summary>Only this faction can build it (null: everyone).</summary>
+        public string Faction;
+        /// <summary>Needs this extra building first (Workshop machines, potions).</summary>
+        public string Requires;
+        public int DefaultCost;
+        /// <summary>A potion: bought for one fight, again each round.</summary>
+        public bool Potion;
+        /// <summary>Economy buildings on test (Market, Treasury): only with GameRules.UseEconomyBuildings.</summary>
+        public bool EconomyTest;
+        public override string ToString() => Name;
+    }
+
+    /// <summary>
+    /// Humans' Workshop (Ballista, First Aid Tent, Catapult), Elves' Tree of Life, Orcs' Potion Tent and potions,
+    /// Undead's Graveyard, everyone's Recruiting Hall, and the Market and Treasury on test. Prices: GameRules.ExtraCosts.
+    /// </summary>
+    public static class Extras
+    {
+        public const string Workshop = "Workshop", Ballista = "Ballista", FirstAidTent = "First Aid Tent", Catapult = "Catapult",
+            TreeOfLife = "Tree of Life", PotionTent = "Potion Tent", Bloodlust = "Potion of Bloodlust", Bigness = "Potion of Bigness",
+            Bravery = "Potion of Bravery", Graveyard = "Graveyard", RecruitingHall = "Recruiting Hall", Market = "Market", Treasury = "Treasury";
+
+        public static readonly IReadOnlyList<ExtraDef> All = new List<ExtraDef>
+        {
+            new ExtraDef { Name = Workshop, Faction = "Humans", DefaultCost = 5, Description = "Lets you buy the Ballista, First Aid Tent and Catapult (one of each)." },
+            new ExtraDef { Name = Ballista, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "The first enemy each fight left on 1 health after being attacked is shot and killed." },
+            new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "The first of your units each fight injured but not killed by an attack is healed 1." },
+            new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "When your deck runs out, a 1-attack hit with Sweep on the enemy's front unit." },
+            new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 10, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3." },
+            new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 6, Description = "Lets you buy potions for each fight." },
+            new ExtraDef { Name = Bloodlust, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 2, Description = "This fight: all your units +1 attack against injured enemies." },
+            new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 4, Description = "This fight: all your units +1 health." },
+            new ExtraDef { Name = Bravery, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 3, Description = "This fight: all your units have Giant Slayer 1." },
+            new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 12, Description = "Every death in a fight adds a corpse. 3 corpses = 1 gold, for T1-T2 units and upgrades bought only with corpses, outside the bank." },
+            new ExtraDef { Name = RecruitingHall, DefaultCost = 5, Description = "Each round, the next tier's bank gains 1: T1, T2 ... T5, then T1 again (unbuilt tiers skipped)." },
+            new ExtraDef { Name = Market, EconomyTest = true, DefaultCost = 10, Description = "+2 income per round." },
+            new ExtraDef { Name = Treasury, EconomyTest = true, DefaultCost = 8, Description = "At the end of each round, +1 gold per 5 unspent gold (max +3)." },
+        };
+
+        public static ExtraDef Named(string name) => All.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>The extras this faction can ever buy under these rules.</summary>
+        public static IEnumerable<ExtraDef> For(string faction, GameRules rules) =>
+            All.Where(e => (e.Faction == null || e.Faction == faction) && (e.EconomyTest ? rules.UseEconomyBuildings : rules.UseExtraBuildings));
+
+        public static int Cost(GameRules rules, ExtraDef e) => rules.ExtraCosts.TryGetValue(e.Name, out int c) ? c : e.DefaultCost;
+
+        /// <summary>Tree of Life level in a round: 1 when built, +1 every 3 rounds, at most 3 (0 if not built).</summary>
+        public static int TreeLevel(int builtRound, int round) => builtRound <= 0 || round < builtRound ? 0 : Math.Min(3, 1 + (round - builtRound) / 3);
+    }
+}

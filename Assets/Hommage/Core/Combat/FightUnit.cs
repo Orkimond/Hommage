@@ -26,6 +26,8 @@ namespace Hommage.Core.Combat
         public int Kills { get; internal set; }
         /// <summary>Damaged by a Wounding enemy: can't be healed or revived this fight.</summary>
         public bool Wounded { get; internal set; }
+        /// <summary>Armor removed by Breaker hits this fight.</summary>
+        public int ArmorLoss { get; internal set; }
         /// <summary>One-off attack bonus for the next attack (Scroll of Attack).</summary>
         public int NextAttackBonus { get; internal set; }
         /// <summary>M6 pairing: the unit stacked underneath this one (attacks with it, takes spilled damage).</summary>
@@ -82,6 +84,28 @@ namespace Hommage.Core.Combat
         public int ReviveBonus;
         /// <summary>Grievous Wounds: enemies this side damages can't be healed or revived this fight.</summary>
         public bool Wounding;
+
+        // ---- Battlefields (23 Dec): fight modifiers lasting 3 rounds ----
+        /// <summary>Open Plains: Mounted and Flying units +1 attack on their first attack.</summary>
+        public bool OpenPlains;
+        /// <summary>Old Forest: Ranged units +1 health.</summary>
+        public bool OldForest;
+        /// <summary>Marsh: Mounted units -1 attack.</summary>
+        public bool Marsh;
+        /// <summary>River Ford: this side's first card played +2 health.</summary>
+        public bool RiverFord;
+
+        // ---- Faction workshop-style buildings (23 Dec) ----
+        /// <summary>Workshop Ballista: the first enemy each fight left on 1 health after being attacked is shot and killed.</summary>
+        public bool Ballista;
+        /// <summary>Workshop First Aid Tent: the first allied unit each fight injured (not killed) by an attack is healed 1.</summary>
+        public bool FirstAidTent;
+        /// <summary>Workshop Catapult: when this side's deck runs out, a 1-attack hit with Sweep on the enemy front unit.</summary>
+        public bool Catapult;
+        /// <summary>Elves' Tree of Life: units of tier 1..this get +1 health (0 = none).</summary>
+        public int LowTierHealthUpTo;
+        /// <summary>Orc potions (this fight only): Bigness (+1 health to all units), Bravery (every unit has at least Giant Slayer 1).</summary>
+        public int PotionHealth, MinGiantSlayer;
     }
 
     public sealed class FightSide

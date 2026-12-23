@@ -69,8 +69,32 @@ namespace Hommage.Core.Economy
         public ItemDef[] PendingOffer { get; internal set; }
         /// <summary>Smaug: Dragons bought after the first, each +1 attack / +2 health on the one Dragon.</summary>
         public int SingleUnitBuffs { get; private set; }
-        public int IncomeBonus => items.Sum(i => i.IncomeBonus);
+        public int IncomeBonus => items.Sum(i => i.IncomeBonus) + (HasExtra(Extras.Market) ? rules.MarketIncome : 0);
         public GameRules Rules => rules;
+
+        // ---------- variety mechanics (23 Dec) ----------
+        /// <summary>The round in progress (or last played); set by the game at the start of each round.</summary>
+        public int Round { get; internal set; }
+        readonly HashSet<string> extras = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, int> extraBuiltRound = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        readonly HashSet<string> potions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Graveyard corpses (3 per gold of price).</summary>
+        public int Corpses { get; internal set; }
+        /// <summary>Recruiting Hall: index (into the faction's lines) of the tier it ticks next.</summary>
+        int hallNext;
+        /// <summary>This round's mercenary camp offer (null outside camp rounds or once one is hired).</summary>
+        public UnitDef[] CampOffer { get; internal set; }
+        /// <summary>This round's Travelling Merchant offer (null outside merchant rounds or once an item is bought).</summary>
+        public MerchantOffer[] MerchantOffer { get; internal set; }
+        public bool HasExtra(string name) => extras.Contains(name);
+        public int ExtraBuiltRound(string name) => extraBuiltRound.TryGetValue(name, out int r) ? r : 0;
+        public IEnumerable<string> ExtrasBuilt => extras;
+        /// <summary>Potions bought for this round's fight.</summary>
+        public bool HasPotion(string name) => potions.Contains(name);
+        public IEnumerable<string> PotionsBought => potions;
+        /// <summary>Tree of Life level this round (0-3).</summary>
+        public int TreeLevel => HasExtra(Extras.TreeOfLife) ? Extras.TreeLevel(ExtraBuiltRound(Extras.TreeOfLife), Round) : 0;
+        public int ExtraCost(string name) { var e = Extras.Named(name); return e == null ? 0 : Extras.Cost(rules, e); }
 
         internal PlayerState(int index, FactionDef faction, GameRules rules)
         {
@@ -98,7 +122,12 @@ namespace Hommage.Core.Economy
         /// <summary>A deep copy for look-ahead simulation (Hard AI).</summary>
         internal PlayerState Clone(GameRules withRules)
         {
-            var c = new PlayerState(Index, Faction, withRules) { Gold = Gold, Points = Points, Hero = Hero, PendingOffer = PendingOffer, SingleUnitBuffs = SingleUnitBuffs };
+            var c = new PlayerState(Index, Faction, withRules) { Gold = Gold, Points = Points, Hero = Hero, PendingOffer = PendingOffer, SingleUnitBuffs = SingleUnitBuffs,
+                Round = Round, Corpses = Corpses, CampOffer = CampOffer, MerchantOffer = MerchantOffer };
+            c.hallNext = hallNext;
+            foreach (var e in extras) c.extras.Add(e);
+            foreach (var kv in extraBuiltRound) c.extraBuiltRound[kv.Key] = kv.Value;
+            foreach (var e in potions) c.potions.Add(e);
             c.army.AddRange(army);
             Array.Copy(building, c.building, building.Length);
             Array.Copy(upgradeBuilding, c.upgradeBuilding, upgradeBuilding.Length);
@@ -247,6 +276,41 @@ namespace Hommage.Core.Economy
                 int since = round - growthStart[tier];
                 if (since > 0 && since % Cycle(tier) == 0) pool[tier]++;
             }
+            // Recruiting Hall (user design, 23 Dec): from the round after it is built, the next built tier's bank gains 1 each round.
+            if (HasExtra(Extras.RecruitingHall) && ExtraBuiltRound(Extras.RecruitingHall) < round)
+            {
+                var lines = Faction.Lines;
+                for (int k = 0; k < lines.Count; k++)
+                {
+                    int i = (hallNext + k) % lines.Count;
+                    if (!building[lines[i].Tier]) continue;
+                    pool[lines[i].Tier]++;
+                    hallNext = (i + 1) % lines.Count;
+                    break;
+                }
+            }
+        }
+
+        /// <summary>Graveyard: add corpses from a fight (up to the cap).</summary>
+        internal void AddCorpses(int n)
+        {
+            if (HasExtra(Extras.Graveyard)) Corpses = Math.Min(rules.GraveyardCap, Corpses + Math.Max(0, n));
+        }
+
+        /// <summary>After the fight: the Treasury pays interest and potions are used up.</summary>
+        internal void EndOfRound()
+        {
+            if (HasExtra(Extras.Treasury)) Gold += Math.Min(rules.TreasuryMax, Gold / Math.Max(1, rules.TreasuryPer));
+            potions.Clear();
+        }
+
+        /// <summary>Corpses this action costs (Graveyard purchases; 0 for everything else).</summary>
+        public int CorpseCostOf(TurnAction a)
+        {
+            if (a.Kind == TurnActionKind.CorpseBuy) return rules.CorpsesPerGold * UnitPrice(a.Unit);
+            if (a.Kind == TurnActionKind.CorpseUpgrade && a.Unit?.Line != null)
+                return rules.CorpsesPerGold * Math.Max(0, UnitPrice(a.Unit.Line.Upgrade) - UnitPrice(a.Unit));
+            return 0;
         }
 
         // ---------- modifiers (M6) ----------
@@ -279,12 +343,35 @@ namespace Hommage.Core.Economy
                 if (CanApply(TurnAction.Buy(line.Upgrade), out _)) yield return TurnAction.Buy(line.Upgrade);
                 if (CanApply(TurnAction.Upgrade(line.Base), out _)) yield return TurnAction.Upgrade(line.Base);
             }
+            foreach (var a in VarietyActions()) if (CanApply(a, out _)) yield return a;
+        }
+
+        /// <summary>Every new-mechanic action that could apply this turn (legal or not): hires, merchant items, extras, corpse buys.</summary>
+        public IEnumerable<TurnAction> VarietyActions()
+        {
+            if (CampOffer != null) foreach (var m in CampOffer) yield return TurnAction.Hire(m);
+            if (MerchantOffer != null) foreach (var o in MerchantOffer) yield return TurnAction.BuyItem(o.Item);
+            foreach (var e in Extras.For(Faction.Name, rules)) yield return TurnAction.BuildExtra(e.Name);
+            if (HasExtra(Extras.Graveyard))
+                foreach (var line in Faction.Lines.Where(l => l.Tier <= 2))
+                {
+                    yield return TurnAction.CorpseBuy(line.Base);
+                    yield return TurnAction.CorpseBuy(line.Upgrade);
+                    yield return TurnAction.CorpseUpgrade(line.Base);
+                }
         }
 
         /// <summary>Gold this action costs (whether or not it is currently legal).</summary>
         public int CostOf(TurnAction a)
         {
             if (a.Kind == TurnActionKind.BuildFaction) return FactionBuildingCost(a.Tier);
+            switch (a.Kind)
+            {
+                case TurnActionKind.Hire: return a.Unit.Cost;
+                case TurnActionKind.BuyItem: return MerchantOffer?.FirstOrDefault(o => o.Item == a.Item)?.Price ?? Merchant.BasePrice(rules, a.Item.Tier);
+                case TurnActionKind.BuildExtra: return ExtraCost(a.Extra);
+                case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: return 0;
+            }
             var line = Line(a.Tier);
             switch (a.Kind)
             {
@@ -303,6 +390,7 @@ namespace Hommage.Core.Economy
         public bool CanApply(TurnAction a, out string reason, bool ignoreGold)
         {
             reason = null;
+            if (!a.IsLineAction && a.Kind != TurnActionKind.BuildFaction) return CanApplyVariety(a, out reason, ignoreGold);
             if (a.Kind == TurnActionKind.BuildFaction)
             {
                 if (!rules.UseFactionBuildings) { reason = "faction buildings are not in this game"; return false; }
@@ -348,12 +436,81 @@ namespace Hommage.Core.Economy
             return true;
         }
 
+        bool CanApplyVariety(TurnAction a, out string reason, bool ignoreGold)
+        {
+            reason = null;
+            switch (a.Kind)
+            {
+                case TurnActionKind.Hire:
+                    if (CampOffer == null || !CampOffer.Contains(a.Unit)) { reason = $"{a.Unit?.Name} is not offered"; return false; }
+                    break;
+                case TurnActionKind.BuyItem:
+                    if (MerchantOffer == null || MerchantOffer.All(o => o.Item != a.Item)) { reason = $"{a.Item?.Name} is not for sale"; return false; }
+                    if (items.Contains(a.Item)) { reason = $"you already have {a.Item.Name}"; return false; }
+                    break;
+                case TurnActionKind.BuildExtra:
+                {
+                    var e = Extras.Named(a.Extra);
+                    if (e == null || !Extras.For(Faction.Name, rules).Contains(e)) { reason = $"{a.Extra} is not in this game for {Faction.Name}"; return false; }
+                    if (e.Requires != null && !HasExtra(e.Requires)) { reason = $"{e.Name} needs the {e.Requires}"; return false; }
+                    if (e.Potion ? potions.Contains(e.Name) : extras.Contains(e.Name)) { reason = $"{e.Name} already {(e.Potion ? "bought this round" : "built")}"; return false; }
+                    break;
+                }
+                case TurnActionKind.CorpseBuy:
+                case TurnActionKind.CorpseUpgrade:
+                {
+                    if (!HasExtra(Extras.Graveyard)) { reason = "needs the Graveyard"; return false; }
+                    var line = a.Unit?.Line;
+                    if (line == null || line.Faction != Faction || line.Tier > 2) { reason = "corpses only buy your T1-T2 units"; return false; }
+                    if (a.Kind == TurnActionKind.CorpseBuy && (a.Unit.IsUpgrade ? !upgradeBuilding[line.Tier] : !building[line.Tier])) { reason = $"{a.Unit.Name} needs its building"; return false; }
+                    if (a.Kind == TurnActionKind.CorpseUpgrade)
+                    {
+                        if (a.Unit.IsUpgrade) { reason = $"{a.Unit.Name} is already upgraded"; return false; }
+                        if (!upgradeBuilding[line.Tier]) { reason = $"needs the T{line.Tier}.5 building"; return false; }
+                        if (!army.Contains(a.Unit)) { reason = $"no {a.Unit.Name} to upgrade"; return false; }
+                    }
+                    int cc = CorpseCostOf(a);
+                    if (!ignoreGold && cc > Corpses) { reason = $"{a} needs {cc} corpses, only {Corpses}"; return false; }
+                    return true;
+                }
+                default: reason = $"unknown action {a.Kind}"; return false;
+            }
+            int cost = CostOf(a);
+            if (!ignoreGold && cost > Gold) { reason = $"{a} costs {cost}, only {Gold} gold"; return false; }
+            return true;
+        }
+
         internal void Apply(TurnAction a, int round)
         {
             if (!CanApply(a, out string reason)) throw new InvalidOperationException($"Illegal action '{a}': {reason}");
             Gold -= CostOf(a);
             switch (a.Kind)
             {
+                case TurnActionKind.Hire:
+                    army.Add(a.Unit);
+                    CampOffer = null;   // hire at most one; the other leaves
+                    return;
+                case TurnActionKind.BuyItem:
+                    AddItem(a.Item, round);
+                    MerchantOffer = null;   // buy at most one
+                    return;
+                case TurnActionKind.BuildExtra:
+                    if (Extras.Named(a.Extra).Potion) potions.Add(a.Extra);
+                    else
+                    {
+                        extras.Add(a.Extra);
+                        extraBuiltRound[a.Extra] = round;
+                        if (string.Equals(a.Extra, Extras.RecruitingHall, StringComparison.OrdinalIgnoreCase)) hallNext = 0;
+                    }
+                    return;
+                case TurnActionKind.CorpseBuy:
+                    Corpses -= CorpseCostOf(a);
+                    army.Add(a.Unit);
+                    return;
+                case TurnActionKind.CorpseUpgrade:
+                    Corpses -= CorpseCostOf(a);
+                    army[army.IndexOf(a.Unit)] = a.Unit.Line.Upgrade;
+                    return;
                 case TurnActionKind.Build:
                     building[a.Tier] = true;
                     builtRound[a.Tier] = round;
@@ -391,7 +548,8 @@ namespace Hommage.Core.Economy
         public string Summary()
         {
             var b = string.Join(" ", Tiers.Where(t => building[t]).Select(t => upgradeBuilding[t] ? $"T{t}+" : $"T{t}")
-                .Concat(Enumerable.Range(1, FactionBuildings.Count).Where(k => factionBuilding[k]).Select(k => FactionBuildings.Name(Faction, k))));
+                .Concat(Enumerable.Range(1, FactionBuildings.Count).Where(k => factionBuilding[k]).Select(k => FactionBuildings.Name(Faction, k)))
+                .Concat(extras));
             var units = string.Join(", ", army.GroupBy(u => u.Name).Select(g => g.Count() > 1 ? $"{g.Count()}x {g.Key}" : g.Key));
             return $"{Gold}g, buildings [{b}], army [{units}]";
         }

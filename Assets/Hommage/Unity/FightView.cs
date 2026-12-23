@@ -387,6 +387,7 @@ namespace Hommage.UnityUI
                 case FightEventType.Cleave:
                 case FightEventType.SpearStrike:
                 case FightEventType.PairSpill:
+                case FightEventType.Machine:
                 {
                     var a = WidgetFor(e.Actor);
                     var t = WidgetFor(e.Target);

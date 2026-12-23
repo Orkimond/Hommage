@@ -20,6 +20,8 @@ namespace Hommage.Core.Combat
         Paired,
         PairSpill,
         Revived,
+        /// <summary>A Workshop-style machine (Ballista, Catapult) hits a unit; Actor is the machine.</summary>
+        Machine,
     }
 
     /// <summary>
@@ -73,6 +75,7 @@ namespace Hommage.Core.Combat
                 case FightEventType.Paired: return $"{a} pairs up on top of {t}";
                 case FightEventType.Revived: return $"{a} brings {t} back with {Amount} health";
                 case FightEventType.PairSpill: return $"{a}'s leftover damage spills into {t} for {Amount} -> {hp}";
+                case FightEventType.Machine: return $"{a} hits {t} for {Amount} -> {hp}";
                 default: return Type.ToString();
             }
         }

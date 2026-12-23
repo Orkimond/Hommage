@@ -24,12 +24,32 @@ namespace Hommage.Core.AI
                 case TurnActionKind.BuildUpgrade: return "U" + a.Tier;
                 case TurnActionKind.BuildFaction: return "F" + a.Tier;
                 case TurnActionKind.Buy: return "Y:" + a.Unit.Name;
+                case TurnActionKind.Hire: return "H:" + a.Unit.Name;
+                case TurnActionKind.BuyItem: return "I:" + a.Item.Name;
+                case TurnActionKind.BuildExtra: return "X:" + a.Extra;
+                case TurnActionKind.CorpseBuy: return "C:" + a.Unit.Name;
+                case TurnActionKind.CorpseUpgrade: return "D:" + a.Unit.Name;
                 default: return "P:" + a.Unit.Name;
             }
         }
 
         public static TurnAction Decode(FactionDef f, string s)
         {
+            if (s.Length > 2 && s[1] == ':' && "HIXCD".IndexOf(s[0]) >= 0)
+            {
+                string name = s.Substring(2);
+                switch (s[0])
+                {
+                    case 'H': { var m = Mercenaries.Named(name); return m == null ? null : TurnAction.Hire(m); }
+                    case 'I': { var i = Items.Named(name); return i == null ? null : TurnAction.BuyItem(i); }
+                    case 'X': return Extras.Named(name) == null ? null : TurnAction.BuildExtra(name);
+                    default:
+                    {
+                        var u = f.Units.FirstOrDefault(x => x.Name == name);
+                        return u == null ? null : s[0] == 'C' ? TurnAction.CorpseBuy(u) : TurnAction.CorpseUpgrade(u);
+                    }
+                }
+            }
             if (s.StartsWith("Y:") || s.StartsWith("P:"))
             {
                 var u = f.Units.FirstOrDefault(x => x.Name == s.Substring(2));
@@ -44,10 +64,12 @@ namespace Hommage.Core.AI
         public static string Describe(IReadOnlyList<string> opening) =>
             opening.Count == 0 ? "save all gold" : string.Join(", ", opening.Select(s =>
                 s.StartsWith("Y:") ? "buy " + s.Substring(2) : s.StartsWith("P:") ? "upgrade " + s.Substring(2)
+                : s.StartsWith("H:") ? "hire " + s.Substring(2) : s.StartsWith("I:") ? "buy item " + s.Substring(2) : s.StartsWith("X:") ? "build " + s.Substring(2)
+                : s.StartsWith("C:") ? "raise " + s.Substring(2) + " with corpses" : s.StartsWith("D:") ? "upgrade " + s.Substring(2) + " with corpses"
                 : s[0] == 'B' ? "build T" + s.Substring(1) : s[0] == 'U' ? "build T" + s.Substring(1) + ".5" : "faction building " + s.Substring(1)));
 
         static int Order(TurnAction a) => (int)OrderKind(a.Kind) * 1000 + a.Tier * 10 + (a.Unit != null && a.Unit.IsUpgrade ? 1 : 0);
-        static int OrderKind(TurnActionKind k) => k == TurnActionKind.Build ? 0 : k == TurnActionKind.BuildUpgrade ? 1 : k == TurnActionKind.BuildFaction ? 2 : k == TurnActionKind.Buy ? 3 : 4;
+        static int OrderKind(TurnActionKind k) => k == TurnActionKind.Build ? 0 : k == TurnActionKind.BuildUpgrade ? 1 : k == TurnActionKind.BuildFaction ? 2 : k == TurnActionKind.Buy ? 3 : k == TurnActionKind.Upgrade ? 4 : 5 + (int)k;
 
         /// <summary>
         /// Every distinct first turn for this faction and hero (distinct = different buildings and army afterwards),

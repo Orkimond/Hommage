@@ -47,6 +47,21 @@ namespace Hommage.Core.Combat
         readonly HashSet<string> seenStates = new HashSet<string>();
         int nextUid = 1;
 
+        /// <summary>Deaths per side this fight (every unit that died, stack members and revived units dying again included): the Graveyard's corpses.</summary>
+        public int[] Deaths { get; } = new int[2];
+
+        static readonly UnitDef BallistaDef = new UnitDef("Ballista", "Machine", 0, false, 0, 1, 1, null);
+        static readonly UnitDef CatapultDef = new UnitDef("Catapult", "Machine", 0, false, 0, 1, 1, new[] { "Sweep" });
+        static readonly UnitDef TentDef = new UnitDef("First Aid Tent", "Machine", 0, false, 0, 0, 1, null);
+        readonly bool[] ballistaUsed = new bool[2], tentUsed = new bool[2];
+        readonly Dictionary<(UnitDef, int), FightUnit> machines = new Dictionary<(UnitDef, int), FightUnit>();
+        /// <summary>A Workshop machine as a fight unit (not on the table) so its hits appear in the event log.</summary>
+        FightUnit Machine(UnitDef def, int side)
+        {
+            if (!machines.TryGetValue((def, side), out var m)) machines[(def, side)] = m = new FightUnit(nextUid++, def, side, 0);
+            return m;
+        }
+
         /// <param name="armyA">Side A's units. Without an rng the list order is the deck order (index 0 played first).</param>
         /// <param name="armyB">Side B's units.</param>
         /// <param name="firstSide">0 if A activates first, 1 if B does.</param>
@@ -91,6 +106,12 @@ namespace Hommage.Core.Combat
                 if (sb != null && army[i].Tier >= sb.TierHealthMin && army[i].Tier <= sb.TierHealthMax) fu.MaxHealth += sb.TierHealth;   // Drill
                 if (sb?.FreshCounts != null && sb.FreshCounts.TryGetValue(army[i], out int fresh) && fresh > 0)   // Fresh Recruits
                 { fu.MaxHealth += 1; sb.FreshCounts[army[i]] = fresh - 1; }
+                if (sb != null)
+                {
+                    if (sb.OldForest && army[i].Ranged) fu.MaxHealth += 1;                                    // battlefield
+                    if (sb.LowTierHealthUpTo > 0 && army[i].Tier <= sb.LowTierHealthUpTo) fu.MaxHealth += 1;   // Tree of Life
+                    fu.MaxHealth += sb.PotionHealth;                                                         // Potion of Bigness
+                }
                 fu.Health = fu.MaxHealth;
                 units.Add(fu);
             }
@@ -112,6 +133,12 @@ namespace Hommage.Core.Combat
 
             rng?.Shuffle(units);
             side.Deck.AddRange(units);
+            // River Ford (battlefield): the first card this side plays gets +2 health.
+            if ((Bonus(side.Index)?.RiverFord ?? false) && side.Deck.Count > 0)
+            {
+                side.Deck[0].MaxHealth += 2;
+                side.Deck[0].Health += 2;
+            }
         }
 
         /// <summary>
@@ -312,19 +339,47 @@ namespace Hommage.Core.Combat
                 }
             if (b.ShroudRevive > 0)
                 foreach (var s in stacks) if (s.IsAlive) ReviveStack(s, b.ShroudRevive, null);
+            var enemies = sides[1 - p.Index].Queue;
+            if (b.Catapult && enemies.Count > 0)
+            {
+                var t = enemies[0];
+                int members = t.Stack().Count(m => m.IsAlive);
+                int raw = 1 + (members >= 3 ? 2 : members == 2 ? 1 : 0);   // Sweep
+                DealDamage(Machine(CatapultDef, p.Index), t, CombatMath.Damage(CatapultDef, t.Def, raw, t.ArmorLoss), FightEventType.Machine);
+            }
+        }
+
+        /// <summary>Workshop machines that react to a normal attack: the attacker's Ballista and the target's First Aid Tent.</summary>
+        void AfterAttack(FightUnit attacker, FightUnit target, int dmg)
+        {
+            var mine = Bonus(attacker.Side);
+            if (mine != null && mine.Ballista && !ballistaUsed[attacker.Side] && target.IsAlive && target.Health == 1)
+            {
+                ballistaUsed[attacker.Side] = true;
+                DealDamage(Machine(BallistaDef, attacker.Side), target, target.Health, FightEventType.Machine);
+                return;
+            }
+            var theirs = Bonus(target.Side);
+            if (theirs != null && theirs.FirstAidTent && !tentUsed[target.Side] && dmg > 0 && target.IsAlive && target.IsDamaged && !target.Wounded)
+            {
+                tentUsed[target.Side] = true;
+                target.Health += 1;
+                Emit(FightEventType.Heal, Machine(TentDef, target.Side), target, 1, target.Health);
+            }
         }
 
         void ResolveAttacks(FightUnit u, int count, FightUnit forcedFirstTarget)
         {
             bool deadAtStart = u.IsDead;
             int reapAttack = -1;   // index of the extra Reap attack, which hits with 1 less attack
+            FightUnit lastHit = null;   // Harass: later attacks avoid the unit just hit
             for (int i = 0; i < count; i++)
             {
                 if (!deadAtStart && u.IsDead) return; // e.g. killed by a Spear strike between attacks
 
                 FightUnit target = i == 0 && forcedFirstTarget != null && forcedFirstTarget.IsAlive
                     ? forcedFirstTarget
-                    : ChooseTarget(u);
+                    : ChooseTarget(u, u.Def.Harass ? lastHit : null);
 
                 if (target == null && i == reapAttack) return;   // the Reap attack never waits for a new target
                 if (target == null)
@@ -353,20 +408,25 @@ namespace Hommage.Core.Combat
                     attack += Math.Min(u.Kills, bonus.KillAttackBonusCap);
                     if (target.IsDamaged) attack += bonus.InjuredTargetBonus;   // Oluk
                     if (bonus.WarDrums && sides[u.Side].Queue.SelectMany(s => s.Stack()).Any(m => m != u && m.IsAlive && m.Def.Original == u.Def.Original)) attack += 1;
+                    if (bonus.OpenPlains && u.AttacksMade == 0 && (u.Def.Mounted || u.Def.Flying)) attack += 1;
+                    if (bonus.Marsh && u.Def.Mounted) attack = Math.Max(0, attack - 1);
                 }
-                if (target.Def.Tier == 5) attack += u.Def.GiantSlayer;
+                if (target.Def.Tier == 5) attack += Math.Max(u.Def.GiantSlayer, bonus?.MinGiantSlayer ?? 0);
+                if (target.Def.Flying) attack += u.Def.Skyhunter;
                 if (u.Def.Sweep)
                 {
                     int members = target.Stack().Count(m => m.IsAlive);
                     attack += members >= 3 ? 2 : members == 2 ? 1 : 0;
                 }
                 u.AttacksMade++;
-                int dmg = CombatMath.Damage(u.Def, target.Def, attack);
+                int dmg = CombatMath.Damage(u.Def, target.Def, attack, target.ArmorLoss);
                 // Tower Shield: the target side's T1-T4 units take 1 less from T5 attackers.
                 var guard = Bonus(target.Side);
                 if (guard != null && guard.T5DamageReduction > 0 && u.Def.Tier == 5 && target.Def.Tier <= 4) dmg = Math.Max(0, dmg - guard.T5DamageReduction);
                 DealDamage(u, target, dmg, FightEventType.Attack);
+                if (u.Def.Breaker && target.ArmorLoss < target.Def.Armor) target.ArmorLoss++;
                 if (target.IsDead) u.Kills++;
+                lastHit = target;
                 // Leech: heals itself after each attack.
                 if (u.Def.Leech > 0 && u.IsAlive && !u.Wounded && u.Health < u.MaxHealth)
                 {
@@ -376,17 +436,27 @@ namespace Hommage.Core.Combat
                 }
                 // Reap: once per activation, a kill earns one more attack, at 1 less attack.
                 if (u.Def.Reap && reapAttack < 0 && target.IsDead) { reapAttack = count; count++; }
+                AfterAttack(u, target, dmg);
             }
         }
 
         /// <summary>Picks the target for one attack by <paramref name="attacker"/>, or null if the enemy queue is empty.</summary>
-        internal FightUnit ChooseTarget(FightUnit attacker)
+        internal FightUnit ChooseTarget(FightUnit attacker, FightUnit avoid = null)
         {
-            var enemies = sides[1 - attacker.Side].Queue;
+            IList<FightUnit> enemies = sides[1 - attacker.Side].Queue;
             if (enemies.Count == 0) return null;
+            // Harass: skip the unit just hit when there is another enemy.
+            if (avoid != null && enemies.Count > 1 && enemies.Contains(avoid)) enemies = enemies.Where(e => e != avoid).ToList();
             var a = attacker.Def;
             // Narrow Pass (modifier): Ranged and Flying units can only pick among the front 3 enemies.
-            var reach = (a.Ranged || a.Flying) && (Bonus(attacker.Side)?.NarrowPass ?? false) ? enemies.Take(3).ToList() : (IList<FightUnit>)enemies;
+            var reach = (a.Ranged || a.Flying) && (Bonus(attacker.Side)?.NarrowPass ?? false) ? enemies.Take(3).ToList() : enemies;
+
+            // Taunt: enemy Ranged and Flying units must target a Taunt unit on the table (the nearest one they can reach).
+            if (a.Ranged || a.Flying)
+            {
+                var taunt = reach.FirstOrDefault(e => e.Def.Taunt);
+                if (taunt != null) return taunt;
+            }
 
             // Hunter (21 Dec): a tier 5 enemy if there is one, preferring one it can kill (least waste), else the nearest.
             if (a.Hunter)
@@ -397,7 +467,7 @@ namespace Hommage.Core.Combat
                 {
                     if (e.Def.Tier != 5) continue;
                     first ??= e;
-                    int waste = CombatMath.Damage(a, e.Def, a.Attack + a.GiantSlayer) - e.Health;
+                    int waste = CombatMath.Damage(a, e.Def, a.Attack + a.GiantSlayer, e.ArmorLoss) - e.Health;
                     if (waste >= 0 && waste < bestWaste) { kill = e; bestWaste = waste; }
                 }
                 if (kill != null || first != null) return kill ?? first;
@@ -411,7 +481,7 @@ namespace Hommage.Core.Combat
                 int bestWaste = int.MaxValue;
                 foreach (var e in reach)
                 {
-                    int waste = CombatMath.Damage(a, e.Def, a.Attack) - e.Health;
+                    int waste = CombatMath.Damage(a, e.Def, a.Attack + (e.Def.Flying ? a.Skyhunter : 0), e.ArmorLoss) - e.Health;
                     if (waste >= 0 && waste < bestWaste) { best = e; bestWaste = waste; }
                 }
                 return best ?? enemies[0];
@@ -423,7 +493,7 @@ namespace Hommage.Core.Combat
                 foreach (var e in enemies)
                 {
                     if (e.Def.Ranged) continue;
-                    if (CombatMath.Damage(a, e.Def, a.Attack) >= e.Health) return e;
+                    if (CombatMath.Damage(a, e.Def, a.Attack, e.ArmorLoss) >= e.Health) return e;
                 }
             }
 
@@ -441,13 +511,14 @@ namespace Hommage.Core.Combat
             int before = target.Health;
             target.Health -= dmg;
             Emit(kind, source, target, dmg, target.Health);
-            if (kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = target.Def.HeavyArmor + Math.Max(0, target.Def.Armor - source.Def.Heavy);
+            if (kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = target.Def.HeavyArmor + Math.Max(0, Math.Max(0, target.Def.Armor - target.ArmorLoss) - source.Def.Heavy);
             if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
             if (target.Health > 0) return;
 
             var queue = sides[target.Side].Queue;
             int index = queue.IndexOf(target);
             target.IsDead = true;
+            Deaths[target.Side]++;
             var under = target.Partner;
             if (index >= 0 && under != null && under.IsAlive)
             {
@@ -536,10 +607,11 @@ namespace Hommage.Core.Combat
 
     public static class CombatMath
     {
-        /// <summary>Damage after armor: max(0, raw − heavyArmor − max(0, armor − heavy)); Pierce makes it at least 1.</summary>
-        public static int Damage(UnitDef attacker, UnitDef target, int raw)
+        /// <summary>Damage after armor: max(0, raw − heavyArmor − max(0, armor − armorLoss − heavy)); Pierce makes it at least 1.
+        /// <paramref name="armorLoss"/> is the Armor removed by Breaker hits this fight.</summary>
+        public static int Damage(UnitDef attacker, UnitDef target, int raw, int armorLoss = 0)
         {
-            int effectiveArmor = target.HeavyArmor + Math.Max(0, target.Armor - attacker.Heavy);
+            int effectiveArmor = target.HeavyArmor + Math.Max(0, Math.Max(0, target.Armor - armorLoss) - attacker.Heavy);
             int dmg = Math.Max(0, raw - effectiveArmor);
             return attacker.Pierce && raw > 0 ? Math.Max(1, dmg) : dmg;
         }

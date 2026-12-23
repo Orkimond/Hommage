@@ -1,0 +1,451 @@
+using System.Collections.Generic;
+using System.Linq;
+using Hommage.Core.AI;
+using Hommage.Core.Combat;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Sim;
+using NUnit.Framework;
+using static Hommage.Core.Tests.T;
+
+namespace Hommage.Core.Tests
+{
+    /// <summary>Variety mechanics from the user's round 5-6 answers (23 Dec 2026): keywords, battlefields, machines.</summary>
+    public class VarietyFightTests
+    {
+        static Fight WithBonus(UnitDef[] a, UnitDef[] b, FightBonus bonusA, FightBonus bonusB = null, int first = 0) =>
+            new Fight(a, b, first, bonuses: new[] { bonusA, bonusB });
+
+        [Test]
+        public void Taunt_RangedAndFlyingMustTargetIt_MeleeDoesNot()
+        {
+            foreach (var kw in new[] { "Ranged", "Flying" })
+            {
+                var f = F(new[] { U("Shooter", 1, 5, kw) }, new[] { U("Weak", 1, 1), U("Golem", 1, 9, "Taunt") });
+                LayOut(f, 0); LayOut(f, 1);
+                Assert.That(f.ChooseTarget(f.A.Queue[0]).Def.Name, Is.EqualTo("Golem"), kw);
+            }
+            var m = F(new[] { U("Foot", 1, 5) }, new[] { U("Weak", 1, 1), U("Golem", 1, 9, "Taunt") });
+            LayOut(m, 0); LayOut(m, 1);
+            Assert.That(m.ChooseTarget(m.A.Queue[0]).Def.Name, Is.EqualTo("Weak"));
+        }
+
+        [Test]
+        public void Skyhunter_AddsAttackAgainstFlying()
+        {
+            var f = F(new[] { U("Ballista", 2, 5, "Skyhunter 2") }, new[] { U("Bird", 1, 4, "Flying") });
+            f.Run();
+            Assert.That(f.Result.Outcome, Is.EqualTo(FightOutcome.AWins), "2 + 2 kills the 4-health flyer in one hit");
+            var g = F(new[] { U("Ballista", 2, 5, "Skyhunter 2") }, new[] { U("Wall", 0, 4) });
+            LayOut(g, 1);
+            g.Step();
+            Assert.That(T.Find(g, "Wall").Health, Is.EqualTo(2), "no bonus against a non-flyer");
+        }
+
+        [Test]
+        public void Breaker_StripsOneArmorPerHit()
+        {
+            var target = U("Knight", 0, 20, "Armor 2");
+            Assert.That(CombatMath.Damage(U("B", 2, 1), target, 2, armorLoss: 0), Is.EqualTo(0));
+            Assert.That(CombatMath.Damage(U("B", 2, 1), target, 2, armorLoss: 1), Is.EqualTo(1));
+            Assert.That(CombatMath.Damage(U("B", 2, 1), target, 2, armorLoss: 5), Is.EqualTo(2), "armor can't go below 0");
+            var f = F(new[] { U("Breaker", 2, 50, "Breaker") }, new[] { target });
+            for (int i = 0; i < 6; i++) f.Step();
+            var k = T.Find(f, "Knight");
+            Assert.That(k.ArmorLoss, Is.EqualTo(2), "two hits strip both points of armor, then it stops");
+            Assert.That(k.Health, Is.EqualTo(20 - 0 - 1 - 2));
+        }
+
+        [Test]
+        public void Harass_SecondAttackHitsADifferentEnemy()
+        {
+            var f = F(new[] { U("Wyvern", 1, 9, "Attacks 2", "Harass") }, new[] { U("E1", 0, 5), U("E2", 0, 5) });
+            LayOut(f, 1);
+            f.Step();   // A plays the Wyvern: two attacks
+            Assert.That(T.Find(f, "E1").Health, Is.EqualTo(4));
+            Assert.That(T.Find(f, "E2").Health, Is.EqualTo(4));
+            var lone = F(new[] { U("Wyvern", 1, 9, "Attacks 2", "Harass") }, new[] { U("E1", 0, 5) });
+            LayOut(lone, 1);
+            lone.Step();
+            Assert.That(T.Find(lone, "E1").Health, Is.EqualTo(3), "only one enemy: both attacks hit it");
+        }
+
+        [Test]
+        public void Battlefields_ChangeHealthAndAttack()
+        {
+            // Old Forest: Ranged +1 health. River Ford: the first card +2 health.
+            var f = WithBonus(new[] { U("Bow", 1, 2, "Ranged"), U("Foot", 1, 2) }, new[] { U("X", 1, 1) }, new FightBonus { OldForest = true, RiverFord = true });
+            Assert.That(f.A.Deck[0].MaxHealth, Is.EqualTo(2 + 1 + 2));
+            Assert.That(f.A.Deck[1].MaxHealth, Is.EqualTo(2));
+            // Marsh: Mounted -1 attack. Open Plains: Mounted and Flying +1 on the first attack.
+            var marsh = WithBonus(new[] { U("Rider", 2, 9, "Mounted") }, new[] { U("T", 0, 9) }, new FightBonus { Marsh = true });
+            LayOut(marsh, 1);
+            marsh.Step();
+            Assert.That(T.Find(marsh, "T").Health, Is.EqualTo(8));
+            var plains = WithBonus(new[] { U("Bird", 2, 9, "Flying") }, new[] { U("T", 0, 9) }, new FightBonus { OpenPlains = true });
+            LayOut(plains, 1);
+            plains.Step();
+            Assert.That(T.Find(plains, "T").Health, Is.EqualTo(6));
+        }
+
+        [Test]
+        public void Ballista_FinishesTheFirstEnemyLeftOnOneHealth_OncePerFight()
+        {
+            var f = WithBonus(new[] { U("Hitter", 2, 9) }, new[] { U("T", 0, 3), U("T2", 0, 3) }, new FightBonus { Ballista = true });
+            LayOut(f, 1);
+            f.Step();
+            Assert.That(f.Events.Any(e => e.Type == FightEventType.Machine && e.Actor.Def.Name == "Ballista"));
+            Assert.That(f.B.Queue.Select(u => u.Def.Name), Is.EqualTo(new[] { "T2" }), "T was left on 1 and shot");
+            Assert.That(f.Deaths[1], Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FirstAidTent_HealsTheFirstInjuredUnitOnce()
+        {
+            var f = WithBonus(new[] { U("Hitter", 1, 9) }, new[] { U("T", 0, 5) }, null, new FightBonus { FirstAidTent = true });
+            LayOut(f, 1);
+            f.Step();
+            Assert.That(T.Find(f, "T").Health, Is.EqualTo(5), "hit for 1, healed 1");
+            f.Step(); f.Step();
+            Assert.That(T.Find(f, "T").Health, Is.EqualTo(4), "the tent works once per fight");
+        }
+
+        [Test]
+        public void Catapult_HitsTheFrontEnemyWhenTheDeckRunsOut()
+        {
+            var f = WithBonus(new[] { U("Only", 0, 9) }, new[] { U("T", 0, 5) }, new FightBonus { Catapult = true });
+            LayOut(f, 1);
+            f.Step();   // A plays its last card: the Catapult fires
+            Assert.That(T.Find(f, "T").Health, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void PotionsAndTree_AddHealthAndGiantSlayer()
+        {
+            var t5 = UT("Dragon", 5, false, 0, 9);
+            var f = WithBonus(new[] { UT("Grunt", 1, false, 1, 2), UT("Troll", 4, false, 1, 4) }, new[] { t5 },
+                new FightBonus { PotionHealth = 1, LowTierHealthUpTo = 2, MinGiantSlayer = 1 });
+            Assert.That(f.A.Deck[0].MaxHealth, Is.EqualTo(2 + 1 + 1), "Bigness and Tree of Life (T1)");
+            Assert.That(f.A.Deck[1].MaxHealth, Is.EqualTo(4 + 1), "Bigness only (T4 is above the tree's level)");
+            LayOut(f, 1);
+            f.Step();
+            Assert.That(T.Find(f, "Dragon").Health, Is.EqualTo(9 - 2), "Bravery: Giant Slayer 1 against the T5");
+            Assert.That(Extras.TreeLevel(5, 5), Is.EqualTo(1));
+            Assert.That(Extras.TreeLevel(5, 8), Is.EqualTo(2));
+            Assert.That(Extras.TreeLevel(5, 11), Is.EqualTo(3));
+            Assert.That(Extras.TreeLevel(5, 30), Is.EqualTo(3));
+            Assert.That(Extras.TreeLevel(0, 9), Is.EqualTo(0));
+        }
+    }
+
+    public class VarietyEconomyTests
+    {
+        static GameRules Rules(int gold = 100)
+        {
+            var r = new GameRules { StartingGold = gold, UseItems = true, UseModifiers = true, UseEvents = true, UseBattlefields = true,
+                UseExtraBuildings = true, UseFactionBuildings = true, KeepFights = false };
+            return r;
+        }
+
+        static Game NewGame(string a, string b, GameRules rules, ulong seed = 7) =>
+            new Game(T.Data.Faction(a), T.Data.Faction(b), new PassController(), new PassController(), rules, new SeededRng(seed));
+
+        /// <summary>Plays rounds up to the start of <paramref name="round"/> (its buy phase open).</summary>
+        static void ToBuyPhase(Game g, int round)
+        {
+            while (g.Round < round - 1) g.PlayRound();
+            g.BeginRound();
+        }
+
+        static void FinishRound(Game g)
+        {
+            g.BeginFight().Run();
+            g.EndRound();
+        }
+
+        [Test]
+        public void Calendar_CampsMerchantAndItems()
+        {
+            var r = Rules();
+            var events = Enumerable.Range(1, 20).Select(n => Calendar.EventAt(n, r)).ToList();
+            Assert.That(events[2 - 1], Is.EqualTo(RoundEvent.Camp));
+            Assert.That(events[4 - 1], Is.EqualTo(RoundEvent.Item));
+            Assert.That(events[6 - 1], Is.EqualTo(RoundEvent.Merchant));
+            Assert.That(events[10 - 1], Is.EqualTo(RoundEvent.Camp));
+            Assert.That(events[14 - 1], Is.EqualTo(RoundEvent.Merchant));
+            Assert.That(events[18 - 1], Is.EqualTo(RoundEvent.Camp));
+            Assert.That(events[20 - 1], Is.EqualTo(RoundEvent.Item));
+            Assert.That(events.Count(e => e == RoundEvent.None), Is.EqualTo(10), "odd rounds");
+            r.UseEvents = false;
+            Assert.That(Calendar.EventAt(2, r), Is.EqualTo(RoundEvent.None));
+        }
+
+        [Test]
+        public void Camp_OffersTwoOfTheTierAndAllowsOneHire()
+        {
+            var g = NewGame("Humans", "Orcs", Rules());
+            ToBuyPhase(g, 2);
+            var p = g.Players[0];
+            Assert.That(p.CampOffer.Length, Is.EqualTo(2));
+            Assert.That(p.CampOffer.All(m => m.IsMercenary && m.Tier == 1));
+            var turn = g.BuyTurn(0);
+            int gold = p.Gold;
+            var merc = p.CampOffer[0];
+            var other = p.CampOffer[1];
+            Assert.That(turn.TryApply(TurnAction.Hire(merc)));
+            Assert.That(p.Army, Does.Contain(merc));
+            Assert.That(p.Gold, Is.EqualTo(gold - merc.Cost));
+            Assert.That(turn.CanApply(TurnAction.Hire(other)), Is.False, "at most one hire per camp");
+            Assert.That(turn.TryApply(TurnAction.BuildFaction(1)));
+            Assert.That(Game.StackSizeFor(p, merc), Is.EqualTo(1), "Pairing I doesn't pair a T1.5 mercenary");
+            FinishRound(g);
+            Assert.That(g.Players[1].CampOffer, Is.Null, "the camp leaves after the buy phase");
+        }
+
+        [Test]
+        public void Merchant_OffersThreeUsableItems_OneShortSupplyOneOnSale()
+        {
+            var g = NewGame("Elves", "Undead", Rules());
+            ToBuyPhase(g, 6);
+            foreach (var p in g.Players)
+            {
+                var offer = p.MerchantOffer;
+                Assert.That(offer.Length, Is.EqualTo(3));
+                Assert.That(offer.All(o => o.Item.Tier <= 2), "round 6: up to the next item round's tier (2)");
+                Assert.That(offer.All(o => o.Item.ExcludedFaction != p.Faction.Name && !p.Items.Contains(o.Item)));
+                Assert.That(offer.Count(o => o.Adjustment == 1), Is.EqualTo(1));
+                Assert.That(offer.Count(o => o.Adjustment == -1), Is.EqualTo(1));
+                foreach (var o in offer) Assert.That(o.Price, Is.EqualTo(Merchant.BasePrice(g.Rules, o.Item.Tier) + o.Adjustment));
+            }
+            var me = g.Players[0];
+            var buy = me.MerchantOffer[0];
+            int gold = me.Gold;
+            var turn = g.BuyTurn(0);
+            Assert.That(turn.TryApply(TurnAction.BuyItem(buy.Item)));
+            Assert.That(me.Items, Does.Contain(buy.Item));
+            Assert.That(me.Gold, Is.EqualTo(gold - buy.Price + buy.Item.GoldNow));
+            Assert.That(me.MerchantOffer, Is.Null, "buy at most one");
+        }
+
+        [Test]
+        public void Battlefields_LastThreeRounds_NoRepeats_DailyModifiersEconomyOnly()
+        {
+            var g = NewGame("Humans", "Elves", Rules(), seed: 11);
+            var names = new string[20];
+            for (int r = 1; r <= 17; r++)
+            {
+                g.PlayRound();
+                names[r] = g.History.Last().Battlefield;
+            }
+            Assert.That(names[1], Is.Null);
+            Assert.That(names[2], Is.Null);
+            foreach (int start in Battlefields.StartRounds)
+            {
+                Assert.That(names[start], Is.Not.Null);
+                Assert.That(names[start + 1], Is.EqualTo(names[start]));
+                Assert.That(names[start + 2], Is.EqualTo(names[start]));
+            }
+            Assert.That(names[6], Is.Null);
+            Assert.That(Battlefields.StartRounds.Select(s => names[s]).Distinct().Count(), Is.EqualTo(4));
+            var fightModifiers = new[] { "Drill", "Fresh Recruits", "War Drums", "Narrow Pass" };
+            Assert.That(g.History.Where(h => h.Modifier != null).All(h => !fightModifiers.Any(f => h.Modifier.StartsWith(f))));
+            Assert.That(g.History.Where(h => Battlefields.StartRounds.Contains(h.Round)).All(h => h.Modifier == null), "a new battlefield replaces the daily modifier");
+        }
+
+        [Test]
+        public void RecruitingHall_TicksTheNextBuiltTierEachRound()
+        {
+            var rules = Rules();
+            rules.UseEvents = false; rules.UseBattlefields = false; rules.UseModifiers = false; rules.UseItems = false;
+            var g = NewGame("Humans", "Orcs", rules);
+            g.BeginRound();
+            var p = g.Players[0];
+            var t = g.BuyTurn(0);
+            Assert.That(t.TryApply(TurnAction.Build(2)));
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.RecruitingHall)));
+            int t1 = p.Pool(1), t2 = p.Pool(2);
+            FinishRound(g);
+            g.BeginRound();   // round 2: T1 (+ normal T1 growth: cycle 2, built round 1 -> +1 in round 3, 5...)
+            Assert.That(p.Pool(1), Is.EqualTo(t1 + 1));
+            Assert.That(p.Pool(2), Is.EqualTo(t2));
+            FinishRound(g);
+            g.BeginRound();   // round 3: T2 by the hall, T1 by its own cycle
+            Assert.That(p.Pool(2), Is.EqualTo(t2 + 1));
+            FinishRound(g);
+            g.BeginRound();   // round 4: T3-T5 unbuilt, so back to T1
+            Assert.That(p.Pool(1), Is.EqualTo(t1 + 1 + 1 + 1));
+        }
+
+        [Test]
+        public void Graveyard_CollectsCorpses_AndBuysOutsideTheBank()
+        {
+            var rules = Rules();
+            rules.UseEvents = false; rules.UseBattlefields = false; rules.UseModifiers = false; rules.UseItems = false;
+            var g = new Game(T.Data.Faction("Undead"), T.Data.Faction("Humans"),
+                new ScriptedController(t => { t.TryApply(TurnAction.BuildExtra(Extras.Graveyard)); foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
+                new ScriptedController(t => { foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
+                rules, new SeededRng(3));
+            g.PlayRound();
+            var p = g.Players[0];
+            Assert.That(p.HasExtra(Extras.Graveyard));
+            Assert.That(p.Corpses, Is.GreaterThan(0));
+            Assert.That(p.Corpses, Is.LessThanOrEqualTo(rules.GraveyardCap));
+            p.Corpses = 30;
+            g.BeginRound();
+            var skeleton = T.Data.Unit("Skeleton");
+            int pool = p.Pool(1), gold = p.Gold, count = p.Count(skeleton);
+            var turn = g.BuyTurn(0);
+            Assert.That(turn.TryApply(TurnAction.CorpseBuy(skeleton)));
+            Assert.That(p.Corpses, Is.EqualTo(30 - rules.CorpsesPerGold * p.UnitPrice(skeleton)));
+            Assert.That(p.Pool(1), Is.EqualTo(pool), "not from the bank");
+            Assert.That(p.Gold, Is.EqualTo(gold), "paid only in corpses");
+            Assert.That(p.Count(skeleton), Is.EqualTo(count + 1));
+            Assert.That(turn.CanApply(TurnAction.CorpseBuy(T.Data.Unit("Wight"))), Is.False, "T3 can't be bought with corpses");
+        }
+
+        [Test]
+        public void Potions_OncePerRound_ForThatFightOnly()
+        {
+            var rules = Rules();
+            rules.UseEvents = false; rules.UseBattlefields = false; rules.UseModifiers = false; rules.UseItems = false;
+            var g = NewGame("Orcs", "Humans", rules);
+            g.BeginRound();
+            var p = g.Players[0];
+            var t = g.BuyTurn(0);
+            Assert.That(t.CanApply(TurnAction.BuildExtra(Extras.Bigness)), Is.False, "needs the Potion Tent");
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.PotionTent)));
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.Bigness)));
+            Assert.That(t.CanApply(TurnAction.BuildExtra(Extras.Bigness)), Is.False, "once per round");
+            Assert.That(Game.BonusFor(p).PotionHealth, Is.EqualTo(1));
+            FinishRound(g);
+            Assert.That(p.HasPotion(Extras.Bigness), Is.False, "used up in the fight");
+            g.BeginRound();
+            Assert.That(g.BuyTurn(0).CanApply(TurnAction.BuildExtra(Extras.Bigness)), "can buy again next round");
+            Assert.That(g.BuyTurn(1).CanApply(TurnAction.BuildExtra(Extras.PotionTent)), Is.False, "Orcs only");
+            Assert.That(g.BuyTurn(1).CanApply(TurnAction.BuildExtra(Extras.Workshop)), "Humans have the Workshop");
+        }
+
+        [Test]
+        public void MarketAndTreasury_OnlyWhenTested()
+        {
+            var rules = Rules();
+            var g = NewGame("Humans", "Orcs", rules);
+            g.BeginRound();
+            Assert.That(g.BuyTurn(0).CanApply(TurnAction.BuildExtra(Extras.Market)), Is.False);
+            rules.UseEconomyBuildings = true;
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.Market)));
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.Treasury)));
+            var p = g.Players[0];
+            Assert.That(p.IncomeBonus, Is.EqualTo(rules.MarketIncome));
+            int gold = p.Gold;
+            FinishRound(g);
+            Assert.That(p.Gold, Is.EqualTo(gold + System.Math.Min(rules.TreasuryMax, gold / rules.TreasuryPer)));
+        }
+
+        [Test]
+        public void WholeGames_WithEverythingOn_RunToTheEnd()
+        {
+            var rules = Rules(10);
+            rules.UseHeroes = true; rules.UseEconomyBuildings = true; rules.Income = IncomeMode.RandomShared;
+            var factions = T.Data.Factions;
+            for (int i = 0; i < 24; i++)
+            {
+                var g = new Game(factions[i % 4], factions[(i / 4) % 4], new RandomController(), new RandomController(), rules, new SeededRng((ulong)(500 + i)));
+                g.Run();
+                Assert.That(g.IsOver);
+            }
+        }
+
+        [Test]
+        public void Mercenaries_AreTunable()
+        {
+            var before = Mercenaries.Named("Hill Giant");
+            try
+            {
+                Mercenaries.Set("Hill Giant.cost=21");
+                Assert.That(Mercenaries.Named("Hill Giant").Cost, Is.EqualTo(21));
+                Assert.That(Mercenaries.ForTier(1).Count(), Is.EqualTo(4));
+                Assert.That(Mercenaries.ForTier(3).Count(), Is.EqualTo(4));
+                Assert.That(Mercenaries.ForTier(5).Count(), Is.EqualTo(4));
+            }
+            finally { Mercenaries.Set("Hill Giant.cost=" + before.Cost); }
+        }
+    }
+
+    public class VarietyAITests
+    {
+        static GameRules Rules()
+        {
+            var r = GameRules.Simulation();
+            r.UseHeroes = true; r.UseItems = true; r.UseFactionBuildings = true; r.UseModifiers = true;
+            r.UseEvents = true; r.UseBattlefields = true; r.UseExtraBuildings = true; r.UseEconomyBuildings = true;
+            r.RoundLimit = 120;
+            return r;
+        }
+
+        [Test]
+        public void ValueAI_HiresShopsAndBuilds()
+        {
+            var values = ValueTable.Default(T.Data);
+            var kinds = new HashSet<TurnActionKind>();
+            var extras = new HashSet<string>();
+            var f = T.Data.Factions;
+            for (int i = 0; i < 16; i++)
+            {
+                var g = new Game(f[i % 4], f[(i + 1 + i / 4) % 4], new ValueAI(values), new ValueAI(values), Rules(), new SeededRng((ulong)(40 + i))).Run();
+                Assert.That(g.IsOver);
+                foreach (var a in g.History.SelectMany(h => h.Actions.SelectMany(x => x)))
+                {
+                    kinds.Add(a.Kind);
+                    if (a.Kind == TurnActionKind.BuildExtra) extras.Add(a.Extra);
+                }
+            }
+            Assert.That(kinds, Does.Contain(TurnActionKind.Hire));
+            Assert.That(kinds, Does.Contain(TurnActionKind.BuyItem));
+            Assert.That(kinds, Does.Contain(TurnActionKind.BuildExtra));
+            Assert.That(extras.Count, Is.GreaterThanOrEqualTo(3), string.Join(", ", extras));
+        }
+
+        [Test]
+        public void ValueAI_SpendsCorpses()
+        {
+            var values = ValueTable.Default(T.Data);
+            var undead = T.Data.Faction("Undead");
+            var rules = Rules();
+            rules.StartingGold = 50;
+            var g = new Game(undead, T.Data.Faction("Orcs"), new ValueAI(values), new ValueAI(values), rules, new SeededRng(5));
+            g.BeginRound();
+            var p = g.Players[0];
+            g.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.Graveyard));
+            p.Corpses = 30;
+            var plan = ValueAI.PlanTurn(p, g.Round, rules, values.For(undead));
+            Assert.That(plan.Actions.Any(a => a.Kind == TurnActionKind.CorpseBuy), "30 corpses buy Skeletons or Zombies");
+        }
+
+        [Test]
+        public void HardAIs_PlayWholeGamesWithTheNewMechanics()
+        {
+            var values = ValueTable.Default(T.Data);
+            var feats = new PositionFeatures(T.Data);
+            var judge = new ValueNet(feats.Count, 8, 2);
+            var styles = new List<(string, ValueTable)> { ("default", ValueTable.Default(T.Data)) };
+            var search = new SearchAI(T.Data, NeuralBrain.Zero(T.Data), values, judge, styles) { Rollouts = 2 };
+            var g = new Game(T.Data.Faction("Humans"), T.Data.Faction("Undead"), search, new NeuralAI(NeuralBrain.Zero(T.Data), values), Rules(), new SeededRng(12)).Run();
+            Assert.That(g.IsOver);
+        }
+
+        [Test]
+        public void ValueTables_KeepVarietyKeysWhenSaved()
+        {
+            var table = ValueTable.Default(T.Data);
+            var orcs = T.Data.Faction("Orcs");
+            table.Factions["Orcs"].EnsureVarietyKeys(orcs);
+            table.Factions["Orcs"].Units["Wyvern"] = Ramp.Flat(23);
+            table.Factions["Orcs"].Buildings["X:" + Extras.Bigness] = Ramp.Flat(0.1);
+            var back = ValueTable.FromJson(table.ToJson(T.Data));
+            Assert.That(back.Factions["Orcs"].Units["Wyvern"].Start, Is.EqualTo(23));
+            Assert.That(back.Factions["Orcs"].Buildings["X:" + Extras.Bigness].Start, Is.EqualTo(0.1).Within(1e-9));
+            Assert.That(back.Factions["Orcs"].Buildings.ContainsKey("X:" + Extras.Workshop), Is.False, "Humans' Workshop isn't an Orc key");
+        }
+    }
+}

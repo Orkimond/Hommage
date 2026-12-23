@@ -172,6 +172,55 @@ namespace Hommage.Core.AI
         public double FactionBuilding(int k, int round) => Buildings.TryGetValue(FactionBuildings.Key(k), out var r) ? r.At(round) : DefaultFactionBuildingShare(k);
         public static double DefaultFactionBuildingShare(int k) => k == 3 ? 0.25 : 0.3;
 
+        // ---------- variety mechanics (23 Dec): mercenaries, merchant items, extra buildings, potions, corpses ----------
+        // Mercenaries are valued like units (Units[name], default: cost). The rest live in Buildings under prefixed keys:
+        //   "I:<item>"  merchant item, in gold-equivalent value (default: its tier's merchant price)
+        //   "X:<extra>" extra building or potion: machines, the Tree of Life and potions are a SHARE of the army's value
+        //               (they strengthen every fight); the others are a flat gold-equivalent value
+        //   "X:corpse"  value of keeping one Graveyard corpse
+        public const string ItemPrefix = "I:", ExtraPrefix = "X:", CorpseKey = "X:corpse";
+
+        public static bool IsShareExtra(string name) =>
+            name == Extras.Ballista || name == Extras.FirstAidTent || name == Extras.Catapult || name == Extras.TreeOfLife
+            || name == Extras.Bloodlust || name == Extras.Bigness || name == Extras.Bravery;
+
+        public static Ramp DefaultExtra(string name)
+        {
+            switch (name)
+            {
+                case Extras.Ballista: return Ramp.Flat(0.06);
+                case Extras.FirstAidTent: return Ramp.Flat(0.05);
+                case Extras.Catapult: return Ramp.Flat(0.05);
+                case Extras.TreeOfLife: return Ramp.Flat(0.12);
+                case Extras.Bloodlust: return Ramp.Flat(0.04);
+                case Extras.Bigness: return Ramp.Flat(0.08);
+                case Extras.Bravery: return Ramp.Flat(0.04);
+                case Extras.Graveyard: return new Ramp(12, 4, 2, 14);
+                case Extras.RecruitingHall: return new Ramp(8, 2, 2, 14);
+                case Extras.Market: return new Ramp(16, 3, 2, 15);
+                case Extras.Treasury: return new Ramp(9, 3, 2, 15);
+                default: return Ramp.Flat(0);   // Workshop, Potion Tent: worth what they unlock
+            }
+        }
+
+        public double ExtraRamp(string name, int round) => Buildings.TryGetValue(ExtraPrefix + name, out var r) ? r.At(round) : DefaultExtra(name).At(round);
+        public double ItemValue(ItemDef item, int round) =>
+            Buildings.TryGetValue(ItemPrefix + item.Name, out var r) ? r.At(round) : Merchant.BasePrice(new GameRules(), item.Tier);
+        public double CorpseValue(int round) => Buildings.TryGetValue(CorpseKey, out var r) ? r.At(round) : 0.15;
+
+        internal bool HasVarietyKeys;
+
+        /// <summary>Adds the variety keys this faction can use (so tilt and tuning reach them). Existing values are kept.</summary>
+        public void EnsureVarietyKeys(FactionDef f)
+        {
+            foreach (var m in Mercenaries.All) if (!Units.ContainsKey(m.Name)) Units[m.Name] = Ramp.Flat(m.Cost);
+            foreach (var e in Extras.All)
+                if ((e.Faction == null || e.Faction == f.Name) && !Buildings.ContainsKey(ExtraPrefix + e.Name)) Buildings[ExtraPrefix + e.Name] = DefaultExtra(e.Name);
+            foreach (var i in Items.All)
+                if (i.ExcludedFaction != f.Name && !Buildings.ContainsKey(ItemPrefix + i.Name)) Buildings[ItemPrefix + i.Name] = Ramp.Flat(Merchant.BasePrice(new GameRules(), i.Tier));
+            if (!Buildings.ContainsKey(CorpseKey) && f.Name == "Undead") Buildings[CorpseKey] = Ramp.Flat(0.15);
+        }
+
         /// <summary>Value range (23 Dec): a unit is worth 0.2x-5x what its cost in gold is worth at that round; buildings 0.1x-5x.</summary>
         public const double MinUnitRatio = 0.2, MaxUnitRatio = 5, MinBuildingRatio = 0.1, MaxBuildingRatio = 5, MinGoldShare = 0.05;
         bool sanitised;
@@ -198,7 +247,7 @@ namespace Hommage.Core.AI
                 double gs = Gold.At(r.From) * cost, ge = Gold.At(Math.Max(r.From, r.To)) * cost;
                 return new Ramp(Clamp(r.Start, lo * gs, hi * gs), Clamp(r.End, lo * ge, hi * ge), r.From, r.To);
             }
-            foreach (var u in f.Units)
+            foreach (var u in f.Units.Concat(Mercenaries.All))
                 if (Units.TryGetValue(u.Name, out var r)) Units[u.Name] = Fit(r, u.Cost, MinUnitRatio, MaxUnitRatio);
             foreach (var l in f.Lines)
             {
@@ -230,6 +279,13 @@ namespace Hommage.Core.AI
     {
         public Dictionary<string, FactionValues> Factions = new Dictionary<string, FactionValues>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>
+        /// Variety mechanics on (23 Dec): every faction's values get keys for mercenaries, merchant items and extra buildings
+        /// the first time they are read, so exploration tilt and tuning reach them. Set it before any game starts (tables are shared
+        /// between threads). Off, the tables and the AIs' random draws are exactly as before.
+        /// </summary>
+        public static bool IncludeVarietyKeys;
+
         public FactionValues For(string faction) =>
             Factions.TryGetValue(faction, out var f) ? f : throw new KeyNotFoundException($"No AI values for {faction}");
 
@@ -240,6 +296,7 @@ namespace Hommage.Core.AI
             {
                 if (!Factions.TryGetValue(faction.Name, out var f)) Factions[faction.Name] = f = DefaultFor(faction);
                 if (f.Context.Count == 0) f.Context = FactionValues.DefaultContext(faction);   // tables saved before heroes and items
+                if (IncludeVarietyKeys && !f.HasVarietyKeys) { f.EnsureVarietyKeys(faction); f.HasVarietyKeys = true; }
                 if (!f.IsSanitised) f.Sanitise(faction);   // every AI that reads its values gets them in range
                 return f;
             }
@@ -370,22 +427,22 @@ namespace Hommage.Core.AI
                 }
                 if (contextLines.Count > 0) sb.AppendLine("      },");
                 sb.AppendLine("      \"units\": {");
-                var units = f.Units.ToList();
+                var units = f.Units.Select(u => (u.Name, fv.Units.TryGetValue(u.Name, out var ru) ? ru : Ramp.Flat(u.Cost)))
+                    .Concat(fv.Units.Where(kv => f.Units.All(u => !string.Equals(u.Name, kv.Key, StringComparison.OrdinalIgnoreCase)))
+                        .OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => (kv.Key, kv.Value))).ToList();   // mercenaries
                 for (int i = 0; i < units.Count; i++)
-                {
-                    var r = fv.Units.TryGetValue(units[i].Name, out var ru) ? ru : Ramp.Flat(units[i].Cost);
-                    sb.AppendLine($"        {("\"" + units[i].Name + "\":").PadRight(20)} {r}{(i < units.Count - 1 ? "," : "")}");
-                }
+                    sb.AppendLine($"        {("\"" + units[i].Item1 + "\":").PadRight(20)} {units[i].Item2}{(i < units.Count - 1 ? "," : "")}");
                 sb.AppendLine("      },");
                 sb.AppendLine("      \"buildings\": {");
                 var keys = f.Lines.SelectMany(l => l.Tier == f.Lines[0].Tier
                     ? new[] { FactionValues.Key(l.Tier, true) }
                     : new[] { FactionValues.Key(l.Tier, false), FactionValues.Key(l.Tier, true) })
                     .Concat(Enumerable.Range(1, FactionBuildings.Count).Select(FactionBuildings.Key)).ToList();
+                keys.AddRange(fv.Buildings.Keys.Where(k => !keys.Contains(k)).OrderBy(k => k, StringComparer.Ordinal));   // extras, items, corpses
                 for (int i = 0; i < keys.Count; i++)
                 {
                     var r = fv.Buildings.TryGetValue(keys[i], out var rb) ? rb
-                        : keys[i].StartsWith("B") ? Ramp.Flat(FactionValues.DefaultFactionBuildingShare(keys[i][1] - '0')) : Ramp.Flat(0);
+                        : keys[i].Length == 2 && keys[i].StartsWith("B") ? Ramp.Flat(FactionValues.DefaultFactionBuildingShare(keys[i][1] - '0')) : Ramp.Flat(0);
                     sb.AppendLine($"        {("\"" + keys[i] + "\":").PadRight(8)} {r}{(i < keys.Count - 1 ? "," : "")}");
                 }
                 sb.AppendLine("      }");

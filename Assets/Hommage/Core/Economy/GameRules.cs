@@ -20,6 +20,8 @@ namespace Hommage.Core.Economy
         {
             var c = (GameRules)MemberwiseClone();
             c.FactionBuildingCosts = new System.Collections.Generic.Dictionary<string, int>(FactionBuildingCosts);
+            c.MerchantPrices = new Dictionary<int, int>(MerchantPrices);
+            c.ExtraCosts = new Dictionary<string, int>(ExtraCosts);
             return c;
         }
 
@@ -72,7 +74,35 @@ namespace Hommage.Core.Economy
         /// <summary>When true, simulations (Simulation() and batch runs) include modifiers and faction buildings: the full game.</summary>
         public static bool SimulateFullGame;
 
-        public static GameRules Simulation() => new GameRules { Income = IncomeMode.RandomShared, KeepFights = false, UseModifiers = SimulateFullGame, UseFactionBuildings = SimulateFullGame, UseHeroes = SimulateFullGame, UseItems = SimulateFullGame };
+        // ---------- Variety mechanics (user's round 5-6 answers, 23 Dec 2026). Off unless switched on. ----------
+        /// <summary>The event calendar: mercenary camps (rounds 2, 10, 18) and the Travelling Merchant (rounds 6, 14).</summary>
+        public bool UseEvents { get; set; }
+        /// <summary>Battlefields: 3-round fight modifiers from rounds 3, 7, 11 and 15; daily modifiers become economy-only.</summary>
+        public bool UseBattlefields { get; set; }
+        /// <summary>Workshop (Humans), Tree of Life (Elves), Potion Tent (Orcs), Graveyard (Undead) and the Recruiting Hall.</summary>
+        public bool UseExtraBuildings { get; set; }
+        /// <summary>Test only: the Market and Treasury.</summary>
+        public bool UseEconomyBuildings { get; set; }
+        /// <summary>Merchant price per item tier (user's starting prices, to be tuned); one item +1, one -1.</summary>
+        public Dictionary<int, int> MerchantPrices { get; set; } = new Dictionary<int, int>(DefaultMerchantPrices);
+        public static Dictionary<int, int> DefaultMerchantPrices = new Dictionary<int, int> { [1] = 6, [2] = 10, [3] = 14, [4] = 18, [5] = 25 };
+        /// <summary>Extra building and potion prices by name (missing: the ExtraDef default).</summary>
+        public Dictionary<string, int> ExtraCosts { get; set; } = new Dictionary<string, int>(DefaultExtraCosts);
+        public static Dictionary<string, int> DefaultExtraCosts = new Dictionary<string, int>();
+        /// <summary>Graveyard: corpses per gold of price, and the most corpses it holds.</summary>
+        public int CorpsesPerGold { get; set; } = 3;
+        public int GraveyardCap { get; set; } = 30;
+        public int MarketIncome { get; set; } = 2;
+        /// <summary>Treasury: +1 per this much unspent gold at the end of the round, at most TreasuryMax.</summary>
+        public int TreasuryPer { get; set; } = 5;
+        public int TreasuryMax { get; set; } = 3;
+        /// <summary>When true, simulations also use the calendar events, battlefields and extra buildings.</summary>
+        public static bool SimulateVariety;
+        /// <summary>When true, simulations also test the Market and Treasury.</summary>
+        public static bool SimulateEconomyBuildings;
+
+        public static GameRules Simulation() => new GameRules { Income = IncomeMode.RandomShared, KeepFights = false, UseModifiers = SimulateFullGame, UseFactionBuildings = SimulateFullGame, UseHeroes = SimulateFullGame, UseItems = SimulateFullGame,
+            UseEvents = SimulateVariety, UseBattlefields = SimulateVariety, UseExtraBuildings = SimulateVariety, UseEconomyBuildings = SimulateEconomyBuildings };
 
         /// <summary>Lowest and highest income possible in a round (round 1 gives nothing).</summary>
         public (int min, int max) IncomeRange(int round)

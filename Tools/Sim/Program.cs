@@ -85,6 +85,16 @@ namespace Hommage.Tools
                     case "--rate-bank": rateBank = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--hero": foreach (var s in Next().Split(',')) Heroes.Set(s); break;   // e.g. "Arthur.gold=3,Smaug.building=2"
                     case "--full-game": GameRules.SimulateFullGame = true; config.UseModifiers = true; break;
+                    // Variety mechanics (user's round 5-6 answers, 23 Dec): calendar events, battlefields, extra buildings.
+                    case "--events": GameRules.SimulateVariety = true; Hommage.Core.AI.ValueTable.IncludeVarietyKeys = true; break;
+                    case "--economy-buildings": GameRules.SimulateEconomyBuildings = true; Hommage.Core.AI.ValueTable.IncludeVarietyKeys = true; break;
+                    case "--merc": foreach (var s in Next().Split(',')) Mercenaries.Set(s); break;   // e.g. "Hill Giant.cost=19"
+                    case "--extra-cost":   // e.g. "Workshop=6,Ballista=4"
+                        foreach (var kv in Next().Split(',')) { var parts = kv.Split('='); GameRules.DefaultExtraCosts[parts[0].Trim()] = int.Parse(parts[1], CultureInfo.InvariantCulture); }
+                        break;
+                    case "--merchant-price":   // e.g. "1=5,2=9"
+                        foreach (var kv in Next().Split(',')) { var parts = kv.Split('='); GameRules.DefaultMerchantPrices[int.Parse(parts[0], CultureInfo.InvariantCulture)] = int.Parse(parts[1], CultureInfo.InvariantCulture); }
+                        break;
                     case "--balance-pass": balancePasses = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--tune-ai": tuneAiGenerations = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--candidates": candidates = int.Parse(Next(), CultureInfo.InvariantCulture); break;

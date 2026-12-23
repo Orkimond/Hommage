@@ -119,6 +119,7 @@ namespace Hommage.Core.AI
                 foreach (var a in plan.Actions)
                 {
                     if (a.Kind == TurnActionKind.BuildFaction) { factionBuilt.Add(a.Tier); continue; }
+                    if (!a.IsLineAction) continue;   // hires, items, extras, corpse buys: not modelled for next turn
                     var t = tiers[a.Tier];
                     switch (a.Kind)
                     {
@@ -197,6 +198,8 @@ namespace Hommage.Core.AI
                 for (int k = 1; k <= FactionBuildings.Count; k++)
                     if (!p.HasFactionBuilding(k)) factionOptions.Add(k);
             var factionPick = new bool[factionOptions.Count];
+            // Variety mechanics (23 Dec): camp hire, merchant item, extra buildings and potions, as extra knapsack groups.
+            var varietyGroups = VarietyGroups(p, round, rules, v, g);
 
             void Recurse(int i, int buildingCost, double buildingGain)
             {
@@ -214,12 +217,13 @@ namespace Hommage.Core.AI
                 }
                 if (i == lines.Count + factionOptions.Count)
                 {
-                    var (gain, spent, choices) = BestUnits(p, lines, pick, gold - buildingCost, round, rules, v, g);
+                    var (gain, spent, choices, extras) = BestUnits(p, lines, pick, gold - buildingCost, round, rules, v, g, varietyGroups);
                     double total = buildingGain + gain;
                     if (!found || total > best.Gain + 1e-9)
                     {
                         found = true;
                         best = new TurnPlan { Gain = total, Spent = buildingCost + spent };
+                        foreach (var x in extras.Where(x => x != null)) foreach (var a in x.Actions) if (a.Kind == TurnActionKind.BuyItem) best.Actions.Add(a);   // items first: some lower later prices
                         for (int j = 0; j < factionOptions.Count; j++)
                             if (factionPick[j]) best.Actions.Add(TurnAction.BuildFaction(factionOptions[j]));
                         for (int k = 0; k < lines.Count; k++)
@@ -227,6 +231,7 @@ namespace Hommage.Core.AI
                             if (pick[k].buyBase) best.Actions.Add(TurnAction.Build(lines[k].Tier));
                             if (pick[k].buyUp) best.Actions.Add(TurnAction.BuildUpgrade(lines[k].Tier));
                         }
+                        foreach (var x in extras.Where(x => x != null)) foreach (var a in x.Actions) if (a.Kind != TurnActionKind.BuyItem) best.Actions.Add(a);
                         for (int k = 0; k < lines.Count; k++)
                         {
                             var c = choices[k];
@@ -252,7 +257,120 @@ namespace Hommage.Core.AI
             }
 
             Recurse(0, 0, 0);
+            if (p is PlayerState ps && ps.Corpses > 0) best.Actions.AddRange(CorpsePlan(ps, best.Actions, round, rules, v));
             return best;
+        }
+
+        /// <summary>One choice within a variety group (nothing, a hire, an item, an extra building with what it unlocks...).</summary>
+        sealed class VarietyOption
+        {
+            public int Cost;
+            public double Gain;
+            public List<TurnAction> Actions = new List<TurnAction>();
+        }
+
+        /// <summary>
+        /// Knapsack groups for the variety mechanics: each group is "nothing" plus mutually exclusive options.
+        /// A Workshop or Potion Tent not yet owned is one group with every subset of what it unlocks.
+        /// Only real players have offers and extras (the look-ahead's imagined next turn has none).
+        /// </summary>
+        static List<List<VarietyOption>> VarietyGroups(IPlanState ip, int round, GameRules rules, FactionValues v, double g)
+        {
+            var groups = new List<List<VarietyOption>>();
+            if (!(ip is PlayerState p)) return groups;
+            void AddGroup(IEnumerable<VarietyOption> options)
+            {
+                var grp = new List<VarietyOption> { new VarietyOption() };
+                grp.AddRange(options.Where(o => o.Gain > 1e-9));
+                if (grp.Count > 1) groups.Add(grp);
+            }
+            if (p.CampOffer != null)
+                AddGroup(p.CampOffer.Select(m =>
+                {
+                    var a = TurnAction.Hire(m);
+                    int c = p.CostOf(a);
+                    return new VarietyOption { Cost = c, Gain = v.Unit(m, round) - g * c, Actions = { a } };
+                }));
+            if (p.MerchantOffer != null)
+                AddGroup(p.MerchantOffer.Where(o => !p.Items.Contains(o.Item)).Select(o =>
+                    new VarietyOption { Cost = o.Price, Gain = v.ItemValue(o.Item, round) - g * o.Price, Actions = { TurnAction.BuyItem(o.Item) } }));
+
+            var extras = Extras.For(p.Faction.Name, rules).ToList();
+            if (extras.Count == 0) return groups;
+            double army = p.Army.Sum(u => v.Unit(u, round));
+            double Value(ExtraDef e) => FactionValues.IsShareExtra(e.Name) ? v.ExtraRamp(e.Name, round) * army : v.ExtraRamp(e.Name, round);
+            VarietyOption Option(IEnumerable<ExtraDef> es)
+            {
+                var o = new VarietyOption();
+                foreach (var e in es)
+                {
+                    int c = Extras.Cost(rules, e);
+                    o.Cost += c;
+                    o.Gain += Value(e) - g * c;
+                    o.Actions.Add(TurnAction.BuildExtra(e.Name));
+                }
+                return o;
+            }
+            bool Open(ExtraDef e) => e.Potion ? !p.HasPotion(e.Name) : !p.HasExtra(e.Name);
+            foreach (var e in extras.Where(x => x.Requires == null))
+            {
+                var deps = extras.Where(d => d.Requires == e.Name && Open(d)).ToList();
+                if (p.HasExtra(e.Name))
+                {
+                    foreach (var d in deps) AddGroup(new[] { Option(new[] { d }) });
+                    continue;
+                }
+                var subsets = new List<VarietyOption>();
+                for (int mask = 0; mask < 1 << deps.Count; mask++)
+                    subsets.Add(Option(new[] { e }.Concat(deps.Where((d, i) => (mask & (1 << i)) != 0))));
+                AddGroup(subsets);
+            }
+            return groups;
+        }
+
+        /// <summary>
+        /// Graveyard: spend corpses on T1-T2 units (outside the bank) where a unit is worth more than the corpses kept:
+        /// an exact unbounded knapsack over the corpses, then upgrades of owned base units with what is left.
+        /// </summary>
+        static IEnumerable<TurnAction> CorpsePlan(PlayerState p, List<TurnAction> planned, int round, GameRules rules, FactionValues v)
+        {
+            if (!p.HasExtra(Extras.Graveyard) && !planned.Any(a => a.Kind == TurnActionKind.BuildExtra && a.Extra == Extras.Graveyard)) yield break;
+            double cv = v.CorpseValue(round);
+            bool Built(int t) => p.HasBuilding(t) || planned.Any(a => a.Kind == TurnActionKind.Build && a.Tier == t);
+            bool UpBuilt(int t) => p.HasUpgradeBuilding(t) || planned.Any(a => a.Kind == TurnActionKind.BuildUpgrade && a.Tier == t);
+            var opts = new List<(UnitDef u, int cost, double net)>();
+            foreach (var l in p.Faction.Lines.Where(l => l.Tier <= 2))
+            {
+                if (Built(l.Tier)) { int c = rules.CorpsesPerGold * p.UnitPrice(l.Base); opts.Add((l.Base, c, v.Unit(l.Base, round) - cv * c)); }
+                if (UpBuilt(l.Tier)) { int c = rules.CorpsesPerGold * p.UnitPrice(l.Upgrade); opts.Add((l.Upgrade, c, v.Unit(l.Upgrade, round) - cv * c)); }
+            }
+            opts.RemoveAll(o => o.net <= 0 || o.cost <= 0);
+            int budget = p.Corpses;
+            var best = new double[budget + 1];
+            var take = new int[budget + 1];
+            for (int c = 1; c <= budget; c++)
+            {
+                best[c] = best[c - 1];
+                take[c] = -1;
+                for (int k = 0; k < opts.Count; k++)
+                    if (opts[k].cost <= c && best[c - opts[k].cost] + opts[k].net > best[c] + 1e-9) { best[c] = best[c - opts[k].cost] + opts[k].net; take[c] = k; }
+            }
+            int left = budget;
+            for (int c = budget; c > 0;)
+            {
+                if (take[c] < 0) { c--; continue; }
+                var o = opts[take[c]];
+                yield return TurnAction.CorpseBuy(o.u);
+                c -= o.cost;
+                left -= o.cost;
+            }
+            // Upgrades with what is left (owned base units, cheapest first).
+            foreach (var l in p.Faction.Lines.Where(l => l.Tier <= 2 && UpBuilt(l.Tier)))
+            {
+                int c = rules.CorpsesPerGold * Math.Max(0, p.UnitPrice(l.Upgrade) - p.UnitPrice(l.Base));
+                double net = v.Unit(l.Upgrade, round) - v.Unit(l.Base, round) - cv * c;
+                for (int n = p.Count(l.Base); n > 0 && c > 0 && c <= left && net > 0; n--) { yield return TurnAction.CorpseUpgrade(l.Base); left -= c; }
+            }
         }
 
         /// <summary>Value of faction building k: its value share x the value of the owned units it strengthens.</summary>
@@ -266,36 +384,44 @@ namespace Hommage.Core.AI
             return share * affected;
         }
 
-        /// <summary>Exact best unit purchases/upgrades for a fixed set of buildings: multiple-choice knapsack over gold.</summary>
-        static (double gain, int spent, TierChoice[] choices) BestUnits(IPlanState p, List<UnitLine> lines,
-            (bool buyBase, bool buyUp)[] pick, int budget, int round, GameRules rules, FactionValues v, double g)
+        /// <summary>
+        /// Exact best unit purchases/upgrades for a fixed set of buildings, plus the variety groups:
+        /// a multiple-choice knapsack over gold (one option per tier and per group).
+        /// </summary>
+        static (double gain, int spent, TierChoice[] choices, VarietyOption[] extras) BestUnits(IPlanState p, List<UnitLine> lines,
+            (bool buyBase, bool buyUp)[] pick, int budget, int round, GameRules rules, FactionValues v, double g, List<List<VarietyOption>> groups)
         {
-            int n = lines.Count;
+            int n = lines.Count, m = groups?.Count ?? 0;
             var dp = new double[budget + 1];
             for (int c = 1; c <= budget; c++) dp[c] = double.NegativeInfinity;
-            var from = new int[n][];        // previous total cost for each reachable cost after tier i
-            var chosen = new TierChoice[n][];
+            var from = new int[n + m][];        // previous total cost for each reachable cost after group i
+            var chosen = new int[n + m][];      // option index taken in group i
+            var tierOpts = new List<TierChoice>[n];
 
-            for (int i = 0; i < n; i++)
+            for (int i = 0; i < n + m; i++)
             {
-                var opts = TierOptions(p, lines[i], pick[i], budget, round, rules, v, g);
+                int count;
+                if (i < n) { tierOpts[i] = TierOptions(p, lines[i], pick[i], budget, round, rules, v, g); count = tierOpts[i].Count; }
+                else count = groups[i - n].Count;
                 var next = new double[budget + 1];
                 for (int c = 0; c <= budget; c++) next[c] = double.NegativeInfinity;
                 from[i] = new int[budget + 1];
-                chosen[i] = new TierChoice[budget + 1];
+                chosen[i] = new int[budget + 1];
                 for (int c = 0; c <= budget; c++)
                 {
                     if (double.IsNegativeInfinity(dp[c])) continue;
-                    foreach (var o in opts)
+                    for (int k = 0; k < count; k++)
                     {
-                        int nc = c + o.Cost;
+                        int oc = i < n ? tierOpts[i][k].Cost : groups[i - n][k].Cost;
+                        double og = i < n ? tierOpts[i][k].Gain : groups[i - n][k].Gain;
+                        int nc = c + oc;
                         if (nc > budget) continue;
-                        double val = dp[c] + o.Gain;
+                        double val = dp[c] + og;
                         if (val > next[nc] + 1e-9)
                         {
                             next[nc] = val;
                             from[i][nc] = c;
-                            chosen[i][nc] = o;
+                            chosen[i][nc] = k;
                         }
                     }
                 }
@@ -308,13 +434,16 @@ namespace Hommage.Core.AI
                 if (dp[c] > dp[bestC] + 1e-9) bestC = c;
 
             var result = new TierChoice[n];
+            var extras = new VarietyOption[m];
             int cur = bestC;
-            for (int i = n - 1; i >= 0; i--)
+            for (int i = n + m - 1; i >= 0; i--)
             {
-                result[i] = chosen[i][cur];
+                int k = chosen[i][cur];
+                if (i < n) result[i] = tierOpts[i][k];
+                else extras[i - n] = groups[i - n][k];
                 cur = from[i][cur];
             }
-            return (dp[bestC], bestC, result);
+            return (dp[bestC], bestC, result, extras);
         }
 
         /// <summary>All worthwhile (buy base, buy upgraded, upgrade owned) combinations for one tier, best gain per cost.</summary>

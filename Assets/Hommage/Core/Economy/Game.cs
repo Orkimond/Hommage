@@ -18,6 +18,10 @@ namespace Hommage.Core.Economy
         public int Income { get; internal set; }
         /// <summary>The round modifier revealed this round (M6), or null.</summary>
         public string Modifier { get; internal set; }
+        /// <summary>The battlefield in effect this round (23 Dec), or null.</summary>
+        public string Battlefield { get; internal set; }
+        /// <summary>This round's calendar event.</summary>
+        public RoundEvent Event { get; internal set; }
         public int FirstSide { get; internal set; }
         public IReadOnlyList<TurnAction>[] Actions { get; } = new IReadOnlyList<TurnAction>[2];
         /// <summary>Gold left after each player's buy phase.</summary>
@@ -97,9 +101,12 @@ namespace Hommage.Core.Economy
             EndReason = from.EndReason;
             history.AddRange(from.history);
             ActiveModifier = from.ActiveModifier;
+            ActiveBattlefield = from.ActiveBattlefield;
+            BattlefieldLastRound = from.BattlefieldLastRound;
+            usedBattlefields.AddRange(from.usedBattlefields);
             if (from.current != null)
             {
-                current = new RoundRecord { Round = from.current.Round, Income = from.current.Income, Modifier = from.current.Modifier };
+                current = new RoundRecord { Round = from.current.Round, Income = from.current.Income, Modifier = from.current.Modifier, Battlefield = from.current.Battlefield, Event = from.current.Event };
                 turns = new[] { new TurnContext(this, 0), new TurnContext(this, 1) };
             }
         }
@@ -136,6 +143,7 @@ namespace Hommage.Core.Economy
         /// <summary>1 = alone, 2 = pair, 3 = triple: Horde units always pair, and make triples once their tier's pairing building is built.</summary>
         public static int StackSizeFor(PlayerState p, UnitDef u)
         {
+            if (u.IsMercenary) return 1;   // mercenaries are never paired
             bool tierPaired = IsPaired(p, u);
             return u.Horde ? (tierPaired ? 3 : 2) : (tierPaired ? 2 : 1);
         }
@@ -149,19 +157,27 @@ namespace Hommage.Core.Economy
         FightBonus WithFresh(int i, FightBonus b)
         {
             if (!b.FreshRecruits || turns == null) return b;
-            b.FreshCounts = turns[i].Taken.Where(a => a.Kind == TurnActionKind.Buy).GroupBy(a => players[i].FightDef(a.Unit)).ToDictionary(g => g.Key, g => g.Count());
+            b.FreshCounts = turns[i].Taken.Where(a => a.Kind == TurnActionKind.Buy || a.Kind == TurnActionKind.Hire || a.Kind == TurnActionKind.CorpseBuy).GroupBy(a => players[i].FightDef(a.Unit)).ToDictionary(g => g.Key, g => g.Count());
             return b;
         }
 
         /// <summary>The round modifier in effect this round (null if none).</summary>
         public RoundModifier ActiveModifier { get; private set; }
 
-        public static FightBonus BonusFor(PlayerState p, RoundModifier modifier)
+        public static FightBonus BonusFor(PlayerState p, RoundModifier modifier, BattlefieldDef battlefield = null)
         {
             var fb = BonusFor(p);
             modifier?.FightEffect?.Invoke(fb);
+            battlefield?.FightEffect?.Invoke(fb);
             return fb;
         }
+
+        /// <summary>The battlefield in effect (null if none) and the last round it lasts.</summary>
+        public BattlefieldDef ActiveBattlefield { get; private set; }
+        public int BattlefieldLastRound { get; private set; }
+        /// <summary>Rounds the battlefield still lasts, this one included (0 if none).</summary>
+        public int BattlefieldRoundsLeft => ActiveBattlefield == null ? 0 : Math.Max(0, BattlefieldLastRound - Round + 1);
+        readonly List<string> usedBattlefields = new List<string>();
 
         public static FightBonus BonusFor(PlayerState p)
         {
@@ -171,8 +187,14 @@ namespace Hommage.Core.Economy
                 ScrollOfAttack = p.HasItem(i => i.ScrollOfAttack),
                 HolyWater = p.HasItem(i => i.HolyWater),
                 T5DamageReduction = p.HasItem(i => i.TowerShield) ? 1 : 0,
-                InjuredTargetBonus = p.Hero?.InjuredDamageBonus ?? 0,
+                InjuredTargetBonus = (p.Hero?.InjuredDamageBonus ?? 0) + (p.HasPotion(Extras.Bloodlust) ? 1 : 0),
                 ShroudRevive = p.HasItem(i => i.Shroud) ? 2 : 0,
+                Ballista = p.HasExtra(Extras.Ballista),
+                FirstAidTent = p.HasExtra(Extras.FirstAidTent),
+                Catapult = p.HasExtra(Extras.Catapult),
+                LowTierHealthUpTo = p.TreeLevel,
+                PotionHealth = p.HasPotion(Extras.Bigness) ? 1 : 0,
+                MinGiantSlayer = p.HasPotion(Extras.Bravery) ? 1 : 0,
             };
             if (p.HasFactionBuilding(3))
                 switch (FactionBuildings.Unique(p.Faction))
@@ -215,13 +237,51 @@ namespace Hommage.Core.Economy
             current.Income = min == max ? min : Rng.Range(min, max);
             foreach (var p in players)
             {
+                p.Round = Round;
                 p.Gold += current.Income + p.IncomeBonus;
                 p.GrowPools(Round);
             }
             int interval = Math.Max(1, Rules.ItemInterval);
             int itemTier = Round % interval == 0 ? Round / interval : 0;
             ActiveModifier = null;
-            if (Rules.UseItems && itemTier >= 1 && itemTier <= 5)
+            // Battlefields (23 Dec): one starts in rounds 3, 7, 11, 15 and lasts 3 rounds; drawn without repeats.
+            bool battlefieldStarts = false;
+            if (Rules.UseBattlefields)
+            {
+                if (ActiveBattlefield != null && Round > BattlefieldLastRound) ActiveBattlefield = null;
+                if (ActiveBattlefield == null && Battlefields.StartRounds.Contains(Round))
+                {
+                    var left = Battlefields.All.Where(b => !usedBattlefields.Contains(b.Name)).ToList();
+                    if (left.Count > 0)
+                    {
+                        ActiveBattlefield = left[Rng.Next(left.Count)];
+                        usedBattlefields.Add(ActiveBattlefield.Name);
+                        BattlefieldLastRound = Round + Battlefields.Duration - 1;
+                        battlefieldStarts = true;
+                    }
+                }
+                current.Battlefield = ActiveBattlefield?.Name;
+            }
+            current.Event = Calendar.EventAt(Round, Rules);
+            if (current.Event == RoundEvent.Camp)
+            {
+                int tier = Calendar.CampTier(Round);
+                foreach (var p in players)
+                {
+                    var pool = Mercenaries.ForTier(tier).ToList();
+                    var offer = new List<UnitDef>();
+                    while (offer.Count < 2 && pool.Count > 0) { int k = Rng.Next(pool.Count); offer.Add(pool[k]); pool.RemoveAt(k); }
+                    p.CampOffer = offer.ToArray();
+                }
+                current.Modifier = $"Mercenary Camp: hire a T{tier}.5 mercenary";
+            }
+            else if (current.Event == RoundEvent.Merchant)
+            {
+                foreach (var p in players) p.MerchantOffer = Merchant.Offer(p, Round, Rules, Rng);
+                current.Modifier = "Travelling Merchant: buy an item";
+            }
+            else if (battlefieldStarts) { }   // a new battlefield replaces this round's daily modifier
+            else if (Rules.UseItems && itemTier >= 1 && itemTier <= 5)
             {
                 // Item round: each player is offered two items of this tier, instead of the usual modifier.
                 foreach (var p in players)
@@ -235,7 +295,8 @@ namespace Hommage.Core.Economy
             }
             else if (Rules.UseModifiers)
             {
-                var available = modifierBank.Where(m => m.AvailableFrom <= Round).ToList();
+                // With battlefields the fight modifiers live there, so the daily bank is economy-only.
+                var available = modifierBank.Where(m => m.AvailableFrom <= Round && !(Rules.UseBattlefields && m.FightEffect != null)).ToList();
                 if (available.Count > 0)
                 {
                     var m = available[Rng.Next(available.Count)];
@@ -287,6 +348,8 @@ namespace Hommage.Core.Economy
             for (int i = 0; i < 2; i++)
             {
                 if (players[i].PendingOffer != null) ChooseItem(i, Rng.Next(players[i].PendingOffer.Length));   // no choice made: random
+                players[i].CampOffer = null;       // the camp and the merchant leave at the end of the buy phase
+                players[i].MerchantOffer = null;
                 current.Actions[i] = turns[i].Taken.ToList();
                 current.GoldAfterTurn[i] = players[i].Gold;
                 current.Armies[i] = players[i].Army.ToList();
@@ -294,7 +357,7 @@ namespace Hommage.Core.Economy
             current.FirstSide = NextFirstSide;
             NextFirstSide = 1 - NextFirstSide;
             currentFight = new Fight(players[0].FightArmy(), players[1].FightArmy(), current.FirstSide, Rng, Rules.FightActivationCap,
-                bonuses: new[] { WithFresh(0, BonusFor(players[0], ActiveModifier)), WithFresh(1, BonusFor(players[1], ActiveModifier)) });
+                bonuses: new[] { WithFresh(0, BonusFor(players[0], ActiveModifier, ActiveBattlefield)), WithFresh(1, BonusFor(players[1], ActiveModifier, ActiveBattlefield)) });
             return currentFight;
         }
 
@@ -311,6 +374,8 @@ namespace Hommage.Core.Economy
 
             rec.FightResult = fight.Result;
             if (Rules.KeepFights) rec.Fight = fight;
+            int deaths = fight.Deaths[0] + fight.Deaths[1];
+            foreach (var p in players) { p.AddCorpses(deaths); p.EndOfRound(); }
             players[0].Points += rec.FightResult.PointsA;
             players[1].Points += rec.FightResult.PointsB;
             rec.PointsAfter[0] = players[0].Points;
@@ -337,7 +402,7 @@ namespace Hommage.Core.Economy
             sb.AppendLine($"A = {players[0].Faction.Name} ({controllers[0].Name}), B = {players[1].Faction.Name} ({controllers[1].Name}), seed {Rng.Seed}");
             foreach (var r in history)
             {
-                sb.AppendLine($"Round {r.Round}: income +{r.Income}" + (r.Modifier != null ? $" · modifier: {r.Modifier}" : ""));
+                sb.AppendLine($"Round {r.Round}: income +{r.Income}" + (r.Modifier != null ? $" · modifier: {r.Modifier}" : "") + (r.Battlefield != null ? $" · battlefield: {r.Battlefield}" : ""));
                 for (int i = 0; i < 2; i++)
                 {
                     string acts = r.Actions[i].Count == 0 ? "nothing" : string.Join(", ", r.Actions[i]);
