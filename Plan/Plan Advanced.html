@@ -454,6 +454,7 @@
   </ul></div>
   <div class="callout ok"><b>Built (23 Dec, night; commits 6c2a0f8, ca1139e):</b> everything in the decided list above, in the rules engine, the AIs, the simulator and the game. The calendar, battlefields, 12 mercenaries with the new keywords (Taunt, Skyhunter, Breaker, Harass), the Merchant, Workshop, Tree of Life, Potion Tent and potions, Graveyard and corpses, Recruiting Hall, and the Market and Treasury (test switch only). The value AI plans hires, merchant items, extras, potions and corpse buys in its exact search; the Hard v2 judge also sees them. Game screens: your Build screen with a Recruit window per tier (large cards, keyword rules written out), camp and merchant popups, battlefield with rounds left (PC and phone). Simulator: <code>--events</code>, <code>--economy-buildings</code>, <code>--merc</code>, <code>--extra-cost</code>, <code>--merchant-price</code>; the report gains <code>variety.csv</code> (offered, taken, win rate with and without each one). 243 tests pass.
   <br><b>Running:</b> every AI retrained with the new rules on (Medium, Hard network, opening book, Hard v2 styles and judge), then a ladder, balance with Medium and Hard, and the variety score. Log: <code>TestResults/variety-train.txt</code>. Until it finishes, the AIs play the new mechanics on starting values. Pending your round 7 answers: Vanguard, Potion Tent rules, Graveyard cap, Harass, Tree of Life price. These are built as proposed and are easy to change.</div>
+  <div class="callout ok"><b>Round 7 answers (23 Dec, 21:42):</b> Vanguard dropped (your note: maybe later as an item or building ability; for now it interrupts the flow). Potion Tent, Graveyard (30 corpses), Harass and Tree of Life confirmed as proposed; all four were already built that way. <b>Balance marker:</b> the Hard AI (v2) from now on, not Medium; Medium gets a retrain once the new features are done.</div>
   <div class="callout"><b>Your Wyvern question:</b> "stops healing and revives on what it hits" is the Wound keyword. A unit the Wyvern damages can't be healed or revived for the rest of that fight. With your Harass and Attacks 2, it wounds two different units per activation.</div>
   <table>
     <tr><th>Item</th><th>Proposal</th><th>Your call</th></tr>
@@ -631,7 +632,7 @@
 
 <!-- Saved answers are embedded here by the "Save to file" button. -->
 <script id="saved-answers" type="application/json">{
-  "savedAt": "2026-12-23T10:11:29.767Z",
+  "savedAt": "2026-12-23T10:42:16.067Z",
   "answers": {
     "S73": {
       "sel": [
@@ -1042,6 +1043,36 @@
     "S142": {
       "sel": [
         1
+      ],
+      "note": ""
+    },
+    "S143": {
+      "sel": [
+        0
+      ],
+      "note": "Drop Vanguard, might be a nice item or building ability but not a general one. For now I think it interrupts flow too much."
+    },
+    "S144": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S145": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S146": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S147": {
+      "sel": [
+        0
       ],
       "note": ""
     },
