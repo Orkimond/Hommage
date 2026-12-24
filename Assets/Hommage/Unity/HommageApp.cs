@@ -2000,6 +2000,7 @@ namespace Hommage.UnityUI
             yield return new WaitForSeconds(0.35f);
             yield return Shot(dir, "recruit-round1");
             recruitAll = false; recruitAllBuyableOnly = true; Render();
+            if (session.Apply(TurnAction.Build(2))) { Render(); yield return Shot(dir, "buy-round1-built-t2"); }   // the bank's green +1
             session.AutoBuy();
             yield return Shot(dir, "buy-round1-autobuy");
             session.EndTurn();

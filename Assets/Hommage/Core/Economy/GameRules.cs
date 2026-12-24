@@ -70,7 +70,7 @@ namespace Hommage.Core.Economy
             ["Elves:1"] = 13, ["Elves:2"] = 19, ["Elves:3"] = 33,      // stage A search (21 Dec); Pairing II 15: 22 Dec
             ["Orcs:1"] = 8, ["Orcs:2"] = 9, ["Orcs:3"] = 30,        // Orc Pairing I >= 8 (user); stage C search 10
             ["Undead:1"] = 8, ["Undead:2"] = 13, ["Undead:3"] = 16,    // Undead II 9, III 16
-            ["Mages:1"] = 10, ["Mages:2"] = 17, ["Mages:3"] = 28,      // Mages (24 Dec): tuned with Hard v2 from Pairing I 11, II 16, University 40
+            ["Mages:1"] = 9, ["Mages:2"] = 17, ["Mages:3"] = 28,      // Mages (24 Dec): tuned with Hard v2 from Pairing I 11, II 16, University 40
         };
         /// <summary>When true, simulations (Simulation() and batch runs) include modifiers and faction buildings: the full game.</summary>
         public static bool SimulateFullGame;
