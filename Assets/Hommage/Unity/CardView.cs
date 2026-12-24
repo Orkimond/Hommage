@@ -93,16 +93,45 @@ namespace Hommage.UnityUI
         /// <param name="hp">Current health in a fight (null in the shop).</param>
         /// <param name="maxHp">Full health in a fight (card health plus bonuses); defaults to the card's health.</param>
         /// <param name="ghostHp">Health just before the last hit: the lost part shows as a pale segment that drains away.</param>
-        public static RectTransform Build(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge = null, int? maxHp = null, int? ghostHp = null)
+        /// <param name="statuses">Mages statuses on the unit (kind and number; 0 = no number), drawn as icons over the picture.</param>
+        public static RectTransform Build(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge = null, int? maxHp = null, int? ghostHp = null,
+            IReadOnlyList<(string kind, int amount)> statuses = null)
         {
             int max = maxHp ?? u.Health;
             bool wasSuspended = Ui.SuspendScale;
             Ui.SuspendScale = true;   // card text keeps its designed size (cards have a fixed layout)
-            try { return BuildCard(parent, u, hp, width, height, border, badge, max, ghostHp); }
+            try { return BuildCard(parent, u, hp, width, height, border, badge, max, ghostHp, statuses); }
             finally { Ui.SuspendScale = wasSuspended; }
         }
 
-        static RectTransform BuildCard(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge, int max, int? ghostHp = null)
+        static readonly Dictionary<string, Texture2D> statusArt = new Dictionary<string, Texture2D>();
+
+        /// <summary>A status's icon from Resources/StatusArt ("Weak", "Burn"...), or null.</summary>
+        public static Texture2D StatusIcon(string kind)
+        {
+            if (!statusArt.TryGetValue(kind, out var t)) statusArt[kind] = t = Resources.Load<Texture2D>("StatusArt/" + kind);
+            return t;
+        }
+
+        /// <summary>What a status does, for its icon's tooltip.</summary>
+        public static string StatusRule(string kind, int n)
+        {
+            switch (kind)
+            {
+                case "Weak": return $"Weak {n}: its next attack has {n} less attack.";
+                case "Vulnerable": return $"Vulnerable {n}: it takes {n} extra damage the next time it is damaged.";
+                case "Burn": return $"Burn {n}: it takes {n} damage after its next turn, ignoring armor; until then it can't be healed or revived.";
+                case "Blind": return "Blind: its next attack is not ranged.";
+                case "Slow": return "Slow: its next attack is not flying or mounted.";
+                case "Strengthen": return $"Strengthen {n}: its next attack has {n} more attack and Sweep {n} (+{n} per other unit in the target's pair or triple).";
+                case "Toughen": return $"Toughen {n}: {n} more armor against the next hit.";
+                case "Haste": return "Haste: its next attack is mounted (ignores protection).";
+                default: return kind;
+            }
+        }
+
+        static RectTransform BuildCard(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge, int max, int? ghostHp = null,
+            IReadOnlyList<(string kind, int amount)> statuses = null)
         {
             var outer = Ui.Round(Ui.Box(parent, border, u.Name), 7, Ui.Shape.Flat, shadow: true);
             Ui.Layout(outer, prefW: width, minW: width, prefH: height, minH: height);
@@ -194,6 +223,44 @@ namespace Hommage.UnityUI
                 var chip = Ui.Label(kwArea, ChipText(k), small ? 9 : 11, Ui.Ink, TextAnchor.MiddleLeft);
                 chip.raycastTarget = true;
                 chip.gameObject.AddComponent<KeywordHover>().Text = Explain(k);
+            }
+
+            // Statuses: a row of HoMM-style spell icons along the bottom of the picture, buffs first (hover for the rule).
+            if (statuses != null && statuses.Count > 0)
+            {
+                float icon = Mathf.Clamp(width * 0.17f, 16, 26);
+                var strip = Ui.Node("Statuses", card);
+                Ui.Place(strip, 0, 0.5f, 1, 0.5f, 4, 2, 4, -icon - 2);
+                var row = strip.gameObject.AddComponent<HorizontalLayoutGroup>();
+                row.spacing = 2;
+                row.childAlignment = TextAnchor.LowerLeft;
+                row.childControlWidth = row.childControlHeight = false;
+                row.childForceExpandWidth = row.childForceExpandHeight = false;
+                foreach (var (kind, n) in statuses)
+                {
+                    bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste";
+                    var frame = Ui.Box(strip, buff ? new Color(0.3f, 0.75f, 0.35f, 0.95f) : new Color(0.75f, 0.35f, 0.85f, 0.95f), kind);
+                    frame.rectTransform.sizeDelta = new Vector2(icon, icon);
+                    frame.raycastTarget = true;
+                    frame.gameObject.AddComponent<KeywordHover>().Text = StatusRule(kind, n);
+                    var spell = StatusIcon(kind);
+                    if (spell != null)
+                    {
+                        var img = Ui.Node("Icon", frame.transform).gameObject.AddComponent<RawImage>();
+                        img.texture = spell;
+                        img.raycastTarget = false;
+                        Ui.Stretch(img.rectTransform, 1, 1, 1, 1);
+                    }
+                    else Ui.Stretch(Ui.Label(frame.transform, kind.Substring(0, 2), 9, Ui.Ink, TextAnchor.MiddleCenter).rectTransform);
+                    if (n > 0)
+                    {
+                        var num = Ui.Label(frame.transform, $"<b>{n}</b>", 10, Ui.Ink, TextAnchor.LowerRight);
+                        var o = num.gameObject.AddComponent<Outline>();
+                        o.effectColor = Color.black;
+                        o.effectDistance = new Vector2(1, -1);
+                        Ui.Stretch(num.rectTransform, 0, 0, 1, -1);
+                    }
+                }
             }
 
             if (!string.IsNullOrEmpty(badge))

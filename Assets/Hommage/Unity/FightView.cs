@@ -18,7 +18,10 @@ namespace Hommage.UnityUI
     public sealed class FightView : MonoBehaviour
     {
         public const float CardW = 140, CardH = 196;
-        const float FrontLabelW = 58, Gap = 10;
+        const float Gap = 10;
+        /// <summary>Phones held upright: the lanes are tall and narrow, so cards grow to fill them and the FRONT column narrows.</summary>
+        static bool Upright => Ui.Mobile && Screen.height > Screen.width;
+        static float FrontLabelW => Upright ? 26 : 58;
 
         public Fight Fight { get; private set; }
         /// <summary>True while events are still being played back.</summary>
@@ -202,6 +205,21 @@ namespace Hommage.UnityUI
 
         int Hp(FightUnit u) => hpShown.TryGetValue(u, out int h) ? h : u.MaxHealth;
 
+        /// <summary>A unit's statuses for its card's icons: buffs first, then debuffs (0 = a status without a number).</summary>
+        static List<(string kind, int amount)> Statuses(FightUnit u)
+        {
+            var l = new List<(string, int)>();
+            if (u.Strengthen > 0) l.Add(("Strengthen", u.Strengthen));
+            if (u.Toughen > 0) l.Add(("Toughen", u.Toughen));
+            if (u.Haste) l.Add(("Haste", 0));
+            if (u.Weak > 0) l.Add(("Weak", u.Weak));
+            if (u.Vulnerable > 0) l.Add(("Vulnerable", u.Vulnerable));
+            if (u.Burn > 0) l.Add(("Burn", u.Burn));
+            if (u.Blind) l.Add(("Blind", 0));
+            if (u.Slow) l.Add(("Slow", 0));
+            return l;
+        }
+
         void Refresh(Widget w)
         {
             var u = w.Unit;
@@ -209,16 +227,15 @@ namespace Hommage.UnityUI
             string badge = waitingShown.Contains(u) ? "WAITING"
                 : under.Count > 0 ? $"{(under.Count == 1 ? "PAIR" : "TRIPLE")} · {string.Join("/", under.Select(Hp))} hp under"
                 : null;
-            string statuses = u.StatusText;   // Mages buffs and debuffs
-            if (statuses.Length > 0) badge = badge == null ? statuses : badge + " · " + statuses;
+            var statuses = Statuses(u);   // Mages buffs and debuffs: icons on the card
             Color border = actor == u ? Ui.Accent : Ui.Border;
-            string key = $"{Hp(u)}|{badge}|{border}|{u.MaxHealth}";
+            string key = $"{Hp(u)}|{badge}|{border}|{u.MaxHealth}|{u.StatusText}";
             if (key == w.Key) return;
             w.Key = key;
             Ui.Clear(w.Content);
             int? ghost = w.LastHp.HasValue && w.LastHp.Value > Hp(u) ? w.LastHp : null;
             w.LastHp = Hp(u);
-            var card = CardView.Build(w.Content, u.Def, Hp(u), CardW, CardH, border, badge, u.MaxHealth, ghost);
+            var card = CardView.Build(w.Content, u.Def, Hp(u), CardW, CardH, border, badge, u.MaxHealth, ghost, statuses);
             Ui.Stretch(card);
             Ui.Clear(w.Shadows);
             for (int i = under.Count; i >= 1; i--)
@@ -247,7 +264,7 @@ namespace Hommage.UnityUI
 
         // ------------------------------------------------------------ layout (every frame)
 
-        float LaneScale(int side) => tables[side] == null ? 1 : Mathf.Clamp(tables[side].rect.height / CardH, 0.45f, 1f);
+        float LaneScale(int side) => tables[side] == null ? 1 : Mathf.Clamp(tables[side].rect.height / CardH, 0.45f, Upright ? 1.3f : 1f);
 
         Vector2 ToLayer(RectTransform table, float x)
         {
