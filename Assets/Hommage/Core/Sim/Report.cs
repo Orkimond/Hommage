@@ -228,6 +228,9 @@ namespace Hommage.Core.Sim
                 var h = new Csv("faction", "hero", "games_vs_others", "win_rate_vs_others");
                 foreach (var x in s.Heroes.OrderBy(x => x.Faction).ThenBy(x => x.Hero)) h.Row(x.Faction, x.Hero, x.Games, Rate(x.Wins, x.Games));
                 files["heroes.csv"] = h.ToString();
+                var hv = new Csv("hero", "opponent", "games", "win_rate");
+                foreach (var x in s.HeroesVs.OrderBy(x => x.Hero).ThenBy(x => x.Faction)) hv.Row(x.Hero, x.Faction, x.Games, Rate(x.Wins, x.Games));
+                files["heroes_vs.csv"] = hv.ToString();
             }
             if (s.ItemStats.Count > 0)
             {

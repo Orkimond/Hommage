@@ -26,6 +26,39 @@ namespace Hommage.Core.Combat
         public int Kills { get; internal set; }
         /// <summary>Damaged by a Wounding enemy: can't be healed or revived this fight.</summary>
         public bool Wounded { get; internal set; }
+        // ---- Statuses (Mages, 24 Dec). Numbers stack; each is used up as described. ----
+        /// <summary>Weak X: its next attack has X less attack. Strengthen X: its next attack has X more.</summary>
+        public int Weak { get; internal set; }
+        public int Strengthen { get; internal set; }
+        /// <summary>Vulnerable X: it takes X extra damage the next time it is damaged.</summary>
+        public int Vulnerable { get; internal set; }
+        /// <summary>Burn X: it takes X damage (ignoring armor) after its next activation.</summary>
+        public int Burn { get; internal set; }
+        /// <summary>Toughen X: X more armor against the next attack that hits it.</summary>
+        public int Toughen { get; internal set; }
+        /// <summary>Blind: its next attack is not ranged. Slow: its next attack is not flying or mounted. Haste: its next attack is mounted.</summary>
+        public bool Blind { get; internal set; }
+        public bool Slow { get; internal set; }
+        public bool Haste { get; internal set; }
+
+        /// <summary>Short text of its current statuses (for the fight table), e.g. "Weak 1 · Burn 1".</summary>
+        public string StatusText
+        {
+            get
+            {
+                var parts = new List<string>();
+                if (Weak > 0) parts.Add("Weak " + Weak);
+                if (Vulnerable > 0) parts.Add("Vuln " + Vulnerable);
+                if (Burn > 0) parts.Add("Burn " + Burn);
+                if (Blind) parts.Add("Blind");
+                if (Slow) parts.Add("Slow");
+                if (Strengthen > 0) parts.Add("Str " + Strengthen);
+                if (Toughen > 0) parts.Add("Tough " + Toughen);
+                if (Haste) parts.Add("Haste");
+                return string.Join(" · ", parts);
+            }
+        }
+
         /// <summary>Armor removed by Breaker hits this fight.</summary>
         public int ArmorLoss { get; internal set; }
         /// <summary>One-off attack bonus for the next attack (Scroll of Attack).</summary>
@@ -106,6 +139,16 @@ namespace Hommage.Core.Combat
         public int LowTierHealthUpTo;
         /// <summary>Orc potions (this fight only): Bigness (+1 health to all units), Bravery (every unit has at least Giant Slayer 1).</summary>
         public int PotionHealth, MinGiantSlayer;
+
+        // ---- Mages (24 Dec) ----
+        /// <summary>Mages Guild level 0-5: at the start of each fight, that many random buffs on allies and debuffs on enemies.</summary>
+        public int GuildLevel;
+        /// <summary>University: the numbers on buffs and debuffs your units give are this much higher.</summary>
+        public int Amplify;
+        /// <summary>Hero (Brewmaster): the numbers on buffs your units give are this much higher.</summary>
+        public int BuffBonus;
+        /// <summary>Hero (Hexblade): at the start of each fight, this many of the enemy's first cards get Weak 1 and Vulnerable 1.</summary>
+        public int HexStart;
     }
 
     public sealed class FightSide

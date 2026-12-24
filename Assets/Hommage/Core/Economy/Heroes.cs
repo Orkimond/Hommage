@@ -54,6 +54,14 @@ namespace Hommage.Core.Economy
         public Dictionary<string, int> BuildingCostDelta = new Dictionary<string, int>();
         /// <summary>Faction building price changes (1 = Pairing I, 2 = Pairing II, 3 = unique): Witch King Pairing II +1.</summary>
         public Dictionary<int, int> FactionBuildingCostDelta = new Dictionary<int, int>();
+        /// <summary>Extra building price changes by name (Archmagus: the Mages Guild's levels).</summary>
+        public Dictionary<string, int> ExtraCostDelta = new Dictionary<string, int>();
+        /// <summary>Brewmaster: the numbers on buffs your units give are this much higher.</summary>
+        public int BuffBonus;
+        /// <summary>Hexblade: at the start of each fight, this many of the enemy's first cards get Weak 1 and Vulnerable 1.</summary>
+        public int HexStart;
+        /// <summary>Not offered (a candidate set that is switched off: Mages placeholders vs concepts).</summary>
+        public bool Disabled;
 
         /// <summary>Rules text with the current tunable numbers filled in.</summary>
         public string Text => Description
@@ -139,9 +147,53 @@ namespace Hommage.Core.Economy
                 },
                 Description = "Grims gain Leech 1 (heal themselves 1 after each attack) but lose Revive. Reapers' bank grows from the start of the game. The T5 and T5.5 buildings cost {t5} and {t55} more.",
             },
+            // ---- Mages (24 Dec). Placeholders for tuning the faction first (no ability), then five concepts for the user to pick 3. ----
+            new HeroDef { Name = "Apprentice Aldo", Faction = "Mages", Description = "Placeholder hero: no ability." },
+            new HeroDef { Name = "Apprentice Bryn", Faction = "Mages", Description = "Placeholder hero: no ability." },
+            new HeroDef { Name = "Apprentice Cato", Faction = "Mages", Description = "Placeholder hero: no ability." },
+            new HeroDef
+            {
+                Name = "Archmagus Solenne", Faction = "Mages",
+                ExtraCostDelta = { ["Mages Guild"] = -2, ["Mages Guild II"] = -2, ["Mages Guild III"] = -2, ["Mages Guild IV"] = -2, ["Mages Guild V"] = -2 },
+                Description = "Guild scholar: every level of the Mages Guild costs 2 less. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Tinker Brix", Faction = "Mages", StartUnits = new[] { "Gremlin" },
+                UnitCostDelta = { ["Gremlin"] = -1, ["Master Gremlin"] = -1 },
+                Description = "Gremlin swarm: start with a Gremlin; Gremlins and Master Gremlins cost 1 less. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Golem Warden Orsk", Faction = "Mages", MusterTiers = new[] { 2 },
+                UnitMods = { new UnitMod { Unit = "Stone Golem", Health = 1 }, new UnitMod { Unit = "Iron Golem", Health = 1 } },
+                Description = "Wall of stone: Stone and Iron Golems +1 health; building the Iron Golem building upgrades a Stone Golem free. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Hexblade Mirena", Faction = "Mages", HexStart = 2,
+                Description = "Hex: at the start of each fight, the enemy's first 2 cards get Weak 1 and Vulnerable 1. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Brewmaster Kael", Faction = "Mages", BuffBonus = 1,
+                Description = "Potent brews: the buffs your units give are 1 stronger (Strengthen and Toughen). Start with {gold} gold.",
+            },
         };
 
-        public static IEnumerable<HeroDef> For(string faction) => All.Where(h => h.Faction == faction);
+        public static IEnumerable<HeroDef> For(string faction) => All.Where(h => h.Faction == faction && !h.Disabled);
+
+        /// <summary>
+        /// The Mages' heroes in play (24 Dec): "trivial" = three placeholders with no ability (for tuning the faction before
+        /// heroes), "concepts" = the five hero ideas being tested, for the user to choose three.
+        /// </summary>
+        public static void UseMagesHeroes(string set)
+        {
+            foreach (var h in All.Where(h => h.Faction == "Mages"))
+                h.Disabled = set == "trivial" ? !h.Name.StartsWith("Apprentice") : h.Name.StartsWith("Apprentice");
+        }
+
+        static Heroes() => UseMagesHeroes("concepts");
         public static HeroDef Named(string name) => All.FirstOrDefault(h => string.Equals(h.Name, name, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>Tuning: "Arthur.gold=3", "Gwendalyn.gold=-4", "Smaug.building=2", "Smaug.atk=2", "Smaug.hp=3".</summary>
@@ -160,6 +212,9 @@ namespace Hommage.Core.Economy
                 case "base": hero.SurchargeBase = v; break;        // Dracula.base = x (T5 building)
                 case "upgrade": hero.SurchargeUpgrade = v; break;  // Dracula.upgrade = y (T5.5 building)
                 case "order": hero.BuildingsInOrder = v != 0; break; // Arthur.order=0: experiment without the build-order rule
+                case "guild": foreach (var g in Extras.GuildLevels) hero.ExtraCostDelta[g] = v; break;   // Archmagus: each Guild level +v
+                case "buff": hero.BuffBonus = v; break;
+                case "hex": hero.HexStart = v; break;
                 default: throw new ArgumentException("Unknown hero setting " + setting);
             }
         }

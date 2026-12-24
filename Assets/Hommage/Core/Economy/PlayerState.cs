@@ -98,7 +98,16 @@ namespace Hommage.Core.Economy
         public IEnumerable<string> PotionsBought => potions;
         /// <summary>Tree of Life level this round (0-3).</summary>
         public int TreeLevel => HasExtra(Extras.TreeOfLife) ? Extras.TreeLevel(ExtraBuiltRound(Extras.TreeOfLife), Round) : 0;
-        public int ExtraCost(string name) { var e = Extras.Named(name); return e == null ? 0 : Extras.Cost(rules, e); }
+        public int ExtraCost(string name)
+        {
+            var e = Extras.Named(name);
+            if (e == null) return 0;
+            int c = Extras.Cost(rules, e);
+            if (Hero != null && Hero.ExtraCostDelta.TryGetValue(name, out int d)) c += d;   // e.g. Archmagus: Guild levels cheaper
+            return Math.Max(1, c);
+        }
+        /// <summary>Mages Guild level (0-5).</summary>
+        public int GuildLevel => Extras.GuildLevels.Count(HasExtra);
 
         internal PlayerState(int index, FactionDef faction, GameRules rules)
         {

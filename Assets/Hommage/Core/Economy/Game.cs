@@ -198,6 +198,9 @@ namespace Hommage.Core.Economy
                 LowTierHealthUpTo = p.TreeLevel,
                 PotionHealth = p.HasPotion(Extras.Bigness) ? 1 : 0,
                 MinGiantSlayer = p.HasPotion(Extras.Bravery) ? 1 : 0,
+                GuildLevel = p.GuildLevel,
+                BuffBonus = p.Hero?.BuffBonus ?? 0,
+                HexStart = p.Hero?.HexStart ?? 0,
             };
             if (p.HasFactionBuilding(3))
                 switch (FactionBuildings.Unique(p.Faction))
@@ -212,6 +215,7 @@ namespace Hommage.Core.Economy
                     case UniqueEffect.Bloodthirst3: b.KillAttackBonusCap = 3; break;
                     case UniqueEffect.Undying: b.ExtraHealth = 1; b.ExtraHealthHordeOnly = true; break;
                     case UniqueEffect.ReviveBoost: b.ReviveBonus = 1; break;
+                    case UniqueEffect.Amplify: b.Amplify = 1; break;
                 }
             return b;
         }

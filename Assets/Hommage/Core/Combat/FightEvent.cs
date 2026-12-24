@@ -22,6 +22,8 @@ namespace Hommage.Core.Combat
         Revived,
         /// <summary>A Workshop-style machine (Ballista, Catapult) hits a unit; Actor is the machine.</summary>
         Machine,
+        /// <summary>A buff or debuff is given (Mages): Actor gives Target the status in Note (Actor may be null: the Mages Guild).</summary>
+        Status,
     }
 
     /// <summary>
@@ -76,6 +78,7 @@ namespace Hommage.Core.Combat
                 case FightEventType.Revived: return $"{a} brings {t} back with {Amount} health";
                 case FightEventType.PairSpill: return $"{a}'s leftover damage spills into {t} for {Amount} -> {hp}";
                 case FightEventType.Machine: return $"{a} hits {t} for {Amount} -> {hp}";
+                case FightEventType.Status: return a == null ? $"{t} gets {Note}" : $"{a} gives {t} {Note}";
                 default: return Type.ToString();
             }
         }

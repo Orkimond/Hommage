@@ -1,0 +1,200 @@
+using System.Linq;
+using Hommage.Core.AI;
+using Hommage.Core.Combat;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Sim;
+using NUnit.Framework;
+using static Hommage.Core.Tests.T;
+
+namespace Hommage.Core.Tests
+{
+    /// <summary>The Mages faction (the user's Tower-inspired design, 24 Dec 2026): statuses, the Guild, the University.</summary>
+    public class MagesStatusTests
+    {
+        static Fight WithBonus(UnitDef[] a, UnitDef[] b, FightBonus bonusA = null, FightBonus bonusB = null) =>
+            new Fight(a, b, 0, bonuses: new[] { bonusA, bonusB });
+
+        [Test]
+        public void Weak_LowersTheNextAttackOnly()
+        {
+            var f = F(new[] { U("Gremlin", 1, 5, "Applies Weak 1") }, new[] { U("Brute", 3, 9) });
+            LayOut(f, 1);
+            f.Step();   // A's Gremlin hits the Brute and weakens it
+            Assert.That(Find(f, "Brute").Weak, Is.EqualTo(1));
+            f.Step();   // B: nothing left to play; the Brute rotates and hits for 3 - 1
+            Assert.That(Find(f, "Gremlin").Health, Is.EqualTo(5 - 2));
+            Assert.That(Find(f, "Brute").Weak, Is.EqualTo(0), "used up");
+        }
+
+        [Test]
+        public void Vulnerable_AddsToTheNextDamage_ThenIsUsedUp()
+        {
+            var f = F(new[] { U("Golem", 1, 9, "Applies Vulnerable 2"), U("Hitter", 1, 9) }, new[] { U("Target", 0, 20) });
+            LayOut(f, 1);
+            f.Step();   // Golem: 1 damage, then Vulnerable 2
+            Assert.That(Find(f, "Target").Health, Is.EqualTo(19));
+            f.Step();
+            f.Step();   // Hitter: 1 + 2
+            Assert.That(Find(f, "Target").Health, Is.EqualTo(16));
+            Assert.That(Find(f, "Target").Vulnerable, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Burn_DamagesAfterTheUnitsNextActivation_IgnoringArmor()
+        {
+            var f = F(new[] { U("Djinn", 1, 9, "Applies Burn 1") }, new[] { U("Knight", 0, 5, "Armor 3") });
+            LayOut(f, 1);
+            f.Step();   // the hit is blocked by armour, but Burn 1 is applied
+            Assert.That(Find(f, "Knight").Burn, Is.EqualTo(1));
+            f.Step();   // the Knight activates, then burns
+            Assert.That(Find(f, "Knight").Health, Is.EqualTo(4));
+            Assert.That(f.Events.Any(e => e.Type == FightEventType.Machine && e.Actor.Def.Name == "Burn"));
+        }
+
+        [Test]
+        public void StrengthenAlly_BuffsAnotherUnit_UsedOnItsNextAttack()
+        {
+            var f = F(new[] { U("Front", 1, 9), U("Alchemist", 0, 9, "Strengthen Ally 1") }, new[] { U("Target", 0, 30) });
+            LayOut(f, 1);
+            f.Step();   // Front hits for 1
+            f.Step();
+            f.Step();   // Alchemist played: Front gets Strengthen 1
+            Assert.That(Find(f, "Front").Strengthen, Is.EqualTo(1));
+            f.Step();
+            f.Step();   // A rotates Front: 1 + 1
+            Assert.That(Find(f, "Target").Health, Is.EqualTo(30 - 1 - 2));
+        }
+
+        [Test]
+        public void Toughen_IsArmorAgainstTheNextHit()
+        {
+            var f = F(new[] { U("Hitter", 3, 9) }, new[] { U("Wall", 0, 9) });
+            LayOut(f, 1);
+            Find(f, "Wall").Toughen = 2;
+            f.Step();
+            Assert.That(Find(f, "Wall").Health, Is.EqualTo(9 - 1));
+            Assert.That(Find(f, "Wall").Toughen, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Blind_Slow_Haste_ChangeTheNextAttacksTargeting()
+        {
+            // An archer normally picks the enemy it can kill; blinded it hits like melee (the front, respecting protection).
+            var f = F(new[] { U("Archer", 1, 5, "Ranged") }, new[] { U("Front", 0, 9), U("Weakling", 0, 1) });
+            LayOut(f, 0); LayOut(f, 1);
+            Assert.That(f.ChooseTarget(f.A.Queue[0]).Def.Name, Is.EqualTo("Weakling"));
+            f.A.Queue[0].Blind = true;
+            Assert.That(f.ChooseTarget(f.A.Queue[0]).Def.Name, Is.EqualTo("Front"));
+            // A melee unit behind a protected archer: Haste lets it ignore the protection.
+            var g = F(new[] { U("Foot", 1, 5) }, new[] { U("Bow", 0, 3, "Ranged"), U("Back", 0, 3) });
+            LayOut(g, 0); LayOut(g, 1);
+            Assert.That(g.ChooseTarget(g.A.Queue[0]).Def.Name, Is.EqualTo("Back"));
+            g.A.Queue[0].Haste = true;
+            Assert.That(g.ChooseTarget(g.A.Queue[0]).Def.Name, Is.EqualTo("Bow"));
+        }
+
+        [Test]
+        public void AdvancedMagicalAttack_PicksTheDebuffThatSuitsTheTarget()
+        {
+            var cases = new (UnitDef target, string expect)[]
+            {
+                (U("Bow", 0, 9, "Ranged"), "Blind"), (U("Bird", 0, 9, "Flying"), "Slow"), (U("Knight", 0, 9, "Armor 1"), "Burn"),
+                (U("Brute", 3, 9), "Weak"), (U("Big", 1, 9), "Vulnerable"), (U("Tiny", 1, 2), "Weak"),
+            };
+            foreach (var (target, expect) in cases)
+            {
+                var f = F(new[] { U("Archmage", 1, 5, "Ranged", "Advanced Magical Attack") }, new[] { target });
+                LayOut(f, 1);
+                f.Step();
+                var status = f.Events.Where(e => e.Type == FightEventType.Status).Select(e => e.Note).FirstOrDefault();
+                Assert.That(status, Does.StartWith(expect), target.Name);
+            }
+        }
+
+        [Test]
+        public void University_AddsOneToUnitStatuses()
+        {
+            var f = WithBonus(new[] { U("Gremlin", 1, 5, "Applies Weak 1") }, new[] { U("Brute", 3, 9) }, new FightBonus { Amplify = 1 });
+            LayOut(f, 1);
+            f.Step();
+            Assert.That(Find(f, "Brute").Weak, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void MagesGuild_CastsOneBuffAndOneDebuffPerLevel_AtTheStart()
+        {
+            var f = WithBonus(Enumerable.Range(0, 6).Select(i => U("Mine" + i, 1, 3)).ToArray(), Enumerable.Range(0, 6).Select(i => U("Theirs" + i, 1, 3)).ToArray(),
+                new FightBonus { GuildLevel = 3 });
+            var casts = f.Events.Where(e => e.Type == FightEventType.Status && e.Turn == 0).ToList();
+            Assert.That(casts.Count(e => e.Target.Side == 0), Is.EqualTo(3));
+            Assert.That(casts.Count(e => e.Target.Side == 1), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Hexblade_HexesTheEnemysFirstCards()
+        {
+            var f = WithBonus(new[] { U("Me", 1, 3) }, new[] { U("E1", 1, 3), U("E2", 1, 3), U("E3", 1, 3) }, new FightBonus { HexStart = 2 });
+            Assert.That(f.B.Deck.Take(2).All(u => u.Weak == 1 && u.Vulnerable == 1));
+            Assert.That(f.B.Deck[2].Weak, Is.EqualTo(0));
+        }
+    }
+
+    public class MagesEconomyTests
+    {
+        [Test]
+        public void Faction_LoadsWithItsBuildingsAtUnitCost()
+        {
+            var m = T.Data.Faction("Mages");
+            Assert.That(m.Units.Count(), Is.EqualTo(10));
+            Assert.That(FactionBuildings.Name(m, 3), Is.EqualTo("University"));
+            Assert.That(Extras.For("Mages", new GameRules { UseExtraBuildings = true }).Count(e => e.Name.StartsWith("Mages Guild")), Is.EqualTo(5));
+        }
+
+        [Test]
+        public void MagesGuild_LevelsInOrder_AndCostsRiseArithmetically()
+        {
+            var rules = new GameRules { StartingGold = 100, UseExtraBuildings = true };
+            var g = new Game(T.Data.Faction("Mages"), T.Data.Faction("Orcs"), new PassController(), new PassController(), rules, new SeededRng(1));
+            g.BeginRound();
+            var p = g.Players[0];
+            var t = g.BuyTurn(0);
+            Assert.That(t.CanApply(TurnAction.BuildExtra("Mages Guild II")), Is.False, "level 2 needs level 1");
+            var costs = Extras.GuildLevels.Select(p.ExtraCost).ToList();
+            Assert.That(costs.Zip(costs.Skip(1), (a, b) => b - a).Distinct().Count(), Is.EqualTo(1), "an arithmetic progression");
+            foreach (var level in Extras.GuildLevels) Assert.That(t.TryApply(TurnAction.BuildExtra(level)), level);
+            Assert.That(p.GuildLevel, Is.EqualTo(5));
+            Assert.That(Game.BonusFor(p).GuildLevel, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void HeroSets_PlaceholdersOrConcepts()
+        {
+            try
+            {
+                Heroes.UseMagesHeroes("trivial");
+                Assert.That(Heroes.For("Mages").Select(h => h.Name), Is.All.StartWith("Apprentice"));
+                Heroes.UseMagesHeroes("concepts");
+                Assert.That(Heroes.For("Mages").Count(), Is.EqualTo(5));
+            }
+            finally { Heroes.UseMagesHeroes("concepts"); }
+        }
+
+        [Test]
+        public void WholeGames_WithMages_RunToTheEnd()
+        {
+            var values = ValueTable.Default(T.Data);
+            var rules = GameRules.Simulation();
+            rules.UseHeroes = true; rules.UseItems = true; rules.UseFactionBuildings = true; rules.UseModifiers = true;
+            rules.UseEvents = true; rules.UseBattlefields = true; rules.UseExtraBuildings = true; rules.RoundLimit = 120;
+            var mages = T.Data.Faction("Mages");
+            foreach (var other in T.Data.Factions)
+            {
+                var g = new Game(mages, other, new ValueAI(values), new ValueAI(values), rules, new SeededRng(3)).Run();
+                Assert.That(g.IsOver, other.Name);
+            }
+            var r = new Game(mages, T.Data.Faction("Elves"), new RandomController(), new RandomController(), rules, new SeededRng(4)).Run();
+            Assert.That(r.IsOver);
+        }
+    }
+}

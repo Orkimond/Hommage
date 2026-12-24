@@ -25,6 +25,8 @@ namespace Hommage.Core.Economy
         Undying,
         /// <summary>Necropolis: Revive units revive 1 more.</summary>
         ReviveBoost,
+        /// <summary>University (Mages, 24 Dec): the numbers on the buffs and debuffs your units give are 1 higher.</summary>
+        Amplify,
     }
 
     /// <summary>
@@ -48,6 +50,7 @@ namespace Hommage.Core.Economy
                 case "Humans": return UniqueEffect.ExtraHealth;
                 case "Elves": return UniqueEffect.FirstStrike;
                 case "Orcs": return UniqueEffect.Bloodthirst;
+                case "Mages": return UniqueEffect.Amplify;
                 default: return UniqueEffect.None;
             }
         }
@@ -71,6 +74,7 @@ namespace Hommage.Core.Economy
                         case UniqueEffect.Bloodthirst: case UniqueEffect.Bloodthirst3: return "Trophy Hall";
                         case UniqueEffect.Undying: return "Crypt";
                         case UniqueEffect.ReviveBoost: return "Necropolis";
+                        case UniqueEffect.Amplify: return "University";
                         default: return "Unique building";
                     }
             }
@@ -96,6 +100,7 @@ namespace Hommage.Core.Economy
                         case UniqueEffect.Bloodthirst3: return "each kill gives the killer +1 attack this fight (max +3)";
                         case UniqueEffect.Undying: return "Horde units +1 health";
                         case UniqueEffect.ReviveBoost: return "Revive units revive 1 more";
+                        case UniqueEffect.Amplify: return "your units' buffs and debuffs +1 (Weak, Vulnerable, Burn, Strengthen, Toughen)";
                         default: return "no effect";
                     }
             }
@@ -120,6 +125,7 @@ namespace Hommage.Core.Economy
                         case UniqueEffect.RangedPower: return u.Ranged || u.HalfRanged;
                         case UniqueEffect.Undying: return u.Horde;
                         case UniqueEffect.ReviveBoost: return u.Revive > 0;
+                        case UniqueEffect.Amplify: return u.UsesStatuses;
                         case UniqueEffect.None: return false;
                         default: return true;
                     }

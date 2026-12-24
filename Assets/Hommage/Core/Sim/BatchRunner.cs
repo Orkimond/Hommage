@@ -22,12 +22,15 @@ namespace Hommage.Core.Sim
         public Func<IPlayerController> ControllerA { get; set; } = () => new TrivialAI();
         public Func<IPlayerController> ControllerB { get; set; } = () => new TrivialAI();
 
+        /// <summary>Tuning one faction (Mages, 24 Dec): batch runs play only the pairings that include it.</summary>
+        public static string OnlyFaction;
+
         public BatchConfig UseAllPairings(GameData data)
         {
             Pairings.Clear();
             foreach (var a in data.Factions)
                 foreach (var b in data.Factions)
-                    Pairings.Add((a, b));
+                    if (OnlyFaction == null || a.Name == OnlyFaction || b.Name == OnlyFaction) Pairings.Add((a, b));
             return this;
         }
 

@@ -197,7 +197,20 @@ namespace Hommage.Core.Economy
     {
         public const string Workshop = "Workshop", Ballista = "Ballista", FirstAidTent = "First Aid Tent", Catapult = "Catapult",
             TreeOfLife = "Tree of Life", PotionTent = "Potion Tent", Bloodlust = "Potion of Bloodlust", Bigness = "Potion of Bigness",
-            Bravery = "Potion of Bravery", Graveyard = "Graveyard", RecruitingHall = "Recruiting Hall", Market = "Market", Treasury = "Treasury";
+            Bravery = "Potion of Bravery", Graveyard = "Graveyard", RecruitingHall = "Recruiting Hall", Market = "Market", Treasury = "Treasury",
+            MagesGuild = "Mages Guild";
+
+        /// <summary>The Mages Guild's levels in order (each needs the one before).</summary>
+        public static readonly string[] GuildLevels = { MagesGuild, MagesGuild + " II", MagesGuild + " III", MagesGuild + " IV", MagesGuild + " V" };
+
+        /// <summary>
+        /// Tuning: the Guild's prices as an arithmetic progression (user, 24 Dec): level 1 costs <paramref name="first"/>,
+        /// each further level <paramref name="step"/> more (5/6/7/8/9 = first 5, step 1).
+        /// </summary>
+        public static void SetGuildCosts(int first, int step)
+        {
+            for (int i = 0; i < GuildLevels.Length; i++) GameRules.DefaultExtraCosts[GuildLevels[i]] = first + i * step;
+        }
 
         public static readonly IReadOnlyList<ExtraDef> All = new List<ExtraDef>
         {
@@ -211,6 +224,11 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 7, Description = "This fight: all your units +1 health." },
             new ExtraDef { Name = Bravery, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 1, Description = "This fight: all your units have Giant Slayer 1." },
             new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 17, Description = "Every death in a fight adds a corpse. 3 corpses = 1 gold, for T1-T2 units and upgrades bought only with corpses, outside the bank." },
+            new ExtraDef { Name = MagesGuild, Faction = "Mages", DefaultCost = 5, Description = "Level 1: at the start of each fight, a random buff on one of your units and a random debuff on an enemy." },
+            new ExtraDef { Name = MagesGuild + " II", Faction = "Mages", Requires = MagesGuild, DefaultCost = 6, Description = "Level 2: two buffs and two debuffs at the start of each fight." },
+            new ExtraDef { Name = MagesGuild + " III", Faction = "Mages", Requires = MagesGuild + " II", DefaultCost = 7, Description = "Level 3: three buffs and three debuffs at the start of each fight." },
+            new ExtraDef { Name = MagesGuild + " IV", Faction = "Mages", Requires = MagesGuild + " III", DefaultCost = 8, Description = "Level 4: four buffs and four debuffs at the start of each fight." },
+            new ExtraDef { Name = MagesGuild + " V", Faction = "Mages", Requires = MagesGuild + " IV", DefaultCost = 9, Description = "Level 5: five buffs and five debuffs at the start of each fight." },
             new ExtraDef { Name = RecruitingHall, DefaultCost = 8, Description = "Each round, the next tier's bank gains 1: T1, T2 ... T5, then T1 again (unbuilt tiers skipped)." },
             new ExtraDef { Name = Market, EconomyTest = true, DefaultCost = 10, Description = "+2 income per round." },
             new ExtraDef { Name = Treasury, EconomyTest = true, DefaultCost = 8, Description = "At the end of each round, +1 gold per 5 unspent gold (max +3)." },

@@ -90,6 +90,10 @@ namespace Hommage.Tools
                     case "--events": GameRules.SimulateVariety = true; Hommage.Core.AI.ValueTable.IncludeVarietyKeys = true; break;
                     case "--economy-buildings": GameRules.SimulateEconomyBuildings = true; Hommage.Core.AI.ValueTable.IncludeVarietyKeys = true; break;
                     case "--merc": foreach (var s in Next().Split(',')) Mercenaries.Set(s); break;   // e.g. "Hill Giant.cost=19"
+                    // Mages faction (24 Dec): hero set, Guild price progression, batch pairings with Mages only.
+                    case "--mage-heroes": Heroes.UseMagesHeroes(Next()); break;   // trivial | concepts
+                    case "--guild": { var g = Next().Split(','); Extras.SetGuildCosts(int.Parse(g[0], CultureInfo.InvariantCulture), int.Parse(g[1], CultureInfo.InvariantCulture)); } break;
+                    case "--only-faction": BatchConfig.OnlyFaction = Next(); break;
                     case "--extra-cost":   // e.g. "Workshop=6,Ballista=4"
                         foreach (var kv in Next().Split(',')) { var parts = kv.Split('='); GameRules.DefaultExtraCosts[parts[0].Trim()] = int.Parse(parts[1], CultureInfo.InvariantCulture); }
                         break;

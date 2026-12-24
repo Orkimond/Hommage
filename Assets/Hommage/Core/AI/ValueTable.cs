@@ -182,7 +182,7 @@ namespace Hommage.Core.AI
 
         public static bool IsShareExtra(string name) =>
             name == Extras.Ballista || name == Extras.FirstAidTent || name == Extras.Catapult || name == Extras.TreeOfLife
-            || name == Extras.Bloodlust || name == Extras.Bigness || name == Extras.Bravery;
+            || name == Extras.Bloodlust || name == Extras.Bigness || name == Extras.Bravery || name.StartsWith(Extras.MagesGuild);
 
         public static Ramp DefaultExtra(string name)
         {
@@ -195,6 +195,8 @@ namespace Hommage.Core.AI
                 case Extras.Bloodlust: return Ramp.Flat(0.04);
                 case Extras.Bigness: return Ramp.Flat(0.08);
                 case Extras.Bravery: return Ramp.Flat(0.04);
+                case Extras.MagesGuild: case Extras.MagesGuild + " II": case Extras.MagesGuild + " III": case Extras.MagesGuild + " IV": case Extras.MagesGuild + " V":
+                    return Ramp.Flat(0.06);   // each level: a buff and a debuff every fight
                 case Extras.Graveyard: return new Ramp(12, 4, 2, 14);
                 case Extras.RecruitingHall: return new Ramp(8, 2, 2, 14);
                 case Extras.Market: return new Ramp(16, 3, 2, 15);

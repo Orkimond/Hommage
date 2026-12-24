@@ -66,6 +66,23 @@ namespace Hommage.Core.Data
         public bool Breaker { get; private set; }
         /// <summary>Harass: each attack after the first in an activation goes to a different enemy than the one just hit, if there is one.</summary>
         public bool Harass { get; private set; }
+        // ---- Mages (24 Dec, the user's Tower-inspired design): debuffs on hit, buffs for allies ----
+        /// <summary>Applies Weak X / Vulnerable X / Burn X: each hit gives the target that debuff.</summary>
+        public int AppliesWeak { get; private set; }
+        public int AppliesVulnerable { get; private set; }
+        public int AppliesBurn { get; private set; }
+        /// <summary>Strengthen Ally X / Toughen Ally X: when it activates, a random other ally gets Strengthen X / Toughen X.</summary>
+        public int StrengthenAlly { get; private set; }
+        public int ToughenAlly { get; private set; }
+        /// <summary>Random Buff N: when it activates, N other allies each get a random buff (Strengthen 1, Toughen 1 or Haste).</summary>
+        public int RandomBuffs { get; private set; }
+        /// <summary>Magical Attack: each hit applies a random debuff (Weak 1, Vulnerable 1, Burn 1, Blind or Slow).</summary>
+        public bool MagicalAttack { get; private set; }
+        /// <summary>Advanced Magical Attack: each hit applies the debuff that suits the target's stats.</summary>
+        public bool AdvancedMagicalAttack { get; private set; }
+        /// <summary>True if the unit gives buffs or debuffs (the University strengthens these).</summary>
+        public bool UsesStatuses => AppliesWeak + AppliesVulnerable + AppliesBurn + StrengthenAlly + ToughenAlly + RandomBuffs > 0 || MagicalAttack || AdvancedMagicalAttack;
+
         /// <summary>A neutral mercenary (no line, bank or building; never paired or upgraded).</summary>
         public bool IsMercenary => Faction == MercenaryFaction;
         public const string MercenaryFaction = "Mercenary";
@@ -182,6 +199,14 @@ namespace Hommage.Core.Data
                 case "skyhunter": Skyhunter = Require(number, text); break;
                 case "breaker": Breaker = true; break;
                 case "harass": Harass = true; break;
+                case "appliesweak": AppliesWeak = Require(number, text); break;
+                case "appliesvulnerable": AppliesVulnerable = Require(number, text); break;
+                case "appliesburn": AppliesBurn = Require(number, text); break;
+                case "strengthenally": StrengthenAlly = Require(number, text); break;
+                case "toughenally": ToughenAlly = Require(number, text); break;
+                case "randombuff": case "randombuffs": RandomBuffs = Require(number, text); break;
+                case "magicalattack": MagicalAttack = true; break;
+                case "advancedmagicalattack": AdvancedMagicalAttack = true; break;
                 default: throw new FormatException($"{Name}: unknown keyword '{text}'");
             }
         }

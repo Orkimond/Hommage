@@ -54,6 +54,10 @@ namespace Hommage.Core.Combat
         static readonly UnitDef CatapultDef = new UnitDef("Catapult", "Machine", 0, false, 0, 1, 1, new[] { "Sweep" });
         static readonly UnitDef TentDef = new UnitDef("First Aid Tent", "Machine", 0, false, 0, 0, 1, null);
         readonly bool[] ballistaUsed = new bool[2], tentUsed = new bool[2];
+        static readonly UnitDef BurnDef = new UnitDef("Burn", "Machine", 0, false, 0, 0, 1, null);
+        /// <summary>Random choices for buffs and debuffs (the fight's own random numbers; a fixed seed without one).</summary>
+        SeededRng statusRng;
+        int R(int n) => statusRng.Next(n);
         readonly Dictionary<(UnitDef, int), FightUnit> machines = new Dictionary<(UnitDef, int), FightUnit>();
         /// <summary>A Workshop machine as a fight unit (not on the table) so its hits appear in the event log.</summary>
         FightUnit Machine(UnitDef def, int side)
@@ -84,11 +88,13 @@ namespace Hommage.Core.Combat
         {
             StackSize = stackSize;
             this.bonuses = bonuses;
+            statusRng = rng ?? new SeededRng(91);
             if (firstSide != 0 && firstSide != 1) throw new ArgumentOutOfRangeException(nameof(firstSide));
             ActiveSide = firstSide;
             ActivationCap = activationCap;
             Setup(sides[0], armyA ?? Array.Empty<UnitDef>(), rng);
             Setup(sides[1], armyB ?? Array.Empty<UnitDef>(), rng);
+            StartOfFightCasts();
             CheckForEnd();
         }
 
@@ -251,6 +257,7 @@ namespace Hommage.Core.Combat
         {
             if (u.IsDead && !allowDead) return;
             var stack = u.Stack();
+            Support(u);
             if (u.Def.Heal > 0) Heal(u);
             if (u.Def.Revive > 0) ReviveHeal(u);
             ResolveAttacks(u, u.Def.AttackCount, null);
@@ -259,11 +266,133 @@ namespace Hommage.Core.Combat
             foreach (var member in stack.Skip(1))
             {
                 if (!member.IsAlive) continue;
+                Support(member);
                 if (member.Def.Heal > 0) Heal(member);
                 if (member.Def.Revive > 0) ReviveHeal(member);
                 var (waiting, waitingAttacks) = (side.Waiting, side.WaitingAttacks);
                 ResolveAttacks(member, member.Def.AttackCount, null);
                 if (waiting != null && side.Waiting == member) { side.Waiting = waiting; side.WaitingAttacks = waitingAttacks; }
+            }
+            // Burn: damage after the unit's activation, ignoring armor.
+            foreach (var m in stack)
+                if (m.IsAlive && m.Burn > 0)
+                {
+                    int b = m.Burn;
+                    m.Burn = 0;
+                    DealDamage(Machine(BurnDef, 1 - m.Side), m, b, FightEventType.Machine);
+                }
+        }
+
+        // ---------- Mages statuses (24 Dec) ----------
+
+        int Amp(int side) => Bonus(side)?.Amplify ?? 0;
+        int BuffAmp(int side) => Amp(side) + (Bonus(side)?.BuffBonus ?? 0);
+        static readonly string[] BuffNames = { "Strengthen", "Toughen", "Haste" };
+        static readonly string[] DebuffNames = { "Weak", "Vulnerable", "Burn", "Blind", "Slow" };
+
+        /// <summary>Buff kinds: 0 Strengthen X, 1 Toughen X, 2 Haste.</summary>
+        void GiveBuff(FightUnit giver, FightUnit to, int kind, int amount)
+        {
+            if (to == null || to.IsDead) return;
+            switch (kind)
+            {
+                case 0: to.Strengthen += amount; break;
+                case 1: to.Toughen += amount; break;
+                default: to.Haste = true; break;
+            }
+            Emit2(giver, to, kind == 2 ? "Haste" : BuffNames[kind] + " " + amount);
+        }
+
+        /// <summary>Debuff kinds: 0 Weak X, 1 Vulnerable X, 2 Burn X, 3 Blind, 4 Slow.</summary>
+        void GiveDebuff(FightUnit giver, FightUnit to, int kind, int amount)
+        {
+            if (to == null || to.IsDead) return;
+            switch (kind)
+            {
+                case 0: to.Weak += amount; break;
+                case 1: to.Vulnerable += amount; break;
+                case 2: to.Burn += amount; break;
+                case 3: to.Blind = true; break;
+                default: to.Slow = true; break;
+            }
+            Emit2(giver, to, kind >= 3 ? DebuffNames[kind] : DebuffNames[kind] + " " + amount);
+        }
+
+        void Emit2(FightUnit actor, FightUnit target, string note) =>
+            events.Add(new FightEvent(FightEventType.Status, Activations, actor, target, note: note));
+
+        /// <summary>Strengthen Ally, Toughen Ally, Random Buff: when the unit activates, before attacking (like Heal).</summary>
+        void Support(FightUnit u)
+        {
+            var d = u.Def;
+            if (d.StrengthenAlly + d.ToughenAlly + d.RandomBuffs == 0) return;
+            var allies = sides[u.Side].Queue.Where(t => t.IsAlive && !t.Stack().Contains(u)).ToList();
+            if (allies.Count == 0) return;
+            int amp = BuffAmp(u.Side);
+            if (d.StrengthenAlly > 0) GiveBuff(u, allies[R(allies.Count)], 0, d.StrengthenAlly + amp);
+            if (d.ToughenAlly > 0) GiveBuff(u, allies[R(allies.Count)], 1, d.ToughenAlly + amp);
+            var pool = allies.ToList();
+            for (int i = 0; i < d.RandomBuffs && pool.Count > 0; i++)
+            {
+                int k = R(pool.Count);
+                GiveBuff(u, pool[k], R(3), 1 + amp);
+                pool.RemoveAt(k);
+            }
+        }
+
+        /// <summary>Applies Weak / Vulnerable / Burn and the Magical Attacks: statuses a hit gives the target.</summary>
+        void ApplyOnHit(FightUnit u, FightUnit target)
+        {
+            var d = u.Def;
+            int amp = Amp(u.Side);
+            if (d.AppliesWeak > 0) GiveDebuff(u, target, 0, d.AppliesWeak + amp);
+            if (d.AppliesVulnerable > 0) GiveDebuff(u, target, 1, d.AppliesVulnerable + amp);
+            if (d.AppliesBurn > 0) GiveDebuff(u, target, 2, d.AppliesBurn + amp);
+            if (d.MagicalAttack) GiveDebuff(u, target, R(5), 1 + amp);
+            if (d.AdvancedMagicalAttack) GiveDebuff(u, target, AdvancedChoice(target), 1 + amp);
+        }
+
+        /// <summary>
+        /// Advanced Magical Attack: the debuff that suits the target, most specific first: Ranged/Half-Ranged -> Blind,
+        /// Flying/Mounted -> Slow, armor -> Burn, attack 3+ -> Weak, health 3+ -> Vulnerable, otherwise Weak.
+        /// </summary>
+        static int AdvancedChoice(FightUnit t)
+        {
+            var d = t.Def;
+            if (d.Ranged || d.HalfRanged) return 3;
+            if (d.Flying || d.Mounted) return 4;
+            if (d.Armor + d.HeavyArmor > 0) return 2;
+            if (d.Attack >= 3) return 0;
+            if (t.MaxHealth >= 3) return 1;
+            return 0;
+        }
+
+        /// <summary>Mages Guild (random buffs on allies, debuffs on enemies, one each per level) and the Hexblade's hex, before the first card.</summary>
+        void StartOfFightCasts()
+        {
+            for (int s = 0; s < 2; s++)
+            {
+                var b = Bonus(s);
+                if (b == null) continue;
+                List<FightUnit> Units(int side)
+                {
+                    var list = sides[side].Deck.ToList();
+                    if (sides[side].SetAsideShield != null) list.Add(sides[side].SetAsideShield);
+                    return list;
+                }
+                var mine = Units(s);
+                var theirs = Units(1 - s);
+                for (int i = 0; i < b.GuildLevel; i++)
+                {
+                    if (mine.Count > 0) GiveBuff(null, mine[R(mine.Count)], R(3), 1);
+                    if (theirs.Count > 0) GiveDebuff(null, theirs[R(theirs.Count)], R(5), 1);
+                }
+                for (int i = 0; i < b.HexStart && i < sides[1 - s].Deck.Count; i++)
+                {
+                    var e = sides[1 - s].Deck[i];
+                    GiveDebuff(null, e, 0, 1);
+                    GiveDebuff(null, e, 1, 1);
+                }
             }
         }
 
@@ -399,6 +528,7 @@ namespace Hommage.Core.Combat
                 if (u.AttacksMade == 0) attack += u.Def.FirstStrike;
                 attack += u.NextAttackBonus;
                 u.NextAttackBonus = 0;
+                attack = Math.Max(0, attack + u.Strengthen - u.Weak);   // Mages statuses: used up by this attack
                 var bonus = Bonus(u.Side);
                 if (bonus != null)
                 {
@@ -419,12 +549,14 @@ namespace Hommage.Core.Combat
                     attack += members >= 3 ? 2 : members == 2 ? 1 : 0;
                 }
                 u.AttacksMade++;
-                int dmg = CombatMath.Damage(u.Def, target.Def, attack, target.ArmorLoss);
+                int dmg = CombatMath.Damage(u.Def, target.Def, attack, target.ArmorLoss - target.Toughen);
+                target.Toughen = 0;
                 // Tower Shield: the target side's T1-T4 units take 1 less from T5 attackers.
                 var guard = Bonus(target.Side);
                 if (guard != null && guard.T5DamageReduction > 0 && u.Def.Tier == 5 && target.Def.Tier <= 4) dmg = Math.Max(0, dmg - guard.T5DamageReduction);
                 DealDamage(u, target, dmg, FightEventType.Attack);
                 if (u.Def.Breaker && target.ArmorLoss < target.Def.Armor) target.ArmorLoss++;
+                if (target.IsAlive) ApplyOnHit(u, target);
                 if (target.IsDead) u.Kills++;
                 lastHit = target;
                 // Leech: heals itself after each attack.
@@ -437,6 +569,7 @@ namespace Hommage.Core.Combat
                 // Reap: once per activation, a kill earns one more attack, at 1 less attack.
                 if (u.Def.Reap && reapAttack < 0 && target.IsDead) { reapAttack = count; count++; }
                 AfterAttack(u, target, dmg);
+                u.Weak = 0; u.Strengthen = 0; u.Blind = false; u.Slow = false; u.Haste = false;
             }
         }
 
@@ -448,11 +581,14 @@ namespace Hommage.Core.Combat
             // Harass: skip the unit just hit when there is another enemy.
             if (avoid != null && enemies.Count > 1 && enemies.Contains(avoid)) enemies = enemies.Where(e => e != avoid).ToList();
             var a = attacker.Def;
+            // Mages statuses for this attack: Blind loses ranged, Slow loses flying and mounted, Haste gains mounted.
+            bool ranged = a.Ranged && !attacker.Blind, half = a.HalfRanged && !attacker.Blind;
+            bool flying = a.Flying && !attacker.Slow, mounted = (a.Mounted && !attacker.Slow) || attacker.Haste;
             // Narrow Pass (modifier): Ranged and Flying units can only pick among the front 3 enemies.
-            var reach = (a.Ranged || a.Flying) && (Bonus(attacker.Side)?.NarrowPass ?? false) ? enemies.Take(3).ToList() : enemies;
+            var reach = (ranged || flying) && (Bonus(attacker.Side)?.NarrowPass ?? false) ? enemies.Take(3).ToList() : enemies;
 
             // Taunt: enemy Ranged and Flying units must target a Taunt unit on the table (the nearest one they can reach).
-            if (a.Ranged || a.Flying)
+            if (ranged || flying)
             {
                 var taunt = reach.FirstOrDefault(e => e.Def.Taunt);
                 if (taunt != null) return taunt;
@@ -475,7 +611,7 @@ namespace Hommage.Core.Combat
 
             // Ranged and Flying (balance change 2): kill something if possible, wasting the least damage;
             // ties go to the unit nearest the front. Nothing killable: hit the front unit (no protection redirect).
-            if (a.Ranged || a.Flying)
+            if (ranged || flying)
             {
                 FightUnit best = null;
                 int bestWaste = int.MaxValue;
@@ -488,7 +624,7 @@ namespace Hommage.Core.Combat
             }
 
             // Half-Ranged: the first unit from the front it can kill, skipping Ranged units (Flying allowed since 19 Dec).
-            if (a.HalfRanged)
+            if (half)
             {
                 foreach (var e in enemies)
                 {
@@ -498,7 +634,7 @@ namespace Hommage.Core.Combat
             }
 
             var front = enemies[0];
-            if (a.IgnoresProtection || !front.Def.GrantsProtection) return front;
+            if (flying || mounted || !front.Def.GrantsProtection) return front;
 
             // Protection: hit the next unit that is neither Ranged nor Flying, if there is one.
             for (int i = 1; i < enemies.Count; i++)
@@ -508,6 +644,7 @@ namespace Hommage.Core.Combat
 
         void DealDamage(FightUnit source, FightUnit target, int dmg, FightEventType kind)
         {
+            if (dmg > 0 && target.Vulnerable > 0) { dmg += target.Vulnerable; target.Vulnerable = 0; }   // Mages: Vulnerable X
             int before = target.Health;
             target.Health -= dmg;
             Emit(kind, source, target, dmg, target.Health);
@@ -530,7 +667,7 @@ namespace Hommage.Core.Combat
                 target.Fallen.Clear();
                 Emit(FightEventType.Death, target, under);   // Target = the stack member that takes its place
                 if (dmg - before > 0) DealDamage(source, under, dmg - before, FightEventType.PairSpill);
-                if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive && !(source.Def.Ranged || source.Def.HalfRanged))
+                if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive && !((source.Def.Ranged || source.Def.HalfRanged) && !source.Blind))
                     DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack), FightEventType.SpearStrike);
                 return;
             }
@@ -550,7 +687,7 @@ namespace Hommage.Core.Combat
 
             // Spear: only when killed by a normal attack from a non-ranged unit. Never chains.
             if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive
-                && !(source.Def.Ranged || source.Def.HalfRanged))
+                && !((source.Def.Ranged || source.Def.HalfRanged) && !source.Blind))
             {
                 DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack), FightEventType.SpearStrike);
             }
@@ -587,7 +724,7 @@ namespace Hommage.Core.Combat
                 sb.Append('|');
                 foreach (var u in s.Deck) sb.Append(u.Uid).Append(',');
                 sb.Append('/');
-                foreach (var u in s.Queue) { foreach (var m in u.Stack()) sb.Append(m.Uid).Append(':').Append(m.Health).Append('+'); sb.Append('f').Append(u.Fallen.Count).Append(','); }
+                foreach (var u in s.Queue) { foreach (var m in u.Stack()) { sb.Append(m.Uid).Append(':').Append(m.Health).Append('+'); if (m.StatusText.Length > 0) sb.Append(m.StatusText); } sb.Append('f').Append(u.Fallen.Count).Append(','); }
                 sb.Append('/').Append(s.Waiting?.Uid ?? 0).Append('x').Append(s.WaitingAttacks);
                 sb.Append('/').Append(s.SetAsideShield?.Uid ?? 0).Append(s.HasPlayedFirstCard ? 'p' : 'n');
             }

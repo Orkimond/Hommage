@@ -312,14 +312,11 @@ namespace Hommage.Core.AI
                 return o;
             }
             bool Open(ExtraDef e) => e.Potion ? !p.HasPotion(e.Name) : !p.HasExtra(e.Name);
-            foreach (var e in extras.Where(x => x.Requires == null))
+            // Anything buyable now (no requirement, or its requirement owned) is a group, together with every subset of what
+            // it unlocks next (Workshop + machines, Potion Tent + potions, a Mages Guild level + the next level).
+            foreach (var e in extras.Where(x => (x.Requires == null || p.HasExtra(x.Requires)) && Open(x)))
             {
                 var deps = extras.Where(d => d.Requires == e.Name && Open(d)).ToList();
-                if (p.HasExtra(e.Name))
-                {
-                    foreach (var d in deps) AddGroup(new[] { Option(new[] { d }) });
-                    continue;
-                }
                 var subsets = new List<VarietyOption>();
                 for (int mask = 0; mask < 1 << deps.Count; mask++)
                     subsets.Add(Option(new[] { e }.Concat(deps.Where((d, i) => (mask & (1 << i)) != 0))));

@@ -191,6 +191,9 @@ namespace Hommage.Core.Sim
         public List<HeroStat> Heroes { get; } = new List<HeroStat>();
         public List<ItemStat> ItemStats { get; } = new List<ItemStat>();
         readonly Dictionary<(string, string), HeroStat> heroIndex = new Dictionary<(string, string), HeroStat>();
+        /// <summary>Each hero against each opposing faction (Faction field = the opponent): spots heroes with lopsided matchups.</summary>
+        public List<HeroStat> HeroesVs { get; } = new List<HeroStat>();
+        readonly Dictionary<(string, string), HeroStat> heroVsIndex = new Dictionary<(string, string), HeroStat>();
         readonly Dictionary<(string, string), ItemStat> itemIndex = new Dictionary<(string, string), ItemStat>();
 
         void AddHeroesAndItems(Game g)
@@ -206,6 +209,10 @@ namespace Hommage.Core.Sim
                     if (!heroIndex.TryGetValue(key, out var h)) { heroIndex[key] = h = new HeroStat { Faction = key.Item1, Hero = key.Item2 }; Heroes.Add(h); }
                     h.Games++;
                     h.Wins += win;
+                    var vk = (p.Hero.Name, g.Players[1 - i].Faction.Name);
+                    if (!heroVsIndex.TryGetValue(vk, out var hv)) { heroVsIndex[vk] = hv = new HeroStat { Hero = vk.Item1, Faction = vk.Item2 }; HeroesVs.Add(hv); }
+                    hv.Games++;
+                    hv.Wins += win;
                 }
                 foreach (var pick in p.ItemHistory)
                     foreach (var item in pick.Offered.Distinct())
