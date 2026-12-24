@@ -36,7 +36,7 @@ namespace Hommage.Core.Economy
             var bank = new List<RoundModifier>
             {
                 new RoundModifier("Each player gains gold equal to the round", 2, (g, p) => p.Gold += g.Round),
-                new RoundModifier("All pool timers tick forward a round", 2, (g, p) => { foreach (var t in p.Tiers) p.ShiftPoolTimer(t, 1, g.Round); }),
+                new RoundModifier("All pool timers tick forward a round", 2, (g, p) => { foreach (var t in p.Tiers) p.ShiftPoolTimer(t, 1, g.Round, "today's modifier"); }),
                 new RoundModifier("Destroy half the value of each player's T1 units", 4, (g, p) => DestroyHalfT1(p)),
                 new RoundModifier("Drill: T2-T4 units have +1 health in this round's fight", 4, (g, p) => { })
                     { FightEffect = b => { b.TierHealth = 1; b.TierHealthMin = 2; b.TierHealthMax = 4; } },
@@ -48,7 +48,7 @@ namespace Hommage.Core.Economy
             {
                 int tier = t;
                 bank.Add(new RoundModifier($"Remove 1 from the T{tier} pool (if empty: destroy and refund a T{tier} unit)", TierFrom[tier], (g, p) => RemoveFromPool(p, tier)));
-                bank.Add(new RoundModifier($"T{tier} pool's next +1 comes {(tier + 1) / 2} round(s) sooner", TierFrom[tier], (g, p) => p.ShiftPoolTimer(tier, (tier + 1) / 2, g.Round)));
+                bank.Add(new RoundModifier($"T{tier} pool's next +1 comes {(tier + 1) / 2} round(s) sooner", TierFrom[tier], (g, p) => p.ShiftPoolTimer(tier, (tier + 1) / 2, g.Round, "today's modifier")));
             }
             return bank;
         }

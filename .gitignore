@@ -49,6 +49,11 @@ TestResults/
 # Placeholder HoMM3 portraits (Ubisoft copyright, from heroes.thelazy.net): private prototyping only, never commit or ship
 Assets/Hommage/Art/Resources/UnitArt/*.png
 Assets/Hommage/Art/Resources/UnitArt/*.png.meta
+# Placeholder HoMM3 town-screen building icons (same terms): private prototyping only, never commit or ship
+Assets/Hommage/Art/Resources/BuildingArt/*.gif
+Assets/Hommage/Art/Resources/BuildingArt/*.gif.meta
+Assets/Hommage/Art/Resources/BuildingArt/*.png
+Assets/Hommage/Art/Resources/BuildingArt/*.png.meta
 
 # Unity Android build temp
 .utmp/

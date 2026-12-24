@@ -57,11 +57,44 @@ namespace Hommage.Core.Economy
         readonly bool[] earlyGrowth;
         readonly bool[] watchPending;
         readonly HashSet<int> waystoneTicked = new HashSet<int>();
+        readonly List<BankGain> bankGains = new List<BankGain>();
         readonly List<ItemDef> items = new List<ItemDef>();
         readonly Dictionary<UnitDef, UnitDef> fightDefs = new Dictionary<UnitDef, UnitDef>();
         readonly GameRules rules;
 
         public HeroDef Hero { get; private set; }
+
+        /// <summary>A bank gaining units, and why (for the Build screen, 24 Dec).</summary>
+        public readonly struct BankGain
+        {
+            public readonly int Tier, Amount;
+            public readonly string Why;
+            public BankGain(int tier, int amount, string why) { Tier = tier; Amount = amount; Why = why; }
+        }
+
+        /// <summary>What has added to each bank this round: its own growth, an item, a hero, the Recruiting Hall, a new building... (cleared as banks grow at the start of each round).</summary>
+        public IReadOnlyList<BankGain> BankGains => bankGains;
+        void Gained(int tier, int amount, string why) { if (amount > 0) bankGains.Add(new BankGain(tier, amount, why)); }
+
+        /// <summary>The bank you'd have once this tier's building is built (unbuilt banks start at 1, plus anything already added: an item, an early-growth hero).</summary>
+        public int BankOnceBuilt(int tier) =>
+            HasBuilding(tier) ? Pool(tier) : Pool(tier) + (tier == Faction.Lines[0].Tier ? rules.Tier1StartingPool : rules.NewBuildingPool);
+
+        /// <summary>Is this bank growing even though its building isn't built (Arthur's early growth)?</summary>
+        public bool GrowsBeforeBuilt(int tier) => InRange(tier) && earlyGrowth[tier] && !building[tier];
+
+        /// <summary>Items that make this bank grow faster than every tier + 1 rounds.</summary>
+        public IEnumerable<ItemDef> CycleItems(int tier) => items.Where(i => i.Cycle.TryGetValue(tier, out int v) && v < tier + 1);
+
+        string GrowthReason(int tier)
+        {
+            int c = Cycle(tier);
+            string why = $"grows every {c} round{(c == 1 ? "" : "s")}";
+            var faster = CycleItems(tier).Select(i => i.Name).ToList();
+            if (faster.Count > 0) why += $" ({string.Join(", ", faster)})";
+            if (!building[tier] && earlyGrowth[tier]) why += $"; {Hero?.Name}: grows before it's built";
+            return why;
+        }
         public IReadOnlyList<ItemDef> Items => items;
         /// <summary>Every item offer this game (round, the two offered, the one taken).</summary>
         public List<ItemPick> ItemHistory { get; } = new List<ItemPick>();
@@ -184,13 +217,13 @@ namespace Hommage.Core.Economy
         {
             items.Add(item);
             Gold += item.GoldNow;
-            foreach (var kv in item.PoolNow) AddPool(kv.Key, kv.Value);
+            foreach (var kv in item.PoolNow) { AddPool(kv.Key, kv.Value); Gained(kv.Key, kv.Value, item.Name); }
             if (item.MysticWatch)
                 foreach (var t in Tiers)
                 {
                     if (!Growing(t)) continue;
-                    ShiftPoolTimer(t, 1, round);
-                    if (upgradeBuilding[t]) ShiftPoolTimer(t, 1, round);
+                    ShiftPoolTimer(t, 1, round, item.Name);
+                    if (upgradeBuilding[t]) ShiftPoolTimer(t, 1, round, item.Name);
                     else watchPending[t] = true;
                 }
             fightDefs.Clear();
@@ -283,11 +316,12 @@ namespace Hommage.Core.Economy
         internal void GrowPools(int round)
         {
             waystoneTicked.Clear();
+            bankGains.Clear();
             foreach (var tier in Tiers)
             {
                 if (!Growing(tier)) continue;
                 int since = round - growthStart[tier];
-                if (since > 0 && since % Cycle(tier) == 0) pool[tier]++;
+                if (since > 0 && since % Cycle(tier) == 0) { pool[tier]++; Gained(tier, 1, GrowthReason(tier)); }
             }
             // Recruiting Hall (user design, 23 Dec): from the round after it is built, the next built tier's bank gains 1 each round.
             if (HasExtra(Extras.RecruitingHall) && ExtraBuiltRound(Extras.RecruitingHall) < round)
@@ -298,6 +332,7 @@ namespace Hommage.Core.Economy
                     int i = (hallNext + k) % lines.Count;
                     if (!building[lines[i].Tier]) continue;
                     pool[lines[i].Tier]++;
+                    Gained(lines[i].Tier, 1, Extras.RecruitingHall);
                     hallNext = (i + 1) % lines.Count;
                     break;
                 }
@@ -332,12 +367,12 @@ namespace Hommage.Core.Economy
         internal void RemoveUnit(UnitDef u) { army.Remove(u); }
 
         /// <summary>Moves a built tier's pool timer <paramref name="rounds"/> earlier; ticks that become due by now happen now.</summary>
-        internal void ShiftPoolTimer(int tier, int rounds, int currentRound)
+        internal void ShiftPoolTimer(int tier, int rounds, int currentRound, string why = "a timer moved forward")
         {
             if (!Growing(tier) || rounds <= 0) return;
             int cycle = Cycle(tier), oldStart = growthStart[tier], newStart = oldStart - rounds;
             for (int k = 1; newStart + k * cycle <= currentRound; k++)
-                if (oldStart + k * cycle > currentRound) pool[tier]++;
+                if (oldStart + k * cycle > currentRound) { pool[tier]++; Gained(tier, 1, why); }
             growthStart[tier] = newStart;
         }
 
@@ -528,23 +563,25 @@ namespace Hommage.Core.Economy
                     building[a.Tier] = true;
                     builtRound[a.Tier] = round;
                     if (!earlyGrowth[a.Tier]) growthStart[a.Tier] = round;
-                    pool[a.Tier] += a.Tier == Faction.Lines[0].Tier ? rules.Tier1StartingPool : rules.NewBuildingPool;
+                    int fresh = a.Tier == Faction.Lines[0].Tier ? rules.Tier1StartingPool : rules.NewBuildingPool;
+                    pool[a.Tier] += fresh;
+                    Gained(a.Tier, fresh, "new building");
                     break;
                 case TurnActionKind.BuildUpgrade:
                     upgradeBuilding[a.Tier] = true;
                     upgradeBuiltRound[a.Tier] = round;
                     fightDefs.Clear();   // The Grafter
-                    if (Hero?.UpgradeBuildingAddsUnit ?? false) pool[a.Tier]++;
+                    if (Hero?.UpgradeBuildingAddsUnit ?? false) { pool[a.Tier]++; Gained(a.Tier, 1, Hero.Name); }
                     if (Hero != null && Hero.MusterTiers.Contains(a.Tier))   // Edric: one base unit of this tier upgraded free
                     {
                         int i = army.IndexOf(Line(a.Tier).Base);
                         if (i >= 0) army[i] = Line(a.Tier).Upgrade;
                     }
-                    if (watchPending[a.Tier]) { watchPending[a.Tier] = false; ShiftPoolTimer(a.Tier, 1, round); }
+                    if (watchPending[a.Tier]) { watchPending[a.Tier] = false; ShiftPoolTimer(a.Tier, 1, round, "Mystic Watch"); }
                     break;
                 case TurnActionKind.Buy:
                     pool[a.Tier]--;
-                    if (Hero != null && Hero.WaystoneTiers.Contains(a.Tier) && waystoneTicked.Add(a.Tier)) ShiftPoolTimer(a.Tier, 1, round);   // Thalia
+                    if (Hero != null && Hero.WaystoneTiers.Contains(a.Tier) && waystoneTicked.Add(a.Tier)) ShiftPoolTimer(a.Tier, 1, round, Hero.Name + "'s waystone");   // Thalia
                     if (Hero?.SingleUnit == a.Unit.Name && army.Contains(a.Unit)) { SingleUnitBuffs++; fightDefs.Clear(); }   // Smaug
                     else army.Add(a.Unit);
                     break;

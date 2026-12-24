@@ -214,6 +214,16 @@ namespace Hommage.UnityUI
         void OnDisable() => Tooltip.Hide();
     }
 
+    /// <summary>How long the last press lasted: a long press on a building button only reads its tooltip (user, 24 Dec).</summary>
+    public sealed class PressTimer : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+    {
+        public const float ReadOnly = 0.45f;
+        float down;
+        public float Held { get; private set; }
+        public void OnPointerDown(PointerEventData e) { down = Time.unscaledTime; Held = 0; }
+        public void OnPointerUp(PointerEventData e) => Held = Time.unscaledTime - down;
+    }
+
     /// <summary>One tooltip box for the whole UI, following the mouse.</summary>
     public sealed class Tooltip : MonoBehaviour
     {
@@ -254,16 +264,32 @@ namespace Hommage.UnityUI
 
         void Update() => Follow();
 
+        /// <summary>
+        /// Keeps the box clear of the finger (user, 24 Dec): wholly above the touch point by about 0.6 inch, or beside it
+        /// (on the side with more room) by about half an inch when there isn't room above. With a mouse: just above-right
+        /// of the pointer, or below it at the top of the screen.
+        /// </summary>
         void Follow()
         {
             var pointer = Pointer.current;   // mouse or touch (press and hold on phones)
             if (pointer == null || canvas == null) return;
             var canvasRect = (RectTransform)canvas.transform;
+            float W = canvasRect.rect.width, H = canvasRect.rect.height;
+            Vector2 size = rect.sizeDelta;
+            Vector2 p = pointer.position.ReadValue() / canvas.scaleFactor;
             bool touch = pointer is Touchscreen;
-            // On touch, show it above the finger so the finger doesn't cover it.
-            Vector2 pos = pointer.position.ReadValue() / canvas.scaleFactor + (touch ? new Vector2(-150, 140) : new Vector2(16, -16));
-            pos.x = Mathf.Min(pos.x, canvasRect.rect.width - rect.sizeDelta.x - 4);
-            pos.y = Mathf.Max(pos.y, rect.sizeDelta.y + 4);
+            float inch = (Screen.dpi > 0 ? Screen.dpi : 160) / canvas.scaleFactor;
+            float above = touch ? Mathf.Max(80, 0.6f * inch) : 20, beside = touch ? Mathf.Max(70, 0.5f * inch) : 20;
+            Vector2 pos;   // top-left corner (pivot 0,1)
+            if (p.y + above + size.y <= H - 4) pos = new Vector2(touch ? p.x - size.x / 2 : p.x + 12, p.y + above + size.y);
+            else if (touch)
+            {
+                bool right = p.x < W / 2;
+                pos = new Vector2(right ? p.x + beside : p.x - beside - size.x, p.y + size.y / 2);
+            }
+            else pos = new Vector2(p.x + 16, p.y - 24);
+            pos.x = Mathf.Clamp(pos.x, 4, Mathf.Max(4, W - size.x - 4));
+            pos.y = Mathf.Clamp(pos.y, size.y + 4, Mathf.Max(size.y + 4, H - 4));
             rect.anchoredPosition = pos;
         }
     }

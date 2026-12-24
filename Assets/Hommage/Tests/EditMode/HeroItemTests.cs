@@ -53,6 +53,24 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void BankGains_SayWhyEachBankGrew_AndUnbuiltBanksStartAt1()
+        {
+            var g = NewGame("Humans", "Gwendalyn", gold: 50);
+            var p = g.Players[0];
+            int priest = Unit("Humans", "Priest").Tier;
+            Assert.That(p.BankOnceBuilt(4), Is.EqualTo(1), "an unbuilt, untouched bank starts at 1");
+            Assert.That(p.GrowsBeforeBuilt(priest), "Gwendalyn: Priests grow before their building");
+            p.AddItem(Items.Named("Elven Bread"), 1);   // T3 +2 now, every 3 rounds
+            Assert.That(p.BankGains.Any(b => b.Tier == 3 && b.Amount == 2 && b.Why == "Elven Bread"));
+            Assert.That(p.CycleItems(3).Select(i => i.Name), Is.EqualTo(new[] { "Elven Bread" }));
+            g.BuyTurn(0).TryApply(TurnAction.Build(2));
+            Assert.That(p.BankGains.Any(b => b.Tier == 2 && b.Why == "new building"));
+            for (int r = 0; r < 3; r++) { g.BeginFight().Run(); g.EndRound(); g.BeginRound(); }
+            Assert.That(p.BankGains.All(b => b.Why != "Elven Bread"), "cleared as banks grow each round");
+            Assert.That(p.BankGains.Any(b => b.Tier == priest && b.Why.Contains("Gwendalyn")), "the early growth names the hero");
+        }
+
+        [Test]
         public void Arthur_BuildsInOrder()
         {
             var g = NewGame("Humans", "Arthur");
