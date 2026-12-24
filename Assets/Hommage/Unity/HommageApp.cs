@@ -1204,7 +1204,17 @@ namespace Hommage.UnityUI
             row.childForceExpandWidth = false;
             Ui.Layout(row, prefH: Ui.Mobile ? 38 : 32);
             if (!built) ActionButton(row.transform, "Build", TurnAction.BuildExtra(e.Name));
-            foreach (var d in Extras.For(you.Faction.Name, session.Game.Rules).Where(x => x.Requires == e.Name))
+            // Everything it unlocks, down the chain (Workshop: machines; Mages Guild: levels II to V in order).
+            var all = Extras.For(you.Faction.Name, session.Game.Rules).ToList();
+            var chain = new List<ExtraDef>();
+            for (var parents = new HashSet<string> { e.Name }; ;)
+            {
+                var next = all.Where(x => x.Requires != null && parents.Contains(x.Requires) && !chain.Contains(x)).ToList();
+                if (next.Count == 0) break;
+                chain.AddRange(next);
+                parents = new HashSet<string>(next.Select(x => x.Name));
+            }
+            foreach (var d in chain)
             {
                 bool have = d.Potion ? you.HasPotion(d.Name) : you.HasExtra(d.Name);
                 string shortName = d.Name.Replace("Potion of ", "");
