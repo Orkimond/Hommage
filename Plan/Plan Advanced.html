@@ -554,6 +554,16 @@
     <li><b>Banks:</b> unbuilt tiers show their bank too ("Bank 1 once built", starting at 1). A green <b>+N</b> shows what was added this round, and the tooltip says why (its growth, an item, a hero, the Recruiting Hall, a new building). A bank a hero makes grow before its building is built (Gwendalyn, Arthur) has a green bar with the hero's name; one an item speeds up (Elven Bread, Cornucopia...) has a blue bar naming the item.</li>
     <li><b>Building pictures:</b> HoMM3 town-screen icons, matched by town (Humans Castle, Elves Rampart, Orcs Stronghold, Undead Necropolis, Mages Tower), with the upgraded dwelling once upgraded and the Mage Guild's five levels. Like the unit portraits, they are placeholders, git-ignored and private: replace them before anyone else sees the game.</li>
   </ul></div>
+  <div class="callout ok" id="ui-24dec-late"><b>UI pass 2, phones in portrait first (24 Dec, late; three rounds of screenshots, review and fixes; commits 2bab46b, a279792):</b>
+  <ul>
+    <li><b>Size:</b> on phones held upright everything is about a third bigger. Text was about 9&ndash;10 sp and buttons about 25 dp on a Pixel 6 Pro; now text is about 13 sp and the main buttons about 40 dp.</li>
+    <li><b>Top bar:</b> one row on phones: round, your gold, the score in faction colours, and a menu button (audio, and New game, which asks first). Army sizes moved to the army buttons.</li>
+    <li><b>Build screen:</b> <b>Recruit units</b> and <b>End turn</b> are the two big buttons at the bottom (Recruit larger, as you asked), with your army, theirs, the camp or merchant and Auto-buy below. Building pictures fill their frames, and unbuilt banks take one line. The Workshop's machines are bought in Recruit now.</li>
+    <li><b>Army windows:</b> each side's hero is shown large (portrait, name, ability), the army as portraits with counts, and items as icons.</li>
+    <li><b>Fights:</b> on phones the cards grow to fill the tall lanes, the FRONT column is narrow, the battlefield has its own line, and the buttons drop keyboard hints. Mages statuses show as HoMM-style spell icons with their numbers (hover or hold for the rule).</li>
+    <li><b>Popups:</b> the mercenary camp and the merchant list one offer per row on phones; items have artifact icons; locked units stay visible under a lighter padlock.</li>
+    <li><b>Pictures (placeholders, git-ignored and private like the others):</b> every unit and mercenary now uses HoMM3's larger creature-window cut-outs (100&times;130, crisper than the old 58&times;64 portraits), heroes have HoMM3 hero portraits, items HoMM3 artifacts and statuses HoMM3 spell icons. Each folder's README lists what stands in for what.</li>
+  </ul></div>
   <div class="callout"><b>Critique before the pass:</b> flat grey rectangles and a system font made it read as a debug tool, not a fantasy game. There was no backdrop, depth or texture. Buttons had no shape, shading or press feedback. The fight log spilled over the opponent's lane. Fight and game results were a line of text in a corner. The Build screen's mini-cards were too small to read. There was no sound at all.</div>
   <div class="callout ok"><b>What I took from other games:</b>
   <ul>
