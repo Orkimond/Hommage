@@ -88,33 +88,33 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Arthur", Faction = "Humans", GoldDelta = 7, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
+                Name = "Arthur", Faction = "Humans", GoldDelta = 8, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
                 Description = "Start with {gold} gold. Knights' and Swordsmen's banks grow from the start of the game. Buildings must be bought in tier order.",
             },
             new HeroDef
             {
-                Name = "Marshal Edric", Faction = "Humans", GoldDelta = 0, MusterTiers = new[] { 1, 2, 3, 4 },
+                Name = "Marshal Edric", Faction = "Humans", GoldDelta = -1, MusterTiers = new[] { 1, 2, 3, 4 },
                 Description = "Muster: whenever you build a T1, T2, T3 or T4 upgrade building, one of your units of that tier is upgraded free. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Thalia the Warden", Faction = "Elves", GoldDelta = 1, WaystoneTiers = new[] { 3, 4 },
+                Name = "Thalia the Warden", Faction = "Elves", GoldDelta = 2, WaystoneTiers = new[] { 3, 4 },
                 Description = "Waystones: each round you buy a T3 or T4 unit, that bank ticks a round sooner (once per tier per round). Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Galadriel", Faction = "Elves", UpgradeBuildingAddsUnit = true,
+                Name = "Galadriel", Faction = "Elves", GoldDelta = 1, UpgradeBuildingAddsUnit = true,
                 Description = "Buying an upgraded building adds 1 unit to that tier's bank.",
             },
             new HeroDef
             {
-                Name = "Smaug", Faction = "Elves", SingleUnit = "Dragon", SingleUnitBuildingExtra = -4,
+                Name = "Smaug", Faction = "Elves", GoldDelta = -1, SingleUnit = "Dragon", SingleUnitBuildingExtra = -4,
                 UnitMods = { new UnitMod { Unit = "Dragon", Add = new[] { "Super Cleave" } } },
                 Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building} more. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack and +{hp} health instead.",
             },
             new HeroDef
             {
-                Name = "Grog", Faction = "Orcs", EarlyGrowthUnits = new[] { "Ogre", "Cave Troll" },
+                Name = "Grog", Faction = "Orcs", GoldDelta = 2, EarlyGrowthUnits = new[] { "Ogre", "Cave Troll" },
                 UnitMods = { new UnitMod { Unit = "Ogre Rockthrower", Health = 1 }, new UnitMod { Unit = "Mountain Troll", Health = 1 } },
                 Description = "Ogres' and Trolls' banks grow from the start of the game. Ogre Rockthrowers and Mountain Trolls +1 health.",
             },
@@ -126,7 +126,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Oluk the Bloodshaman", Faction = "Orcs", GoldDelta = 0, InjuredDamageBonus = 1,
+                Name = "Oluk the Bloodshaman", Faction = "Orcs", GoldDelta = -2, InjuredDamageBonus = 1,
                 Description = "Bloodlust: your units deal +1 damage to enemies that are already injured. Start with {gold} gold.",
             },
             new HeroDef
@@ -181,7 +181,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Brewmaster Kael", Faction = "Mages", GoldDelta = 1, BuffBonus = 1,
+                Name = "Brewmaster Kael", Faction = "Mages", GoldDelta = 0, BuffBonus = 1,
                 Description = "Potent brews: the buffs your units give are 1 stronger (Strengthen and Toughen). Start with {gold} gold.",
             },
         };
