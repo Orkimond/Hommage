@@ -1673,7 +1673,7 @@ namespace Hommage.UnityUI
         /// One building button on the Build screen (user, 24 Dec): name, picture, what it does or unlocks, the tier's bank
         /// (unit buildings), and the price of its next step. A tap builds that step; press and hold (or hover) to read.
         /// </summary>
-        void BuildingTile(Transform parent, string title, string status, Texture art, bool unitArt, string mono, bool built,
+        Button BuildingTile(Transform parent, string title, string status, Texture art, bool unitArt, string mono, bool built,
             TurnAction next, string nextLabel, string doneLabel, string hover, Action<Transform> bank = null)
         {
             Color tint = Ui.FactionColor(session.Player(session.Me).Faction.Name);
@@ -1732,6 +1732,7 @@ namespace Hommage.UnityUI
             bank?.Invoke(col.transform);
             if (next != null) PriceChip(col.transform, nextLabel, next);
             else Ui.Layout(Ui.Label(col.transform, $"<color={Ui.AccentHex}>✓ {doneLabel}</color>", 14, Ui.Ink, TextAnchor.MiddleCenter), prefH: Ui.Mobile ? 36 : 30, flexH: 0);
+            return b;
         }
 
         /// <summary>A building button's next step and its price: a padlock if a rule blocks it, a red price if only gold is short.</summary>
@@ -1788,8 +1789,15 @@ namespace Hommage.UnityUI
                 foreach (var k in fd.Keywords) hover.Append("\n   " + CardView.Explain(k));
             }
             hover.Append("\n" + BankText(you, t));
-            BuildingTile(parent, $"<b>T{t}</b> · {shown.Name}", status, art, unitArt, Mono(shown.Name), built, next,
-                !built ? "Build" : "Upgrade", "Fully built", hover.ToString(), c => BankRow(c, you, t));
+            var tile = BuildingTile(parent, $"<b>T{t}</b> · {shown.Name}", status, art, unitArt, Mono(shown.Name), built, next,
+                !built ? "Build" : "Upgrade", "Fully built", null, c => BankRow(c, you, t));
+            // hover or hold: the two units as two cards side by side (user, 25 Dec)
+            var pair = tile.gameObject.AddComponent<UnitPairHover>();
+            pair.Base = you.FightDef(line.Base);
+            pair.Upgrade = you.FightDef(line.Upgrade);
+            pair.BaseNote = $"T{t} · {you.UnitPrice(line.Base)} gold" + (built ? "" : $" · its building: {you.CostOf(TurnAction.Build(t))} gold");
+            pair.UpgradeNote = $"T{t}.5 · {you.UnitPrice(line.Upgrade)} gold" + (up ? "" : blocked ? $" · not with {you.Hero.Name}" : $" · upgrade building: {you.CostOf(TurnAction.BuildUpgrade(t))} gold");
+            pair.Footer = BankText(you, t);
         }
 
         void FactionTile(Transform parent, PlayerState you, int k)
@@ -2644,6 +2652,8 @@ namespace Hommage.UnityUI
             yield return Shot(dir, "recruit-round1");
             recruitAll = false; recruitAllBuyableOnly = true; Render();
             if (session.Apply(TurnAction.Build(2))) { Render(); yield return Shot(dir, "buy-round1-built-t2"); }   // the bank's green +1
+            var pairHover = FindObjectsByType<UnitPairHover>(FindObjectsSortMode.None).FirstOrDefault();
+            if (pairHover != null) { pairHover.OnPointerEnter(null); yield return Shot(dir, "tier-hover"); Tooltip.Hide(); }
             armyPopup = 1; Render();
             yield return new WaitForSeconds(0.35f);
             yield return Shot(dir, "army-yours");

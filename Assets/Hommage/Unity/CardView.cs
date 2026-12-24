@@ -294,6 +294,57 @@ namespace Hommage.UnityUI
         void OnDisable() => Tooltip.Hide();
     }
 
+    /// <summary>
+    /// Hover (or press and hold) a tier's building: its two units side by side as cards, each with its price and rules
+    /// (user, 25 Dec), and the bank underneath.
+    /// </summary>
+    public sealed class UnitPairHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        public UnitDef Base, Upgrade;
+        public string BaseNote, UpgradeNote, Footer;
+
+        public void OnPointerEnter(PointerEventData e)
+        {
+            if (Base == null || Upgrade == null) return;
+            Tooltip.ShowCustom(root =>
+            {
+                // laid out by hand (no layout groups), so the box is exactly the size of what's in it
+                const float pad = 12, cardW = 132, cardH = 184, colW = 210, gap = 14;
+                float textTop = pad + cardH + 10;
+                var labels = new List<UnityEngine.UI.Text>();
+                int i = 0;
+                foreach (var (u, note) in new[] { (Base, BaseNote), (Upgrade, UpgradeNote) })
+                {
+                    float x0 = pad + i++ * (colW + gap);
+                    Place(CardView.Build(root, u, null, cardW, cardH, Ui.Border), x0 + (colW - cardW) / 2, pad, cardW, cardH);
+                    var text = new System.Text.StringBuilder($"<b>{u.Name}</b>  <color={Ui.MutedHex}>{note}</color>");
+                    foreach (var k in u.Keywords) text.Append("\n" + CardView.ExplainBold(k));
+                    var label = Ui.Label(root, text.ToString(), 12, Ui.Ink, TextAnchor.UpperLeft);
+                    Place(label.rectTransform, x0, textTop, colW, 10);
+                    labels.Add(label);
+                }
+                float textH = labels.Max(l => l.preferredHeight) + 4;   // the longer column sets the height
+                foreach (var l in labels) l.rectTransform.sizeDelta = new Vector2(colW, textH);
+                var foot = Ui.Label(root, Footer ?? "", 12, Ui.Muted, TextAnchor.UpperLeft);
+                Place(foot.rectTransform, pad, textTop + textH + 8, colW * 2 + gap, 10);
+                float footH = foot.preferredHeight + 2;
+                foot.rectTransform.sizeDelta = new Vector2(colW * 2 + gap, footH);
+                return new Vector2(pad * 2 + colW * 2 + gap, textTop + textH + 8 + footH + pad);
+            });
+        }
+
+        static void Place(RectTransform r, float x, float y, float w, float h)
+        {
+            r.anchorMin = r.anchorMax = new Vector2(0, 1);
+            r.pivot = new Vector2(0, 1);
+            r.anchoredPosition = new Vector2(x, -y);
+            r.sizeDelta = new Vector2(w, h);
+        }
+
+        public void OnPointerExit(PointerEventData e) => Tooltip.Hide();
+        void OnDisable() => Tooltip.Hide();
+    }
+
     /// <summary>How long the last press lasted: a long press on a building button only reads its tooltip (user, 24 Dec).</summary>
     public sealed class PressTimer : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     {
@@ -326,9 +377,13 @@ namespace Hommage.UnityUI
             box.gameObject.SetActive(false);
         }
 
+        RectTransform custom;
+
         public static void Show(string s)
         {
             if (instance == null) return;
+            instance.text.gameObject.SetActive(true);
+            if (instance.custom != null) instance.custom.gameObject.SetActive(false);
             instance.text.text = s;
             instance.rect.sizeDelta = new Vector2(300, instance.text.cachedTextGeneratorForLayout.GetPreferredHeight(s,
                 instance.text.GetGenerationSettings(new Vector2(280, 0))) / instance.canvas.scaleFactor + 18);
@@ -340,6 +395,29 @@ namespace Hommage.UnityUI
         public static void Hide()
         {
             if (instance != null) instance.gameObject.SetActive(false);
+        }
+
+        /// <summary>A tooltip of anything (e.g. two unit cards): <paramref name="build"/> fills it and returns its size; it never takes the pointer.</summary>
+        public static void ShowCustom(System.Func<RectTransform, Vector2> build)
+        {
+            if (instance == null) return;
+            instance.text.gameObject.SetActive(false);
+            if (instance.custom == null)
+            {
+                instance.custom = Ui.Node("Custom", instance.transform);
+                Ui.Stretch(instance.custom);
+                var group = instance.custom.gameObject.AddComponent<CanvasGroup>();
+                group.blocksRaycasts = false;   // so it never steals the hover from what's under the pointer
+                group.interactable = false;
+            }
+            Ui.Clear(instance.custom);
+            instance.custom.gameObject.SetActive(true);
+            Ui.Stretch(Ui.Box(instance.custom, new Color(0.08f, 0.09f, 0.11f, 1f), "Back").rectTransform, 2, 2, 2, 2);   // solid: nothing shows through
+            instance.rect.sizeDelta = new Vector2(480, 600);   // room while it's built (the labels measure themselves)
+            instance.rect.sizeDelta = build(instance.custom);
+            instance.gameObject.SetActive(true);
+            instance.transform.SetAsLastSibling();
+            instance.Follow();
         }
 
         void Update() => Follow();
