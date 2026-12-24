@@ -85,6 +85,8 @@ namespace Hommage.UnityUI
         {
             string dir = DemoFolder();
             if (dir != null) StartCoroutine(Demo(dir));
+            var cmd = Environment.GetCommandLineArgs();
+            if (Array.IndexOf(cmd, "-hommageNetTest") >= 0) StartCoroutine(NetTest(cmd));
         }
 
         void OnDestroy()
@@ -132,6 +134,7 @@ namespace Hommage.UnityUI
 
         void SaveGame()
         {
+            if (session.Online) return;
             try
             {
                 bool live = session.Phase != SessionPhase.Setup && session.Phase != SessionPhase.GameOver && session.Journal.Count > 0;
@@ -290,6 +293,7 @@ namespace Hommage.UnityUI
 
         void Update()
         {
+            PollOnline();
             if (safeArea != null && Screen.safeArea != lastSafe) ApplySafeArea();
             if (scaler != null && (Screen.height > Screen.width) != portrait)
             {
@@ -321,7 +325,7 @@ namespace Hommage.UnityUI
 
         void Continue()
         {
-            if (session.Phase == SessionPhase.Buying && session.Player(GameSession.You).PendingOffer == null)
+            if (session.Phase == SessionPhase.Buying && session.Player(session.Me).PendingOffer == null)
             {
                 if (session.Game.ActiveModifier != null && modifierSeenRound != session.Round) { modifierSeenRound = session.Round; Render(); }   // Enter closes the popup first
                 else session.EndTurn();
@@ -384,6 +388,7 @@ namespace Hommage.UnityUI
             Tooltip.Hide();
             if (tutorialPanel != null) { Destroy(tutorialPanel); tutorialPanel = null; }
             if (menuPanel != null) { Destroy(menuPanel); menuPanel = null; }
+            if (onlinePanel != null) { Destroy(onlinePanel); onlinePanel = null; }
             if (session.Game == null) gameMenu = gameMenuConfirm = false;
             Ui.Clear(topBar);
             RenderTopBar();
@@ -395,6 +400,7 @@ namespace Hommage.UnityUI
                 Middle(midArea, session.Fight);
                 fightView.Advance();
                 TutorialTip();
+                OnlineOverlays();
                 if (gameMenu) GameMenu();
                 if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
                 return;
@@ -419,6 +425,7 @@ namespace Hommage.UnityUI
             modalLastRender = modalThisRender;
             bumpUnit = null;
             TutorialTip();
+            OnlineOverlays();
             if (gameMenu) GameMenu();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         }
@@ -463,7 +470,7 @@ namespace Hommage.UnityUI
             var ph = session.Phase;
             int round = session.Round;
             bool buying = ph == SessionPhase.Buying;
-            var you = session.Player(GameSession.You);
+            var you = session.Player(session.Me);
             switch (id)
             {
                 case "welcome": case "gold": case "cards": case "tiers": case "locks": case "buy": return buying && round == 1;
@@ -485,7 +492,7 @@ namespace Hommage.UnityUI
             {
                 if (tutorialSeen.Contains(step.id) || !TutorialApplies(step.id)) continue;
                 if (step.id == "end" && TutorialSteps.Any(s => s.id != "end" && !tutorialSeen.Contains(s.id))) continue;
-                var hero = session.Player(GameSession.You).Hero;
+                var hero = session.Player(session.Me).Hero;
                 ShowTip(step.id, step.title, step.id == "hero" && hero != null
                     ? $"Your hero changes your rules for the whole game (see Your army). {hero.Name}: {hero.Text}" : step.text);
                 return;
@@ -555,8 +562,8 @@ namespace Hommage.UnityUI
                 SoundToggle(row.transform);
                 return;
             }
-            var you = session.Player(GameSession.You);
-            var opp = session.Player(GameSession.Opponent);
+            var you = session.Player(session.Me);
+            var opp = session.Player(session.Them);
             Ui.Layout(Ui.Label(row.transform, Stat("ROUND", session.Round.ToString()), 20), prefW: 70 * Ui.TextScale);
             Ui.Layout(Ui.Label(row.transform, Stat("YOU", $"<color={Ui.FactionHex(you.Faction.Name)}>{you.Faction.Name}</color>"), 20), prefW: 100 * Ui.TextScale);
             var gold = Ui.Label(row.transform, Stat("GOLD", "     " + you.Gold), 20);
@@ -577,7 +584,7 @@ namespace Hommage.UnityUI
             Ui.Spacer(row.transform, flexW: 1);
             if (portrait)
             {
-                Ui.Layout(Ui.Btn(row.transform, "New game", () => { autoPlay = false; session.Reset(); }, size: 15), prefW: 120, prefH: 40);
+                Ui.Layout(Ui.Btn(row.transform, session.Online ? "Leave game" : "New game", NewGameClicked, size: 15), prefW: 120, prefH: 40);
                 row = Ui.Row(host, 16, 0, "Opponent row");
                 Ui.Layout(row, prefH: 50);
             }
@@ -585,7 +592,7 @@ namespace Hommage.UnityUI
             Ui.Layout(Ui.Label(row.transform, Stat("POINTS", opp.Points.ToString()), 20), prefW: 64 * Ui.TextScale);
             Ui.Layout(Ui.Label(row.transform, Stat("ARMY", opp.Army.Count.ToString()), 20), prefW: 54 * Ui.TextScale);
             SoundToggle(row.transform);
-            if (!portrait) Ui.Layout(Ui.Btn(row.transform, "New game", () => { autoPlay = false; session.Reset(); }, size: 15), prefW: 120, prefH: 40);
+            if (!portrait) Ui.Layout(Ui.Btn(row.transform, session.Online ? "Leave game" : "New game", NewGameClicked, size: 15), prefW: 120, prefH: 40);
         }
 
         /// <summary>Gold shown in the top bar last time (-1: none), so a change can roll.</summary>
@@ -597,8 +604,8 @@ namespace Hommage.UnityUI
         /// </summary>
         void CompactTopBar()
         {
-            var you = session.Player(GameSession.You);
-            var opp = session.Player(GameSession.Opponent);
+            var you = session.Player(session.Me);
+            var opp = session.Player(session.Them);
             var trim = Ui.Box(topBar, new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, 0.45f), "Trim");
             trim.rectTransform.anchorMin = Vector2.zero; trim.rectTransform.anchorMax = new Vector2(1, 0);
             trim.rectTransform.pivot = new Vector2(0.5f, 0); trim.rectTransform.sizeDelta = new Vector2(0, 2);
@@ -649,17 +656,17 @@ namespace Hommage.UnityUI
             r.sizeDelta = new Vector2(Mathf.Min(460, body.rect.width - 32), 400);
             var col = Ui.Column(panel.transform, 12, 20);
             Ui.Stretch((RectTransform)col.transform);
-            Ui.Title(col.transform, gameMenuConfirm ? "New game?" : "Menu", 28, Ui.Accent);
+            Ui.Title(col.transform, gameMenuConfirm ? (session.Online ? "Leave the game?" : "New game?") : "Menu", 28, Ui.Accent);
             if (gameMenuConfirm)
             {
-                Ui.Layout(Ui.Label(col.transform, "This game ends and you go back to the start screen.", 16, Ui.Ink), flexH: 1);
-                var yes = Ui.Btn(col.transform, "Yes, start a new game", () => { gameMenu = gameMenuConfirm = false; autoPlay = false; session.Reset(); }, Ui.Bad, 18, sound: "confirm");
+                Ui.Layout(Ui.Label(col.transform, session.Online ? $"The game ends for both of you: {session.OpponentName} is told you left." : "This game ends and you go back to the start screen.", 16, Ui.Ink), flexH: 1);
+                var yes = Ui.Btn(col.transform, session.Online ? "Yes, leave the online game" : "Yes, start a new game", () => { gameMenu = gameMenuConfirm = false; NewGameClicked(); }, Ui.Bad, 18, sound: "confirm");
                 Ui.Layout(yes, prefH: 56);
                 var no = Ui.Btn(col.transform, "Keep playing", () => { gameMenuConfirm = false; Render(); }, Ui.Raised, 18, sound: "close");
                 Ui.Layout(no, prefH: 56);
                 return;
             }
-            var opp = session.Player(GameSession.Opponent);
+            var opp = session.Player(session.Them);
             Ui.Layout(Ui.Label(col.transform, $"Opponent: <color={Ui.FactionHex(opp.Faction.Name)}>{opp.Faction.Name}</color>, {session.OpponentController.Name}", 16, Ui.Muted), prefH: 26);
             string audio = Sfx.Muted ? "Audio: muted" : Music.Muted ? "Audio: effects only" : "Audio: music and effects";
             var a = Ui.Btn(col.transform, audio, () =>
@@ -670,7 +677,7 @@ namespace Hommage.UnityUI
                 Render();
             }, Ui.Raised, 18);
             Ui.Layout(a, prefH: 56);
-            var ng = Ui.Btn(col.transform, "New game…", () => { gameMenuConfirm = true; Render(); }, Ui.Raised, 18);
+            var ng = Ui.Btn(col.transform, session.Online ? "Leave the online game…" : "New game…", () => { gameMenuConfirm = true; Render(); }, Ui.Raised, 18);
             Ui.Layout(ng, prefH: 56);
             Ui.Spacer(col.transform, flexH: 1);
             var close = Ui.Btn(col.transform, "Back to the game", () => { gameMenu = false; Render(); }, Ui.Accent, 18, sound: "close");
@@ -690,6 +697,300 @@ namespace Hommage.UnityUI
                 Render();
             }, Ui.Raised, 14, dim: Sfx.Muted);
             Ui.Layout(b, prefW: 128, prefH: 40, flexW: 0);
+        }
+
+        // ------------------------------------------------------------ online (user, 24 Dec: play my brothers)
+
+        OnlineMatch match;
+        NetHost netHost;
+        NetJoin netJoin;
+        NetDiscovery netFind;
+        List<KeyValuePair<string, string>> foundGames;
+        List<string> hostAddresses;
+        /// <summary>The online window on the start screen: null (closed), "menu", "hosting" or "connecting".</summary>
+        string onlineView;
+        string onlineError;
+        string playerName, joinAddress;
+        GameObject onlinePanel;
+
+        string PlayerName { get => playerName ?? (playerName = PlayerPrefs.GetString("hommage.name", "")); set { playerName = value ?? ""; PlayerPrefs.SetString("hommage.name", playerName); } }
+        string JoinAddress { get => joinAddress ?? (joinAddress = PlayerPrefs.GetString("hommage.join", "")); set { joinAddress = value ?? ""; PlayerPrefs.SetString("hommage.join", joinAddress); } }
+
+        /// <summary>Both players need the same build: the app version and a fingerprint of the unit data.</summary>
+        string VersionTag()
+        {
+            string data = unitsJson != null ? unitsJson.text : "";
+            ulong h = 1469598103934665603UL;
+            foreach (char c in data) { h ^= c; h *= 1099511628211UL; }
+            return Application.version + "-" + h.ToString("x16").Substring(0, 8);
+        }
+
+        void PollOnline()
+        {
+            bool redraw = false;
+            if (netHost != null)
+            {
+                var l = netHost.TakeConnection();
+                if (l != null) { netHost.Stop(); netHost = null; BeginMatch(l, true); redraw = true; }
+                else if (netHost.Error != null) { onlineError = netHost.Error; netHost.Stop(); netHost = null; onlineView = "menu"; redraw = true; }
+            }
+            if (netJoin != null && netJoin.Done)
+            {
+                if (netJoin.Link != null) BeginMatch(netJoin.Link, false);
+                else { onlineError = netJoin.Error; onlineView = "menu"; }
+                netJoin = null;
+                redraw = true;
+            }
+            if (netFind != null && netFind.Done) { foundGames = netFind.Found; netFind = null; redraw = true; }
+            if (match != null)
+            {
+                var before = match.Status;
+                match.Poll();   // their turns reach the session, which redraws by itself
+                if (match.Status != before)
+                {
+                    if (match.Status == OnlineMatch.State.Playing) { onlineView = null; tutorialOn = false; autoPlay = false; }
+                    if (match.Status == OnlineMatch.State.Failed && !session.Online) { onlineError = match.Error; onlineView = "menu"; match = null; }
+                    redraw = true;
+                }
+            }
+            if (redraw) Render();
+        }
+
+        void BeginMatch(IMessageLink link, bool host)
+        {
+            match = new OnlineMatch(session, link, host, VersionTag(), PlayerName, yourFaction, heroChoice, Factions);
+            onlineView = "connecting";
+            onlineError = null;
+        }
+
+        void StartHosting()
+        {
+            StopNet();
+            try
+            {
+                netHost = new NetHost();
+                netHost.Start($"{(PlayerName.Length > 0 ? PlayerName : "Host")}|{yourFaction}");
+                hostAddresses = NetHost.LocalAddresses();
+                onlineView = "hosting";
+                onlineError = null;
+            }
+            catch (Exception e) { netHost = null; onlineError = "Couldn't host a game: " + e.Message; onlineView = "menu"; }
+            Render();
+        }
+
+        void StartJoining(string address)
+        {
+            if (string.IsNullOrWhiteSpace(address)) { onlineError = "Type the host's address first."; Render(); return; }
+            StopNet();
+            JoinAddress = address.Trim();
+            netJoin = new NetJoin(JoinAddress);
+            onlineView = "connecting";
+            onlineError = null;
+            Render();
+        }
+
+        void StopNet()
+        {
+            netHost?.Stop();
+            netHost = null;
+            netJoin = null;
+            if (match != null && !session.Online) { match.Leave(); match = null; }
+        }
+
+        /// <summary>Leaves an online game (the other player is told) and goes back to the start screen.</summary>
+        void LeaveOnline()
+        {
+            match?.Leave();
+            match = null;
+            StopNet();
+            onlineView = null;
+            autoPlay = false;
+            session.Reset();
+        }
+
+        void NewGameClicked()
+        {
+            autoPlay = false;
+            if (session.Online || match != null) LeaveOnline();
+            else session.Reset();
+        }
+
+        void OnApplicationQuit()
+        {
+            match?.Leave();
+            netHost?.Stop();
+        }
+
+        /// <summary>The start screen's online window: host, join by address, or find a game on this Wi-Fi.</summary>
+        void OnlineWindow()
+        {
+            var col = Modal("Online", 820, portrait ? 980 : 720, null);
+            col.spacing = 10;
+            Ui.Title(col.transform, "Play online", 28, Ui.Accent);
+            Ui.Label(col.transform, $"Play another person on their own device. You play the faction and hero chosen on the start screen ({yourFaction}, {(heroChoice == "Random" ? "random hero" : heroChoice)}). You both need the same version of the game.", 14, Ui.Muted);
+            var nameRow = Ui.Row(col.transform, 10);
+            Ui.Layout(nameRow, prefH: 50, flexH: 0);
+            Ui.Layout(Ui.Label(nameRow.transform, "Your name", 16), prefW: 110 * Ui.TextScale, flexW: 0);
+            Ui.Layout(TextInput(nameRow.transform, PlayerName, "Player", v => PlayerName = v), flexW: 1);
+            switch (onlineView)
+            {
+                case "hosting":
+                {
+                    string ips = hostAddresses == null || hostAddresses.Count == 0 ? "(no network found)" : string.Join("   or   ", hostAddresses);
+                    Ui.Label(col.transform, $"<b>Waiting for someone to join…</b>\nTell them this address:\n<size=26><color={Ui.AccentHex}><b>{ips}</b></color></size>\nOn the same Wi-Fi they can also tap \"Find games on this Wi-Fi\".", 16);
+                    Ui.Spacer(col.transform, flexH: 1);
+                    var cancel = Ui.Btn(col.transform, "Stop hosting", () => { StopNet(); onlineView = "menu"; Render(); }, Ui.Raised, 17, sound: "close");
+                    Ui.Layout(cancel, prefH: 54);
+                    break;
+                }
+                case "connecting":
+                {
+                    Ui.Label(col.transform, match != null ? (match.IsHost ? "Someone joined: starting the game…" : "Connected: the host is starting the game…") : $"Connecting to {JoinAddress}…", 18);
+                    Ui.Spacer(col.transform, flexH: 1);
+                    var stop = Ui.Btn(col.transform, "Cancel", () => { match?.Leave(); match = null; StopNet(); onlineView = "menu"; Render(); }, Ui.Raised, 17, sound: "close");
+                    Ui.Layout(stop, prefH: 54);
+                    break;
+                }
+                default:
+                {
+                    var host = Ui.Btn(col.transform, "<b>Host a game</b>  <size=13>you wait and the other player joins you</size>", StartHosting, Ui.Accent, 19, sound: "confirm");
+                    host.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+                    Ui.Layout(host, prefH: 60);
+                    Ui.Label(col.transform, "<b>Join a game</b>: type the host's address (they see it when they host)", 15);
+                    var joinRow = Ui.Row(col.transform, 10);
+                    Ui.Layout(joinRow, prefH: 54, flexH: 0);
+                    Ui.Layout(TextInput(joinRow.transform, JoinAddress, "e.g. 192.168.1.23", v => JoinAddress = v), flexW: 1);
+                    var join = Ui.Btn(joinRow.transform, "Join", () => StartJoining(JoinAddress), Ui.Raised, 18, sound: "confirm");
+                    Ui.Layout(join, prefW: 110, flexW: 0);
+                    var find = Ui.Btn(col.transform, netFind != null ? "Searching this Wi-Fi…" : "Find games on this Wi-Fi", () => { if (netFind == null) { netFind = new NetDiscovery(); foundGames = null; Render(); } }, Ui.Raised, 16);
+                    Ui.Layout(find, prefH: 48);
+                    if (foundGames != null)
+                    {
+                        if (foundGames.Count == 0) Ui.Label(col.transform, "No games found on this Wi-Fi. Type the host's address instead.", 14, Ui.Muted);
+                        foreach (var g in foundGames)
+                        {
+                            var parts = g.Value.Split('|');
+                            string addr = g.Key;
+                            var b = Ui.Btn(col.transform, $"Join <b>{parts[0]}</b> ({(parts.Length > 1 ? parts[1] : "?")}) at {addr}", () => StartJoining(addr), Color.Lerp(Ui.Raised, Ui.Good, 0.3f), 16, sound: "confirm");
+                            Ui.Layout(b, prefH: 48);
+                        }
+                    }
+                    Ui.Label(col.transform, $"<color={Ui.MutedHex}><size=13>Same house: both on the same Wi-Fi. Different houses: the host forwards TCP port {NetHost.Port} on their router to their device, or you both install Tailscale (free) and join the host's Tailscale address (100.x.y.z). On Windows, allow Hommage through the firewall when it asks.</size></color>", 13);
+                    Ui.Spacer(col.transform, flexH: 1);
+                    break;
+                }
+            }
+            if (!string.IsNullOrEmpty(onlineError)) Ui.Label(col.transform, onlineError, 15, Ui.Bad);
+            var close = Ui.Btn(col.transform, "Close", () => { match?.Leave(); match = null; StopNet(); onlineView = null; Render(); }, Ui.Raised, 16, sound: "close");
+            Ui.Layout(close, prefH: 48);
+        }
+
+        /// <summary>A one-line text box (a phone shows its keyboard when it's tapped).</summary>
+        Component TextInput(Transform parent, string value, string placeholder, Action<string> changed)
+        {
+            var bg = Ui.Round(Ui.Box(parent, Ui.Page, "Input"), 8, Ui.Shape.Flat);
+            bg.raycastTarget = true;
+            var text = Ui.Label(bg.transform, "", 18, Ui.Ink, TextAnchor.MiddleLeft);
+            text.supportRichText = false;
+            Ui.Stretch(text.rectTransform, 12, 4, 12, 4);
+            var ph = Ui.Label(bg.transform, placeholder, 18, Ui.Muted, TextAnchor.MiddleLeft);
+            ph.fontStyle = FontStyle.Italic;
+            Ui.Stretch(ph.rectTransform, 12, 4, 12, 4);
+            var field = bg.gameObject.AddComponent<InputField>();
+            field.textComponent = text;
+            field.placeholder = ph;
+            field.lineType = InputField.LineType.SingleLine;
+            field.text = value ?? "";
+            field.onValueChanged.AddListener(v => changed(v));
+            return bg;
+        }
+
+        /// <summary>In an online game: a banner while you wait for their turn or if the games stop matching; a window if they leave.</summary>
+        void OnlineOverlays()
+        {
+            if (!session.Online) return;
+            if (match != null && (match.Status == OnlineMatch.State.Failed || match.Status == OnlineMatch.State.Ended)) { ConnectionLost(); return; }
+            string text = session.Desync != null ? $"The two games no longer match ({session.Desync}). Finish this fight, then start a new game."
+                : session.WaitingForOpponent ? $"Waiting for {session.OpponentName} to end their turn…" : null;
+            if (text == null) return;
+            var strip = Ui.Round(Ui.Box(body, session.Desync != null ? new Color(0.45f, 0.1f, 0.1f, 0.95f) : new Color(0.1f, 0.12f, 0.16f, 0.95f), "Online banner"), 10, Ui.Shape.Panel, shadow: true);
+            onlinePanel = strip.gameObject;
+            var r = strip.rectTransform;
+            r.anchorMin = new Vector2(0, 1); r.anchorMax = new Vector2(1, 1); r.pivot = new Vector2(0.5f, 1);
+            r.sizeDelta = new Vector2(-24, 48 * Ui.TextScale);
+            r.anchoredPosition = new Vector2(0, -6);
+            var l = Ui.Label(strip.transform, text, 16, Ui.Ink, TextAnchor.MiddleCenter);
+            Ui.Stretch(l.rectTransform, 12, 4, 12, 4);
+        }
+
+        void ConnectionLost()
+        {
+            var shade = Ui.Box(body, new Color(0, 0, 0, 0.6f), "Connection lost");
+            shade.raycastTarget = true;
+            Ui.Stretch(shade.rectTransform);
+            onlinePanel = shade.gameObject;
+            var panel = Ui.Round(Ui.Box(shade.transform, Ui.Panel, "Panel"), 16, Ui.Shape.Panel, shadow: true);
+            panel.raycastTarget = true;
+            var pr = panel.rectTransform;
+            pr.anchorMin = pr.anchorMax = new Vector2(0.5f, 0.5f);
+            pr.sizeDelta = new Vector2(Mathf.Min(560, body.rect.width - 32), 300);
+            var col = Ui.Column(panel.transform, 12, 20);
+            Ui.Stretch((RectTransform)col.transform);
+            Ui.Title(col.transform, match.Status == OnlineMatch.State.Ended ? "The game has ended" : "Connection lost", 28, Ui.Accent);
+            Ui.Layout(Ui.Label(col.transform, match.Error ?? "The other player has gone.", 16), flexH: 1);
+            var back = Ui.Btn(col.transform, "Back to the start", LeaveOnline, Ui.Accent, 18, sound: "close");
+            back.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+            Ui.Layout(back, prefH: 56);
+        }
+
+        /// <summary>
+        /// -hommageNetTest host DIR | join ADDRESS DIR: plays a whole online game with Auto-buy between two copies of the
+        /// game (e.g. on one PC) and writes each round's fingerprint to DIR/net-log.txt, with a few screenshots.
+        /// </summary>
+        IEnumerator NetTest(string[] a)
+        {
+            int i = Array.IndexOf(a, "-hommageNetTest");
+            bool hosting = a[i + 1] == "host";
+            string dir = hosting ? a[i + 2] : a[i + 3];
+            System.IO.Directory.CreateDirectory(dir);
+            var log = new StringBuilder();
+            yield return new WaitForSeconds(0.5f);
+            PlayerName = hosting ? "Ann" : "Bob";
+            yourFaction = hosting ? "Mages" : "Undead";
+            heroChoice = "Random";
+            if (hosting) { StartHosting(); yield return Shot(dir, "online-hosting"); }
+            else { yield return new WaitForSeconds(1.5f); StartJoining(a[i + 2]); }
+            float t0 = Time.realtimeSinceStartup;
+            while (!session.Online && Time.realtimeSinceStartup - t0 < 60) yield return null;
+            log.AppendLine($"started online={session.Online} me={session.Me} vs {session.OpponentName}");
+            int guard = 0;
+            while (session.Online && session.Phase != SessionPhase.GameOver && guard++ < 5000 && match != null && match.Status == OnlineMatch.State.Playing)
+            {
+                if (session.Phase == SessionPhase.Buying && !session.WaitingForOpponent)
+                {
+                    if (session.Player(session.Me).PendingOffer != null) session.ChooseItem(0);
+                    session.AutoBuy();
+                    if (session.Round == 2) yield return Shot(dir, "online-buy");
+                    session.EndTurn();
+                    if (session.WaitingForOpponent && session.Round == 2) yield return Shot(dir, "online-waiting");
+                }
+                if (session.Phase == SessionPhase.Fighting)
+                {
+                    if (session.Round == 3) { session.StepFight(); yield return new WaitForSeconds(0.4f); yield return Shot(dir, "online-fight"); }
+                    SkipFight();
+                }
+                if (session.Phase == SessionPhase.FightOver)
+                {
+                    log.AppendLine($"round {session.Round} {session.StateHash()} score {session.Player(session.Me).Points}-{session.Player(session.Them).Points} desync {session.Desync}");
+                    NextRound();
+                }
+                yield return null;
+            }
+            log.AppendLine($"end phase {session.Phase} winner {session.Game?.Winner} desync {session.Desync} status {match?.Status} {match?.Error}");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "net-log.txt"), log.ToString());
+            yield return Shot(dir, "online-end");
+            yield return new WaitForSeconds(1f);
+            Application.Quit();
         }
 
         // ------------------------------------------------------------ setup
@@ -774,13 +1075,16 @@ namespace Hommage.UnityUI
             }
             var buttons = Ui.Row(col.transform, 16);
             Ui.Layout(buttons, prefH: 58, flexH: 0);
-            var tut = Ui.Btn(buttons.transform, "<b>Tutorial</b>  <size=13>a guided first game</size>", StartTutorial, Ui.Raised, 18);
+            var tut = Ui.Btn(buttons.transform, portrait ? "<b>Tutorial</b>" : "<b>Tutorial</b>  <size=13>a guided first game</size>", StartTutorial, Ui.Raised, 18);
             Ui.Layout(tut, flexW: 1, flexH: 1);
+            var online = Ui.Btn(buttons.transform, portrait ? "<b>Online</b>" : "<b>Play online</b>  <size=13>against a person</size>", () => { onlineView = "menu"; onlineError = null; Render(); }, Color.Lerp(Ui.Raised, Ui.Good, 0.35f), 18, sound: "open");
+            Ui.Layout(online, flexW: 1, flexH: 1);
             var start = Ui.Btn(buttons.transform, "Start game", () => { tutorialOn = false; StartGame(); }, Ui.Accent, 22, sound: "confirm");
             Ui.Layout(start, flexW: 2, flexH: 1);
             start.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
 
             if (setupMenu != null && anchors.TryGetValue(setupMenu, out var anchor)) SetupMenu(r, anchor, setupMenu);
+            if (onlineView != null) OnlineWindow();
         }
 
         /// <summary>A square picture (or a letter) at the left of a setup button or menu row.</summary>
@@ -941,8 +1245,8 @@ namespace Hommage.UnityUI
 
         void RenderBuy()
         {
-            var you = session.Player(GameSession.You);
-            var opp = session.Player(GameSession.Opponent);
+            var you = session.Player(session.Me);
+            var opp = session.Player(session.Them);
             var game = session.Game;
             float sideFrac = portrait ? 0 : 0.22f;
             float bottomH = portrait ? 160 * Ui.TextScale : 0;   // portrait: the control bar (Recruit and End turn, then the rest)
@@ -1002,7 +1306,7 @@ namespace Hommage.UnityUI
             Ui.Layout(recruit, prefH: (portrait ? 58 : 92) * Ui.TextScale, flexW: portrait ? 1.5f : 1);
             if (portrait)
             {
-                var endP = Ui.Btn(mainRow, "<b>End turn</b>", () => { Sfx.Play("card"); session.EndTurn(); }, Ui.Hex("#c98f45"), 19, sound: "confirm");
+                var endP = Ui.Btn(mainRow, session.WaitingForOpponent ? "<b>Waiting…</b>" : "<b>End turn</b>", () => { Sfx.Play("card"); session.EndTurn(); }, Ui.Hex("#c98f45"), 19, sound: "confirm");
                 endP.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
                 Ui.Layout(endP, prefH: 58 * Ui.TextScale, flexW: 1);
             }
@@ -1040,7 +1344,7 @@ namespace Hommage.UnityUI
             {
                 var auto = Ui.Btn(sc.transform, "Auto-buy", () => session.AutoBuy(), size: 15);
                 Ui.Layout(auto, prefH: 42, flexW: 1);
-                var end = Ui.Btn(sc.transform, "End turn · Enter", () => { Sfx.Play("card"); session.EndTurn(); }, Ui.Accent, 18, sound: "confirm");
+                var end = Ui.Btn(sc.transform, session.WaitingForOpponent ? "Waiting for the other turn…" : "End turn · Enter", () => { Sfx.Play("card"); session.EndTurn(); }, Ui.Accent, 18, sound: "confirm");
                 end.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
                 Ui.Layout(end, prefH: 52, flexW: 1);
             }
@@ -1372,7 +1676,7 @@ namespace Hommage.UnityUI
         void BuildingTile(Transform parent, string title, string status, Texture art, bool unitArt, string mono, bool built,
             TurnAction next, string nextLabel, string doneLabel, string hover, Action<Transform> bank = null)
         {
-            Color tint = Ui.FactionColor(session.Player(GameSession.You).Faction.Name);
+            Color tint = Ui.FactionColor(session.Player(session.Me).Faction.Name);
             var b = Ui.Btn(parent, "", null, built ? Color.Lerp(Ui.Panel2, tint, 0.28f) : Color.Lerp(Ui.Panel, Ui.Panel2, 0.6f), 15, sound: null);
             var timer = b.gameObject.AddComponent<PressTimer>();
             b.onClick.AddListener(() =>
@@ -1433,7 +1737,7 @@ namespace Hommage.UnityUI
         /// <summary>A building button's next step and its price: a padlock if a rule blocks it, a red price if only gold is short.</summary>
         void PriceChip(Transform parent, string label, TurnAction action)
         {
-            var you = session.Player(GameSession.You);
+            var you = session.Player(session.Me);
             bool ok = session.CanApply(action);
             bool allowed = you.AllowedIgnoringGold(action, out _);
             int cost = you.CostOf(action);
@@ -1615,7 +1919,7 @@ namespace Hommage.UnityUI
         /// <summary>A Graveyard purchase: paid in corpses.</summary>
         void CorpseButton(Transform parent, string label, TurnAction action)
         {
-            var you = session.Player(GameSession.You);
+            var you = session.Player(session.Me);
             bool ok = session.CanApply(action);
             int cost = you.CorpseCostOf(action);
             var b = Ui.Btn(parent, $"{label} · {cost} corpses", () => { if (session.Apply(action)) { Sfx.Play("revive"); bumpUnit = action.Unit.Name; } else Sfx.Play("error"); }, ok ? Ui.Raised : Ui.Panel, 14, dim: !ok, sound: null);
@@ -1723,7 +2027,7 @@ namespace Hommage.UnityUI
             {
                 var last = session.LastRound;
                 Ui.Label(col.transform, last == null ? "You haven't fought yet." : $"Their army in round {last.Round}'s fight:", 14, Ui.Muted);
-                if (last != null) ArmyGrid(col.transform, last.Armies[GameSession.Opponent]);
+                if (last != null) ArmyGrid(col.transform, last.Armies[session.Them]);
             }
             Ui.Spacer(col.transform, flexH: 1);
             var ok = Ui.Btn(col.transform, "Close", () => { armyPopup = 0; Render(); }, Ui.Raised, 16, sound: "close");
@@ -1998,7 +2302,7 @@ namespace Hommage.UnityUI
         /// </summary>
         void ActionButton(Transform parent, string label, TurnAction action)
         {
-            var you = session.Player(GameSession.You);
+            var you = session.Player(session.Me);
             bool ok = session.CanApply(action);
             bool allowed = you.AllowedIgnoringGold(action, out _);
             int cost = you.CostOf(action);
@@ -2046,10 +2350,10 @@ namespace Hommage.UnityUI
             var bottom = Ui.Node("Your lane", body);
             Ui.Place(bottom, 0, 0, 1, midBottom, 16, 14, 16, 6);
 
-            var opp = session.Player(GameSession.Opponent);
-            var you = session.Player(GameSession.You);
-            var (tableB, headerB, textB) = Lane(top, f.B, "Opponent", opp.Faction.Name);
-            var (tableA, headerA, textA) = Lane(bottom, f.A, "You", you.Faction.Name);
+            var opp = session.Player(session.Them);
+            var you = session.Player(session.Me);
+            var (tableT, headerT, textT) = Lane(top, f.Sides[session.Them], "Opponent", opp.Faction.Name);
+            var (tableY, headerY, textY) = Lane(bottom, f.Sides[session.Me], "You", you.Faction.Name);
             midArea = mid;
             Middle(mid, f);
             if (f.Activations == 0) FightIntro(mid, you.Faction.Name, opp.Faction.Name);
@@ -2061,7 +2365,9 @@ namespace Hommage.UnityUI
             Ui.Stretch(fx);
             fightView = cards.gameObject.AddComponent<FightView>();
             fightView.SpeedBoost = fastForward ? FastSpeed : 1f;
-            fightView.Init(f, tableA, tableB, headerA, headerB, textA, textB, you.Faction.Name, opp.Faction.Name, fx);
+            // the view draws side 0 then side 1: your side goes in the bottom lane whichever seat you're in
+            if (session.Me == 0) fightView.Init(f, tableY, tableT, headerY, headerT, textY, textT, you.Faction.Name, opp.Faction.Name, fx);
+            else fightView.Init(f, tableT, tableY, headerT, headerY, textT, textY, opp.Faction.Name, you.Faction.Name, fx);
             fightView.Advance();
         }
 
@@ -2129,12 +2435,13 @@ namespace Hommage.UnityUI
             }
         }
 
-        static string Friendly(FightEvent e)
+        string Friendly(FightEvent e)
         {
             string s = e.ToString();
-            s = SideA.Replace(s, "your ");
-            s = SideB.Replace(s, "enemy ");
-            s = s.Replace("A wins", "you win").Replace("B wins", "the opponent wins");
+            bool a = session.Me == 0;   // the log names sides A and B: which one is you
+            s = SideA.Replace(s, a ? "your " : "enemy ");
+            s = SideB.Replace(s, a ? "enemy " : "your ");
+            s = s.Replace("A wins", a ? "you win" : "the opponent wins").Replace("B wins", a ? "the opponent wins" : "you win");
             foreach (FightEndReason reason in Enum.GetValues(typeof(FightEndReason))) s = s.Replace("(" + reason + ")", "(" + ReasonText(reason) + ")");
             s = NegativeHp.Replace(s, "-> 0/");
             return s.Length > 0 ? char.ToUpperInvariant(s[0]) + s.Substring(1) : s;
@@ -2167,7 +2474,7 @@ namespace Hommage.UnityUI
             Ui.Stretch((RectTransform)col.transform);
 
             var firstEvent = f.Events.FirstOrDefault(e => e.Type == FightEventType.Played);
-            string first = firstEvent == null ? "" : firstEvent.Actor.Side == 0 ? " · you act first" : " · the opponent acts first";
+            string first = firstEvent == null ? "" : firstEvent.Actor.Side == session.Me ? " · you act first" : " · the opponent acts first";
 
             if (session.Phase == SessionPhase.Fighting)
             {
@@ -2190,20 +2497,21 @@ namespace Hommage.UnityUI
             if (gameOver)
             {
                 int w = session.Game.Winner;
-                headline = w == GameSession.You ? "You win the game!" : w == GameSession.Opponent ? "The opponent wins the game" : "The game is a draw";
-                colour = w == GameSession.You ? Ui.Good : w == GameSession.Opponent ? Ui.Bad : Ui.Muted;
+                headline = w == session.Me ? "You win the game!" : w == session.Them ? "The opponent wins the game" : "The game is a draw";
+                colour = w == session.Me ? Ui.Good : w == session.Them ? Ui.Bad : Ui.Muted;
             }
             else
             {
-                headline = r.Outcome == FightOutcome.AWins ? "Fight won" : r.Outcome == FightOutcome.BWins ? "Fight lost" : "Fight drawn";
-                colour = r.Outcome == FightOutcome.AWins ? Ui.Good : r.Outcome == FightOutcome.BWins ? Ui.Bad : Ui.Accent;
+                int o = session.Outcome(r);
+                headline = o > 0 ? "Fight won" : o < 0 ? "Fight lost" : "Fight drawn";
+                colour = o > 0 ? Ui.Good : o < 0 ? Ui.Bad : Ui.Accent;
             }
             Ui.Title(col.transform, headline, 30, colour);
             Ui.Label(col.transform, session.Message, 15, Ui.Ink);
             Ui.Label(col.transform, $"{r.Activations} activations · {ReasonText(r.Reason)}{first}", 13, Ui.Muted);
             Ui.Spacer(col.transform, flexH: 1);
             var next = gameOver
-                ? Ui.Btn(col.transform, "New game", () => session.Reset(), Ui.Accent, 20)
+                ? Ui.Btn(col.transform, "New game", NewGameClicked, Ui.Accent, 20)
                 : Ui.Btn(col.transform, Ui.Mobile ? "Next round" : "Next round  ·  Enter", NextRound, Ui.Accent, 20, sound: null);
             next.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
             Ui.Layout(next, prefH: 52);
@@ -2240,7 +2548,9 @@ namespace Hommage.UnityUI
         /// </summary>
         void ResultBannerFor(RectTransform area, Fight f, bool gameOver)
         {
-            int w = gameOver ? session.Game.Winner : f.Result.Outcome == FightOutcome.AWins ? 0 : f.Result.Outcome == FightOutcome.BWins ? 1 : -1;
+            // 0 = you, 1 = them, -1 = a draw (seats differ online)
+            int won = gameOver ? (session.Game.Winner < 0 ? 0 : session.Game.Winner == session.Me ? 1 : -1) : session.Outcome(f.Result);
+            int w = won > 0 ? 0 : won < 0 ? 1 : -1;
             string word = gameOver ? (w == 0 ? "Victory" : w == 1 ? "Defeat" : "Draw") : (w == 0 ? "Fight won" : w == 1 ? "Fight lost" : "Fight drawn");
             Color c = w == 0 ? Ui.Good : w == 1 ? Ui.Bad : Ui.Accent;
             var host = Ui.Node("Result banner", area);
@@ -2358,29 +2668,29 @@ namespace Hommage.UnityUI
             yield return Shot(dir, "fight-round1-result");
 
             PlayOn(1);
-            if (session.Phase == SessionPhase.Buying && session.Player(GameSession.You).CampOffer != null)
+            if (session.Phase == SessionPhase.Buying && session.Player(session.Me).CampOffer != null)
             {
                 yield return new WaitForSeconds(0.35f);
             yield return Shot(dir, "camp-round2");
-                var merc = session.Player(GameSession.You).CampOffer.OrderBy(m => m.Cost).First();
+                var merc = session.Player(session.Me).CampOffer.OrderBy(m => m.Cost).First();
                 session.Apply(TurnAction.Hire(merc));
                 campSeenRound = session.Round; Render();
                 yield return Shot(dir, "buy-round2-hired");
             }
             PlayOn(3);
-            if (session.Phase == SessionPhase.Buying && session.Player(GameSession.You).PendingOffer != null)
+            if (session.Phase == SessionPhase.Buying && session.Player(session.Me).PendingOffer != null)
             {
                 yield return new WaitForSeconds(0.35f);
             yield return Shot(dir, "item-offer-round4");
                 session.ChooseItem(0);
             }
             PlayOn(5);
-            if (session.Phase == SessionPhase.Buying && session.Player(GameSession.You).MerchantOffer != null)
+            if (session.Phase == SessionPhase.Buying && session.Player(session.Me).MerchantOffer != null)
             {
                 yield return new WaitForSeconds(0.35f);
             yield return Shot(dir, "merchant-round6");
                 merchantSeenRound = session.Round;
-                foreach (var e in Extras.For(session.Player(GameSession.You).Faction.Name, session.Game.Rules)) session.Apply(TurnAction.BuildExtra(e.Name));
+                foreach (var e in Extras.For(session.Player(session.Me).Faction.Name, session.Game.Rules)) session.Apply(TurnAction.BuildExtra(e.Name));
                 if (session.Game.ActiveModifier != null) modifierSeenRound = session.Round;
                 Render();
                 yield return Shot(dir, "buy-round6-extras");
