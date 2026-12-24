@@ -32,7 +32,7 @@ namespace Hommage.Core.Combat
         public int Strengthen { get; internal set; }
         /// <summary>Vulnerable X: it takes X extra damage the next time it is damaged.</summary>
         public int Vulnerable { get; internal set; }
-        /// <summary>Burn X: it takes X damage (ignoring armor) after its next activation; until then it can't be healed or revived (a mini-wound).</summary>
+        /// <summary>Burn X: it takes X damage (ignoring armor) after its next activation. A heal or revive on it puts the burn out instead of healing (user, 24 Dec).</summary>
         public int Burn { get; internal set; }
         /// <summary>Toughen X: X more armor against the next attack that hits it.</summary>
         public int Toughen { get; internal set; }
@@ -40,8 +40,6 @@ namespace Hommage.Core.Combat
         public bool Blind { get; internal set; }
         public bool Slow { get; internal set; }
         public bool Haste { get; internal set; }
-        /// <summary>Wounded, or burning (Burn is a mini-wound while it lasts, user 24 Dec): no healing or revive.</summary>
-        public bool HealBlocked => Wounded || Burn > 0;
 
         /// <summary>Short text of its current statuses (for the fight table), e.g. "Weak 1 · Burn 1".</summary>
         public string StatusText

@@ -302,7 +302,9 @@ namespace Hommage.UnityUI
                 decks[s].gameObject.SetActive(deckCount[s] > 0);
                 deckLabels[s].text = $"DECK {deckCount[s]}";
                 if (headers[s] != null)
-                    headers[s].text = headerText[s] + $"    <size=14><color={Ui.MutedHex}>deck {deckCount[s]} · on the table {display[s].Count}"
+                    headers[s].text = Upright   // phones held upright: a short line that fits beside the name
+                        ? headerText[s] + $"   <size=13><color={Ui.MutedHex}>deck {deckCount[s]} · table {display[s].Count}" + (shieldAside[s] != null ? $" · aside: {shieldAside[s]}" : "") + "</color></size>"
+                        : headerText[s] + $"    <size=14><color={Ui.MutedHex}>deck {deckCount[s]} · on the table {display[s].Count}"
                         + (shieldAside[s] != null ? $" · Shield set aside: {shieldAside[s]}" : "") + "</color></size>";
 
                 // Back to front so the front card is drawn on top of overlapping ones.
@@ -490,7 +492,7 @@ namespace Hommage.UnityUI
                     if (w == null) break;
                     w.Key = null;
                     Refresh(w);
-                    bool buff = e.Note != null && (e.Note.StartsWith("Strengthen") || e.Note.StartsWith("Toughen") || e.Note.StartsWith("Haste"));
+                    bool buff = e.Note != null && (e.Note.StartsWith("Strengthen") || e.Note.StartsWith("Toughen") || e.Note.StartsWith("Haste") || e.Note.StartsWith("Burn put out"));
                     Float(w, e.Note ?? "", buff ? Ui.Good : Ui.Hex("#c78cff"), 0);
                     Sound("potion", 0.35f);
                     yield return Wait(0.12f);

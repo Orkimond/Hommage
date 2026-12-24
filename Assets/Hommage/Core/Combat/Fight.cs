@@ -292,14 +292,21 @@ namespace Hommage.Core.Combat
         const int RandomBuffKinds = 3;
         static readonly string[] DebuffNames = { "Weak", "Vulnerable", "Burn", "Blind", "Slow" };
 
+        /// <summary>
+        /// Statuses stack up to 9. Without a cap, Vulnerable could grow for ever between two units that only ever deal 0
+        /// damage to each other (it is used up by damage), so the fight would never repeat a state and end as a stalemate.
+        /// </summary>
+        public const int StatusCap = 9;
+        static int Cap(int n) => Math.Min(StatusCap, n);
+
         /// <summary>Buff kinds: 0 Strengthen X (+X attack and Sweep X), 1 Toughen X, 2 Haste.</summary>
         void GiveBuff(FightUnit giver, FightUnit to, int kind, int amount)
         {
             if (to == null || to.IsDead) return;
             switch (kind)
             {
-                case 0: to.Strengthen += amount; break;
-                case 1: to.Toughen += amount; break;
+                case 0: to.Strengthen = Cap(to.Strengthen + amount); break;
+                case 1: to.Toughen = Cap(to.Toughen + amount); break;
                 default: to.Haste = true; break;
             }
             Emit2(giver, to, kind == 2 ? "Haste" : BuffNames[kind] + " " + amount);
@@ -311,9 +318,9 @@ namespace Hommage.Core.Combat
             if (to == null || to.IsDead) return;
             switch (kind)
             {
-                case 0: to.Weak += amount; break;
-                case 1: to.Vulnerable += amount; break;
-                case 2: to.Burn += amount; break;
+                case 0: to.Weak = Cap(to.Weak + amount); break;
+                case 1: to.Vulnerable = Cap(to.Vulnerable + amount); break;
+                case 2: to.Burn = Cap(to.Burn + amount); break;
                 case 3: to.Blind = true; break;
                 default: to.Slow = true; break;
             }
@@ -402,12 +409,25 @@ namespace Hommage.Core.Combat
         {
             foreach (var ally in sides[healer.Side].Queue)
             {
-                if (!ally.IsDamaged || ally.HealBlocked) continue;
+                if (ally.Wounded || (!ally.IsDamaged && ally.Burn == 0)) continue;
+                if (PutOutBurn(healer, ally)) return;   // a heal on a burning unit puts the fire out instead
                 int amount = Math.Min(healer.Def.Heal, ally.MaxHealth - ally.Health);
                 ally.Health += amount;
                 Emit(FightEventType.Heal, healer, ally, amount, ally.Health);
                 return;
             }
+        }
+
+        /// <summary>
+        /// A heal or revive that reaches a burning unit puts the burn out instead of healing (user, 24 Dec). True if it did,
+        /// in which case that heal is used up.
+        /// </summary>
+        bool PutOutBurn(FightUnit by, FightUnit unit)
+        {
+            if (unit.Burn <= 0) return false;
+            unit.Burn = 0;
+            Emit2(by, unit, "Burn put out");
+            return true;
         }
 
         /// <summary>
@@ -419,7 +439,7 @@ namespace Hommage.Core.Combat
         {
             int amount = healer.Def.Revive + (Bonus(healer.Side)?.ReviveBonus ?? 0);
             var queue = sides[healer.Side].Queue;
-            var target = queue.FirstOrDefault(t => t.Fallen.Any(d => !d.Wounded) || t.Stack().Any(m => m != healer && m.IsAlive && m.IsDamaged && !m.HealBlocked));
+            var target = queue.FirstOrDefault(t => t.Fallen.Any(d => !d.Wounded) || t.Stack().Any(m => m != healer && m.IsAlive && (m.IsDamaged || m.Burn > 0) && !m.Wounded));
             if (target == null) return;
             ReviveStack(target, amount, healer);
         }
@@ -430,7 +450,8 @@ namespace Hommage.Core.Combat
             foreach (var m in target.Stack())
             {
                 if (amount <= 0) break;
-                if (m == healer || m.HealBlocked) continue;
+                if (m == healer || m.Wounded) continue;
+                if (PutOutBurn(healer ?? m, m)) { amount = 0; break; }   // the revive puts the fire out instead of healing
                 int add = Math.Min(amount, m.MaxHealth - m.Health);
                 if (add <= 0) continue;
                 m.Health += add;
@@ -464,7 +485,8 @@ namespace Hommage.Core.Combat
             if (b.HolyWater)
                 foreach (var m in stacks.SelectMany(s => s.Stack()))
                 {
-                    if (!m.IsAlive || m.HealBlocked || m.Health >= m.MaxHealth) continue;
+                    if (!m.IsAlive || m.Wounded) continue;
+                    if (PutOutBurn(m, m) || m.Health >= m.MaxHealth) continue;
                     m.Health += 1;
                     Emit(FightEventType.Heal, m, m, 1, m.Health);
                 }
@@ -491,11 +513,15 @@ namespace Hommage.Core.Combat
                 return;
             }
             var theirs = Bonus(target.Side);
-            if (theirs != null && theirs.FirstAidTent && !tentUsed[target.Side] && dmg > 0 && target.IsAlive && target.IsDamaged && !target.HealBlocked)
+            if (theirs != null && theirs.FirstAidTent && !tentUsed[target.Side] && dmg > 0 && target.IsAlive && (target.IsDamaged || target.Burn > 0) && !target.Wounded)
             {
                 tentUsed[target.Side] = true;
-                target.Health += 1;
-                Emit(FightEventType.Heal, Machine(TentDef, target.Side), target, 1, target.Health);
+                var tent = Machine(TentDef, target.Side);
+                if (!PutOutBurn(tent, target))   // the tent puts a burn out instead of healing
+                {
+                    target.Health += 1;
+                    Emit(FightEventType.Heal, tent, target, 1, target.Health);
+                }
             }
         }
 
@@ -563,7 +589,8 @@ namespace Hommage.Core.Combat
                 if (target.IsDead) u.Kills++;
                 lastHit = target;
                 // Leech: heals itself after each attack.
-                if (u.Def.Leech > 0 && u.IsAlive && !u.HealBlocked && u.Health < u.MaxHealth)
+                if (u.Def.Leech > 0 && u.IsAlive && !u.Wounded && PutOutBurn(u, u)) { }   // the leech puts its own burn out instead of healing
+                else if (u.Def.Leech > 0 && u.IsAlive && !u.Wounded && u.Health < u.MaxHealth)
                 {
                     int heal = Math.Min(u.Def.Leech, u.MaxHealth - u.Health);
                     u.Health += heal;

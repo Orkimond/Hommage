@@ -48,7 +48,7 @@ namespace Hommage.UnityUI
             ["Skyhunter"] = "Skyhunter x: +x attack against Flying units.",
             ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight.",
             ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
-            ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: it takes X extra damage the next time it is damaged. Burn X: it takes X damage after its next turn, ignoring armor, and can't be healed or revived until then.",
+            ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: it takes X extra damage the next time it is damaged. Burn X: it takes X damage after its next turn, ignoring armor; a heal or revive on it puts the burn out instead of healing.",
             ["Strengthen"] = "Strengthen Ally X: when it activates, a random other ally gets Strengthen X: its next attack has X more attack and Sweep X (+X damage per other unit in the target's pair or triple).",
             ["Toughen"] = "Toughen Ally X: when it activates, a random other ally gets Toughen X (X more armor against the next hit).",
             ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1 (+1 attack and Sweep 1 on its next attack), Toughen 1 or Haste (its next attack is mounted).",
@@ -120,7 +120,7 @@ namespace Hommage.UnityUI
             {
                 case "Weak": return $"Weak {n}: its next attack has {n} less attack.";
                 case "Vulnerable": return $"Vulnerable {n}: it takes {n} extra damage the next time it is damaged.";
-                case "Burn": return $"Burn {n}: it takes {n} damage after its next turn, ignoring armor; until then it can't be healed or revived.";
+                case "Burn": return $"Burn {n}: it takes {n} damage after its next turn, ignoring armor. A heal or revive on it puts the burn out instead of healing.";
                 case "Blind": return "Blind: its next attack is not ranged.";
                 case "Slow": return "Slow: its next attack is not flying or mounted.";
                 case "Strengthen": return $"Strengthen {n}: its next attack has {n} more attack and Sweep {n} (+{n} per other unit in the target's pair or triple).";

@@ -143,23 +143,35 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void Burn_BlocksHealingUntilItBurns()
+        public void Burn_IsPutOutByAHeal_InsteadOfHealing()
         {
             var f = F(new[] { U("Patient", 0, 9), U("Healer", 0, 9, "Heal 2") }, new[] { U("Wall", 0, 30) });   // the last card rotates in first
             LayOut(f, 0); LayOut(f, 1);
             var patient = Find(f, "Patient");
             patient.Health = 5;
             patient.Burn = 1;
-            Assert.That(patient.HealBlocked);
-            f.Step();   // the Healer: the Patient is burning, so no heal
+            f.Step();   // the Healer: the heal puts the burn out instead of healing
+            Assert.That(patient.Burn, Is.EqualTo(0));
+            Assert.That(patient.Health, Is.EqualTo(5));
+            Assert.That(f.Events.Any(e => e.Type == FightEventType.Status && e.Note == "Burn put out"));
+            f.Step();   // B
+            f.Step();   // the Patient activates: nothing burns
             Assert.That(patient.Health, Is.EqualTo(5));
             f.Step();   // B
-            f.Step();   // the Patient activates, then burns
-            Assert.That(patient.Health, Is.EqualTo(4));
-            Assert.That(patient.HealBlocked, Is.False);
-            f.Step();   // B
-            f.Step();   // the Healer again: healed now
-            Assert.That(patient.Health, Is.EqualTo(6));
+            f.Step();   // the Healer again: a normal heal
+            Assert.That(patient.Health, Is.EqualTo(7));
+        }
+
+        [Test]
+        public void Burn_IsPutOutByARevive_InsteadOfHealing()
+        {
+            var f = F(new[] { U("Patient", 0, 9), U("Lich", 0, 9, "Revive 2") }, new[] { U("Wall", 0, 30) });
+            LayOut(f, 0); LayOut(f, 1);
+            var patient = Find(f, "Patient");
+            patient.Health = 5;
+            patient.Burn = 2;
+            f.Step();   // the Lich's revive reaches the burning Patient: the burn goes out, no healing
+            Assert.That((patient.Burn, patient.Health), Is.EqualTo((0, 5)));
         }
 
         [Test]
