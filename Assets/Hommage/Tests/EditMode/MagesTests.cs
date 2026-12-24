@@ -113,6 +113,36 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void SweepBuff_AddsPerStackMember_StacksWithTheKeyword_AndIsUsedUp()
+        {
+            var skel = U("Skel", 0, 9, "Horde");
+            var f = new Fight(new[] { U("Hitter", 2, 30) }, new[] { skel, skel, skel }, 0, null, stackSize: d => d.Horde ? 3 : 1);
+            f.A.Deck[0].SweepBuff = 2;   // Sweep 2 (e.g. Sweep 1 + University)
+            f.Step();
+            f.Step();   // the triple arrives; the hitter strikes: 2 + 2 x 2
+            Assert.That(f.B.Queue[0].Health, Is.EqualTo(9 - 6));
+            Assert.That(Find(f, "Hitter").SweepBuff, Is.EqualTo(0), "used up");
+            var g = new Fight(new[] { U("Troll", 2, 30, "Sweep") }, new[] { skel, skel, skel }, 0, null, stackSize: d => d.Horde ? 3 : 1);
+            g.A.Deck[0].SweepBuff = 1;   // keyword + buff = Sweep 2
+            g.Step();
+            g.Step();
+            Assert.That(g.B.Queue[0].Health, Is.EqualTo(9 - 6));
+        }
+
+        [Test]
+        public void RandomBuffs_CanGiveSweep()
+        {
+            bool seen = false;
+            for (int seed = 1; seed < 60 && !seen; seed++)
+            {
+                var f = new Fight(new[] { U("Front", 1, 9), U("Genie", 0, 9, "Random Buff 1") }, new[] { U("Target", 0, 99) }, 0, new SeededRng((ulong)seed));
+                for (int i = 0; i < 4; i++) f.Step();
+                seen = f.Events.Any(e => e.Type == FightEventType.Status && e.Note == "Sweep 1");
+            }
+            Assert.That(seen);
+        }
+
+        [Test]
         public void University_AddsOneToUnitStatuses()
         {
             var f = WithBonus(new[] { U("Gremlin", 1, 5, "Applies Weak 1") }, new[] { U("Brute", 3, 9) }, new FightBonus { Amplify = 1 });
@@ -175,7 +205,7 @@ namespace Hommage.Core.Tests
                 Heroes.UseMagesHeroes("trivial");
                 Assert.That(Heroes.For("Mages").Select(h => h.Name), Is.All.StartWith("Apprentice"));
                 Heroes.UseMagesHeroes("concepts");
-                Assert.That(Heroes.For("Mages").Count(), Is.EqualTo(5));
+                Assert.That(Heroes.For("Mages").Select(h => h.Name), Is.EquivalentTo(new[] { "Archmagus Solenne", "Hexblade Mirena", "Brewmaster Kael" }));
             }
             finally { Heroes.UseMagesHeroes("concepts"); }
         }

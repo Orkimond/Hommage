@@ -40,6 +40,11 @@ namespace Hommage.Core.Combat
         public bool Blind { get; internal set; }
         public bool Slow { get; internal set; }
         public bool Haste { get; internal set; }
+        /// <summary>
+        /// Sweep X (a buff, 24 Dec): its next attack gets +X damage for each other living member of the target's stack.
+        /// The Sweep keyword counts as Sweep 1 (+1 against a pair, +2 against a triple); the two add up.
+        /// </summary>
+        public int SweepBuff { get; internal set; }
 
         /// <summary>Short text of its current statuses (for the fight table), e.g. "Weak 1 · Burn 1".</summary>
         public string StatusText
@@ -55,6 +60,7 @@ namespace Hommage.Core.Combat
                 if (Strengthen > 0) parts.Add("Str " + Strengthen);
                 if (Toughen > 0) parts.Add("Tough " + Toughen);
                 if (Haste) parts.Add("Haste");
+                if (SweepBuff > 0) parts.Add("Sweep " + SweepBuff);
                 return string.Join(" · ", parts);
             }
         }

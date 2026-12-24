@@ -51,7 +51,7 @@ namespace Hommage.UnityUI
             ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: it takes X extra damage the next time it is damaged. Burn X: it takes X damage after its next turn, ignoring armor.",
             ["Strengthen"] = "Strengthen Ally X: when it activates, a random other ally gets Strengthen X (its next attack has X more attack).",
             ["Toughen"] = "Toughen Ally X: when it activates, a random other ally gets Toughen X (X more armor against the next hit).",
-            ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1, Toughen 1 or Haste (its next attack is mounted).",
+            ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1, Toughen 1, Haste (its next attack is mounted) or Sweep 1 (its next attack does +1 per other unit in the target's pair or triple).",
             ["Magical"] = "Magical Attack: each hit applies a random debuff: Weak 1, Vulnerable 1, Burn 1, Blind (its next attack is not ranged) or Slow (its next attack is not flying or mounted).",
             ["Advanced"] = "Advanced Magical Attack: each hit applies the debuff that suits the target: Blind to ranged, Slow to flying or mounted, Burn to armoured, Weak to 3+ attack, Vulnerable to 3+ health.",
         };

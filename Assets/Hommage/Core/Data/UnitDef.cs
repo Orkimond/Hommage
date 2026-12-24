@@ -74,7 +74,7 @@ namespace Hommage.Core.Data
         /// <summary>Strengthen Ally X / Toughen Ally X: when it activates, a random other ally gets Strengthen X / Toughen X.</summary>
         public int StrengthenAlly { get; private set; }
         public int ToughenAlly { get; private set; }
-        /// <summary>Random Buff N: when it activates, N other allies each get a random buff (Strengthen 1, Toughen 1 or Haste).</summary>
+        /// <summary>Random Buff N: when it activates, N other allies each get a random buff (Strengthen 1, Toughen 1, Haste or Sweep 1).</summary>
         public int RandomBuffs { get; private set; }
         /// <summary>Magical Attack: each hit applies a random debuff (Weak 1, Vulnerable 1, Burn 1, Blind or Slow).</summary>
         public bool MagicalAttack { get; private set; }

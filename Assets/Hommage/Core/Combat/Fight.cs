@@ -287,10 +287,12 @@ namespace Hommage.Core.Combat
 
         int Amp(int side) => Bonus(side)?.Amplify ?? 0;
         int BuffAmp(int side) => Amp(side) + (Bonus(side)?.BuffBonus ?? 0);
-        static readonly string[] BuffNames = { "Strengthen", "Toughen", "Haste" };
+        static readonly string[] BuffNames = { "Strengthen", "Toughen", "Haste", "Sweep" };
+        /// <summary>How many kinds a random buff (Random Buff, the Mages Guild) picks from: Strengthen, Toughen, Haste, Sweep (user, 24 Dec).</summary>
+        const int RandomBuffKinds = 4;
         static readonly string[] DebuffNames = { "Weak", "Vulnerable", "Burn", "Blind", "Slow" };
 
-        /// <summary>Buff kinds: 0 Strengthen X, 1 Toughen X, 2 Haste.</summary>
+        /// <summary>Buff kinds: 0 Strengthen X, 1 Toughen X, 2 Haste, 3 Sweep X.</summary>
         void GiveBuff(FightUnit giver, FightUnit to, int kind, int amount)
         {
             if (to == null || to.IsDead) return;
@@ -298,7 +300,8 @@ namespace Hommage.Core.Combat
             {
                 case 0: to.Strengthen += amount; break;
                 case 1: to.Toughen += amount; break;
-                default: to.Haste = true; break;
+                case 2: to.Haste = true; break;
+                default: to.SweepBuff += amount; break;
             }
             Emit2(giver, to, kind == 2 ? "Haste" : BuffNames[kind] + " " + amount);
         }
@@ -335,7 +338,7 @@ namespace Hommage.Core.Combat
             for (int i = 0; i < d.RandomBuffs && pool.Count > 0; i++)
             {
                 int k = R(pool.Count);
-                GiveBuff(u, pool[k], R(3), 1 + amp);
+                GiveBuff(u, pool[k], R(RandomBuffKinds), 1 + amp);
                 pool.RemoveAt(k);
             }
         }
@@ -384,7 +387,7 @@ namespace Hommage.Core.Combat
                 var theirs = Units(1 - s);
                 for (int i = 0; i < b.GuildLevel; i++)
                 {
-                    if (mine.Count > 0) GiveBuff(null, mine[R(mine.Count)], R(3), 1);
+                    if (mine.Count > 0) GiveBuff(null, mine[R(mine.Count)], R(RandomBuffKinds), 1);
                     if (theirs.Count > 0) GiveDebuff(null, theirs[R(theirs.Count)], R(5), 1);
                 }
                 for (int i = 0; i < b.HexStart && i < sides[1 - s].Deck.Count; i++)
@@ -543,10 +546,11 @@ namespace Hommage.Core.Combat
                 }
                 if (target.Def.Tier == 5) attack += Math.Max(u.Def.GiantSlayer, bonus?.MinGiantSlayer ?? 0);
                 if (target.Def.Flying) attack += u.Def.Skyhunter;
-                if (u.Def.Sweep)
+                int sweep = (u.Def.Sweep ? 1 : 0) + u.SweepBuff;   // Sweep X: +X for each other living member of the target's stack
+                if (sweep > 0)
                 {
                     int members = target.Stack().Count(m => m.IsAlive);
-                    attack += members >= 3 ? 2 : members == 2 ? 1 : 0;
+                    attack += sweep * Math.Min(2, Math.Max(0, members - 1));
                 }
                 u.AttacksMade++;
                 int dmg = CombatMath.Damage(u.Def, target.Def, attack, target.ArmorLoss - target.Toughen);
@@ -569,7 +573,7 @@ namespace Hommage.Core.Combat
                 // Reap: once per activation, a kill earns one more attack, at 1 less attack.
                 if (u.Def.Reap && reapAttack < 0 && target.IsDead) { reapAttack = count; count++; }
                 AfterAttack(u, target, dmg);
-                u.Weak = 0; u.Strengthen = 0; u.Blind = false; u.Slow = false; u.Haste = false;
+                u.Weak = 0; u.Strengthen = 0; u.Blind = false; u.Slow = false; u.Haste = false; u.SweepBuff = 0;
             }
         }
 
