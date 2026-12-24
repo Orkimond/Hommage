@@ -47,7 +47,7 @@ namespace Hommage.Core.Tests
                 var r = f.Run();
                 fights++;
                 Assert.That(r.Reason, Is.Not.EqualTo(FightEndReason.ActivationCap), $"{fa} vs {fb} #{i} hit the cap");
-                Assert.That(r.PointsA + r.PointsB, Is.InRange(1, 2));
+                Assert.That(r.PointsA + r.PointsB, Is.EqualTo(r.Outcome == FightOutcome.Draw ? 0 : 1), "one point for a win, none for a draw");
                 Assert.That(f.A.Queue.Concat(f.B.Queue).All(u => u.Health > 0 && u.IsAlive), Is.True);
                 reasons[r.Reason] = reasons.TryGetValue(r.Reason, out int c) ? c + 1 : 1;
             }

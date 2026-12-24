@@ -711,9 +711,10 @@ namespace Hommage.Core.Combat
             Result.Outcome = outcome;
             Result.Reason = reason;
             Result.Activations = Activations;
-            Result.PointsA = outcome == FightOutcome.BWins ? 0 : 1;
-            Result.PointsB = outcome == FightOutcome.AWins ? 0 : 1;
-            string what = outcome == FightOutcome.Draw ? "Draw, both players +1 point" : $"{(outcome == FightOutcome.AWins ? "A" : "B")} wins, +1 point";
+            // A draw scores for neither player (user, 24 Dec; it was both +1, rule A6).
+            Result.PointsA = outcome == FightOutcome.AWins ? 1 : 0;
+            Result.PointsB = outcome == FightOutcome.BWins ? 1 : 0;
+            string what = outcome == FightOutcome.Draw ? "Draw, no points" : $"{(outcome == FightOutcome.AWins ? "A" : "B")} wins, +1 point";
             events.Add(new FightEvent(FightEventType.FightEnd, Activations, null,
                 note: $"Fight over after {Activations} activations ({reason}): {what}"));
         }

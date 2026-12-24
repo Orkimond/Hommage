@@ -214,7 +214,7 @@ namespace Hommage.Core.Play
         {
             Game.EndRound();
             var r = Fight.Result;
-            string what = r.Outcome == FightOutcome.Draw ? "Draw: both players score a point"
+            string what = r.Outcome == FightOutcome.Draw ? "Draw: nobody scores"
                 : r.Outcome == FightOutcome.AWins ? "You win the fight: +1 point" : "You lose the fight: the opponent scores";
             Message = $"{what}. Score {Game.Players[You].Points}–{Game.Players[Opponent].Points}.";
             Phase = Game.IsOver ? SessionPhase.GameOver : SessionPhase.FightOver;

@@ -443,7 +443,7 @@ namespace Hommage.UnityUI
             ("locks", "Padlocks and red prices", "A padlock means a rule is in the way: the building isn't built, the bank is empty, or your hero forbids it. A red price only means you're short of gold."),
             ("buy", "Your first turn", "Try it: open Recruit and buy a Spearman, or tap the T2 building and then recruit a Crossbowman. Auto-buy shows what the AI would do. Press End turn when you're done."),
             ("fight", "The fight", "Both armies line up and units attack in turn, front first. Ranged and Flying units hit past the front line. Step through with Space, play it with P, or fast forward with F."),
-            ("points", "Scoring", "The side with units left standing wins the round and scores a point; a draw scores for both. Every unit you own fights again next round, so your army keeps growing."),
+            ("points", "Scoring", "The side with units left standing wins the round and scores a point; a draw scores for neither. Every unit you own fights again next round, so your army keeps growing."),
             ("upgrade", "Upgrading", "Once a tier's upgrade building is built, Upgrade (in Recruit) turns one of your base units into the upgraded unit, for the difference in price. Both come from the same bank."),
             ("modifier", "Round modifiers", "Most rounds have a modifier that changes the rules for that round only. It's shown when the round starts."),
             ("items", "Items", "Every 4th round you choose one of two items. Items last for the rest of the game."),

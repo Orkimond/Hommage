@@ -28,8 +28,8 @@ namespace Hommage.Core.Tests
             }));
             Assert.That(f.Result.Outcome, Is.EqualTo(FightOutcome.Draw));
             Assert.That(f.Result.Reason, Is.EqualTo(FightEndReason.MutualElimination));
-            Assert.That(f.Result.PointsA, Is.EqualTo(1));
-            Assert.That(f.Result.PointsB, Is.EqualTo(1));
+            Assert.That(f.Result.PointsA, Is.EqualTo(0), "a draw scores for neither");
+            Assert.That(f.Result.PointsB, Is.EqualTo(0));
         }
 
         [Test]
@@ -86,7 +86,7 @@ namespace Hommage.Core.Tests
             var r = f.Run();
             Assert.That(r.Outcome, Is.EqualTo(FightOutcome.Draw));
             Assert.That(r.Reason, Is.EqualTo(FightEndReason.Stalemate));
-            Assert.That((r.PointsA, r.PointsB), Is.EqualTo((1, 1)));
+            Assert.That((r.PointsA, r.PointsB), Is.EqualTo((0, 0)));
             Assert.That(r.Activations, Is.EqualTo(4));
         }
 

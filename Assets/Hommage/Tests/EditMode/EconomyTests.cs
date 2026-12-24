@@ -219,17 +219,18 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void TieAtTheTarget_PlaysOnUntilSomeoneIsAhead()
+        public void Draws_ScoreForNeither()
         {
+            // User, 24 Dec: a drawn fight scores nothing (it was +1 each, rule A6). Two empty armies draw.
             var rules = new GameRules { PointsToWin = 2 };
             var late = Script(t => { if (t.Round >= 3) t.TryApply(TurnAction.Buy(t.Player.Faction.LineForTier(1).Base)); });
             var g = G(late, rules: rules);
             g.PlayRound(); g.PlayRound();
-            Assert.That((g.Players[0].Points, g.Players[1].Points), Is.EqualTo((2, 2)));
+            Assert.That((g.Players[0].Points, g.Players[1].Points), Is.EqualTo((0, 0)));
             Assert.That(g.IsOver, Is.False);
-            g.PlayRound();
+            g.PlayRound(); g.PlayRound();
             Assert.That(g.Winner, Is.EqualTo(0));
-            Assert.That((g.Players[0].Points, g.Players[1].Points), Is.EqualTo((3, 2)));
+            Assert.That((g.Players[0].Points, g.Players[1].Points), Is.EqualTo((2, 0)));
         }
 
         [Test]
