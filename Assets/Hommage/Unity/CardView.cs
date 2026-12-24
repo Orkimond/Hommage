@@ -110,32 +110,25 @@ namespace Hommage.UnityUI
             Ui.Stretch(card, 3, 3, 3, 3);
             bool small = width < 110;
 
-            // Top: name (left) and cost (right).
-            var name = Ui.Label(card, $"<b>{u.Name}</b>", small || u.Name.Length > 11 ? 10 : 13, Ui.Ink);
-            name.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Ui.Place(name.rectTransform, 0, 0.82f, 1, 1, 5, 0, Mathf.Clamp(width * 0.2f, 22, 40) + 2, 1);
-            // Cost: a gold coin with the price on it.
-            float coin = Mathf.Clamp(width * 0.2f, 22, 40);
-            var cost = Ui.Icon(card, Ui.IconKind.Coin, coin);
-            cost.rectTransform.anchorMin = cost.rectTransform.anchorMax = new Vector2(1, 1);
-            cost.rectTransform.anchoredPosition = new Vector2(-coin / 2 - 1, -coin / 2 - 1);
-            Ui.Stretch(Ui.Label(cost.transform, $"<b>{u.Cost}</b>", Mathf.RoundToInt(coin * 0.5f), new Color(0.25f, 0.16f, 0.02f), TextAnchor.MiddleCenter).rectTransform);
-
-            // Art.
+            // Art first, so the name and cost sit on top of it. The pictures are cut-outs (transparent), so they take the
+            // whole top half of the card on a soft glow in the faction's colour (24 Dec: bigger, crisper creature art).
             var tex = Art(u.Name);
             RectTransform artRect;
             if (tex != null)
             {
-                // Keep the picture's proportions: fit it inside the art area on a dark backdrop (no stretching).
-                var backdrop = Ui.Box(card, Color.Lerp(Ui.Page, Ui.CardColor(u.Faction), 0.6f), "Art");
+                var backdrop = Ui.Box(card, Color.Lerp(Ui.Page, Ui.CardColor(u.Faction), 0.55f), "Art");
                 artRect = backdrop.rectTransform;
+                var glow = Ui.Box(backdrop.transform, Color.Lerp(Ui.CardColor(u.Faction), Color.white, 0.25f) * new Color(1, 1, 1, 0.55f), "Glow");
+                glow.sprite = Ui.GlowSprite();
+                Ui.Stretch(glow.rectTransform, -10, -6, -10, -16);
                 var raw = Ui.Node("Picture", backdrop.transform).gameObject.AddComponent<RawImage>();
                 raw.texture = tex;
                 raw.raycastTarget = false;
-                Ui.Stretch(raw.rectTransform);
+                Ui.Stretch(raw.rectTransform, 2, height * 0.1f, 2, 1);
                 var fit = raw.gameObject.AddComponent<AspectRatioFitter>();
                 fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
                 fit.aspectRatio = tex.width / (float)tex.height;
+                Ui.Place(artRect, 0, 0.5f, 1, 1, 3, 2, 3, 3);
             }
             else
             {
@@ -144,8 +137,27 @@ namespace Hommage.UnityUI
                 Ui.Stretch(Ui.Label(box.transform, $"<b>{Monogram(u.Name)}</b>", small ? 20 : 28, Color.Lerp(Ui.Ink, Ui.FactionColor(u.Faction), 0.25f), TextAnchor.MiddleCenter).rectTransform);
                 var tier = Ui.Label(box.transform, "T" + u.TierLabel, 10, Ui.Muted, TextAnchor.LowerRight);
                 Ui.Stretch(tier.rectTransform, 2, 2, 4, 2);
+                Ui.Place(artRect, 0, 0.5f, 1, 0.82f, 4, 2, 4, 2);
             }
-            Ui.Place(artRect, 0, 0.5f, 1, 0.82f, 4, 2, 4, 2);
+
+            // Top: name (left) and cost (right), over the picture.
+            var name = Ui.Label(card, $"<b>{u.Name}</b>", small || u.Name.Length > 11 ? 10 : 13, Ui.Ink);
+            name.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var shade = name.gameObject.AddComponent<Outline>();
+            shade.effectColor = new Color(0, 0, 0, 0.85f);
+            shade.effectDistance = new Vector2(1, -1);
+            Ui.Place(name.rectTransform, 0, 0.82f, 1, 1, 5, 0, Mathf.Clamp(width * 0.2f, 22, 40) + 2, 1);
+            // Cost: a gold coin with the price on it.
+            float coin = Mathf.Clamp(width * 0.2f, 22, 40);
+            var cost = Ui.Icon(card, Ui.IconKind.Coin, coin);
+            cost.rectTransform.anchorMin = cost.rectTransform.anchorMax = new Vector2(1, 1);
+            cost.rectTransform.anchoredPosition = new Vector2(-coin / 2 - 1, -coin / 2 - 1);
+            Ui.Stretch(Ui.Label(cost.transform, $"<b>{u.Cost}</b>", Mathf.RoundToInt(coin * 0.5f), new Color(0.25f, 0.16f, 0.02f), TextAnchor.MiddleCenter).rectTransform);
+            if (tex != null)
+            {
+                var tierTag = Ui.Label(card, "T" + u.TierLabel, 10, new Color(1, 1, 1, 0.75f), TextAnchor.LowerRight);
+                Ui.Place(tierTag.rectTransform, 0.6f, 0.5f, 1, 0.62f, 0, 2, 6, 0);
+            }
 
             // Stats: attack left, armour centre, health right.
             bool labels = width >= 130;   // narrow cards show just the numbers (colour says which is which)
