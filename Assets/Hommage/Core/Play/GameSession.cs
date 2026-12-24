@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Hommage.Core.AI;
 using Hommage.Core.Combat;
 using Hommage.Core.Data;
@@ -18,8 +19,28 @@ namespace Hommage.Core.Play
     /// </summary>
     public sealed class GameSession
     {
+        /// <summary>The seats in a game against the AI (you are always seat 0 there). Online, use <see cref="Me"/> and <see cref="Them"/>.</summary>
         public const int You = 0;
         public const int Opponent = 1;
+
+        /// <summary>Your seat: 0 against the AI or as the host of an online game, 1 when you joined someone's game.</summary>
+        public int Me { get; private set; }
+        public int Them => 1 - Me;
+
+        // ---------- online (user, 24 Dec: play my brothers) ----------
+        /// <summary>A game against another person: their turns arrive through <see cref="ReceiveRemote"/>, yours leave through <see cref="Outgoing"/>.</summary>
+        public bool Online { get; private set; }
+        public string OpponentName { get; private set; } = "";
+        /// <summary>Online: you ended your turn and theirs hasn't arrived yet.</summary>
+        public bool WaitingForOpponent { get; private set; }
+        /// <summary>Online: why the two games stopped matching (null while they match).</summary>
+        public string Desync { get; private set; }
+        /// <summary>Online: each message to send to the other player (your turn, a fingerprint of the game after each fight).</summary>
+        public event Action<string> Outgoing;
+        readonly Dictionary<int, string> remoteTurns = new Dictionary<int, string>();
+        readonly Dictionary<int, string> remoteChecks = new Dictionary<int, string>();
+        readonly Dictionary<int, string> myChecks = new Dictionary<int, string>();
+        int myItemChoice = -1;
 
         public GameData Data { get; }
         public Game Game { get; private set; }
@@ -100,6 +121,10 @@ namespace Hommage.Core.Play
         public void StartGame(string yourFaction, string opponentFaction, ulong seed, GameRules rules = null, IPlayerController opponent = null, string yourHero = null)
         {
             Seed = seed;
+            Me = 0;
+            Online = false;
+            OpponentName = "";
+            ClearOnline();
             if (opponent != null) OpponentController = opponent;
             if (!replaying) Journal.Clear();
             Record($"start|{yourFaction}|{opponentFaction}|{seed}|{yourHero ?? ""}");
@@ -112,10 +137,118 @@ namespace Hommage.Core.Play
             Notify();
         }
 
+        /// <summary>
+        /// Starts an online game. Both players call this with the same settings (the host sends them): seat 0 is the host,
+        /// seat 1 the guest. The game is deterministic, so each side plays the whole game locally and only the turns travel.
+        /// A null or empty hero means a random one (drawn from the shared seed, so both sides draw the same).
+        /// </summary>
+        public void StartOnline(int mySeat, string faction0, string hero0, string faction1, string hero1, ulong seed, string opponentName, GameRules rules = null)
+        {
+            Seed = seed;
+            Me = mySeat == 1 ? 1 : 0;
+            Online = true;
+            OpponentName = string.IsNullOrEmpty(opponentName) ? "your opponent" : opponentName;
+            ClearOnline();
+            Journal.Clear();   // online games aren't saved for resuming against the AI
+            OpponentController = new RemoteSeat(OpponentName);
+            IPlayerController mine = new HumanSeat();
+            Game = new Game(Data.Faction(faction0), Data.Faction(faction1), Me == 0 ? mine : OpponentController, Me == 0 ? OpponentController : mine,
+                rules ?? DefaultRules(), new SeededRng(seed), Heroes.Named(hero0 ?? ""), Heroes.Named(hero1 ?? ""));
+            Fight = null;
+            Game.BeginRound();
+            Message = $"Online against {OpponentName}. Round 1: you start with {Game.Players[Me].Gold} gold and your Tier 1 building.";
+            Phase = SessionPhase.Buying;
+            Notify();
+        }
+
+        void ClearOnline()
+        {
+            WaitingForOpponent = false;
+            Desync = null;
+            remoteTurns.Clear();
+            remoteChecks.Clear();
+            myChecks.Clear();
+            myItemChoice = -1;
+        }
+
+        /// <summary>Online: a message from the other player ("turn|round|item|actions" or "check|round|fingerprint").</summary>
+        public void ReceiveRemote(string line)
+        {
+            if (!Online || string.IsNullOrEmpty(line)) return;
+            var p = line.Split('|');
+            if (p[0] == "turn" && p.Length >= 4 && int.TryParse(p[1], out int round))
+            {
+                remoteTurns[round] = line;
+                StartOnlineFight();
+                Notify();
+            }
+            else if (p[0] == "check" && p.Length >= 3 && int.TryParse(p[1], out int r))
+            {
+                remoteChecks[r] = p[2];
+                CompareChecks(r);
+                Notify();
+            }
+        }
+
+        /// <summary>Online: once both turns of this round are in, their actions are played on their seat and the fight is set up.</summary>
+        void StartOnlineFight()
+        {
+            if (!Online || !WaitingForOpponent || Phase != SessionPhase.Buying || !remoteTurns.TryGetValue(Game.Round, out var msg)) return;
+            remoteTurns.Remove(Game.Round);
+            var p = msg.Split('|');
+            if (int.TryParse(p[2], out int item) && item >= 0 && !Game.ChooseItem(Them, item))
+                Desync = Desync ?? $"round {Game.Round}: their item choice doesn't fit this game";
+            var turn = Game.BuyTurn(Them);
+            foreach (var code in p[3].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                TurnAction a = null;
+                try { a = Openings.Decode(Game.Players[Them].Faction, code); } catch (Exception) { }
+                if (a == null || !turn.TryApply(a)) Desync = Desync ?? $"round {Game.Round}: their move {code} isn't possible in this game";
+            }
+            WaitingForOpponent = false;
+            myItemChoice = -1;
+            Fight = Game.BeginFight();
+            Phase = SessionPhase.Fighting;
+            Message = "";
+            if (Fight.IsOver) FinishFight();
+        }
+
+        void CompareChecks(int round)
+        {
+            if (myChecks.TryGetValue(round, out var mine) && remoteChecks.TryGetValue(round, out var theirs) && mine != theirs)
+                Desync = Desync ?? $"after round {round} the two games differ";
+        }
+
+        /// <summary>A short fingerprint of both players' state (gold, points, armies, buildings, banks, items).</summary>
+        public string StateHash()
+        {
+            if (Game == null) return "";
+            var sb = new StringBuilder();
+            foreach (var p in Game.Players)
+            {
+                sb.Append(p.Gold).Append(',').Append(p.Points).Append(',').Append(p.Corpses).Append(';');
+                foreach (var u in p.Army) sb.Append(u.Name).Append(',');
+                foreach (var t in p.Tiers) sb.Append(p.HasBuilding(t) ? 1 : 0).Append(p.HasUpgradeBuilding(t) ? 1 : 0).Append(p.Pool(t)).Append(',');
+                foreach (var i in p.Items) sb.Append(i.Name).Append(',');
+                foreach (var e in p.ExtrasBuilt.OrderBy(x => x)) sb.Append(e).Append(',');
+                sb.Append('|');
+            }
+            sb.Append(Game.Round);
+            ulong h = 1469598103934665603UL;
+            foreach (char c in sb.ToString()) { h ^= c; h *= 1099511628211UL; }
+            return h.ToString("x16");
+        }
+
+        /// <summary>A fight's result from your side: 1 you won, 0 a draw, -1 you lost.</summary>
+        public int Outcome(FightResult r) => r.Outcome == FightOutcome.Draw ? 0 : (r.Outcome == FightOutcome.AWins) == (Me == 0) ? 1 : -1;
+
         /// <summary>Back to the faction choice.</summary>
         public void Reset()
         {
             Game = null;
+            Online = false;
+            Me = 0;
+            ClearOnline();
             Fight = null;
             Journal.Clear();
             Phase = SessionPhase.Setup;
@@ -128,7 +261,8 @@ namespace Hommage.Core.Play
         public bool CanApply(TurnAction action, out string reason)
         {
             if (Phase != SessionPhase.Buying) { reason = "Not your buy phase"; return false; }
-            return Game.Players[You].CanApply(action, out reason);
+            if (WaitingForOpponent) { reason = $"Waiting for {OpponentName} to finish their turn"; return false; }
+            return Game.Players[Me].CanApply(action, out reason);
         }
 
         public bool CanApply(TurnAction action) => CanApply(action, out _);
@@ -142,8 +276,8 @@ namespace Hommage.Core.Play
                 Notify();
                 return false;
             }
-            int cost = Game.Players[You].CostOf(action), corpses = Game.Players[You].CorpseCostOf(action);
-            Game.BuyTurn(You).Apply(action);
+            int cost = Game.Players[Me].CostOf(action), corpses = Game.Players[Me].CorpseCostOf(action);
+            Game.BuyTurn(Me).Apply(action);
             Record("act|" + Openings.Encode(action));
             Message = corpses > 0 ? $"You {Describe(action)} for {corpses} corpses." : $"You {Describe(action)} for {cost} gold.";
             Notify();
@@ -151,16 +285,16 @@ namespace Hommage.Core.Play
         }
 
         /// <summary>Your actions so far this buy phase.</summary>
-        public IReadOnlyList<TurnAction> TakenThisTurn => Phase == SessionPhase.Buying ? Game.BuyTurn(You).Taken : Array.Empty<TurnAction>();
+        public IReadOnlyList<TurnAction> TakenThisTurn => Phase == SessionPhase.Buying ? Game.BuyTurn(Me).Taken : Array.Empty<TurnAction>();
 
         /// <summary>Lets an AI make your purchases (a suggestion / quick play).</summary>
         public void AutoBuy(IPlayerController helper = null)
         {
-            if (Phase != SessionPhase.Buying) return;
+            if (Phase != SessionPhase.Buying || WaitingForOpponent) return;
             Record("auto");
-            int before = Game.BuyTurn(You).Taken.Count;
-            (helper ?? new TrivialAI()).TakeTurn(Game.BuyTurn(You));
-            var added = Game.BuyTurn(You).Taken.Skip(before).ToList();
+            int before = Game.BuyTurn(Me).Taken.Count;
+            (helper ?? new TrivialAI()).TakeTurn(Game.BuyTurn(Me));
+            var added = Game.BuyTurn(Me).Taken.Skip(before).ToList();
             Message = added.Count == 0 ? "Auto-buy found nothing worth buying." : "Auto-buy: " + string.Join(", ", added.Select(Describe)) + ".";
             Notify();
         }
@@ -169,17 +303,32 @@ namespace Hommage.Core.Play
         /// <summary>Take item <paramref name="index"/> of your current item offer.</summary>
         public void ChooseItem(int index)
         {
-            if (Phase != SessionPhase.Buying) return;
-            var offer = Game.Players[You].PendingOffer;
+            if (Phase != SessionPhase.Buying || WaitingForOpponent) return;
+            var offer = Game.Players[Me].PendingOffer;
             if (offer != null) Record($"item|{index}");
-            if (offer != null && Game.ChooseItem(You, index)) Message = $"You take the {offer[index].Name}: {offer[index].Description}";
+            if (offer != null && Game.ChooseItem(Me, index))
+            {
+                Message = $"You take the {offer[index].Name}: {offer[index].Description}";
+                myItemChoice = index;
+            }
             Notify();
         }
 
         public void EndTurn()
         {
-            if (Phase != SessionPhase.Buying) return;
+            if (Phase != SessionPhase.Buying || WaitingForOpponent) return;
             Record("end");
+            if (Online)
+            {
+                // Your turn goes to the other player; the fight starts once theirs is here (it may already be).
+                var mine = Game.BuyTurn(Me).Taken.Select(Openings.Encode);
+                WaitingForOpponent = true;
+                Message = $"Waiting for {OpponentName} to finish their turn…";
+                Outgoing?.Invoke($"turn|{Game.Round}|{myItemChoice}|{string.Join(";", mine)}");
+                StartOnlineFight();
+                Notify();
+                return;
+            }
             Game.RunController(Opponent);
             Fight = Game.BeginFight();
             Phase = SessionPhase.Fighting;
@@ -214,10 +363,17 @@ namespace Hommage.Core.Play
         {
             Game.EndRound();
             var r = Fight.Result;
-            string what = r.Outcome == FightOutcome.Draw ? "Draw: nobody scores"
-                : r.Outcome == FightOutcome.AWins ? "You win the fight: +1 point" : "You lose the fight: the opponent scores";
-            Message = $"{what}. Score {Game.Players[You].Points}–{Game.Players[Opponent].Points}.";
+            int o = Outcome(r);
+            string what = o == 0 ? "Draw: nobody scores" : o > 0 ? "You win the fight: +1 point" : $"You lose the fight: {(Online ? OpponentName : "the opponent")} scores";
+            Message = $"{what}. Score {Game.Players[Me].Points}–{Game.Players[Them].Points}.";
             Phase = Game.IsOver ? SessionPhase.GameOver : SessionPhase.FightOver;
+            if (Online)
+            {
+                // a fingerprint of the game after each fight: both sides compare (Desync says if they differ)
+                myChecks[Game.Round] = StateHash();
+                Outgoing?.Invoke($"check|{Game.Round}|{myChecks[Game.Round]}");
+                CompareChecks(Game.Round);
+            }
         }
 
         public void NextRound()
@@ -259,6 +415,14 @@ namespace Hommage.Core.Play
         sealed class HumanSeat : IPlayerController
         {
             public string Name => "You";
+            public void TakeTurn(TurnContext turn) { }
+        }
+
+        /// <summary>Online: the other player's seat. Their decisions arrive as messages, never from TakeTurn.</summary>
+        sealed class RemoteSeat : IPlayerController
+        {
+            public RemoteSeat(string name) { Name = name; }
+            public string Name { get; }
             public void TakeTurn(TurnContext turn) { }
         }
     }

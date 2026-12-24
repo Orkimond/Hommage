@@ -47,6 +47,7 @@ namespace Hommage.UnityUI
             ["Taunt"] = "Taunt: while it is on the table, enemy Ranged and Flying units must attack it.",
             ["Skyhunter"] = "Skyhunter x: +x attack against Flying units.",
             ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight.",
+            ["Immune"] = "Immune: it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex).",
             ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
             ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: it takes X extra damage the next time it is damaged. Burn X: it takes X damage after its next turn, ignoring armor; a heal or revive on it puts the burn out instead of healing.",
             ["Strengthen"] = "Strengthen Ally X: when it activates, a random other ally gets Strengthen X: its next attack has X more attack and Sweep X (+X damage per other unit in the target's pair or triple).",

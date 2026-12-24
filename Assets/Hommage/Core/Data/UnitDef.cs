@@ -60,6 +60,8 @@ namespace Hommage.Core.Data
         public bool SuperCleave { get; private set; }
         /// <summary>Taunt (mercenaries, 23 Dec): while it is on the table, enemy Ranged and Flying units must target it.</summary>
         public bool Taunt { get; private set; }
+        /// <summary>Immune (user, 24 Dec): it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex).</summary>
+        public bool Immune { get; private set; }
         /// <summary>Skyhunter x: +x attack against Flying units.</summary>
         public int Skyhunter { get; private set; }
         /// <summary>Breaker: each hit removes 1 Armor from the target for the rest of the fight.</summary>
@@ -196,6 +198,7 @@ namespace Hommage.Core.Data
                 case "leech": Leech = Require(number, text); break;
                 case "firststrike": FirstStrike = Require(number, text); break;
                 case "taunt": Taunt = true; break;
+                case "immune": Immune = true; break;
                 case "skyhunter": Skyhunter = Require(number, text); break;
                 case "breaker": Breaker = true; break;
                 case "harass": Harass = true; break;

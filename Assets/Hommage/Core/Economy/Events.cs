@@ -82,16 +82,16 @@ namespace Hommage.Core.Economy
             new Spec { Name = "Nomad Outriders", Tier = 1, Cost = 3, Attack = 2, Health = 3, Keywords = new[] { "Mounted", "First Strike 1" } },
             new Spec { Name = "Shieldbearer", Tier = 1, Cost = 4, Attack = 1, Health = 5, Keywords = new[] { "Armor 1", "Taunt" } },
             new Spec { Name = "Field Surgeon", Tier = 1, Cost = 3, Attack = 0, Health = 3, Keywords = new[] { "Ranged", "Heal 2" } },
-            new Spec { Name = "Gargoyle", Tier = 1, Cost = 4, Attack = 2, Health = 2, Keywords = new[] { "Flying", "Armor 1" } },
+            new Spec { Name = "Gargoyle", Tier = 1, Cost = 4, Attack = 2, Health = 2, Keywords = new[] { "Flying", "Armor 1", "Immune" } },
             // Round 10 camp (T3.5)
-            new Spec { Name = "Dwarven Ballista", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Pierce", "Skyhunter 2" } },
+            new Spec { Name = "Dwarven Ballista", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Pierce", "Skyhunter 2", "Immune" } },
             new Spec { Name = "Siege Breaker", Tier = 3, Cost = 6, Attack = 3, Health = 5, Keywords = new[] { "Heavy 1", "Breaker" } },
             new Spec { Name = "Battle Mage", Tier = 3, Cost = 7, Attack = 3, Health = 4, Keywords = new[] { "Ranged", "Sweep" } },
             new Spec { Name = "Dwarven Chain Shooter", Tier = 3, Cost = 6, Attack = 1, Health = 5, Keywords = new[] { "Ranged", "Attacks 2", "Pierce", "Sweep" } },
             // Round 18 camp (T5.5)
             new Spec { Name = "Hill Giant", Tier = 5, Cost = 12, Attack = 5, Health = 8, Keywords = new[] { "Heavy" } },
             new Spec { Name = "Wyvern", Tier = 5, Cost = 13, Attack = 3, Health = 6, Keywords = new[] { "Flying", "Attacks 2", "Harass", "Wound" } },
-            new Spec { Name = "Steel Golem", Tier = 5, Cost = 13, Attack = 3, Health = 9, Keywords = new[] { "Armor 2", "Taunt" } },
+            new Spec { Name = "Steel Golem", Tier = 5, Cost = 13, Attack = 3, Health = 9, Keywords = new[] { "Armor 2", "Taunt", "Immune" } },
             new Spec { Name = "Oliphaunt", Tier = 5, Cost = 12, Attack = 4, Health = 7, Keywords = new[] { "Half-Ranged", "Sweep" } },
         };
 

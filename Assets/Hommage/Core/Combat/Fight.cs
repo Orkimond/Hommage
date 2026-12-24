@@ -316,6 +316,7 @@ namespace Hommage.Core.Combat
         void GiveDebuff(FightUnit giver, FightUnit to, int kind, int amount)
         {
             if (to == null || to.IsDead) return;
+            if (to.Def.Immune) { Emit2(giver, to, "Immune"); return; }   // Immune: debuffs have no effect
             switch (kind)
             {
                 case 0: to.Weak = Cap(to.Weak + amount); break;
@@ -394,7 +395,8 @@ namespace Hommage.Core.Combat
                 for (int i = 0; i < b.GuildLevel; i++)
                 {
                     if (mine.Count > 0) GiveBuff(null, mine[R(mine.Count)], R(RandomBuffKinds), 1);
-                    if (theirs.Count > 0) GiveDebuff(null, theirs[R(theirs.Count)], R(5), 1);
+                    var open = theirs.Where(t => !t.Def.Immune).ToList();   // the Guild's debuffs go to enemies they can affect
+                    if (open.Count > 0) GiveDebuff(null, open[R(open.Count)], R(5), 1);
                 }
                 for (int i = 0; i < b.HexStart && i < sides[1 - s].Deck.Count; i++)
                 {

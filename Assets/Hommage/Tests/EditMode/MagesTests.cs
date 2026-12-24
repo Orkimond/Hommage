@@ -175,6 +175,31 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void Immune_IgnoresDebuffs_AndTheGuildAimsElsewhere()
+        {
+            var f = F(new[] { U("Gremlin", 1, 9, "Applies Weak 1", "Magical Attack") }, new[] { U("Priest", 0, 20, "Immune") });
+            LayOut(f, 1);
+            f.Step();
+            var priest = Find(f, "Priest");
+            Assert.That(priest.Weak + priest.Vulnerable + priest.Burn, Is.EqualTo(0));
+            Assert.That(priest.Blind || priest.Slow, Is.False);
+            Assert.That(f.Events.Any(e => e.Type == FightEventType.Status && e.Note == "Immune"));
+            // the Guild's random debuffs skip an Immune enemy when there's another
+            var g = WithBonus(new[] { U("Mine", 1, 3) }, new[] { U("Wall", 0, 9, "Immune"), U("Soft", 0, 9) }, new FightBonus { GuildLevel = 3 });
+            var debuffs = g.Events.Where(e => e.Type == FightEventType.Status && e.Turn == 0 && e.Target.Side == 1).ToList();
+            Assert.That(debuffs.Count, Is.EqualTo(3));
+            Assert.That(debuffs.All(e => e.Target.Def.Name == "Soft"));
+        }
+
+        [Test]
+        public void ImmuneUnits_AreTheOnesTheUserNamed()
+        {
+            foreach (var n in new[] { "Priest", "Archpriest", "Dragon", "Elder Dragon", "Cave Troll", "Mountain Troll", "Wight", "Banshee" })
+                Assert.That(T.Data.Factions.SelectMany(fa => fa.Units).First(u => u.Name == n).Immune, n);
+            Assert.That(Mercenaries.Named("Gargoyle").Immune && Mercenaries.Named("Dwarven Ballista").Immune && Mercenaries.Named("Steel Golem").Immune);
+        }
+
+        [Test]
         public void University_AddsOneToUnitStatuses()
         {
             var f = WithBonus(new[] { U("Gremlin", 1, 5, "Applies Weak 1") }, new[] { U("Brute", 3, 9) }, new FightBonus { Amplify = 1 });
