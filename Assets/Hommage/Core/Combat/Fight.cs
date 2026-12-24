@@ -287,12 +287,12 @@ namespace Hommage.Core.Combat
 
         int Amp(int side) => Bonus(side)?.Amplify ?? 0;
         int BuffAmp(int side) => Amp(side) + (Bonus(side)?.BuffBonus ?? 0);
-        static readonly string[] BuffNames = { "Strengthen", "Toughen", "Haste", "Sweep" };
-        /// <summary>How many kinds a random buff (Random Buff, the Mages Guild) picks from: Strengthen, Toughen, Haste, Sweep (user, 24 Dec).</summary>
-        const int RandomBuffKinds = 4;
+        static readonly string[] BuffNames = { "Strengthen", "Toughen", "Haste" };
+        /// <summary>How many kinds a random buff (Random Buff, the Mages Guild) picks from: Strengthen (which carries Sweep), Toughen, Haste.</summary>
+        const int RandomBuffKinds = 3;
         static readonly string[] DebuffNames = { "Weak", "Vulnerable", "Burn", "Blind", "Slow" };
 
-        /// <summary>Buff kinds: 0 Strengthen X, 1 Toughen X, 2 Haste, 3 Sweep X.</summary>
+        /// <summary>Buff kinds: 0 Strengthen X (+X attack and Sweep X), 1 Toughen X, 2 Haste.</summary>
         void GiveBuff(FightUnit giver, FightUnit to, int kind, int amount)
         {
             if (to == null || to.IsDead) return;
@@ -300,8 +300,7 @@ namespace Hommage.Core.Combat
             {
                 case 0: to.Strengthen += amount; break;
                 case 1: to.Toughen += amount; break;
-                case 2: to.Haste = true; break;
-                default: to.SweepBuff += amount; break;
+                default: to.Haste = true; break;
             }
             Emit2(giver, to, kind == 2 ? "Haste" : BuffNames[kind] + " " + amount);
         }
@@ -403,7 +402,7 @@ namespace Hommage.Core.Combat
         {
             foreach (var ally in sides[healer.Side].Queue)
             {
-                if (!ally.IsDamaged || ally.Wounded) continue;
+                if (!ally.IsDamaged || ally.HealBlocked) continue;
                 int amount = Math.Min(healer.Def.Heal, ally.MaxHealth - ally.Health);
                 ally.Health += amount;
                 Emit(FightEventType.Heal, healer, ally, amount, ally.Health);
@@ -420,7 +419,7 @@ namespace Hommage.Core.Combat
         {
             int amount = healer.Def.Revive + (Bonus(healer.Side)?.ReviveBonus ?? 0);
             var queue = sides[healer.Side].Queue;
-            var target = queue.FirstOrDefault(t => t.Fallen.Any(d => !d.Wounded) || t.Stack().Any(m => m != healer && m.IsAlive && m.IsDamaged && !m.Wounded));
+            var target = queue.FirstOrDefault(t => t.Fallen.Any(d => !d.Wounded) || t.Stack().Any(m => m != healer && m.IsAlive && m.IsDamaged && !m.HealBlocked));
             if (target == null) return;
             ReviveStack(target, amount, healer);
         }
@@ -431,7 +430,7 @@ namespace Hommage.Core.Combat
             foreach (var m in target.Stack())
             {
                 if (amount <= 0) break;
-                if (m == healer || m.Wounded) continue;
+                if (m == healer || m.HealBlocked) continue;
                 int add = Math.Min(amount, m.MaxHealth - m.Health);
                 if (add <= 0) continue;
                 m.Health += add;
@@ -465,7 +464,7 @@ namespace Hommage.Core.Combat
             if (b.HolyWater)
                 foreach (var m in stacks.SelectMany(s => s.Stack()))
                 {
-                    if (!m.IsAlive || m.Wounded || m.Health >= m.MaxHealth) continue;
+                    if (!m.IsAlive || m.HealBlocked || m.Health >= m.MaxHealth) continue;
                     m.Health += 1;
                     Emit(FightEventType.Heal, m, m, 1, m.Health);
                 }
@@ -492,7 +491,7 @@ namespace Hommage.Core.Combat
                 return;
             }
             var theirs = Bonus(target.Side);
-            if (theirs != null && theirs.FirstAidTent && !tentUsed[target.Side] && dmg > 0 && target.IsAlive && target.IsDamaged && !target.Wounded)
+            if (theirs != null && theirs.FirstAidTent && !tentUsed[target.Side] && dmg > 0 && target.IsAlive && target.IsDamaged && !target.HealBlocked)
             {
                 tentUsed[target.Side] = true;
                 target.Health += 1;
@@ -546,7 +545,7 @@ namespace Hommage.Core.Combat
                 }
                 if (target.Def.Tier == 5) attack += Math.Max(u.Def.GiantSlayer, bonus?.MinGiantSlayer ?? 0);
                 if (target.Def.Flying) attack += u.Def.Skyhunter;
-                int sweep = (u.Def.Sweep ? 1 : 0) + u.SweepBuff;   // Sweep X: +X for each other living member of the target's stack
+                int sweep = (u.Def.Sweep ? 1 : 0) + u.Strengthen;   // Sweep X: +X for each other living member of the target's stack (Strengthen X brings Sweep X)
                 if (sweep > 0)
                 {
                     int members = target.Stack().Count(m => m.IsAlive);
@@ -564,7 +563,7 @@ namespace Hommage.Core.Combat
                 if (target.IsDead) u.Kills++;
                 lastHit = target;
                 // Leech: heals itself after each attack.
-                if (u.Def.Leech > 0 && u.IsAlive && !u.Wounded && u.Health < u.MaxHealth)
+                if (u.Def.Leech > 0 && u.IsAlive && !u.HealBlocked && u.Health < u.MaxHealth)
                 {
                     int heal = Math.Min(u.Def.Leech, u.MaxHealth - u.Health);
                     u.Health += heal;
@@ -573,7 +572,7 @@ namespace Hommage.Core.Combat
                 // Reap: once per activation, a kill earns one more attack, at 1 less attack.
                 if (u.Def.Reap && reapAttack < 0 && target.IsDead) { reapAttack = count; count++; }
                 AfterAttack(u, target, dmg);
-                u.Weak = 0; u.Strengthen = 0; u.Blind = false; u.Slow = false; u.Haste = false; u.SweepBuff = 0;
+                u.Weak = 0; u.Strengthen = 0; u.Blind = false; u.Slow = false; u.Haste = false;
             }
         }
 
@@ -659,6 +658,7 @@ namespace Hommage.Core.Combat
             var queue = sides[target.Side].Queue;
             int index = queue.IndexOf(target);
             target.IsDead = true;
+            target.Burn = 0;   // a burn ends with death: a revived unit comes back without it
             Deaths[target.Side]++;
             var under = target.Partner;
             if (index >= 0 && under != null && under.IsAlive)

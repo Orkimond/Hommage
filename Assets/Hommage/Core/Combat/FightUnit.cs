@@ -27,12 +27,12 @@ namespace Hommage.Core.Combat
         /// <summary>Damaged by a Wounding enemy: can't be healed or revived this fight.</summary>
         public bool Wounded { get; internal set; }
         // ---- Statuses (Mages, 24 Dec). Numbers stack; each is used up as described. ----
-        /// <summary>Weak X: its next attack has X less attack. Strengthen X: its next attack has X more.</summary>
+        /// <summary>Weak X: its next attack has X less attack. Strengthen X: its next attack has X more, and Sweep X (user, 24 Dec).</summary>
         public int Weak { get; internal set; }
         public int Strengthen { get; internal set; }
         /// <summary>Vulnerable X: it takes X extra damage the next time it is damaged.</summary>
         public int Vulnerable { get; internal set; }
-        /// <summary>Burn X: it takes X damage (ignoring armor) after its next activation.</summary>
+        /// <summary>Burn X: it takes X damage (ignoring armor) after its next activation; until then it can't be healed or revived (a mini-wound).</summary>
         public int Burn { get; internal set; }
         /// <summary>Toughen X: X more armor against the next attack that hits it.</summary>
         public int Toughen { get; internal set; }
@@ -40,11 +40,8 @@ namespace Hommage.Core.Combat
         public bool Blind { get; internal set; }
         public bool Slow { get; internal set; }
         public bool Haste { get; internal set; }
-        /// <summary>
-        /// Sweep X (a buff, 24 Dec): its next attack gets +X damage for each other living member of the target's stack.
-        /// The Sweep keyword counts as Sweep 1 (+1 against a pair, +2 against a triple); the two add up.
-        /// </summary>
-        public int SweepBuff { get; internal set; }
+        /// <summary>Wounded, or burning (Burn is a mini-wound while it lasts, user 24 Dec): no healing or revive.</summary>
+        public bool HealBlocked => Wounded || Burn > 0;
 
         /// <summary>Short text of its current statuses (for the fight table), e.g. "Weak 1 · Burn 1".</summary>
         public string StatusText
@@ -60,7 +57,6 @@ namespace Hommage.Core.Combat
                 if (Strengthen > 0) parts.Add("Str " + Strengthen);
                 if (Toughen > 0) parts.Add("Tough " + Toughen);
                 if (Haste) parts.Add("Haste");
-                if (SweepBuff > 0) parts.Add("Sweep " + SweepBuff);
                 return string.Join(" · ", parts);
             }
         }

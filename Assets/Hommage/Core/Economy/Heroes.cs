@@ -182,7 +182,7 @@ namespace Hommage.Core.Economy
             new HeroDef
             {
                 Name = "Brewmaster Kael", Faction = "Mages", GoldDelta = 1, BuffBonus = 1,
-                Description = "Potent brews: the buffs your units give are 1 stronger (Strengthen, Toughen and Sweep). Start with {gold} gold.",
+                Description = "Potent brews: the buffs your units give are 1 stronger (Strengthen and Toughen). Start with {gold} gold.",
             },
         };
 

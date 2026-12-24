@@ -473,7 +473,7 @@ namespace Hommage.UnityUI
                     if (w == null) break;
                     w.Key = null;
                     Refresh(w);
-                    bool buff = e.Note != null && (e.Note.StartsWith("Strengthen") || e.Note.StartsWith("Toughen") || e.Note.StartsWith("Haste") || e.Note.StartsWith("Sweep"));
+                    bool buff = e.Note != null && (e.Note.StartsWith("Strengthen") || e.Note.StartsWith("Toughen") || e.Note.StartsWith("Haste"));
                     Float(w, e.Note ?? "", buff ? Ui.Good : Ui.Hex("#c78cff"), 0);
                     Sound("potion", 0.35f);
                     yield return Wait(0.12f);

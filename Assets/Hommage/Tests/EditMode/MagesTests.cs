@@ -113,33 +113,53 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void SweepBuff_AddsPerStackMember_StacksWithTheKeyword_AndIsUsedUp()
+        public void Strengthen_AddsAttackAndSweep_OnTheNextAttack()
         {
             var skel = U("Skel", 0, 9, "Horde");
             var f = new Fight(new[] { U("Hitter", 2, 30) }, new[] { skel, skel, skel }, 0, null, stackSize: d => d.Horde ? 3 : 1);
-            f.A.Deck[0].SweepBuff = 2;   // Sweep 2 (e.g. Sweep 1 + University)
+            f.A.Deck[0].Strengthen = 2;   // e.g. Strengthen 1 + University
             f.Step();
-            f.Step();   // the triple arrives; the hitter strikes: 2 + 2 x 2
-            Assert.That(f.B.Queue[0].Health, Is.EqualTo(9 - 6));
-            Assert.That(Find(f, "Hitter").SweepBuff, Is.EqualTo(0), "used up");
+            f.Step();   // the triple arrives; the hitter strikes: 2 + 2 attack, then Sweep 2 x the 2 others
+            Assert.That(f.B.Queue[0].Health, Is.EqualTo(9 - 8));
+            Assert.That(Find(f, "Hitter").Strengthen, Is.EqualTo(0), "used up");
             var g = new Fight(new[] { U("Troll", 2, 30, "Sweep") }, new[] { skel, skel, skel }, 0, null, stackSize: d => d.Horde ? 3 : 1);
-            g.A.Deck[0].SweepBuff = 1;   // keyword + buff = Sweep 2
+            g.A.Deck[0].Strengthen = 1;   // the keyword's Sweep 1 + Strengthen 1's = Sweep 2
             g.Step();
             g.Step();
-            Assert.That(g.B.Queue[0].Health, Is.EqualTo(9 - 6));
+            Assert.That(g.B.Queue[0].Health, Is.EqualTo(9 - (2 + 1 + 2 * 2)));
         }
 
         [Test]
-        public void RandomBuffs_CanGiveSweep()
+        public void RandomBuffs_AreStrengthenToughenOrHaste()
         {
-            bool seen = false;
-            for (int seed = 1; seed < 60 && !seen; seed++)
+            var seen = new System.Collections.Generic.HashSet<string>();
+            for (int seed = 1; seed < 60; seed++)
             {
                 var f = new Fight(new[] { U("Front", 1, 9), U("Genie", 0, 9, "Random Buff 1") }, new[] { U("Target", 0, 99) }, 0, new SeededRng((ulong)seed));
                 for (int i = 0; i < 4; i++) f.Step();
-                seen = f.Events.Any(e => e.Type == FightEventType.Status && e.Note == "Sweep 1");
+                foreach (var e in f.Events.Where(e => e.Type == FightEventType.Status)) seen.Add(e.Note.Split(' ')[0]);
             }
-            Assert.That(seen);
+            Assert.That(seen, Is.EquivalentTo(new[] { "Strengthen", "Toughen", "Haste" }));
+        }
+
+        [Test]
+        public void Burn_BlocksHealingUntilItBurns()
+        {
+            var f = F(new[] { U("Patient", 0, 9), U("Healer", 0, 9, "Heal 2") }, new[] { U("Wall", 0, 30) });   // the last card rotates in first
+            LayOut(f, 0); LayOut(f, 1);
+            var patient = Find(f, "Patient");
+            patient.Health = 5;
+            patient.Burn = 1;
+            Assert.That(patient.HealBlocked);
+            f.Step();   // the Healer: the Patient is burning, so no heal
+            Assert.That(patient.Health, Is.EqualTo(5));
+            f.Step();   // B
+            f.Step();   // the Patient activates, then burns
+            Assert.That(patient.Health, Is.EqualTo(4));
+            Assert.That(patient.HealBlocked, Is.False);
+            f.Step();   // B
+            f.Step();   // the Healer again: healed now
+            Assert.That(patient.Health, Is.EqualTo(6));
         }
 
         [Test]
