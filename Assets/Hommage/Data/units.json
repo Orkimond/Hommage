@@ -110,7 +110,7 @@
           "base":    { "name": "Mage",              "cost":  6, "building":  8, "attack": 2, "health":  3, "keywords": ["Ranged", "Magical Attack", "Sweep"] },
           "upgrade": { "name": "Archmage",          "cost": 11, "building":  8, "attack": 3, "health":  5, "keywords": ["Ranged", "Advanced Magical Attack", "Sweep"] } },
         { "tier": 5,
-          "base":    { "name": "Genie",             "cost":  7, "building": 11, "attack": 3, "health":  5, "keywords": ["Flying", "Random Buff 1"] },
+          "base":    { "name": "Genie",             "cost":  9, "building": 11, "attack": 3, "health":  5, "keywords": ["Flying", "Random Buff 1"] },
           "upgrade": { "name": "Djinn",             "cost": 15, "building": 17, "attack": 2, "health":  7, "keywords": ["Flying", "Attacks 2", "Harass", "Applies Burn 1", "Random Buff 2"] } }
       ]
     }
