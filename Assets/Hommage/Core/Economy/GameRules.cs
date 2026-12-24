@@ -70,7 +70,7 @@ namespace Hommage.Core.Economy
             ["Elves:1"] = 13, ["Elves:2"] = 19, ["Elves:3"] = 33,      // stage A search (21 Dec); Pairing II 15: 22 Dec
             ["Orcs:1"] = 8, ["Orcs:2"] = 9, ["Orcs:3"] = 30,        // Orc Pairing I >= 8 (user); stage C search 10
             ["Undead:1"] = 8, ["Undead:2"] = 13, ["Undead:3"] = 16,    // Undead II 9, III 16
-            ["Mages:1"] = 11, ["Mages:2"] = 16, ["Mages:3"] = 40,      // Mages (24 Dec): Pairing I/II between the others' prices; University 40 (design)
+            ["Mages:1"] = 10, ["Mages:2"] = 17, ["Mages:3"] = 28,      // Mages (24 Dec): tuned with Hard v2 from Pairing I 11, II 16, University 40
         };
         /// <summary>When true, simulations (Simulation() and batch runs) include modifiers and faction buildings: the full game.</summary>
         public static bool SimulateFullGame;
@@ -93,6 +93,12 @@ namespace Hommage.Core.Economy
         /// <summary>Graveyard: corpses per gold of price, and the most corpses it holds.</summary>
         public int CorpsesPerGold { get; set; } = 3;
         public int GraveyardCap { get; set; } = 30;
+        /// <summary>
+        /// Graveyard: every death in a fight gives corpses (your rule), or only your own units' deaths (false: an experiment,
+        /// 24 Dec, after the Mages' Gremlin swarms fed the Undead about 28 corpse-bought Zombies a game).
+        /// </summary>
+        public bool CorpsesFromEnemies { get; set; } = DefaultCorpsesFromEnemies;
+        public static bool DefaultCorpsesFromEnemies = true;
         public int MarketIncome { get; set; } = 2;
         /// <summary>Treasury: +1 per this much unspent gold at the end of the round, at most TreasuryMax.</summary>
         public int TreasuryPer { get; set; } = 5;

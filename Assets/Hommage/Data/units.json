@@ -101,17 +101,17 @@
           "base":    { "name": "Gremlin",           "cost":  3,                 "attack": 1, "health":  2, "keywords": ["Applies Weak 1"] },
           "upgrade": { "name": "Master Gremlin",    "cost":  5, "building":  5, "attack": 1, "health":  3, "keywords": ["Half-Ranged", "Applies Weak 1"] } },
         { "tier": 2,
-          "base":    { "name": "Stone Golem",       "cost":  5, "building":  5, "attack": 2, "health":  3, "keywords": ["Armor 1", "Shield", "Applies Vulnerable 1"] },
-          "upgrade": { "name": "Iron Golem",        "cost":  8, "building":  8, "attack": 2, "health":  4, "keywords": ["Heavy Armor 1", "Shield", "Applies Vulnerable 2"] } },
+          "base":    { "name": "Stone Golem",       "cost":  8, "building":  5, "attack": 2, "health":  3, "keywords": ["Armor 1", "Shield", "Applies Vulnerable 1"] },
+          "upgrade": { "name": "Iron Golem",        "cost": 10, "building":  8, "attack": 2, "health":  4, "keywords": ["Heavy Armor 1", "Shield", "Applies Vulnerable 2"] } },
         { "tier": 3,
-          "base":    { "name": "Alchemist",         "cost":  7, "building":  7, "attack": 2, "health":  4, "keywords": ["Strengthen Ally 1"] },
+          "base":    { "name": "Alchemist",         "cost":  5, "building":  7, "attack": 2, "health":  4, "keywords": ["Strengthen Ally 1"] },
           "upgrade": { "name": "Potion Master",     "cost": 10, "building": 10, "attack": 3, "health":  5, "keywords": ["Strengthen Ally 1", "Toughen Ally 1"] } },
         { "tier": 4,
-          "base":    { "name": "Mage",              "cost":  8, "building":  8, "attack": 2, "health":  3, "keywords": ["Ranged", "Magical Attack"] },
-          "upgrade": { "name": "Archmage",          "cost": 13, "building": 13, "attack": 3, "health":  5, "keywords": ["Ranged", "Advanced Magical Attack"] } },
+          "base":    { "name": "Mage",              "cost":  6, "building":  8, "attack": 2, "health":  3, "keywords": ["Ranged", "Magical Attack"] },
+          "upgrade": { "name": "Archmage",          "cost": 11, "building": 11, "attack": 3, "health":  5, "keywords": ["Ranged", "Advanced Magical Attack"] } },
         { "tier": 5,
-          "base":    { "name": "Genie",             "cost": 11, "building": 11, "attack": 3, "health":  5, "keywords": ["Flying", "Random Buff 1"] },
-          "upgrade": { "name": "Djinn",             "cost": 17, "building": 17, "attack": 2, "health":  7, "keywords": ["Flying", "Attacks 2", "Harass", "Applies Burn 1", "Random Buff 2"] } }
+          "base":    { "name": "Genie",             "cost":  8, "building": 11, "attack": 3, "health":  5, "keywords": ["Flying", "Random Buff 1"] },
+          "upgrade": { "name": "Djinn",             "cost": 15, "building": 17, "attack": 2, "health":  7, "keywords": ["Flying", "Attacks 2", "Harass", "Applies Burn 1", "Random Buff 2"] } }
       ]
     }
   ]

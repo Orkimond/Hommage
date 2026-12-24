@@ -153,30 +153,30 @@ namespace Hommage.Core.Economy
             new HeroDef { Name = "Apprentice Cato", Faction = "Mages", Description = "Placeholder hero: no ability." },
             new HeroDef
             {
-                Name = "Archmagus Solenne", Faction = "Mages",
+                Name = "Archmagus Solenne", Faction = "Mages", GoldDelta = 3,
                 ExtraCostDelta = { ["Mages Guild"] = -2, ["Mages Guild II"] = -2, ["Mages Guild III"] = -2, ["Mages Guild IV"] = -2, ["Mages Guild V"] = -2 },
                 Description = "Guild scholar: every level of the Mages Guild costs 2 less. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Tinker Brix", Faction = "Mages", StartUnits = new[] { "Gremlin" },
+                Name = "Tinker Brix", Faction = "Mages", GoldDelta = 1, StartUnits = new[] { "Gremlin" },
                 UnitCostDelta = { ["Gremlin"] = -1, ["Master Gremlin"] = -1 },
                 Description = "Gremlin swarm: start with a Gremlin; Gremlins and Master Gremlins cost 1 less. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Golem Warden Orsk", Faction = "Mages", MusterTiers = new[] { 2 },
+                Name = "Golem Warden Orsk", Faction = "Mages", GoldDelta = -3, MusterTiers = new[] { 2 },
                 UnitMods = { new UnitMod { Unit = "Stone Golem", Health = 1 }, new UnitMod { Unit = "Iron Golem", Health = 1 } },
                 Description = "Wall of stone: Stone and Iron Golems +1 health; building the Iron Golem building upgrades a Stone Golem free. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Hexblade Mirena", Faction = "Mages", HexStart = 2,
+                Name = "Hexblade Mirena", Faction = "Mages", GoldDelta = 0, HexStart = 2,
                 Description = "Hex: at the start of each fight, the enemy's first 2 cards get Weak 1 and Vulnerable 1. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Brewmaster Kael", Faction = "Mages", BuffBonus = 1,
+                Name = "Brewmaster Kael", Faction = "Mages", GoldDelta = 0, BuffBonus = 1,
                 Description = "Potent brews: the buffs your units give are 1 stronger (Strengthen and Toughen). Start with {gold} gold.",
             },
         };

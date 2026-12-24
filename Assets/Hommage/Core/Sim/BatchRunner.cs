@@ -30,7 +30,9 @@ namespace Hommage.Core.Sim
             Pairings.Clear();
             foreach (var a in data.Factions)
                 foreach (var b in data.Factions)
-                    if (OnlyFaction == null || a.Name == OnlyFaction || b.Name == OnlyFaction) Pairings.Add((a, b));
+                    if (OnlyFaction == null || a.Name == OnlyFaction || b.Name == OnlyFaction
+                        || (OnlyFaction.Contains("+") && a != b && OnlyFaction.Split('+').Contains(a.Name) && OnlyFaction.Split('+').Contains(b.Name)))
+                        Pairings.Add((a, b));
             return this;
         }
 
