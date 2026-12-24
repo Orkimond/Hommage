@@ -136,6 +136,24 @@ namespace Hommage.Core.AI
             for (int j = 0; j < hidden; j++) W2[j] = (rng.Next(20001) / 10000.0 - 1) / Math.Sqrt(hidden);
         }
 
+        /// <summary>The spread below which a feature counts as constant in the training data.</summary>
+        public const double ConstantSd = 1e-3;
+        /// <summary>Scaled inputs are kept within this many spreads of the mean.</summary>
+        public const double Clip = 4;
+
+        /// <summary>
+        /// A feature scaled for the network (24 Dec). A feature that never varied in training (a unit nobody bought, an
+        /// unbuilt building) has no learned weight, so it counts as 0; any other is clipped at 4 spreads. Unscaled, a unit's
+        /// first appearance came through at 1000 spreads and swamped the verdict at random, so the search could never
+        /// learn that a rarely-bought unit was good (the Mages' upper tiers).
+        /// </summary>
+        double Scale(double x, int i)
+        {
+            if (Sd[i] <= ConstantSd) return 0;
+            double v = (x - Mean[i]) / Sd[i];
+            return v > Clip ? Clip : v < -Clip ? -Clip : v;
+        }
+
         public double Predict(double[] x)
         {
             double z = B2;
@@ -143,7 +161,7 @@ namespace Hommage.Core.AI
             {
                 double a = B1[j];
                 int row = j * Inputs;
-                for (int i = 0; i < Inputs; i++) a += W1[row + i] * (x[i] - Mean[i]) / Sd[i];
+                for (int i = 0; i < Inputs; i++) a += W1[row + i] * Scale(x[i], i);
                 z += W2[j] * Math.Tanh(a);
             }
             return 1 / (1 + Math.Exp(-z));
@@ -180,7 +198,7 @@ namespace Hommage.Core.AI
                     for (int bi = start; bi < end; bi++)
                     {
                         var x = xs[order[bi]]; double y = ys[order[bi]];
-                        for (int i = 0; i < Inputs; i++) xn[i] = (x[i] - Mean[i]) / Sd[i];
+                        for (int i = 0; i < Inputs; i++) xn[i] = Scale(x[i], i);
                         double z = B2;
                         for (int j = 0; j < Hidden; j++)
                         {

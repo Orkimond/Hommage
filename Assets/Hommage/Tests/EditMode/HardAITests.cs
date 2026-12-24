@@ -131,6 +131,20 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void ValueNet_IgnoresFeaturesNeverSeenInTraining()
+        {
+            // The third feature is always 0 in training (a unit nobody bought); when it appears, the verdict must not jump.
+            var rng = new SeededRng(4);
+            var xs = new List<double[]>(); var ys = new List<double>();
+            for (int i = 0; i < 1000; i++) { double a = rng.Next(1000) / 500.0 - 1; xs.Add(new[] { a, rng.Next(1000) / 1000.0, 0 }); ys.Add(a > 0 ? 1 : 0); }
+            var net = new ValueNet(3, 8, 6);
+            net.Train(xs, ys, 10, 0.01, 8, null);
+            Assert.That(net.Predict(new[] { 0.5, 0.5, 3 }), Is.EqualTo(net.Predict(new[] { 0.5, 0.5, 0 })).Within(1e-9));
+            // and a feature far outside its training spread is clipped, not multiplied through
+            Assert.That(net.Predict(new[] { 50, 0.5, 0 }), Is.EqualTo(net.Predict(new[] { 500, 0.5, 0 })).Within(1e-9));
+        }
+
+        [Test]
         public void SearchAIPlaysWholeGamesAndChoosesItems()
         {
             var values = ValueTable.Default(T.Data);

@@ -144,6 +144,26 @@ namespace Hommage.Core.AI
                 var rest = ValueAI.PlanTurn(after, turn.Round, turn.Rules, net).Actions;
                 list.Add((take.Kind == TurnActionKind.Hire ? "hire" : "merchant", new[] { take }.Concat(rest).ToList()));
             }
+            // Each unit building it can afford and has not built gets a candidate too ("build it, buy or upgrade one unit
+            // there, then plan the rest"), highest tiers first, at most 3: a line nobody plays has untrained values, so
+            // without this the search never tries it (24 Dec: the Mages' tier 4-5 lines went unbuilt at any price).
+            var p = turn.Player;
+            var tech = new List<List<TurnAction>>();
+            foreach (var line in p.Faction.Lines.OrderByDescending(l => l.Tier))
+            {
+                if (tech.Count >= 3) break;
+                TurnAction build = null, use = null;
+                if (!p.HasBuilding(line.Tier)) { build = TurnAction.Build(line.Tier); use = TurnAction.Buy(line.Base); }
+                else if (!p.HasUpgradeBuilding(line.Tier)) { build = TurnAction.BuildUpgrade(line.Tier); use = TurnAction.Upgrade(line.Base); }
+                if (build == null || !p.CanApply(build, out _)) continue;
+                var after = p.Clone(turn.Rules);
+                after.Apply(build, turn.Round);
+                var plan = new List<TurnAction> { build };
+                if (after.CanApply(use, out _)) { after.Apply(use, turn.Round); plan.Add(use); }
+                plan.AddRange(ValueAI.PlanTurn(after, turn.Round, turn.Rules, net).Actions);
+                tech.Add(plan);
+            }
+            foreach (var plan in tech) list.Add(("tech", plan));
             return list.GroupBy(c => string.Join(",", c.Item2.Select(Openings.Encode))).Select(g => g.First()).ToList();
         }
     }
