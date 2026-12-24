@@ -331,6 +331,7 @@ namespace Hommage.UnityUI
                 case "Orcs": return Hex("#00a888");
                 case "Undead": return Hex("#9887ef");
                 case "Mercenary": return Hex("#c99a5b");
+                case "Mages": return Hex("#d070e8");
                 default: return Muted;
             }
         }
@@ -345,6 +346,7 @@ namespace Hommage.UnityUI
                 case "Orcs": return Hex("#c4453a");
                 case "Undead": return Hex("#0e0f12");
                 case "Mercenary": return Hex("#a8743a");   // bronze: neutral hired swords
+                case "Mages": return Hex("#6a3fa8");       // arcane violet
                 default: return Panel2;
             }
         }

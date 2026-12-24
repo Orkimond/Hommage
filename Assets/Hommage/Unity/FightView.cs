@@ -209,6 +209,8 @@ namespace Hommage.UnityUI
             string badge = waitingShown.Contains(u) ? "WAITING"
                 : under.Count > 0 ? $"{(under.Count == 1 ? "PAIR" : "TRIPLE")} · {string.Join("/", under.Select(Hp))} hp under"
                 : null;
+            string statuses = u.StatusText;   // Mages buffs and debuffs
+            if (statuses.Length > 0) badge = badge == null ? statuses : badge + " · " + statuses;
             Color border = actor == u ? Ui.Accent : Ui.Border;
             string key = $"{Hp(u)}|{badge}|{border}|{u.MaxHealth}";
             if (key == w.Key) return;
@@ -462,6 +464,19 @@ namespace Hommage.UnityUI
                         Destroy(w.Root.gameObject);
                         yield return Wait(0.08f);
                     }
+                    break;
+                }
+                case FightEventType.Status:
+                {
+                    // A buff or debuff: the card shows it, and a small label floats up.
+                    var w = WidgetFor(e.Target);
+                    if (w == null) break;
+                    w.Key = null;
+                    Refresh(w);
+                    bool buff = e.Note != null && (e.Note.StartsWith("Strengthen") || e.Note.StartsWith("Toughen") || e.Note.StartsWith("Haste"));
+                    Float(w, e.Note ?? "", buff ? Ui.Good : Ui.Hex("#c78cff"), 0);
+                    Sound("potion", 0.35f);
+                    yield return Wait(0.12f);
                     break;
                 }
                 case FightEventType.Waiting:

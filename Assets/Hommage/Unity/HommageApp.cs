@@ -40,7 +40,7 @@ namespace Hommage.UnityUI
         [Tooltip("Seconds between activations when auto-playing a fight")]
         public float autoPlayDelay = 0.2f;   // pause after the animations of one step finish
 
-        static readonly string[] Factions = { "Humans", "Elves", "Orcs", "Undead" };
+        static readonly string[] Factions = { "Humans", "Elves", "Orcs", "Undead", "Mages" };
 
         static readonly Dictionary<string, string> Blurb = new Dictionary<string, string>
         {
@@ -48,6 +48,7 @@ namespace Hommage.UnityUI
             ["Elves"] = "Cheap early units,\nflyers and dragons",
             ["Orcs"] = "Heavy hitters, riders\nand cleaving trolls",
             ["Undead"] = "Endless hordes,\nreviving liches and reapers",
+            ["Mages"] = "Gremlins, golems and genies;\nweakening spells and potions",
         };
 
         GameSession session;

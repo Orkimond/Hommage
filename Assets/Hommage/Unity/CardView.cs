@@ -48,10 +48,18 @@ namespace Hommage.UnityUI
             ["Skyhunter"] = "Skyhunter x: +x attack against Flying units.",
             ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight.",
             ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
+            ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: it takes X extra damage the next time it is damaged. Burn X: it takes X damage after its next turn, ignoring armor.",
+            ["Strengthen"] = "Strengthen Ally X: when it activates, a random other ally gets Strengthen X (its next attack has X more attack).",
+            ["Toughen"] = "Toughen Ally X: when it activates, a random other ally gets Toughen X (X more armor against the next hit).",
+            ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1, Toughen 1 or Haste (its next attack is mounted).",
+            ["Magical"] = "Magical Attack: each hit applies a random debuff: Weak 1, Vulnerable 1, Burn 1, Blind (its next attack is not ranged) or Slow (its next attack is not flying or mounted).",
+            ["Advanced"] = "Advanced Magical Attack: each hit applies the debuff that suits the target: Blind to ranged, Slow to flying or mounted, Burn to armoured, Weak to 3+ attack, Vulnerable to 3+ health.",
         };
 
         /// <summary>Short forms so long keywords fit a card chip (the tooltip shows the full rules).</summary>
-        static string ChipText(string k) => k.Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng").Replace("Heavy Armor", "Hvy Armor");
+        static string ChipText(string k) => k.Replace("Applies Vulnerable", "Vuln").Replace("Applies Weak", "Weaken").Replace("Applies Burn", "Burn")
+            .Replace("Advanced Magical Attack", "Adv. Magic").Replace("Magical Attack", "Magic").Replace("Strengthen Ally", "Str. ally").Replace("Toughen Ally", "Tough ally").Replace("Random Buff", "Buffs")
+            .Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng").Replace("Heavy Armor", "Hvy Armor");
 
         /// <summary>The rules text with this card's own keyword (e.g. "First Strike 1") in bold in place of the generic "First Strike x".</summary>
         public static string ExplainBold(string keyword)
