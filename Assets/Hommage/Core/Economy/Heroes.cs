@@ -82,7 +82,7 @@ namespace Hommage.Core.Economy
         {
             new HeroDef
             {
-                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -1, StartUnits = new[] { "Spearman", "Crossbowman" },
+                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -2, StartUnits = new[] { "Spearman", "Crossbowman" },
                 EarlyGrowthUnits = new[] { "Priest" },
                 Description = "Start with a Spearman and a Crossbowman (not the building) and {gold} gold. Priests' bank grows from the start of the game.",
             },
@@ -120,7 +120,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Bob", Faction = "Orcs", UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },
+                Name = "Bob", Faction = "Orcs", GoldDelta = -1, UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },
                 UnitMods = { new UnitMod { Unit = "Warg Rider", Health = 1 } },
                 Description = "Warg Riders +1 health, and their bank grows from the start of the game. Upgraded buildings cost 2 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
             },
@@ -131,14 +131,14 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "The Grafter", Faction = "Undead", GraftUnit = "Abomination",
+                Name = "The Grafter", Faction = "Undead", GoldDelta = 1, GraftUnit = "Abomination",
                 GraftKeywords = { [1] = "Shield", [3] = "Heavy 1", [4] = "Giant Slayer 1", [5] = "Reap" },
                 UnitCostDelta = { ["Abomination"] = -1 }, BuildingCostDelta = { ["Abomination"] = -2 },
                 Description = "Abominations cost 1 less and their building 2 less. Your Abominations gain a keyword for each upgraded building you own: T1.5 Shield, T3.5 Heavy 1, T4.5 Giant Slayer 1, T5.5 Reap.",
             },
             new HeroDef
             {
-                Name = "Witch King", Faction = "Undead",
+                Name = "Witch King", Faction = "Undead", GoldDelta = -1,
                 UnitMods = { new UnitMod { Unit = "Wight", Add = new[] { "Horde" } }, new UnitMod { Unit = "Banshee", Add = new[] { "Horde" } } },
                 UnitCostDelta = { ["Wight"] = 1, ["Banshee"] = 1 }, FactionBuildingCostDelta = { [2] = 1 },
                 Description = "Wights and Banshees have Horde, but cost 1 more, and Pairing II costs 1 more.",
@@ -176,12 +176,12 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Hexblade Mirena", Faction = "Mages", GoldDelta = 0, HexStart = 2,
+                Name = "Hexblade Mirena", Faction = "Mages", GoldDelta = -1, HexStart = 2,
                 Description = "Hex: at the start of each fight, the enemy's first 2 cards get Weak 1 and Vulnerable 1. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Brewmaster Kael", Faction = "Mages", GoldDelta = 0, BuffBonus = 1,
+                Name = "Brewmaster Kael", Faction = "Mages", GoldDelta = -1, BuffBonus = 1,
                 Description = "Potent brews: the buffs your units give are 1 stronger (Strengthen and Toughen). Start with {gold} gold.",
             },
         };
