@@ -1249,7 +1249,7 @@ namespace Hommage.UnityUI
             var opp = session.Player(session.Them);
             var game = session.Game;
             float sideFrac = portrait ? 0 : 0.22f;
-            float bottomH = portrait ? 160 * Ui.TextScale : 0;   // portrait: the control bar (Recruit and End turn, then the rest)
+            float bottomH = portrait ? 170 * Ui.TextScale : 0;   // portrait: the control bar (Recruit and End turn, then the rest)
 
             var shop = Ui.Node("Shop", body);
             shopScrollArea = shop;
@@ -1298,17 +1298,17 @@ namespace Hommage.UnityUI
             if (portrait)
             {
                 var mr = Ui.Row(sc.transform, 8);
-                Ui.Layout(mr, prefH: 58 * Ui.TextScale);
+                Ui.Layout(mr, prefH: 68 * Ui.TextScale);
                 mainRow = mr.transform;
             }
-            var recruit = Ui.Btn(mainRow, portrait ? "<b>Recruit units ›</b>" : "<b>Recruit units ›</b>\n<size=13>every unit, every tier</size>", () => { recruitAll = true; Render(); }, Ui.Accent, portrait ? 19 : 24, sound: "open");
+            var recruit = Ui.Btn(mainRow, portrait ? "<b>Recruit units ›</b>" : "<b>Recruit units ›</b>\n<size=13>every unit, every tier</size>", () => { recruitAll = true; Render(); }, Ui.Accent, portrait ? 21 : 26, sound: "open");
             recruit.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
-            Ui.Layout(recruit, prefH: (portrait ? 58 : 92) * Ui.TextScale, flexW: portrait ? 1.5f : 1);
+            Ui.Layout(recruit, prefH: (portrait ? 68 : 102) * Ui.TextScale, flexW: portrait ? 1.5f : 1);
             if (portrait)
             {
-                var endP = Ui.Btn(mainRow, session.WaitingForOpponent ? "<b>Waiting…</b>" : "<b>End turn</b>", () => { Sfx.Play("card"); session.EndTurn(); }, Ui.Hex("#c98f45"), 19, sound: "confirm");
+                var endP = Ui.Btn(mainRow, session.WaitingForOpponent ? "<b>Waiting…</b>" : "<b>End turn</b>", () => { Sfx.Play("card"); session.EndTurn(); }, Ui.Hex("#c98f45"), 21, sound: "confirm");
                 endP.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
-                Ui.Layout(endP, prefH: 58 * Ui.TextScale, flexW: 1);
+                Ui.Layout(endP, prefH: 68 * Ui.TextScale, flexW: 1);
             }
             var armies = portrait ? (Transform)Ui.Row(sc.transform, 6).transform : sc.transform;
             if (portrait) Ui.Layout((Component)armies, prefH: 40 * Ui.TextScale);
@@ -1344,9 +1344,9 @@ namespace Hommage.UnityUI
             {
                 var auto = Ui.Btn(sc.transform, "Auto-buy", () => session.AutoBuy(), size: 15);
                 Ui.Layout(auto, prefH: 42, flexW: 1);
-                var end = Ui.Btn(sc.transform, session.WaitingForOpponent ? "Waiting for the other turn…" : "End turn · Enter", () => { Sfx.Play("card"); session.EndTurn(); }, Ui.Accent, 18, sound: "confirm");
+                var end = Ui.Btn(sc.transform, session.WaitingForOpponent ? "Waiting for the other turn…" : "End turn · Enter", () => { Sfx.Play("card"); session.EndTurn(); }, Ui.Accent, 20, sound: "confirm");
                 end.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
-                Ui.Layout(end, prefH: 52, flexW: 1);
+                Ui.Layout(end, prefH: 62, flexW: 1);
             }
 
             // Round title card: sweeps in at the start of each buy phase (not round 1), fades on its own.

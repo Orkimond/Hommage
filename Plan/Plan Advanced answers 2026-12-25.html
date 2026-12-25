@@ -1,0 +1,1675 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hommage – Plan Advanced</title>
+<style>
+  :root {
+    --bg: #f6f3ec; --panel: #fffdf8; --ink: #2a2620; --muted: #6d665a; --line: #e2dccf;
+    --accent: #8a5a1f; --accent-soft: #f3e6d3; --block: #a8322d; --block-soft: #f7e0de;
+    --ok: #2f6b3a; --ok-soft: #e1efe2; --code: #f1ece2; --chg: #fff1c2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1915; --panel: #24211c; --ink: #ece6da; --muted: #a89f90; --line: #3a352d;
+      --accent: #e0a85a; --accent-soft: #3a2f20; --block: #ec7d75; --block-soft: #3d2422;
+      --ok: #8fcf98; --ok-soft: #22332a; --code: #2d2923; --chg: #4a3d14;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; line-height: 1.25; }
+  h1 { font-size: 2rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.45rem; margin: 2.5rem 0 .75rem; padding-bottom: .35rem; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.1rem; margin: 1.6rem 0 .5rem; }
+  a { color: var(--accent); }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: .88em; background: var(--code); border-radius: 4px; }
+  code { padding: 1px 5px; }
+  pre { padding: 12px 14px; overflow-x: auto; line-height: 1.45; }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; font-size: .9rem; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; }
+  td.id { font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .chg { background: var(--chg); border-radius: 3px; padding: 0 3px; }
+
+  .toolbar { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line);
+    display: flex; gap: 12px; align-items: center; padding: 10px 20px; flex-wrap: wrap; }
+  .toolbar .title { font-family: Georgia, serif; font-weight: bold; margin-right: auto; }
+  .progress { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+  .bar { width: 140px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #1b1915; } }
+  .status { font-size: .85rem; color: var(--muted); min-width: 120px; }
+
+  .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 32px; max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+  nav.toc { position: sticky; top: 70px; align-self: start; font-size: .88rem; max-height: calc(100vh - 90px); overflow: auto; }
+  nav.toc a { display: block; padding: 3px 0; color: var(--muted); text-decoration: none; }
+  nav.toc a:hover { color: var(--accent); }
+  nav.toc .sub { padding-left: 12px; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } nav.toc { display: none; } }
+
+  .lede { color: var(--muted); font-size: 1.02rem; max-width: 72ch; }
+  .callout { background: var(--accent-soft); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; margin: 1rem 0; }
+  .callout.block { background: var(--block-soft); border-color: var(--block); }
+  .callout.ok { background: var(--ok-soft); border-color: var(--ok); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+  .card h4 { margin: 0 0 6px; font-size: .98rem; }
+  .card p, .card ul { margin: 0; font-size: .92rem; }
+  .card ul { padding-left: 18px; }
+  .rules li { margin-bottom: .3rem; }
+  a.qref { font-size: .8rem; font-weight: 600; text-decoration: none; background: var(--block-soft); color: var(--block); padding: 0 6px; border-radius: 999px; white-space: nowrap; }
+
+  .milestone { display: grid; grid-template-columns: 52px 1fr; gap: 12px; margin-bottom: 12px; }
+  .milestone .tag { font-family: Georgia, serif; font-weight: bold; color: var(--accent); font-size: 1.15rem; }
+
+  /* Questions */
+  .q-filter { display: flex; gap: 14px; align-items: center; margin: .5rem 0 1rem; font-size: .9rem; color: var(--muted); flex-wrap: wrap; }
+  .q { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 0 0 14px; }
+  .q.answered { border-left: 4px solid var(--ok); }
+  .q:not(.answered).blocking { border-left: 4px solid var(--block); }
+  .q-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .q-id { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .q-title { font-weight: 600; flex: 1; }
+  .pill { font-size: .72rem; padding: 1px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; }
+  .pill.blocking { background: var(--block-soft); color: var(--block); }
+  .pill.default { background: var(--accent-soft); color: var(--accent); }
+  .pill.done { background: var(--ok-soft); color: var(--ok); }
+  .q-ctx { color: var(--muted); font-size: .92rem; margin: 6px 0 8px; }
+  .q-opts label { display: flex; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; align-items: flex-start; }
+  .q-opts label:hover { background: var(--accent-soft); }
+  .q-opts input { margin-top: 5px; accent-color: var(--accent); }
+  .rec { color: var(--ok); font-size: .8rem; font-weight: 600; margin-left: 4px; }
+  textarea { width: 100%; min-height: 54px; margin-top: 8px; padding: 8px 10px; font: inherit; font-size: .92rem; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .hide-answered .q.answered { display: none; }
+  details > summary { cursor: pointer; color: var(--accent); font-weight: 600; margin: .5rem 0; }
+  .pick-ui { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 6px; font-size: .84rem; color: var(--muted); }
+  .pick-ui label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+  .pick-ui input { accent-color: var(--accent); }
+  .pick-ui textarea { flex-basis: 100%; min-height: 34px; margin-top: 2px; font-size: .85rem; }
+  td.pick-ui { display: table-cell; min-width: 200px; }
+  td.pick-ui label { margin-right: 8px; }
+  [data-pick].picked { box-shadow: inset 3px 0 0 var(--ok); }
+  li[data-pick] { margin-bottom: .45rem; }
+</style>
+
+</head>
+<body>
+
+<div class="toolbar">
+  <span class="title">Hommage · Plan Advanced</span>
+  <span class="progress"><span class="bar"><div id="bar" style="width: 0%;"></div></span><span id="progressText">0 / 3 questions · 102 / 174 suggestions</span></span>
+  <span class="status" id="status"></span>
+  <button id="copyBtn" title="Copy all answers as plain text, ready to paste into Claude">Copy answers</button>
+  <button id="saveBtn" class="primary" title="Write your answers into this file">Save to file</button>
+</div>
+
+<div class="layout">
+<nav class="toc">
+  <a href="#progress">0. Progress</a>
+  <a href="#stageB">Stage B results</a>
+  <a href="#round2">Round 2: new ideas</a>
+  <a href="#round3">Round 3: more ideas</a>
+  <a href="#round4">Round 4: variety mechanics</a>
+  <a href="#round5">Round 5: from your answers</a>
+  <a href="#round6">Round 6: from your answers</a>
+  <a href="#round7">Round 7: from your answers</a>
+  <a href="#balance25">Balance check, all factions (25 Dec)</a>
+  <a href="#mages">Mages faction (24–25 Dec)</a>
+  <a href="#uipass">UI and sound pass</a>
+  <a href="#findings">1. What the data says</a>
+  <a href="#f-rush" class="sub">T5 rush</a>
+  <a href="#f-units" class="sub">Underused units</a>
+  <a href="#f-knight" class="sub">Knight, Arthur, Gwendalyn</a>
+  <a href="#f-prices" class="sub">Static building prices</a>
+  <a href="#f-bank" class="sub">Strategy bank</a>
+  <a href="#analysis">2. Proposals</a>
+  <a href="#p-skip" class="sub">Tier-skip penalty</a>
+  <a href="#p-counters" class="sub">T5 counters</a>
+  <a href="#p-roles" class="sub">Unit roles</a>
+  <a href="#p-content" class="sub">New heroes</a>
+  <a href="#p-items" class="sub">New items</a>
+  <a href="#p-mods" class="sub">Daily modifiers</a>
+  <a href="#p-t5items" class="sub">T5 item check</a>
+  <a href="#schedule">3. Two-track schedule</a>
+  <a href="#protocol" class="sub">Experiment protocol</a>
+  <a href="#mobile">4. Mobile</a>
+  <a href="#questions">5. Questions</a>
+  <div id="tocQuestions"></div>
+</nav>
+<main>
+  <h1>Hommage: Plan Advanced</h1>
+  <p class="lede">The next phase: mid-tier roles and the tier 5 rush (from your <em>Balance brief</em>, 21 Dec), new content, and the mobile version. Every stage pairs a <b>CPU job</b> that runs simulations in the background with <b>non-CPU work</b> (code, UI, mobile) done in parallel. A decision gate (your answers below) sits between stages.</p>
+  <p class="lede">Starting point: commit <code>b37b42a</code>. Factions 48–52% overall, worst matchup 70% (Undead over Orcs), heroes 46–53%. The 8 unit changes from this morning (Banshee Wound, Longbowman 3 health, and so on) are in, but the AI hasn't been retrained on them yet.</p>
+
+  <div class="callout block"><span id="blockingLeft">All blocking questions answered ✓</span>. Every suggested change has <b>Yes / No / Test first</b> ticks and a comment box. Answer what you can, then <b>Save to file</b> into <code>Plan\</code> (e.g. <code>Plan Advanced answers 2.html</code>). The recommended option is marked on each question.</div>
+
+
+  <h2 id="progress">0. Progress (21 Dec, from your answers 1)</h2>
+  <div class="callout ok" id="mages-progress"><b>25 Dec: overnight balance run done.</b> Mages 40% after their long tune (vs Undead 5%); every faction measured: Undead now win about 3 games in 4. Please see <a href="#balance25">Balance check, all factions</a> (cause, options and new content ideas, S172 on) and the <a href="#mages">Mages section</a> (rules S153–S171).</div>
+  <div class="callout ok"><b>Decided and done:</b> Skeleton cost 1, Cave Troll 4 health, Ogre building 6, Lich building 7, Demilich cost and building 14, Pegasus cost 3 (now equal to the Dwarf's 3). Building prices: Elves Pairing I 12; Orc Pairing I back to 8 (and the search may not go below 8); Undead Pairing II 9 and Pairing III 16; Humans Pairing I stays 15 (not searched). New in the code, tested in stage B: Hunter (still prefers a T5 it can kill) on Longbowman/Sniper and Ogre/Rockthrower; Giant Slayer 1 on Spearman/Pikeman, Lich/Demilich and Heavy Swordsman; tier-skip penalty +1; both Knight variants. Content added: Marshal Edric (−x gold, tunable), Thalia the Warden, Dragonbane, Watchtower, Tower Shield, the Drill modifier and the modifier popup. Mobile: Android APK build (landscape first; portrait is M2), press-and-hold tooltips, safe area for the Pixel 6 Pro.</div>
+  <div class="callout ok"><b>Round 2 answers (chat, 21 Dec):</b> R1 keep Pegasus at 3 (raise its building cost if a round-1 Pegasus becomes a problem); R2 portrait for both screens with the same features as landscape; R3 Edric starts at -3 gold, tuned.</div>
+  <div class="callout"><b>Running:</b> stage A (retrain 30 generations, then the building-price pass, then evaluation), then stage B (7 A/B experiments, each with its own 10-generation retrain against a control, then the T5 item check). Logs: <code>TestResults/stageA.txt</code> and <code>stageB.txt</code>. Success criteria (your revision): T5 built later, sometimes very late, and more often after other tiers; a T5 rush and a mid-tier plan both among the winning AIs; worst matchup ≤ 70%; heroes 45–55%.</div>
+
+  <div class="callout ok"><b>23 Dec evening: AI value range fixed, Hard AI v2 (applied).</b>
+  <br><b>Value range:</b> the AI's unit values had drifted to 0 (never bought: Heavy Swordsman, Pegasus, Ogre) or to thousands (always bought: Knight, Paladin, Dragon...). Values are now kept within 0.2×–5× of what a unit's cost in gold is worth (buildings 0.1×–5×); 3,140 saved values were repaired and the AIs retrained. With honest values the balance moved a lot (Medium self-play: Humans 44%, Elves 36%, Orcs 66%, Undead 54%), so earlier unit pick rates were partly artefacts.
+  <br><b>Hard AI v2:</b> each turn it builds candidate plans from six strategy styles taken from the AI bank (rush, mid-tier, swarm, tech, saver, balanced) plus its network's plan, spend-more and save-more versions, random variations and saving everything. It plays each out to the end of next round against a model of the opponent (as it stood at the start of the round, so it never sees your purchases), scores the result with a <b>position judge</b> (a network trained on 528,000 positions from 20,000 games: it picks the eventual winner 77% of the time, against 71% for "whoever leads on points"), and picks at random among the plans close to the best. Items are chosen by the judge too.
+  <br><b>Strength</b> (40 games per faction pairing): v2 beats Medium 78%, Hard v1 67%, Easy 80%, Trivial 85%. <b>Variety</b> (160 self-play games per faction): different unit sets used Humans 72 (Medium 37), Elves 55 (31), Orcs 60 (28), Undead 48 (35); T5 timing varies (Humans round 7.7 ±2.7 against Medium's 4.5 ±0.7). Logs: <code>TestResults/fix-retrain.txt</code>, <code>v2.txt</code>.</div>
+
+  <div class="callout ok"><b>Overnight 22–23 Dec: everything retrained each round, balance measured by the Hard AI (applied).</b> Two rounds of: Medium AI retrain, Hard network retrain, opening book, hero pass, faction-building pass. Applied: Edric −3 gold, Dracula T5 −2 / T5.5 +8, Humans unique 36, Elves Pairing II 19, Orcs Pairing I 8 / II 9, Undead Pairing I 8 / II 13.
+  <br><b>Hard AI self-play:</b> Humans 48%, Elves 51%, Orcs 46%, Undead 54%; worst Humans beat Elves 73%, Orcs beat Humans 70%. Heroes 39–57% (Grog 39% the outlier). Medium AI self-play: worst 79% (Humans beat Elves). Per-matchup strategies: <code>Plan/Hero matchups.html</code>. Log: <code>TestResults/night.txt</code>.</div>
+
+  <div class="callout ok"><b>22 Dec afternoon: difficulty levels and stage D, applied.</b>
+  <br><b>AIs:</b> Easy = the value AI's plan on 80% of turns, the Trivial AI's otherwise (halfway: beats Trivial 71%, loses to Medium 63%). Medium = the value AI. Hard = the neural network (practised every distinct opening of each hero: 247 in all, 7–30 per hero; then fine-tuned against Medium) with an opening book holding the top 3 first turns per hero-vs-hero matchup (144), picked at random. Ladder (row's win rate, 150 games per faction pairing): Hard beats Medium 56%, Easy 68%, Trivial 80%; Medium beats Easy 63%, Trivial 79%; Easy beats Trivial 71%. Logs: <code>TestResults/hard-*.txt</code>.
+  <br><b>Balance (stage D):</b> Gwendalyn −2, Edric −5, Dracula T5 +2 / T5.5 +4, Elves Pairing I 13, unique 33. After the retrain: Humans 41%, Elves 64%, Orcs 39%, Undead 56%; worst Elves beat Orcs 79%, Elves beat Undead 78%. Elves build the T5 Dragon in every game (round ~3.8). The opening book also flags Edric building T4 in round 1 (78% average with that opening). Log: <code>TestResults/stageD.txt</code>.</div>
+
+  <div class="callout ok"><b>Overnight 21–22 Dec (stage C and second pass), applied:</b> Gwendalyn −4 gold, Arthur +6, Smaug's Dragon building −4, Dracula T5 building +0 / T5.5 +2. Humans Pairing II 24, Elves Pairing II 15. Unit buildings: Dwarf 3, Ironkin 9, Pegasus 7, Unicorn 14, Dragon 15, Elder Dragon 18, Berserker 7, Zombie 3. Bob: upgraded buildings −2 per lower-tier upgraded building (your change). Final check (each candidate given its own retrain, 3 seeds × 800 games): worst matchup 80% (Humans beat Elves), against 85% for the start-of-night values.
+  <br><b>Result:</b> Humans 51%, Elves 55%, Orcs 48%, Undead 46%. Matchups: Humans–Elves 80%, Humans–Orcs 28%, Humans–Undead 47%, Elves–Orcs 65%, Elves–Undead 77%, Orcs–Undead 38% (first faction's win rate). Heroes: Galadriel 58%, Thalia 56%, Grog 57%, Arthur 53%, Oluk 53%, Gwendalyn 52%, Dracula 51%, Smaug 50%, Edric 49%, Witch King 48%, The Grafter 38%, Bob 35%. T5 first built: Humans round 3.3, Elves 3.6, Orcs 7.4, Undead 6.9.
+  <br><b>Findings:</b> each AI retrain moves win rates by up to 15 points, more than any price change; the price search chases those swings. The strategy-bank check found no counter cycles (0/6 matchups): Elves win with every archetype against Orcs and Undead. Logs: <code>TestResults/stageC2.txt</code>, <code>stageC3.txt</code>, <code>final-compare.txt</code>.</div>
+
+  <h2 id="stageB">Stage B results (21 Dec, 16:54). Log: <code>TestResults/stageB.txt</code></h2>
+  <p>Each variant had its own 10-generation retrain from stage A's AI; 2 seeds × 600 games per pairing (±2–3 points). Win rates are against the other factions.</p>
+  <table>
+    <tbody><tr><th>Variant</th><th>Worst</th><th>H / E / O / U</th><th>T5 round (H/E/O/U)</th><th>T4 built (H/E/O/U)</th><th>Heroes (Arthur / Gwendalyn / Edric)</th><th>Adoption</th></tr>
+    <tr><td>Control</td><td class="num">83%</td><td>39 / 50 / 42 / 69</td><td>3.3 / 5.3 / 7.2 / 6.2</td><td>96 / 29 / 49 / 32</td><td>45 / 36 / 38</td><td></td></tr>
+    <tr><td>Skip penalty +1</td><td class="num">91%</td><td>34 / 55 / 43 / 67</td><td>3.7 / 5.4 / 8.0 / 6.3</td><td>68 / 5 / 35 / 36</td><td>45 / 30 / 28</td><td>Orc T3 built 25% → 60%</td></tr>
+    <tr><td><b>Counters</b> (Hunter + Giant Slayer)</td><td class="num"><b>79%</b></td><td>41 / 51 / 47 / 62</td><td>3.3 / 5.2 / 7.2 / 6.2</td><td>68 / 4 / 50 / 45</td><td>44 / 40 / 38</td><td>Rockthrower 41% (was ~14%), Spearman 48%, Lich 21%; Longbowman 4%, Sniper 0%, Heavy Swordsman 0%</td></tr>
+    <tr><td>Penalty +1 and counters</td><td class="num">80%</td><td>32 / 52 / 49 / 68</td><td><b>4.7</b> / 5.4 / 7.9 / 6.4</td><td>97 / 19 / 42 / 48</td><td>46 / 22 / 29</td><td>Rockthrower 54%, Spearman 56%</td></tr>
+    <tr><td><b>Knight +1 hp, +3 cost</b></td><td class="num">80%</td><td>42 / 52 / 42 / 64</td><td>3.3 / 5.3 / 7.1 / 6.3</td><td>95 / 3 / 54 / 37</td><td><b>49</b> / 32 / <b>44</b></td><td>Knight still 99%</td></tr>
+    <tr><td>Knight +1 hp, +2 cost</td><td class="num">85%</td><td>42 / 53 / 40 / 65</td><td>3.4 / 5.3 / 7.2 / 6.2</td><td>94 / 3 / 48 / 38</td><td>48 / 35 / 44</td><td>Knight 98%</td></tr>
+    <tr><td>Hunter on extra lines (+ Crossbowman/Arbelist, Lich/Demilich)</td><td class="num">82%</td><td>50 / 40 / 47 / 62</td><td>4.1 / 5.3 / 6.7 / 6.2</td><td>91 / 0 / 66 / 44</td><td>53 / 45 / 54</td><td>Orc T3 built 80%; Elves fall to 40% (their Dragons get hunted)</td></tr>
+  </tbody></table>
+  <p><b>T5 items</b> (items every 3 rounds, 3 seeds × 800 games): Gold Mountain −4.6, Shroud of Turin −1.5, Spear of Damocles +4.4, Terracotta Army +0.7. None is beyond ±10, so none is flagged.</p>
+  <p><b>Readings:</b></p>
+  <ul>
+    <li><b>Counters are the best single change:</b> the worst matchup falls from 83% to 79%, Undead from 69% to 62%, Orcs rise 5 points, and Orc T3 and Undead T4 get built more. They don't make T5 come later.</li>
+    <li><b>The penalty alone hurts balance</b> (worst 91%, mostly Humans). With counters it is the only variant that delays the Human T5 (round 3.3 → 4.7), but Gwendalyn falls to 22%.</li>
+    <li><b>Knight +1/+3 helps Arthur and Edric</b> (+4 and +6 points). The Knight is still bought in every game.</li>
+    <li><b>Hunter on Arbelist and Lich</b> balances Humans and Orcs well, but crushes Elves (40%). Your earlier "No" to Arbelist Hunter looks right.</li>
+    <li>Longbowman, Sniper and Heavy Swordsman still go unbought even with Hunter or Giant Slayer.</li>
+    <li>Undead's 69% in the control comes from stage A's cheaper Pairing II/III. Stage C's tuning should correct it.</li>
+  </ul>
+
+  <h2 id="round2">Round 2: new ideas you asked for</h2>
+  <h3>Orc and Undead heroes (subtler; no "T2–T4" wording)</h3>
+  <table>
+    <tbody><tr><th>Faction</th><th>Hero</th><th>Effect</th><th>How it nudges play</th><th>Your call</th></tr>
+    <tr data-pick="S45" data-label="Orcs: Ushkar the Packmaster (Mounted units fight in pairs from round 1)"><td>Orcs</td><td><b>Ushkar the Packmaster</b></td><td>Your Mounted units fight in pairs from round 1, like Horde.</td><td>Wolf and Warg Riders become a pack. It pulls Orcs toward their T2 line without saying so, and competes with the Berserker pairing rush instead of adding to it.</td></tr>
+    <tr data-pick="S46" data-label="Orcs: Bolg the Siegemaster (Ranged and Half-Ranged ignore 1 armor)"><td>Orcs</td><td><b>Bolg the Siegemaster</b></td><td>Your Ranged and Half-Ranged units ignore 1 armor.</td><td>Ogres and Giants become armour breakers; it pairs with Hunter on the Ogre line. Strongest against Humans.</td></tr>
+    <tr data-pick="S47" data-label="Undead: The Plague Lord (+1 attack against injured enemies)"><td>Undead</td><td><b>The Plague Lord</b></td><td>Your units deal +1 damage to enemies that are already injured.</td><td>Rewards many small hits (Horde stacks, Wights) over one big hitter: a swarm identity rather than a Reaper rush.</td></tr>
+    <tr data-pick="S48" data-label="Undead: The Necrarch (Lich line revives 1 more; its bank grows from round 1)"><td>Undead</td><td><b>The Necrarch</b></td><td>Liches and Demiliches revive 1 more, and their bank grows from the start of the game.</td><td>A caster army instead of Reapers. It names units, as Grog and Dracula do.</td></tr>
+  </tbody></table>
+  <h3>More daily modifiers (this fight only, no units or tiers named)</h3>
+  <ul>
+    <li data-pick="S49" data-label="Modifier: First Light (all units First Strike 1)"><b>First Light:</b> all units have First Strike 1 this fight. Favours armies of many units.</li>
+    <li data-pick="S50" data-label="Modifier: Fog (Ranged units deal 1 less)"><b>Fog:</b> Ranged units deal 1 less damage this fight. Favours melee.</li>
+    <li data-pick="S51" data-label="Modifier: Mud (Mounted units lose Mounted)"><b>Mud:</b> Mounted units can't ride past protection this fight.</li>
+    <li data-pick="S52" data-label="Modifier: Gale (Flying units deal 1 less)"><b>Gale:</b> Flying units deal 1 less damage this fight.</li>
+    <li data-pick="S53" data-label="Modifier: Blood Moon (+1 attack while injured)"><b>Blood Moon:</b> all units +1 attack while injured this fight.</li>
+    <li data-pick="S54" data-label="Modifier: Stone Skin (all units Armor +1)"><b>Stone Skin:</b> all units +1 armor this fight. Favours Heavy, Pierce and big hitters.</li>
+    <li data-pick="S55" data-label="Modifier: Close Quarters (Cleave/Sweep overflow +1)"><b>Close Quarters:</b> Cleave and Sweep deal +1 this fight. Favours big melee units against swarms.</li>
+    <li data-pick="S56" data-label="Modifier: Holy Day (all healing and Revive +1)"><b>Holy Day:</b> all healing and Revive +1 this fight.</li>
+  </ul>
+
+  <h2 id="round3">Round 3: more hero and modifier ideas (21 Dec evening)</h2>
+  <p>Only what you tick gets built. Implemented so far: Marshal Edric, Thalia the Warden, Dragonbane, Watchtower, Tower Shield, the modifier popup and Drill. The round 2 ideas above are still open too.</p>
+  <h3>Orc heroes</h3>
+  <table>
+    <tbody><tr><th>Hero</th><th>Effect</th><th>Critique</th><th>Your call</th></tr>
+    <tr data-pick="S57" data-label="Orcs: Zug the Scavenger (+1 gold per enemy killed, max 3 per fight)"><td><b>Zug the Scavenger</b></td><td>+1 gold for each enemy unit your army kills (max 3 per fight).</td><td>Loot-hungry and very Orc. It rewards killing many units, which suits Trolls (Cleave and Sweep) and Rockthrowers, not one big rush. Economy effects are easy to tune (one number). Risk: snowballing when you're already winning.</td></tr>
+    <tr data-pick="S58" data-label="Orcs: Oluk the Bloodshaman (when one of your units dies, your next card played gets +1 attack)"><td><b>Oluk the Bloodshaman</b></td><td>Blood Rite: whenever one of your units dies, the next card you play this fight gets +1 attack.</td><td>Momentum. Many medium units feed it better than one T5, so it nudges toward mid tiers without naming them. Subtle, and it fits the Bloodthirst identity.</td></tr>
+    <tr data-pick="S59" data-label="Orcs: Grishka the Warlord (first two cards played each fight +1 attack)"><td><b>Grishka the Warlord</b></td><td>Vanguard: the first two cards you play each fight get +1 attack.</td><td>Simple. It rewards a strong opening (Warg Riders, Cave Trolls). Risk: it also boosts a rush whose T5 lands early in the deck. Order is random, so it averages out.</td></tr>
+    <tr data-pick="S60" data-label="Orcs: Ushkar the Packmaster (Mounted units pair from round 1)"><td><b>Ushkar the Packmaster</b> (round 2)</td><td>Mounted units fight in pairs from round 1.</td><td>The most targeted at Orcs' unused T2 line, but it names a keyword.</td></tr>
+  </tbody></table>
+  <h3>Undead heroes</h3>
+  <table>
+    <tbody><tr><th>Hero</th><th>Effect</th><th>Critique</th><th>Your call</th></tr>
+    <tr data-pick="S61" data-label="Undead: The Bone Collector (enemy deaths add Skeletons to your bank, max 2 per fight)"><td><b>The Bone Collector</b></td><td>Each enemy unit that dies adds 1 to your T1 bank (max 2 per fight).</td><td>The dead join you. It feeds Horde without stat buffs; economy through the bank rather than gold. Easy to tune (the cap).</td></tr>
+    <tr data-pick="S62" data-label="Undead: Morwen the Mourning Bride (your first unit to die each fight returns at 1 health at the back)"><td><b>Morwen, the Mourning Bride</b></td><td>The first unit of yours to die each fight returns at 1 health at the back of your queue.</td><td>Thematic and subtle. It's worth most to sturdy mid units that act again, and little to fodder. Risk: a returning T5 is strong; could be limited to units costing 8 or less.</td></tr>
+    <tr data-pick="S63" data-label="Undead: Gravewarden Ossa (your units with Wound get +1 health)"><td><b>Gravewarden Ossa</b></td><td>Your units with Wound gain +1 health.</td><td>Builds an identity around Abominations and Banshees (both Wound) without naming tiers. Narrow by design. Interacts with Big Axe (which isn't offered to Undead anyway).</td></tr>
+    <tr data-pick="S64" data-label="Undead: The Plague Lord (+1 damage to injured enemies)"><td><b>The Plague Lord</b> (round 2)</td><td>Your units deal +1 damage to enemies that are already injured.</td><td>A swarm identity; strong with Horde stacks and multi-hit units.</td></tr>
+  </tbody></table>
+  <h3>More fight-only modifiers (no units or tiers named)</h3>
+  <ul>
+    <li data-pick="S65" data-label="Modifier: Bounty (each kill gives its owner 1 gold, max 5)"><b>Bounty:</b> each kill this fight gives its owner 1 gold (max 5). You'd buy more cheap, fast killers that day.</li>
+    <li data-pick="S66" data-label="Modifier: War Drums (units with a copy on their side's table get +1 attack)"><b>War Drums:</b> units with another copy of themselves on their side's table get +1 attack. Favours buying duplicates, pairs and stacks.</li>
+    <li data-pick="S67" data-label="Modifier: Plague (no healing or Revive this fight)"><b>Plague:</b> no healing or Revive this fight. A day to skip healers.</li>
+    <li data-pick="S68" data-label="Modifier: Last Stand (each side's last unit gets +2 attack)"><b>Last Stand:</b> each side's last surviving unit gets +2 attack. Rewards a tough final card.</li>
+    <li data-pick="S69" data-label="Modifier: Fresh Recruits (units bought this round +1 health this fight)"><b>Fresh Recruits:</b> units bought this round have +1 health this fight. Rewards spending now rather than saving.</li>
+    <li data-pick="S70" data-label="Modifier: Militia (units costing 6 or less +1 attack)"><b>Militia:</b> units that cost 6 or less get +1 attack this fight. Names a cost, not a tier; favours cheap and mid units.</li>
+    <li data-pick="S71" data-label="Modifier: Sharpened Steel (all attacks deal at least 1 damage)"><b>Sharpened Steel:</b> all attacks deal at least 1 damage (Pierce for everyone). Armour matters less that day.</li>
+    <li data-pick="S72" data-label="Modifier: Narrow Pass (Ranged and Flying can only target the front 3 enemies)"><b>Narrow Pass:</b> Ranged and Flying units can only target the front 3 enemies. Protects the back row.</li>
+  </ul>
+
+  <h2 id="round4">Round 4: mechanics for strategic variety (23 Dec)</h2>
+  <p><b>What the self-play data says about variety today:</b> every faction builds T5 in 99–100% of games; each faction buys the same 5–6 units in nearly every game; only the first turn varies (the opening book); and modifiers never ask anyone to decide anything. The ideas below add decisions that depend on the situation, and make games differ from each other. Only what you tick gets built.</p>
+  <div class="callout"><b>How we'd know it worked:</b> I'd add a <i>variety score</i> to the simulator: how many different army plans the trained AIs use in each matchup, how many of them win at least 45%, and how alike two games of the same matchup are. A mechanic stays if it raises variety without pushing any faction outside 45–55%.</div>
+  <div class="callout block"><b>Prerequisite:</b> the AI's unit values have drifted to 0 or to thousands, so it ignores whole units (Heavy Swordsman, Pegasus, Ogre) whatever their stats. Any new option (mercenaries, skills, buildings) would get locked out the same way.
+  <ul><li data-pick="S73" data-label="Prerequisite: keep AI values in range (0.2x-5x cost), repair today's tables, retrain" class=""><b>Fix the AI's value range first:</b> keep every value between 0.2× and 5× its gold cost, pull today's tables back into range and retrain (about 1½ hours).</li></ul></div>
+
+  <h3>A. Every game different (decided at the start)</h3>
+  <table>
+    <tbody><tr><th>Idea</th><th>What it does</th><th>Why it varies games</th><th>Size</th><th>Your call</th></tr>
+    <tr data-pick="S74" data-label="Battlefields: one per game, changes fights all game" class=""><td><b>Battlefields</b></td><td>Each game draws a battlefield, shown at the start, that changes every fight. E.g. <i>Open Plains</i>: Mounted +1 attack on their first attack. <i>Old Forest</i>: Ranged +1 health. <i>Mountain Pass</i>: Narrow Pass all game. <i>Marsh</i>: Mounted −1 attack. <i>Haunted Field</i>: Revive +1. <i>River Ford</i>: each side's first card +2 health.</td><td>The best units change from game to game, so one fixed shopping list stops working. Uses fight effects we already have. The AI gets the battlefield as an input.</td><td>S</td></tr>
+    <tr data-pick="S75" data-label="Choose your unique building (1 of 3 per faction)" class=""><td><b>Choose your unique building</b></td><td>Each faction picks 1 of 3 unique buildings (the others are locked once built). <i>Humans</i>: Barracks (+1 health) / Archery Range (Ranged +1 attack) / Jousting Lists (+1 attack on first attack). <i>Elves</i>: Ambush Grove / Archery Range / Pairing III. <i>Orcs</i>: Trophy Hall / Blood Pit (+1 attack while injured) / Butcher's Yard (Wound). <i>Undead</i>: Pairing III / Crypt (Horde +1 health) / Necropolis (Revive +1).</td><td>Faction identity branches: an Archery Range Human army buys the Crossbowmen and Arbelists nobody uses now. All 11 effects already exist in the engine.</td><td>S</td></tr>
+    <tr data-pick="S76" data-label="Starting boon: choose 1 of 3 at the start" class=""><td><b>Starting boon</b></td><td>At the start, choose 1 of 3 random boons: +6 gold, a free T2 building, a T1 item now, or a bank that starts at 2.</td><td>Openings vary beyond the 7–30 per hero the book knows, and boons combine with heroes.</td><td>S</td></tr>
+  </tbody></table>
+
+  <h3>B. Event rounds with a decision (replace some passive modifiers, e.g. every 3rd round that isn't an item round)</h3>
+  <table>
+    <tbody><tr><th>Idea</th><th>What it does</th><th>Why it varies games</th><th>Size</th><th>Your call</th></tr>
+    <tr data-pick="S77" data-label="Mercenary Camp: buy 1 of 2 neutral mercenaries" class=""><td><b>Mercenary Camp</b></td><td>Two neutral mercenaries are offered; buy at most one. No building needed, outside the banks, priced a little above normal. E.g. Dwarf Ballista (T3, Ranged, Pierce), Nomad Outriders (T2, Mounted, First Strike 1), Sellsword (T2, 3/3, Armor 1), Battle Mage (T4, Ranged, Sweep), Hill Giant (T5).</td><td>Each game patches a faction's weak spot differently; armies become mixed. The AI learns a value for each mercenary like a unit.</td><td>M (new cards)</td></tr>
+    <tr data-pick="S78" data-label="Travelling Merchant: buy 1 of 3 items for gold" class=""><td><b>Travelling Merchant</b></td><td>Three items for sale for gold (T1 6, T2 10, T3 14, T4 18, T5 25); buy at most one. On top of the free item every 4th round.</td><td>Saved gold becomes power, so economy play pays off, and item combinations differ every game.</td><td>S</td></tr>
+    <tr data-pick="S79" data-label="Auction: secret gold bids for one prize" class=""><td><b>Auction</b></td><td>One prize (a T4–T5 item or a mercenary). Both players bid gold secretly; the higher bid pays and wins (a tie goes to the player behind).</td><td>Direct interaction and a bit of bluffing; gold gets a new use. The AI bids its value for the prize minus a learned margin.</td><td>M</td></tr>
+    <tr data-pick="S80" data-label="Crossroads: the player behind picks 1 of 2 modifiers" class=""><td><b>Crossroads</b></td><td>Two modifiers are shown; the player behind on points picks which applies this round (a tie: random).</td><td>Modifiers become part of the plan, with a soft catch-up built in.</td><td>S</td></tr>
+    <tr data-pick="S81" data-label="Contracts: optional goals for gold or bank units" class=""><td><b>Contracts</b></td><td>An optional contract, e.g. "win this round's fight with a T1 unit still standing: +6 gold" or "kill 4 units this fight: +1 to your T3 bank". Accept or ignore; failing costs 2 gold.</td><td>Small risk decisions that reward unusual armies.</td><td>M</td></tr>
+    <tr data-pick="S82" data-label="Creature Bank: optional raid on neutral guardians for treasure, army weary afterwards" class=""><td><b>Creature Bank</b></td><td>A guarded treasure appears (e.g. a Griffin Nest). Before the real fight you may raid it: a separate fight against the guardians. Win and take the treasure (next-tier item, gold or a free unit), but your units start the real fight with −1 health.</td><td>A real risk/reward choice, and very HoMM. Strong armies can snowball; weak ones can gamble.</td><td>M–L</td></tr>
+  </tbody></table>
+
+  <h3>C. Buildings</h3>
+  <table>
+    <tbody><tr><th>Idea</th><th>What it does</th><th>Why it varies games</th><th>Size</th><th>Your call</th></tr>
+    <tr data-pick="S83" data-label="Economy buildings: Market, Treasury, Recruiting Hall" class=""><td><b>Economy buildings</b> (all factions)</td><td><i>Market</i>: +2 income per round. <i>Treasury</i>: +1 gold per 5 unspent at the end of the round (max +3). <i>Recruiting Hall</i>: every bank ticks a round sooner, once.</td><td>Greed against tempo: some games race, some build an economy, and the AI must judge which.</td><td>S</td></tr>
+    <tr data-pick="S84" data-label="Doctrines: choose 1 of 2 keywords for each upgraded unit" class=""><td><b>Doctrines</b></td><td>When you build an upgrade building, choose 1 of 2 extra keywords for that upgraded unit for the game. E.g. Ironkin: Heavy 1 or Armor +1. Arbelist: Pierce or Hunter. Banshee: Wound or First Strike 1.</td><td>The same unit plays a different role from game to game, with no new art.</td><td>M</td></tr>
+    <tr data-pick="S85" data-label="Fortifications: Guard Tower, Walls, Stables" class=""><td><b>Fortifications</b></td><td>Expensive, one of each per player. <i>Guard Tower</i>: hits the enemy front unit for 1 at the start of each fight. <i>Walls</i>: your first card +2 health. <i>Stables</i>: Mounted +1 attack.</td><td>Defensive plans and counters to rushes.</td><td>M</td></tr>
+  </tbody></table>
+
+  <h3>D. Army management</h3>
+  <table>
+    <tbody><tr><th>Idea</th><th>What it does</th><th>Why it varies games</th><th>Size</th><th>Your call</th></tr>
+    <tr data-pick="S86" data-label="Sell units for half cost (back to the bank)" class=""><td><b>Sell units</b></td><td>Sell a unit for half its cost; it goes back to its bank.</td><td>Lets you change plan mid-game, so armies change shape instead of only growing.</td><td>S</td></tr>
+    <tr data-pick="S87" data-label="Army limit (e.g. 12 cards)" class=""><td><b>Army limit</b></td><td>At most, say, 12 cards; buildings or items could raise it.</td><td>You choose what to keep, so late-game armies differ much more (best with Sell units). A big balance change.</td><td>S</td></tr>
+    <tr data-pick="S88" data-label="Veterans: a card that survives 3 fights gets +1 attack" class=""><td><b>Veterans</b></td><td>A unit card that survives 3 fights becomes a Veteran: +1 attack, shown with a star.</td><td>Rewards keeping units alive (Shields, healers, back-row Ranged), and different cards get promoted each game.</td><td>M</td></tr>
+    <tr data-pick="S89" data-label="Vanguard: choose the unit that leads each fight" class=""><td><b>Vanguard</b></td><td>Each round, pick one unit to be played first.</td><td>A small tactical choice every round: open with a tank, or with a striker.</td><td>S–M</td></tr>
+  </tbody></table>
+
+  <h3>E. Hero growth (HoMM)</h3>
+  <table>
+    <tbody><tr><th>Idea</th><th>What it does</th><th>Why it varies games</th><th>Size</th><th>Your call</th></tr>
+    <tr data-pick="S90" data-label="Hero levels and skills: choose 1 of 2 at rounds 3, 6, 9, 12" class=""><td><b>Hero levels and skills</b></td><td>Your hero levels up at rounds 3, 6, 9 and 12; each time choose 1 of 2 skills from a faction-flavoured pool. E.g. Archery (Ranged +1 attack on first attack), Armorer (T1–T2 +1 health), Estates (+1 income), Logistics (a bank ticks now), Leadership (first card each fight +1 attack), Necromancy (Undead: the first enemy killed each fight adds 1 to your T1 bank).</td><td>The same hero plays differently each game. The AI learns skill preferences like item preferences.</td><td>M</td></tr>
+    <tr data-pick="S91" data-label="Spells: one spell per fight from a small spellbook" class=""><td><b>Spells</b></td><td>Heroes have a small spellbook and cast one spell per fight (Bless, Haste, Slow, Stone Skin, Lightning Bolt), paid with mana that refills.</td><td>A tactical choice every round that can answer the opponent's last army.</td><td>L</td></tr>
+  </tbody></table>
+
+  <h3>F. The shape of a game</h3>
+  <table>
+    <tbody><tr><th>Idea</th><th>What it does</th><th>Why it varies games</th><th>Size</th><th>Your call</th></tr>
+    <tr data-pick="S92" data-label="Ages: no T5 buildings in rounds 1-5; later ages change income" class=""><td><b>Ages</b></td><td>Age I (rounds 1–5): T5 buildings can't be built. Age II (rounds 6–10). Age III (round 11 on): income +50%.</td><td>Stops the round-4 T5 rush (your "T5 later" goal) and gives every game a three-act shape.</td><td>S</td></tr>
+    <tr data-pick="S93" data-label="Underdog bounty: +2 gold per round when 2+ points behind" class=""><td><b>Underdog bounty</b></td><td>A player 2 or more points behind gets +2 gold each round.</td><td>Fewer runaway games; comebacks make both players change plan.</td><td>S</td></tr>
+    <tr data-pick="S94" data-label="Secret objectives: 1 of 2 cards at the start" class=""><td><b>Secret objectives</b></td><td>Each player draws 1 of 2 objective cards at the start, e.g. "own 3 different T3+ units by round 8: +1 point" or "win a fight without losing a unit: +5 gold". Revealed when scored.</td><td>Each game has a different side goal pulling builds away from the default list.</td><td>M</td></tr>
+  </tbody></table>
+  <div class="callout"><b>My recommendation:</b> fix the AI's value range first (S73). Then the cheap, high-variety four: <b>choose your unique building</b> (S75), <b>battlefields</b> (S74), <b>ages</b> (S92) and <b>sell units</b> (S86). Then the big HoMM feature, <b>hero levels and skills</b> (S90). Then the decision events: <b>Mercenary Camp</b> (S77), <b>Travelling Merchant</b> (S78) and <b>Creature Bank</b> (S82). Each would be tested against the variety score, with an AI retrain, before the next goes in.</div>
+
+  <h2 id="round5">Round 5: from your round 4 answers (23 Dec)</h2>
+  <p>Your answers are saved in this page (and in <code>Plan Advanced answers 4.txt</code>). <b>Save to file</b> now shows a download link if the save dialog fails. Below: the details I'd use for what you said yes to, the mercenary cards you asked for, and the plans for "Test first". Tick to confirm or change.</p>
+
+  <h3>Battlefields as multi-round modifiers (your S74 comment)</h3>
+  <table>
+    <tbody><tr><th>Item</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S95" data-label="Battlefields: a fight-changing modifier that lasts 3 rounds, alongside the daily modifier" class=""><td><b>How they work</b></td><td>Some rounds draw a battlefield instead of a one-day modifier; it lasts <b>3 rounds</b> and is shown with the rounds left. Only one battlefield at a time. Daily economy modifiers carry on as now.</td></tr>
+    <tr data-pick="S96" data-label="Battlefield list: Drill, Fresh Recruits, War Drums, Narrow Pass, Open Plains, Old Forest, Marsh, River Ford" class=""><td><b>The list</b></td><td>The fight modifiers already in the game (Drill, Fresh Recruits, War Drums, Narrow Pass) plus <i>Open Plains</i> (Mounted +1 attack on first attack), <i>Old Forest</i> (Ranged +1 health), <i>Marsh</i> (Mounted −1 attack) and <i>River Ford</i> (each side's first card +2 health). No Haunted Field.</td></tr>
+  </tbody></table>
+
+  <h3>Travelling Merchant (your S78 comment)</h3>
+  <table>
+    <tbody><tr><th>Item</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S97" data-label="Merchant: rounds 2, 6, 10, 14, 18; 3 items you can use and don't own; one +1 short supply, one -1 on sale; tune prices" class=""><td><b>Rules</b></td><td>The merchant visits in the rounds between item rounds (2, 6, 10, 14, 18). It offers 3 items, only ones you are allowed and able to use (not excluded for your faction, not already owned), of tiers up to the next item round's tier. One is <b>short supply</b> (+1 gold) and one <b>on sale</b> (−1). Buy at most one. Starting prices T1 6, T2 10, T3 14, T4 18, T5 25, then tuned. Items you can't afford are shown with a red price, like units.</td></tr>
+  </tbody></table>
+
+  <h3>Mercenary Camp: cards aimed at today's problem matchups (your S77 comment)</h3>
+  <p>The problems they target (latest self-play): Humans weakest (lose to Orcs' Heavy attackers and to Elf Ranged and Flying), Elves strongest (Flying Dragon and Ranged), Orcs losing to Undead stacks and revives. Mercenaries are neutral: anyone can hire them, but each one patches a particular weakness. Two are offered per camp; hire at most one; no building or bank; at most one of each.</p>
+  <table>
+    <tbody><tr><th>Mercenary</th><th>Card</th><th>Targets</th><th>Your call</th></tr>
+    <tr data-pick="S98" data-label="Mercenary: Dwarven Ballista (7g, 2/3, Ranged, Skyhunter 2)" class=""><td><b>Dwarven Ballista</b></td><td>7 gold, 2/3, Ranged, <b>Skyhunter 2</b> (new: +2 attack against Flying).</td><td>Anyone against Elf Dragons, Pegasi and Undead Wights.</td></tr>
+    <tr data-pick="S99" data-label="Mercenary: Shieldbearer (5g, 1/5, Armor 1, Taunt)" class=""><td><b>Shieldbearer</b></td><td>5 gold, 1/5, Armor 1, <b>Taunt</b> (new: while it lives, enemy Ranged and Flying units must target it).</td><td>Protects back rows from Elf archers and Ogre Hunters; a Human-style answer to Elves.</td></tr>
+    <tr data-pick="S100" data-label="Mercenary: Exorcist (6g, 2/3, Ranged, Purge)" class=""><td><b>Exorcist</b></td><td>6 gold, 2/3, Ranged, <b>Purge</b> (new: +1 attack against Horde units; units it kills can't be revived).</td><td>Orcs (and others) against Undead stacks and revives.</td></tr>
+    <tr data-pick="S101" data-label="Mercenary: Siege Breaker (8g, 3/4, Heavy 1, Breaker)" class=""><td><b>Siege Breaker</b></td><td>8 gold, 3/4, Heavy 1, <b>Breaker</b> (new: each hit removes 1 Armor from the target for the rest of the fight).</td><td>Against armoured lines (Human Knights and Paladins, Ironkin).</td></tr>
+    <tr data-pick="S102" data-label="Mercenary: Field Surgeon (6g, 0/3, Ranged, Heal 2)" class=""><td><b>Field Surgeon</b></td><td>6 gold, 0/3, Ranged, Heal 2.</td><td>Healing for factions without it (Orcs, Elves).</td></tr>
+    <tr data-pick="S103" data-label="Mercenary: Battle Mage (11g, 3/4, Ranged, Sweep)" class=""><td><b>Battle Mage</b></td><td>11 gold, 3/4, Ranged, Sweep.</td><td>Against swarms (Undead Horde, mass Grunts).</td></tr>
+    <tr data-pick="S104" data-label="Mercenary: Nomad Outriders (5g, 2/3, Mounted, First Strike 1)" class=""><td><b>Nomad Outriders</b></td><td>5 gold, 2/3, Mounted, First Strike 1.</td><td>Early tempo for anyone; a good early hire for a player who is behind.</td></tr>
+    <tr data-pick="S105" data-label="Mercenary: Hill Giant (16g, 5/8, Heavy 1)" class=""><td><b>Hill Giant</b></td><td>16 gold, 5/8, Heavy 1. Only offered from round 10.</td><td>A late-game T5 for factions whose own T5 isn't working that game.</td></tr>
+    <tr data-pick="S106" data-label="Mercenary rule: contracts last 4 rounds, at about 60% of the price (instead of permanent)" class=""><td><b>Option: contracts</b></td><td>Instead of permanent, a mercenary stays 4 rounds and costs about 60% as much.</td><td>A timing decision: hire for the push, not for good.</td></tr>
+  </tbody></table>
+
+  <h3>Workshop-style buildings (your S85 comment)</h3>
+  <p>Humans get your <b>Workshop</b>: three one-off machines, bought separately (one of each): <i>Ballista</i> (the first enemy each fight left on 1 health after being attacked is shot and killed), <i>First Aid Tent</i> (the first allied unit each fight injured but not killed by an attack is healed 1), <i>Catapult</i> (a 1-attack hit with Sweep when your deck is emptied). Ideas in the same style for the others:</p>
+  <table>
+    <tbody><tr><th>Faction</th><th>Building and machines</th><th>Your call</th></tr>
+    <tr data-pick="S107" data-label="Humans: Workshop (Ballista, First Aid Tent, Catapult)" class=""><td>Humans</td><td><b>Workshop</b>, as you described.</td></tr>
+    <tr data-pick="S108" data-label="Elves: Sacred Grove (Entangling Roots, Hawk Roost, Moonwell)" class=""><td>Elves</td><td><b>Sacred Grove</b>: <i>Entangling Roots</i> (the first enemy unit played each fight loses its first attack), <i>Hawk Roost</i> (when your deck is emptied, 1 damage to the enemy's last unit), <i>Moonwell</i> (the first allied unit each fight left on 1 health heals 2).</td></tr>
+    <tr data-pick="S109" data-label="Orcs: War Camp (Boulder Pile, Shaman Hut, Trophy Rack)" class=""><td>Orcs</td><td><b>War Camp</b>: <i>Boulder Pile</i> (when your deck is emptied, a 2-attack hit on the enemy front unit), <i>Shaman Hut</i> (the first allied unit killed each fight deals 1 damage to its killer), <i>Trophy Rack</i> (the first enemy killed each fight gives the killer +1 attack this fight).</td></tr>
+    <tr data-pick="S110" data-label="Undead: Charnel Works (Bone Pile, Plague Cart, Soul Cage)" class=""><td>Undead</td><td><b>Charnel Works</b>: <i>Bone Pile</i> (the first allied unit killed each fight returns as a 1/1 at the back), <i>Plague Cart</i> (when your deck is emptied, 1 damage to every enemy unit), <i>Soul Cage</i> (the first enemy killed each fight adds 1 to your T1 bank).</td></tr>
+  </tbody></table>
+
+  <h3>"Test first" plans</h3>
+  <ul>
+    <li data-pick="S111" data-label="Selling as events: 'Sell 1 unit for full value' and 'Sell any number of units for half value'" class=""><b>Selling (your S86 comment):</b> two events in the modifier bank: "Sell 1 unit for its full price" and "Sell any number of units for half price". Sold units go back to their bank.</li>
+    <li data-pick="S112" data-label="Economy buildings test: Market (+2 income), Treasury (interest), Recruiting Hall (banks tick sooner)" class=""><b>Economy buildings:</b> Market (+2 income per round), Treasury (+1 per 5 unspent gold at the end of the round, max +3) and Recruiting Hall (every bank ticks a round sooner, once), tested with and without.</li>
+    <li data-pick="S113" data-label="Doctrines test: choose 1 of 2 keywords per upgraded unit" class=""><b>Doctrines:</b> when you build an upgrade building, choose 1 of 2 keywords for that unit for the game (a list per unit for you to approve before the test).</li>
+    <li data-pick="S114" data-label="Vanguard test: choose the unit played first each fight" class=""><b>Vanguard:</b> tap a unit to make it lead this round's fight.</li>
+    <li data-pick="S115" data-label="Later: T3-T5 buildings need 2-4 other buildings first (once there are more buildings)" class=""><b>Later (your S92 comment):</b> once there are more buildings, T3, T4 and T5 buildings need 2, 3 and 4 other buildings first (upgrade and non-unit buildings count).</li>
+  </ul>
+  <p>Each test runs with the AIs retrained, against a control, and is measured on balance (factions 45–55%) and the variety score. "Test first" items only stay if they pass.</p>
+
+  <h3>Screens for more buildings (your note)</h3>
+  <div class="card" data-pick="S116" data-label="UI: Build screen with all buildings; tap a tier to open a Recruit window with large unit cards"><h4>Build screen plus Recruit window</h4>
+  <pre style="font-size:12px;line-height:1.3">BUILD (main screen)                          RECRUIT T2 (window, tap a tier)
++--------------------------------------+     +------------------------------------+
+| T1 [built] [T1.5 6g]  bank 2  &gt; Recruit|     |  [ Crossbowman ]   [ Arbelist ]    |
+| T2 [6g]    [T2.5 6g]  bank -  &gt; Recruit|     |   large cards, full keyword text   |
+| T3 ...                                |     |   Buy 4g   Upgrade 3g   Buy 7g     |
+| Faction: [Pairing I] [Pairing II] [U] |     |  bank 2 (+1 in 2 rounds)   [Close] |
+| Workshop: [Ballista] [Tent] [Catapult]|     +------------------------------------+
+| Economy: [Market] [Treasury] [Hall]   |
+| Your army 9 &gt;   Orcs army &gt;  End turn |
++--------------------------------------+</pre>
+  <p>Buildings and their prices stay on the main screen; units move into a window per tier, with cards about twice today's size and their keywords written out.</p></div>
+
+  <h2 id="round6">Round 6: from your round 5 answers (23 Dec, evening)</h2>
+  <p>Your round 5 answers are saved in this page (and in <code>Plan Advanced answers 2026-12-23.html</code>). Below is what's now decided, then the details still open: mercenaries sorted into your three camp tiers, two different building ideas each for Elves, Orcs and Undead, and the Recruiting Hall as you described it. Tick to confirm or change.</p>
+  <div class="callout ok"><b>Decided (round 5):</b>
+  <ul>
+    <li><b>Battlefields:</b> a fight modifier that lasts 3 rounds, one at a time, shown with the rounds left. The list: Drill, Fresh Recruits, War Drums, Narrow Pass, <i>Open Plains</i> (<b>Mounted and Flying</b> +1 attack on their first attack, your change), <i>Old Forest</i> (Ranged +1 health), <i>Marsh</i> (Mounted −1 attack), <i>River Ford</i> (each side's first card +2 health).</li>
+    <li><b>Travelling Merchant</b> in rounds <b>6 and 14</b>: 3 items you can use and don't own, one at +1 (short supply), one at −1 (on sale). Starting prices T1 6, T2 10, T3 14, T4 18, T5 25, then tuned.</li>
+    <li><b>Mercenary Camps</b> in rounds <b>2, 10 and 18</b>, drawn from T1.5, T3.5 and T5.5 strength. Every mercenary is "test first"; hired mercenaries are permanent (no contracts).</li>
+    <li><b>Humans: Workshop</b> (Ballista, First Aid Tent, Catapult). Elves, Orcs and Undead get different buildings (below).</li>
+    <li><b>Vanguard:</b> yes. <b>Build screen + Recruit window:</b> yes. <b>Building prerequisites for T3–T5:</b> later, once there are more buildings.</li>
+    <li><b>Doctrines:</b> later (your note). <b>Selling events:</b> not built (you ticked No for S111).</li>
+  </ul></div>
+
+  <h3>Event calendar</h3>
+  <p>With your rounds, every even round is now an event: camp, item or merchant. Games last 10–19 rounds, 14 on average (latest self-play), so <b>only about 1 game in 8 reaches round 18</b>, and round 14 is reached in about 6 games in 10.</p>
+  <table>
+    <tbody><tr><th>Item</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S117" data-label="Calendar: R2 camp (T1.5), R4 item, R6 merchant, R8 item, R10 camp (T3.5), R12 item, R14 merchant, R16 item, R18 camp (T5.5), R20 item" class=""><td><b>The calendar</b></td><td>Round 2 camp (T1.5), 4 item, 6 merchant, 8 item, 10 camp (T3.5), 12 item, 14 merchant, 16 item, 18 camp (T5.5), 20 item. Odd rounds have the daily modifier or a battlefield. An event replaces that round's daily modifier, as item rounds do now.</td></tr>
+    <tr data-pick="S118" data-label="Battlefields start in rounds 3, 7, 11 and 15 (3 rounds each), random, no repeats; daily modifiers are economy-only" class=""><td><b>When battlefields come</b></td><td>A battlefield starts in rounds 3, 7, 11 and 15 and lasts 3 rounds (3–5, 7–9, 11–13, 15–17), drawn at random without repeats. The fight modifiers move out of the daily bank, so daily modifiers become economy-only. Round 1 and the odd rounds between battlefields keep a daily modifier.</td></tr>
+    <tr data-pick="S119" data-label="Swap round 18 and 14: T5.5 camp in round 14, second merchant in round 18" class=""><td><b>Option: late camp earlier</b></td><td>Swap rounds 14 and 18: the T5.5 camp in round 14 and the second merchant in round 18, so the big mercenaries appear in most games. "No" keeps your calendar, where the T5.5 camp is a rare late-game event.</td></tr>
+  </tbody></table>
+
+  <h3>Mercenary camps by tier</h3>
+  <p>Each camp offers 2 of its 4 mercenaries at random; hire at most one, and the other leaves. Mercenaries have no building and no bank and can't be paired or upgraded. I moved two of your eight up a tier (raising their stats to match) and added four new ones, so each camp has four. All costs are starting points, then tuned. The test: the camps go in together, and I'd measure each mercenary's hire rate and its win rate when hired, then adjust or drop the outliers.</p>
+  <table>
+    <tbody><tr><th>Camp</th><th>Mercenary</th><th>Card</th><th>Targets</th><th>Your call</th></tr>
+    <tr data-pick="S120" data-label="T1.5 camp: Nomad Outriders (5g, 2/3, Mounted, First Strike 1)" class=""><td>Round 2 (T1.5)</td><td><b>Nomad Outriders</b></td><td>5 gold, 2/3, Mounted, First Strike 1.</td><td>Early tempo.</td></tr>
+    <tr data-pick="S121" data-label="T1.5 camp: Shieldbearer (5g, 1/5, Armor 1, Taunt)" class=""><td>Round 2 (T1.5)</td><td><b>Shieldbearer</b></td><td>5 gold, 1/5, Armor 1, <b>Taunt</b> (while it lives, enemy Ranged and Flying units must target it).</td><td>Elf archers and Flying.</td></tr>
+    <tr data-pick="S122" data-label="T1.5 camp: Exorcist (6g, 2/3, Ranged, Purge)" class=""><td>Round 2 (T1.5)</td><td><b>Exorcist</b></td><td>6 gold, 2/3, Ranged, <b>Purge</b> (+1 attack against Horde units; units it kills can't be revived).</td><td>Undead stacks and revives.</td></tr>
+    <tr data-pick="S123" data-label="T1.5 camp: Field Surgeon (6g, 0/3, Ranged, Heal 2)" class=""><td>Round 2 (T1.5)</td><td><b>Field Surgeon</b></td><td>6 gold, 0/3, Ranged, Heal 2.</td><td>Healing for Orcs and Elves.</td></tr>
+    <tr data-pick="S124" data-label="T3.5 camp: Dwarven Ballista (9g, 2/4, Ranged, Pierce, Skyhunter 2)" class=""><td>Round 10 (T3.5)</td><td><b>Dwarven Ballista</b></td><td>9 gold, 2/4, Ranged, Pierce, <b>Skyhunter 2</b> (+2 attack against Flying). Was 7 gold, 2/3.</td><td>Dragons, Pegasi, Unicorns, Wights.</td></tr>
+    <tr data-pick="S125" data-label="T3.5 camp: Siege Breaker (9g, 3/5, Heavy 1, Breaker)" class=""><td>Round 10 (T3.5)</td><td><b>Siege Breaker</b></td><td>9 gold, 3/5, Heavy 1, <b>Breaker</b> (each hit removes 1 Armor from the target for the rest of the fight). Was 8 gold, 3/4.</td><td>Knights, Paladins, Ironkin, Dragons.</td></tr>
+    <tr data-pick="S126" data-label="T3.5 camp: Battle Mage (11g, 3/4, Ranged, Sweep)" class=""><td>Round 10 (T3.5)</td><td><b>Battle Mage</b></td><td>11 gold, 3/4, Ranged, Sweep.</td><td>Swarms (Horde, Grunts).</td></tr>
+    <tr data-pick="S127" data-label="T3.5 camp (new): Griffin Rider (10g, 3/4, Flying)" class=""><td>Round 10 (T3.5)</td><td><b>Griffin Rider</b> (new)</td><td>10 gold, 3/4, Flying.</td><td>Flying for Humans and Orcs, who have none.</td></tr>
+    <tr data-pick="S128" data-label="T5.5 camp: Hill Giant (18g, 5/8, Heavy 1)" class=""><td>Round 18 (T5.5)</td><td><b>Hill Giant</b></td><td>18 gold, 5/8, Heavy 1. Was 16 gold.</td><td>A second big body late.</td></tr>
+    <tr data-pick="S129" data-label="T5.5 camp (new): Wyvern (19g, 5/6, Flying, Wound)" class=""><td>Round 18 (T5.5)</td><td><b>Wyvern</b> (new)</td><td>19 gold, 5/6, Flying, Wound.</td><td>Reaches the back row; stops healing and revives on what it hits.</td></tr>
+    <tr data-pick="S130" data-label="T5.5 camp (new): Iron Golem (18g, 3/9, Armor 2, Taunt)" class=""><td>Round 18 (T5.5)</td><td><b>Iron Golem</b> (new)</td><td>18 gold, 3/9, Armor 2, Taunt.</td><td>A wall against Dragons and Ranged.</td></tr>
+    <tr data-pick="S131" data-label="T5.5 camp (new): Archmage (20g, 4/5, Ranged, Sweep, Pierce)" class=""><td>Round 18 (T5.5)</td><td><b>Archmage</b> (new)</td><td>20 gold, 4/5, Ranged, Sweep, Pierce.</td><td>Late answer to big swarms and armour.</td></tr>
+  </tbody></table>
+
+  <h3>Elf, Orc and Undead buildings (your S108–S110 notes)</h3>
+  <p>The Workshop's shape is "buy fight machines one at a time". Each faction below gets a different shape, so the four factions' buildings play differently: Elves <b>grow</b>, Orcs <b>switch</b>, Undead <b>harvest</b>. There are two ideas per faction; tick Yes for the one you want (or No to both and comment). Prices are starting points, then tuned. Elves are the strongest faction today (59% in the latest self-play, Humans 40%), so the Elf ideas start modest.</p>
+  <table>
+    <tbody><tr><th>Faction</th><th>Building</th><th>What it does</th><th>Why</th><th>Your call</th></tr>
+    <tr data-pick="S133" data-label="Elves A: Tree of Life (grows: T1, then T1-T2, then T1-T3 units +1 health)" class=""><td>Elves</td><td><b>Tree of Life</b> (grows)</td><td>About 10 gold. It grows a level 3 rounds after it's built, and again 3 rounds later. Level 1: T1 units +1 health. Level 2: T1–T2 units +1 health. Level 3: T1–T3 units +1 health.</td><td>Pays most if built early, so it pulls against the T5 rush and props up the mid tiers.</td></tr>
+    <tr data-pick="S134" data-label="Elves B: Treant Grove (a 1/4 Treant fights first every fight; upgrade to Ancient Treant 2/6 Heavy 1)" class=""><td>Elves</td><td><b>Treant Grove</b></td><td>About 8 gold. Every fight, a Treant (1/4) is played first for your side; it isn't a card you own and comes back each fight. Upgrade the Grove (about +8) for an Ancient Treant (2/6, Heavy 1).</td><td>A living wall in front of the archers; the forest fights for you.</td></tr>
+    <tr data-pick="S135" data-label="Orcs A: Totem Circle (choose Iron, Fire or Hunt totem each round)" class=""><td>Orcs</td><td><b>Totem Circle</b> (switch)</td><td>About 8 gold. At the start of each buy phase, raise one totem (free to change every round). <i>Iron Totem</i>: T1–T2 units +1 health. <i>Fire Totem</i>: units your army kills can't be revived. <i>Hunt Totem</i>: Mounted units +1 attack on their first attack.</td><td>A choice every round that answers the opponent: Fire against Undead (Orcs' worst matchup), Iron against Elf archers, Hunt for tempo.</td></tr>
+    <tr data-pick="S136" data-label="Orcs B: Beast Pens (a free Wolf Rider every 3 rounds, up to 3)" class=""><td>Orcs</td><td><b>Beast Pens</b></td><td>About 9 gold. Every 3 rounds after it's built, gain a free Wolf Rider (outside the bank), up to 3.</td><td>Rewards building early; the free wolves are bodies against swarms.</td></tr>
+    <tr data-pick="S137" data-label="Undead A: Graveyard (corpses from deaths pay for T1-T2 units, 1 corpse = 1 gold, max 10)" class=""><td>Undead</td><td><b>Graveyard</b> (harvest)</td><td>About 7 gold. Every unit that dies in a fight (either side) adds 1 corpse, up to 10. Corpses pay for T1–T2 units and upgrades like gold (1 corpse = 1 gold).</td><td>A second resource: long, bloody fights feed the Horde, and you choose when to cash in.</td></tr>
+    <tr data-pick="S138" data-label="Undead B: Blood Altar (once a round, sacrifice a unit to add 1 to the bank one tier up)" class=""><td>Undead</td><td><b>Blood Altar</b></td><td>About 6 gold. Once per round, sacrifice one of your units (it goes back to its own bank) to add 1 to the bank one tier above (Skeleton to T2, Zombie to T3, and so on).</td><td>Turns cheap fodder into supply of stronger units: a real choice of what to give up.</td></tr>
+  </tbody></table>
+  <table>
+    <tbody><tr><th>Item</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S139" data-label="Workshop prices: building 5, each machine 4 (Ballista, First Aid Tent, Catapult), then tuned" class=""><td><b>Workshop prices</b></td><td>The Workshop costs 5 and comes empty; each machine costs 4, bought separately, one of each. Then tuned.</td></tr>
+  </tbody></table>
+
+  <h3>Economy and Vanguard</h3>
+  <table>
+    <tbody><tr><th>Item</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S140" data-label="Recruiting Hall (your design): 5 gold, all factions; each round ticks the next tier's bank by 1 (T1..T5, then T1 again; unbuilt tiers skipped)" class=""><td><b>Recruiting Hall</b> (your design)</td><td>5 gold, all factions. Each round it ticks the next tier's bank by 1: T1 the round after it's built, then T2, T3, T4, T5, then T1 again. A tier you haven't built is skipped (the tick goes to the next built tier).</td></tr>
+    <tr data-pick="S141" data-label="Also test Market (+2 income per round) and Treasury (+1 per 5 unspent gold, max +3)" class=""><td><b>Market and Treasury</b></td><td>You left these unticked. "Yes" or "Test first" tests them alongside the Recruiting Hall; "No" drops them.</td></tr>
+    <tr data-pick="S142" data-label="Vanguard: free, every round, pick one unit to be played first (otherwise shuffled); the AI picks with its judge" class=""><td><b>Vanguard rules</b></td><td>Free, every round: tap one of your units and it is played first in the fight; the rest are shuffled as now. Tap nothing and the whole deck is shuffled. The AI picks its vanguard with its position judge.</td></tr>
+  </tbody></table>
+
+  <h3>Build order once you've ticked</h3>
+  <ol>
+    <li>Event calendar and battlefields (rules, simulator, game screen).</li>
+    <li>Travelling Merchant.</li>
+    <li>Mercenary camps, with the new keywords Taunt, Skyhunter, Purge and Breaker.</li>
+    <li>Vanguard.</li>
+    <li>Workshop, the Elf, Orc and Undead buildings, and the Recruiting Hall (plus Market and Treasury if you want them tested).</li>
+    <li>The Build screen and Recruit window, on PC and phone.</li>
+    <li>Then AI training on all of it, a balance pass and the variety score. Each step gets its own tests, and the AIs learn values for every new thing they can buy.</li>
+  </ol>
+
+  <h2 id="round7">Round 7: from your round 6 answers (23 Dec, night)</h2>
+  <p>Your round 6 answers are saved in this page (and in <code>Plan Advanced answers 2026-12-23 2.html</code>). Building has started on what's decided. A few details are still open below.</p>
+  <div class="callout ok"><b>Decided (round 6), being built:</b>
+  <ul>
+    <li><b>Calendar:</b> round 2 camp (T1.5), 4 item, 6 merchant, 8 item, 10 camp (T3.5), 12 item, 14 merchant, 16 item, 18 camp (T5.5), 20 item. Battlefields start in rounds 3, 7, 11 and 15 and last 3 rounds each, drawn at random with no repeats. Daily modifiers become economy-only.</li>
+    <li><b>Round 2 camp (T1.5):</b> Nomad Outriders (5 gold, 2/3, Mounted, First Strike 1), Shieldbearer (5, 1/5, Armor 1, Taunt), Field Surgeon (6, 0/3, Ranged, Heal 2), <b>Gargoyle</b> (6, 2/2, Flying, Armor 1; your swap for the Exorcist).</li>
+    <li><b>Round 10 camp (T3.5):</b> Dwarven Ballista (9, 2/4, Ranged, Pierce, Skyhunter 2), Siege Breaker (9, 3/5, Heavy 1, Breaker), Battle Mage (11, 3/4, Ranged, Sweep), <b>Dwarven Chain Shooter</b> (10, 1/5, Ranged, Attacks 2, Pierce, Sweep).</li>
+    <li><b>Round 18 camp (T5.5):</b> Hill Giant (18, 5/8, <b>Heavy</b>: plain Heavy already ignores all armour, like the Reaper's), <b>Wyvern</b> (19, 3/6, Flying, Attacks 2, Harass, Wound), <b>Steel Golem</b> (18, 3/9, Armor 2, Taunt), <b>Oliphaunt</b> (20, 4/7, Half-Ranged, Sweep).</li>
+    <li><b>Buildings:</b> Humans Workshop (5 gold; Ballista, First Aid Tent and Catapult at 3 each, tunable); Elves Tree of Life; Orcs <b>Potion Tent</b> (your design); Undead <b>Graveyard</b> (12 gold, 3 corpses per gold, units bought only with corpses and not from the bank). Recruiting Hall for everyone. Market and Treasury: test first.</li>
+  </ul></div>
+  <div class="callout ok"><b>Built (23 Dec, night; commits 6c2a0f8, ca1139e):</b> everything in the decided list above, in the rules engine, the AIs, the simulator and the game. The calendar, battlefields, 12 mercenaries with the new keywords (Taunt, Skyhunter, Breaker, Harass), the Merchant, Workshop, Tree of Life, Potion Tent and potions, Graveyard and corpses, Recruiting Hall, and the Market and Treasury (test switch only). The value AI plans hires, merchant items, extras, potions and corpse buys in its exact search; the Hard v2 judge also sees them. Game screens: your Build screen with a Recruit window per tier (large cards, keyword rules written out), camp and merchant popups, battlefield with rounds left (PC and phone). Simulator: <code>--events</code>, <code>--economy-buildings</code>, <code>--merc</code>, <code>--extra-cost</code>, <code>--merchant-price</code>; the report gains <code>variety.csv</code> (offered, taken, win rate with and without each one). 243 tests pass.
+  <br><b>Running:</b> every AI retrained with the new rules on (Medium, Hard network, opening book, Hard v2 styles and judge), then a ladder, balance with Medium and Hard, and the variety score. Log: <code>TestResults/variety-train.txt</code>. Then a <b>price pass measured with Hard v2</b> (your balance marker; simulator <code>--ai hard2</code>), 4 passes. Each pass plays 200 games per faction pairing, then moves mercenary, extra building, potion and merchant prices by one or two. The rule: if something is taken nearly every time and wins more, it costs more; if it's almost never taken, it costs less. The Hard network and judge are retrained briefly on the new prices between passes. Faction-level balance is reported for you to decide, not changed. Log: <code>TestResults/variety-tuning.txt</code>. Until the training finishes, the AIs play the new mechanics on starting values. Pending your round 7 answers: Vanguard, Potion Tent rules, Graveyard cap, Harass, Tree of Life price. These are built as proposed and are easy to change.</div>
+  <div class="callout ok"><b>Round 7 answers (23 Dec, 21:42):</b> Vanguard dropped (your note: maybe later as an item or building ability; for now it interrupts the flow). Potion Tent, Graveyard (30 corpses), Harass and Tree of Life confirmed as proposed; all four were already built that way. <b>Balance marker:</b> the Hard AI (v2) from now on, not Medium; Medium gets a retrain once the new features are done.</div>
+  <div class="callout ok"><b>Overnight 23–24 Dec: price pass measured with Hard v2 (applied, commit 8ab80b1).</b> 4 + 18 passes, each of 200 games per pairing. The Hard network and judge were retrained between passes, plus a short Medium retrain every 4th pass. Hard v2 now tries every camp and merchant offer as its own plan. Log: <code>TestResults/variety-tuning.txt</code>.
+  <ul>
+    <li><b>Final</b> (3 seeds × 200 games per pairing): Humans 59%, Elves 43%, Orcs 46%, Undead 52%. Worst matchup: Humans beat Elves 73% (75% across seeds), down from 89% after the first four passes.</li>
+    <li><b>Prices now in the game:</b>
+      <ul>
+        <li>Mercenaries: round 2 camp 3–4 gold (Nomad Outriders 3, Shieldbearer 4, Field Surgeon 3, Gargoyle 4); round 10 camp 6–7; round 18 camp 12–13.</li>
+        <li>Buildings: Workshop 9 (Ballista 7, First Aid Tent 4, Catapult 4); Tree of Life 8; Potion Tent 11 (Bloodlust 5, Bigness 7, Bravery 1); Graveyard 17; Recruiting Hall 8.</li>
+        <li>Merchant items: T1 4, T2 7, T3 9, T4 14, T5 25.</li>
+        <li>No mercenary health changes were needed.</li>
+      </ul></li>
+    <li><b>Graveyard:</b> it became dominant at 10 gold (Undead won 74–80%, building it in 80% of games). I reset it to your 12 and the pass took it to 17. The corpse rules (3 per gold, cap 30, units outside the bank) are unchanged: your call if Undead creep up again.</li>
+    <li><b>Heroes</b> (for you to decide): Edric 65%, Gwendalyn 61%, Witch King 59%, Bob 57%, Oluk 56%, Smaug 56%, Dracula 51%, Arthur 50%, Grafter 47%, Galadriel 37%, Thalia 35%, Grog 27%.</li>
+    <li><b>Still open:</b> Humans beat Elves about 73%. Elves sit at 43% even with a cheaper Tree of Life; that is a unit, hero or faction-building question for you.</li>
+  </ul></div>
+  <div class="callout ok"><b>AIs retrained with the new mechanics (23 Dec, 21:37–22:27; log <code>TestResults/variety-train.txt</code>):</b>
+  <ul>
+    <li><b>Ladder</b> (row's win rate): Hard v2 beats Medium 56%, Hard v1 72%, Easy 72%, Trivial 97%. Medium beats Hard v1 64%.</li>
+    <li><b>Variety</b> (160 self-play games per faction), different unit mixes: Medium Humans 27, Elves 28, Orcs only 8 (one plan in 81% of games, T5 in 4%), Undead 27. Hard v2: Humans 67, Elves 37, Orcs 41, Undead 46, building T5 in 19–53% of games, around round 11–13.</li>
+    <li><b>Next:</b> the Medium AI's Orc collapse to one plan needs a look when Medium is retrained after the features are done. The price pass with Hard v2 started at 22:28.</li>
+  </ul></div>
+  <div class="callout ok"><b>Round 2 camp always affordable (your note, 23 Dec):</b> the round 2 mercenaries are each 1 cheaper (Nomad Outriders 4, Shieldbearer 4, Field Surgeon 5, Gargoyle 5). Round 2 income is now at least the dearest one's price: 5 gold instead of 3, when the camps are on. So everyone can hire one, even after spending everything in round 1. The price pass keeps these four at 5 or less.</div>
+  <div class="callout"><b>Your Wyvern question:</b> "stops healing and revives on what it hits" is the Wound keyword. A unit the Wyvern damages can't be healed or revived for the rest of that fight. With your Harass and Attacks 2, it wounds two different units per activation.</div>
+  <table>
+    <tbody><tr><th>Item</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S143" data-label="Vanguard: drop it (you said yes in round 5, then No to its rules in round 6)" class=""><td><b>Vanguard</b></td><td>You said yes to Vanguard in round 5, then ticked No to its rules in round 6, with no comment. "Yes" here drops Vanguard. "No" keeps it, and please say how it should work instead.</td></tr>
+    <tr data-pick="S144" data-label="Potion Tent: building 6 gold; potions bought in the buy phase for that round's fight, each at most once per round; Bloodlust 2, Bigness 4, Bravery 3; all tunable" class=""><td><b>Potion Tent</b> (Orcs)</td><td>The tent costs 6 gold. In any buy phase you can buy each potion once, for that round's fight only: <i>Bloodlust</i> 2 (all units +1 attack against injured enemies), <i>Bigness</i> 4 (all units +1 health), <i>Bravery</i> 3 (all units Giant Slayer 1). All prices tunable.</td></tr>
+    <tr data-pick="S145" data-label="Graveyard: up to 30 corpses; corpses buy T1-T2 units (base or upgraded, building needed) and upgrades at 3 per gold of price, outside the bank; every death in a fight counts" class=""><td><b>Graveyard</b> (Undead)</td><td>Holds up to <b>30</b> corpses (10 gold's worth). Every death in a fight counts, either side, including revived units dying again. Corpses buy T1 and T2 units (base or upgraded; their building is needed) at 3 corpses per gold of price, paid entirely in corpses and not taken from the bank. Upgrading a Skeleton or Zombie can also be paid in corpses.</td></tr>
+    <tr data-pick="S146" data-label="Harass: the second attack goes to a different enemy than the first (normal targeting, skipping the unit just hit); if only one enemy is left, both hit it" class=""><td><b>Harass</b> (Wyvern)</td><td>Its second attack goes to a different enemy than the first. It uses its normal targeting but skips the unit it just hit. If only one enemy is left, both attacks hit it.</td></tr>
+    <tr data-pick="S147" data-label="Tree of Life: 10 gold; level 2 three rounds after building, level 3 three rounds after that; tunable" class=""><td><b>Tree of Life</b> (Elves)</td><td>10 gold. Level 1 when built (T1 units +1 health), level 2 three rounds later (T1–T2), level 3 three rounds after that (T1–T3). Price tunable.</td></tr>
+  </tbody></table>
+
+  <h2 id="balance25">Balance check, all factions (25 Dec)</h2>
+  <p class="lede">After the Mages run, the overnight chain tuned the other factions mildly: +1 or −1 on one unit building per faction and on each hero's start gold, two passes, with the AIs retrained each pass. It measured all 25 pairings three times with Hard v2 (100 games per pairing and seat). This morning I tested causes and ideas in a scratch copy of the code. <b>Nothing in the tests is in the game</b>, and the AIs weren't retrained for them: read them as direction and rough size (±5 points).</p>
+  <div class="callout block"><b>Undead win about 3 games in 4</b> (75–82% in all three runs). They beat Elves, Orcs and Mages 4 to 1 or more; only Humans get close (about 40%). One-point changes can't fix that: two passes of Zombie building +1 (3 → 5) only took Undead from 82% to 75%. On 24 Dec morning they were at 52%. The cause is the Graveyard (below); my pick is <b>S172</b>, 4 corpses per gold.</div>
+
+  <h3>Matchups now</h3>
+  <p>Each cell is the row faction's win rate against the column faction, both seats, averaged over the three runs; the small numbers are the lowest and highest run. Single matchups move 10–25 points between runs because every pass retrains the AIs. Trust only the gaps that hold in all three. (The runs had the Genie at 7; at your 9, Mages are about 2 points lower.)</p>
+  <table><tbody><tr><th>Row beats column</th><th>Humans</th><th>Elves</th><th>Orcs</th><th>Undead</th><th>Mages</th><th>Overall</th></tr><tr><td><b>Humans</b></td><td class="num">–</td><td class="num" style="background:color-mix(in srgb, var(--ok) 36%, transparent)">73%<br><small style="color:var(--muted)">68%–78%</small></td><td class="num" style="background:color-mix(in srgb, var(--ok) 3%, transparent)">52%<br><small style="color:var(--muted)">41%–64%</small></td><td class="num" style="background:color-mix(in srgb, var(--block) 16%, transparent)">40%<br><small style="color:var(--muted)">32%–45%</small></td><td class="num" style="background:color-mix(in srgb, var(--block) 23%, transparent)">36%<br><small style="color:var(--muted)">31%–44%</small></td><td class="num"><b>50%</b></td></tr><tr><td><b>Elves</b></td><td class="num" style="background:color-mix(in srgb, var(--block) 36%, transparent)">27%<br><small style="color:var(--muted)">22%–32%</small></td><td class="num">–</td><td class="num" style="background:color-mix(in srgb, var(--block) 2%, transparent)">49%<br><small style="color:var(--muted)">34%–65%</small></td><td class="num" style="background:color-mix(in srgb, var(--block) 58%, transparent)">14%<br><small style="color:var(--muted)">12%–15%</small></td><td class="num" style="background:color-mix(in srgb, var(--ok) 5%, transparent)">53%<br><small style="color:var(--muted)">44%–57%</small></td><td class="num"><b>36%</b></td></tr><tr><td><b>Orcs</b></td><td class="num" style="background:color-mix(in srgb, var(--block) 3%, transparent)">48%<br><small style="color:var(--muted)">36%–58%</small></td><td class="num" style="background:color-mix(in srgb, var(--ok) 2%, transparent)">51%<br><small style="color:var(--muted)">35%–66%</small></td><td class="num">–</td><td class="num" style="background:color-mix(in srgb, var(--block) 49%, transparent)">20%<br><small style="color:var(--muted)">18%–21%</small></td><td class="num" style="background:color-mix(in srgb, var(--ok) 2%, transparent)">51%<br><small style="color:var(--muted)">42%–68%</small></td><td class="num"><b>43%</b></td></tr><tr><td><b>Undead</b></td><td class="num" style="background:color-mix(in srgb, var(--ok) 16%, transparent)">60%<br><small style="color:var(--muted)">54%–68%</small></td><td class="num" style="background:color-mix(in srgb, var(--ok) 58%, transparent)">86%<br><small style="color:var(--muted)">84%–88%</small></td><td class="num" style="background:color-mix(in srgb, var(--ok) 49%, transparent)">80%<br><small style="color:var(--muted)">78%–82%</small></td><td class="num">–</td><td class="num" style="background:color-mix(in srgb, var(--ok) 60%, transparent)">89%<br><small style="color:var(--muted)">80%–96%</small></td><td class="num"><b>79%</b></td></tr><tr><td><b>Mages</b></td><td class="num" style="background:color-mix(in srgb, var(--ok) 23%, transparent)">64%<br><small style="color:var(--muted)">56%–70%</small></td><td class="num" style="background:color-mix(in srgb, var(--block) 5%, transparent)">47%<br><small style="color:var(--muted)">43%–56%</small></td><td class="num" style="background:color-mix(in srgb, var(--block) 2%, transparent)">49%<br><small style="color:var(--muted)">32%–58%</small></td><td class="num" style="background:color-mix(in srgb, var(--block) 60%, transparent)">11%<br><small style="color:var(--muted)">4%–20%</small></td><td class="num">–</td><td class="num"><b>43%</b></td></tr></tbody></table>
+  <p style="color:var(--muted)">Faction totals per run: before the mild tune: H 53% E 41% O 33% U 82% M 40% · after pass 1: H 50% E 31% O 42% U 79% M 47% · after pass 2 (the game now): H 47% E 34% O 53% U 75% M 40%.</p>
+
+  <h3>What the mild tune changed (in the game now)</h3>
+  <ul>
+    <li><b>Unit buildings</b>: Humans Swordsman 6 → 7 (built in every game); Undead Zombie 3 → 5; Elves Elder Dragon 18 → 16 and Orcs Giant Warrior 21 → 19 (both rarely built, so cheaper for strength and variety).</li>
+    <li><b>Hero start gold</b>: see the hero table below.</li>
+    <li>The average distance of the 10 matchups from 50% went 20.2% → 17.9% → 18.7%: a small gain, within the retrain noise. Over the two passes some values moved by 2 (Zombie building, Elder Dragon building, Giant Warrior building, Grog, Oluk), and you asked for +1/−1.</li>
+  </ul>
+  <table>
+    <tbody><tr><th>Option</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S176" data-label="Mild tune: hold the 2-point moves to 1 (Zombie building 4, Elder Dragon building 17, Giant Warrior building 20, Grog +1, Oluk -1)" class=""><td><b>Hold the 2-point moves to 1</b></td><td>Zombie building 4, Elder Dragon building 17, Giant Warrior building 20, Grog +1 gold, Oluk −1 gold. No to keep the game as it is now.</td></tr>
+  </tbody></table>
+
+  <h3>Why Undead got so strong</h3>
+  <table><tbody><tr><th>Test (Hard v2, Undead, Elves and Orcs only, 100 games per matchup and seat)</th><th>Undead vs Elves</th><th>Undead vs Orcs</th><th>Undead (both)</th><th>What it shows</th></tr><tr><td><b>24 Dec morning</b>: the code before the Mages, with its own AIs and the draw rule of then</td><td class="num">57%</td><td class="num">49%</td><td class="num"><b>53%</b></td><td>Graveyard in 51% of Undead games; 5 units a game bought with corpses (4 Zombies)</td></tr><tr><td>The same, with only the AI fix of 24 Dec (35a7d5f)</td><td class="num">67%</td><td class="num">44%</td><td class="num"><b>56%</b></td><td>The AI fix isn't the cause</td></tr><tr><td><b>The game now</b></td><td class="num">82%</td><td class="num">74%</td><td class="num"><b>78%</b></td><td>Graveyard in 98% of Undead games; 18 units a game bought with corpses (15 Zombies)</td></tr><tr><td>Draws score +1 each again (the rule before your 24 Dec change)</td><td class="num">75%</td><td class="num">66%</td><td class="num"><b>70%</b></td><td>Games end 2 rounds sooner (14.5 rounds, not 16.5): fewer fights, fewer corpses</td></tr><tr><td>Hard v2 without its new "tech" plans</td><td class="num">84%</td><td class="num">84%</td><td class="num"><b>84%</b></td><td>Not the cause</td></tr><tr><td>Graveyard 17 → 20 gold</td><td class="num">80%</td><td class="num">68%</td><td class="num"><b>74%</b></td><td>Still built in 98% of games: its price barely matters</td></tr><tr><td><b>4 corpses per gold</b> (now 3)</td><td class="num">66%</td><td class="num">50%</td><td class="num"><b>58%</b></td><td>A corpse Zombie costs 12 corpses, not 9</td></tr><tr><td><b>Zombie 4 gold</b> (now 3)</td><td class="num">66%</td><td class="num">49%</td><td class="num"><b>57%</b></td><td>Also 12 corpses for a corpse Zombie, and +1 gold for bought ones</td></tr><tr><td><b>Only your own deaths give corpses</b> (S164)</td><td class="num">68%</td><td class="num">59%</td><td class="num"><b>64%</b></td><td>Graveyard in 96% of Undead games; 14 units a game bought with corpses (11 Zombies)</td></tr><tr><td>Only the enemy's deaths give corpses (HoMM3's Necromancy)</td><td class="num">49%</td><td class="num">26%</td><td class="num"><b>38%</b></td><td>Graveyard in 93% of Undead games; 8 units a game bought with corpses (6 Zombies). Far too much: most corpses come from the Undead's own Hordes</td></tr><tr><td>Own deaths + 4 corpses per gold</td><td class="num">54%</td><td class="num">38%</td><td class="num"><b>46%</b></td><td></td></tr><tr><td>Own deaths + Zombie 4 gold</td><td class="num">50%</td><td class="num">30%</td><td class="num"><b>40%</b></td><td></td></tr><tr><td>Corpses buy tier 1 only (now tiers 1–2)</td><td class="num">42%</td><td class="num">24%</td><td class="num"><b>33%</b></td><td>Far too much: Skeletons alone can't carry the Graveyard</td></tr></tbody></table>
+  <ul>
+    <li><b>The Graveyard is the engine, and the AI learned to use it.</b> The corpse rules are the same as on 24 Dec morning: every death in a fight gives corpses (your rule), 3 corpses per gold, corpses buy tiers 1–2, outside the bank. What changed is the play. Then, the Undead AI built the Graveyard in about half its games; now it builds it in 98% and buys about 4 times as many units with corpses, nearly all of them Zombies. Most likely the retrains during the Mages work taught it: the Gremlin swarms fed the Undead about 28 corpse Zombies a game, and once the AI values the Graveyard that highly, it pays against everyone.</li>
+    <li><b>Draws scoring nothing</b> (your change on 24 Dec, which I think is right) makes games about 2 rounds longer, and the Graveyard turns the extra fights into more Zombies: about 8 points.</li>
+    <li><b>Not the cause</b>: the AI fix of 24 Dec, Hard v2's new "tech" plans, Immune (it only blocks Mages debuffs, and the Undead units' stats haven't changed), or the Graveyard's price.</li>
+  </ul>
+  <h3>All five factions with the two main fixes</h3>
+  <p>The two fixes measured across every matchup with the game as it is now (Genie 9). Average distance of the 10 matchups from 50%: 15% now, 12% with 4 corpses per gold, 12% with own deaths only.</p>
+  <table><tbody><tr><th>All five factions (100 games per matchup and seat)</th><th>The game now</th><th>4 corpses per gold (S172)</th><th>Own deaths only (S164)</th></tr><tr><td>Undead vs Humans</td><td class="num" style="background:color-mix(in srgb, var(--ok) 3%, transparent)">52%</td><td class="num" style="background:color-mix(in srgb, var(--block) 10%, transparent)">44%</td><td class="num" style="background:color-mix(in srgb, var(--block) 11%, transparent)">43%</td></tr><tr><td>Undead vs Elves</td><td class="num" style="background:color-mix(in srgb, var(--ok) 50%, transparent)">81%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 32%, transparent)">70%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 26%, transparent)">66%</td></tr><tr><td>Undead vs Orcs</td><td class="num" style="background:color-mix(in srgb, var(--ok) 30%, transparent)">69%</td><td class="num" style="background:color-mix(in srgb, var(--block) 13%, transparent)">42%</td><td class="num" style="background:color-mix(in srgb, var(--block) 3%, transparent)">48%</td></tr><tr><td>Undead vs Mages</td><td class="num" style="background:color-mix(in srgb, var(--ok) 51%, transparent)">82%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 24%, transparent)">65%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 38%, transparent)">74%</td></tr><tr><td>Humans vs Elves</td><td class="num" style="background:color-mix(in srgb, var(--ok) 29%, transparent)">68%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 29%, transparent)">68%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 29%, transparent)">68%</td></tr><tr><td>Humans vs Orcs</td><td class="num" style="background:color-mix(in srgb, var(--block) 8%, transparent)">45%</td><td class="num" style="background:color-mix(in srgb, var(--block) 8%, transparent)">45%</td><td class="num" style="background:color-mix(in srgb, var(--block) 8%, transparent)">45%</td></tr><tr><td>Humans vs Mages</td><td class="num" style="background:color-mix(in srgb, var(--block) 13%, transparent)">42%</td><td class="num" style="background:color-mix(in srgb, var(--block) 13%, transparent)">42%</td><td class="num" style="background:color-mix(in srgb, var(--block) 13%, transparent)">42%</td></tr><tr><td>Elves vs Orcs</td><td class="num" style="background:color-mix(in srgb, var(--block) 18%, transparent)">39%</td><td class="num" style="background:color-mix(in srgb, var(--block) 18%, transparent)">39%</td><td class="num" style="background:color-mix(in srgb, var(--block) 18%, transparent)">39%</td></tr><tr><td>Elves vs Mages</td><td class="num" style="background:color-mix(in srgb, var(--block) 0%, transparent)">50%</td><td class="num" style="background:color-mix(in srgb, var(--block) 0%, transparent)">50%</td><td class="num" style="background:color-mix(in srgb, var(--block) 0%, transparent)">50%</td></tr><tr><td>Orcs vs Mages</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">75%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">75%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">75%</td></tr><tr><td><b>Humans</b> overall</td><td class="num" style="background:color-mix(in srgb, var(--ok) 2%, transparent)">51%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 5%, transparent)">53%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 5%, transparent)">53%</td></tr><tr><td><b>Elves</b> overall</td><td class="num" style="background:color-mix(in srgb, var(--block) 24%, transparent)">35%</td><td class="num" style="background:color-mix(in srgb, var(--block) 19%, transparent)">38%</td><td class="num" style="background:color-mix(in srgb, var(--block) 18%, transparent)">39%</td></tr><tr><td><b>Orcs</b> overall</td><td class="num" style="background:color-mix(in srgb, var(--ok) 8%, transparent)">55%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 19%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 18%, transparent)">61%</td></tr><tr><td><b>Undead</b> overall</td><td class="num" style="background:color-mix(in srgb, var(--ok) 34%, transparent)">71%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 8%, transparent)">55%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 11%, transparent)">57%</td></tr><tr><td><b>Mages</b> overall</td><td class="num" style="background:color-mix(in srgb, var(--block) 19%, transparent)">38%</td><td class="num" style="background:color-mix(in srgb, var(--block) 13%, transparent)">42%</td><td class="num" style="background:color-mix(in srgb, var(--block) 16%, transparent)">40%</td></tr></tbody></table>
+  <p>Both fixes take Undead from 71% to 55%–57%. 4 corpses per gold does more for Mages (Undead vs Mages 82% → 65%, against 74% with own deaths only); own deaths only does a little more for Elves (Undead vs Elves 81% → 66%, against 70%). Neither fully fixes Elves or Mages against Undead: Undead still win those about 2 games in 3. With Undead fixed, the next gaps are Orcs vs Mages (75%) and Humans vs Elves (68%), and Orcs become the strongest faction (62%). Those are for a retrain and another mild tune after your picks. The other six matchups are the same in all three columns, because these changes only touch Undead games.</p>
+  <table>
+    <tbody><tr><th>Option for Undead</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S172" data-label="Undead: 4 corpses per gold (now 3)" class=""><td><b>4 corpses per gold (now 3)</b></td><td>One number. A corpse Zombie costs 12 corpses instead of 9, a corpse Skeleton 8 instead of 6. Your rule stays (every death gives corpses) and the Graveyard stays the Undead plan (still built in 95% of games). Undead 71% → 55% across all five factions, and it helps Mages most. <b>My pick</b>, then a retrain and another mild tune.</td></tr>
+    <tr data-pick="S173" data-label="Undead: Zombie 4 gold (now 3)" class=""><td><b>Zombie 4 gold (now 3)</b></td><td>This also makes a corpse Zombie 12 corpses, and bought Zombies cost 1 more gold. Against Elves and Orcs it measured about the same as S172 (57% and 58%). S172 leaves the Zombie's gold price alone.</td></tr>
+    <tr data-pick="S174" data-label="Undead: only the enemy's deaths give corpses (HoMM3's Necromancy)" class=""><td><b>Only the enemy's deaths give corpses</b></td><td>HoMM3's Necromancy. Undead fall to 38% against Elves and Orcs, because most corpses come from their own Hordes. Far too much on its own; it would need cheaper corpses as well (not tested).</td></tr>
+    <tr data-pick="S175" data-label="Undead: own deaths only + 4 corpses per gold" class=""><td><b>Own deaths only + 4 corpses per gold</b></td><td>If S172 isn't enough after the retrain: 46% against Elves and Orcs (S172 alone: 58%). Own deaths only by itself is S164 in the Mages section: Undead 57% across all five factions.</td></tr>
+  </tbody></table>
+  <p style="color:var(--muted)">Not offered: corpses buying tier 1 only (far too much), a dearer Graveyard (barely matters), and draws back to +1 each (your rule).</p>
+
+  <h3>Elves</h3>
+  <p>Elves are the second-weakest faction (31–41% in the three runs). They lose to Humans about 3 games in 4 (Humans' Spear and Giant Slayer counter the Elves' flyers and Heavy dragons) and to Undead about 6 in 7. The Undead fix helps them most: against Undead they go from 19% to 30% with 4 corpses per gold (S172). I tested three small Elves changes against Humans and Orcs only, so the Undead problem doesn't hide the effect:</p>
+  <table><tbody><tr><th>Elves test (Elves, Humans and Orcs only)</th><th>Elves vs Humans</th><th>Elves vs Orcs</th><th>Elves (both)</th><th>Notes</th></tr><tr><td><b>The game now</b></td><td class="num">34%</td><td class="num">38%</td><td class="num"><b>36%</b></td><td></td></tr><tr><td>Woodsman 1/1 → <b>2/1</b> (2 gold)</td><td class="num">33%</td><td class="num">63%</td><td class="num"><b>48%</b></td><td>Two damage kills a Grunt or a Wolf Rider in one hit</td></tr><tr><td>Unicorn 9 → <b>7</b> gold</td><td class="num">35%</td><td class="num">44%</td><td class="num"><b>40%</b></td><td></td></tr><tr><td>Tree of Life 8 → <b>6</b> gold</td><td class="num">40%</td><td class="num">45%</td><td class="num"><b>42%</b></td><td></td></tr></tbody></table>
+  <table>
+    <tbody><tr><th>Option for Elves</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S177" data-label="Elves: Tree of Life 8 -&gt; 6 gold" class=""><td><b>Tree of Life 8 → 6 gold</b></td><td>Elves 36% → 42%, evenly against Humans and Orcs. The Tree is already built in 93% of Elves games, so this adds no variety: it is 2 gold back. My pick if Elves are still low after the Undead fix.</td></tr>
+    <tr data-pick="S178" data-label="Elves: Unicorn 9 -&gt; 7 gold" class=""><td><b>Unicorn 9 → 7 gold</b></td><td>Elves 36% → 40%. Elves do worst in the fights where a Unicorn is out (0.26 a fight, against about 0.4 with their other units), so at 9 it is a weak buy; at 7 it becomes a real choice.</td></tr>
+    <tr data-pick="S179" data-label="Elves: Woodsman 1/1 -&gt; 2/1" class=""><td><b>Woodsman 1/1 → 2/1</b></td><td>Elves 36% → 48%, but all of it against Orcs (38% → 63%) and none against Humans. It changes the cheap tier-1 unit's role. Not recommended.</td></tr>
+  </tbody></table>
+
+  <h3>Heroes</h3>
+  <p>Start gold moved by 1 or 2 per hero (third column). Within each faction the heroes are within about 10 points of each other, except Orcs (Grog behind, though he climbed from 21% to 40% as his gold went up by 2) and Elves (Smaug ahead of Galadriel and Thalia). Single heroes swing a lot between runs (Bob 36% → 66%), so I stopped at small steps. The Undead heroes' 78–81% is the faction's problem, not theirs. I'd leave hero gold alone until the Undead fix is in, since it changes every hero's numbers.</p>
+  <table><tbody><tr><th>Faction</th><th>Hero</th><th>Start gold</th><th>Three runs</th><th>Mean</th></tr><tr><td>Humans</td><td><b>Arthur</b></td><td class="num">+7 → <span class="chg">+8</span></td><td class="num">47% / 48% / 35%</td><td class="num"><b>43%</b></td></tr><tr><td>Humans</td><td><b>Gwendalyn</b></td><td class="num">0</td><td class="num">52% / 53% / 54%</td><td class="num"><b>53%</b></td></tr><tr><td>Humans</td><td><b>Marshal Edric</b></td><td class="num">0 → <span class="chg">−1</span></td><td class="num">61% / 50% / 49%</td><td class="num"><b>53%</b></td></tr><tr><td>Elves</td><td><b>Galadriel</b></td><td class="num">0 → <span class="chg">+1</span></td><td class="num">33% / 33% / 32%</td><td class="num"><b>33%</b></td></tr><tr><td>Elves</td><td><b>Smaug</b></td><td class="num">0 → <span class="chg">−1</span></td><td class="num">55% / 29% / 41%</td><td class="num"><b>42%</b></td></tr><tr><td>Elves</td><td><b>Thalia the Warden</b></td><td class="num">+1 → <span class="chg">+2</span></td><td class="num">34% / 32% / 29%</td><td class="num"><b>32%</b></td></tr><tr><td>Orcs</td><td><b>Bob</b></td><td class="num">0</td><td class="num">36% / 46% / 66%</td><td class="num"><b>49%</b></td></tr><tr><td>Orcs</td><td><b>Grog</b></td><td class="num">0 → <span class="chg">+2</span></td><td class="num">21% / 30% / 40%</td><td class="num"><b>30%</b></td></tr><tr><td>Orcs</td><td><b>Oluk the Bloodshaman</b></td><td class="num">0 → <span class="chg">−2</span></td><td class="num">41% / 50% / 52%</td><td class="num"><b>48%</b></td></tr><tr><td>Undead</td><td><b>Dracula</b></td><td class="num">0</td><td class="num">81% / 77% / 75%</td><td class="num"><b>78%</b></td></tr><tr><td>Undead</td><td><b>The Grafter</b></td><td class="num">0</td><td class="num">80% / 80% / 75%</td><td class="num"><b>78%</b></td></tr><tr><td>Undead</td><td><b>Witch King</b></td><td class="num">0</td><td class="num">86% / 81% / 76%</td><td class="num"><b>81%</b></td></tr><tr><td>Mages</td><td><b>Archmagus Solenne</b></td><td class="num">+3</td><td class="num">36% / 47% / 41%</td><td class="num"><b>41%</b></td></tr><tr><td>Mages</td><td><b>Brewmaster Kael</b></td><td class="num">+1 → <span class="chg">0</span></td><td class="num">45% / 45% / 40%</td><td class="num"><b>43%</b></td></tr><tr><td>Mages</td><td><b>Hexblade Mirena</b></td><td class="num">0</td><td class="num">40% / 50% / 40%</td><td class="num"><b>43%</b></td></tr></tbody></table>
+
+  <h3>New content ideas</h3>
+  <p>You asked for new modifiers, items and mercenaries where they'd help. These aim at the gap in the data, Undead's corpses and revives, and give every faction a counter-pick. Each was tested once against Undead, Elves and Orcs in the scratch copy. The AIs have never trained with them, so they may misjudge them.</p>
+  <table><tbody><tr><th>Idea (tested in a scratch copy only)</th><th>Undead vs Elves</th><th>Undead vs Orcs</th><th>Undead (both)</th><th>Notes</th></tr><tr><td><b>The game now</b></td><td class="num">82%</td><td class="num">74%</td><td class="num"><b>78%</b></td><td></td></tr><tr><td><b>Battlefield: Hallowed Ground</b>: deaths leave no corpses and the dead can't be revived. One more battlefield in the pool (there are 8 now)</td><td class="num">78%</td><td class="num">66%</td><td class="num"><b>72%</b></td><td>Undead scored 0.47 a fight on it (a win is 1, a draw 0.5) against 0.54 on the other battlefields, and bought 11% fewer units with corpses</td></tr><tr><td><b>Item: Holy Relic</b> (merchant, tier 3): units your units kill leave no corpse and can't be revived</td><td class="num">73%</td><td class="num">68%</td><td class="num"><b>70%</b></td><td>Taken only 16 times, 10 of them by Undead, for whom it does nothing useful: the AIs don't know what it is for yet</td></tr><tr><td><b>Mercenary: Exorcist</b> (round-10 camp, tier 3): 6 gold, 2/4, Ranged, <i>Hallow</i> (units it kills leave no corpse and can't be revived)</td><td class="num">78%</td><td class="num">72%</td><td class="num"><b>75%</b></td><td>Taken in 14% of offers (the most popular mercenary, the Gargoyle: 63%)</td></tr><tr><td><b>Mercenary: Flail Swinger</b> (round-2 camp, tier 1): 4 gold, 1/3, Sweep: an early answer to Hordes and pairs, for everyone</td><td class="num">76%</td><td class="num">74%</td><td class="num"><b>75%</b></td><td>Taken in 22% of offers</td></tr></tbody></table>
+  <p>All four moved Undead by 3–8 points in one run. That is about the size of a single run's noise here, so none of them is a fix on its own. What they add is choices against corpses and Revive, which is variety.</p>
+  <table>
+    <tbody><tr><th>Idea</th><th>Proposal</th><th>Your call</th></tr>
+    <tr data-pick="S180" data-label="New battlefield: Hallowed Ground (deaths leave no corpses, the dead cannot be revived)" class=""><td><b>Battlefield: Hallowed Ground</b></td><td>Three rounds with the Graveyard and Revive switched off; nothing changes elsewhere. It needs no AI learning: it simply happens. Undead did worse on it (0.47 a fight against 0.54). <b>The one I'd add first</b>, for variety rather than as the Undead fix.</td></tr>
+    <tr data-pick="S181" data-label="New item: Holy Relic (units your units kill leave no corpse and cannot be revived), not offered to Undead" class=""><td><b>Item: Holy Relic</b></td><td>A tier 3 merchant item for every faction but Undead (items can already be kept from one faction). The test says little: the AIs took it 16 times, mostly as Undead. It needs a retrain before it shows anything.</td></tr>
+    <tr data-pick="S182" data-label="New mercenary: Exorcist (round-10 camp, 6 gold, 2/4, Ranged, Hallow)" class=""><td><b>Mercenary: Exorcist</b></td><td>A counter-pick against Undead and Revive for everyone. Rarely taken in the test (14% of offers), so its effect was small.</td></tr>
+    <tr data-pick="S183" data-label="New mercenary: Flail Swinger (round-2 camp, 4 gold, 1/3, Sweep)" class=""><td><b>Mercenary: Flail Swinger</b></td><td>An early answer to Hordes for everyone. Taken in 22% of offers. It also hits the Mages' Gremlins, so it would cost Mages a little.</td></tr>
+  </tbody></table>
+
+  <h3>Strategic variety</h3>
+  <p>Per faction, how many of its 10 units are a real choice (bought in 10–90% of games, last run) and which are bought almost every game. It held at 6–8 per faction through the tune.</p>
+  <table><tbody><tr><th>Faction</th><th>Units with a real choice (10–90% of games)</th><th>Bought almost every game (&gt;90%)</th></tr><tr><td>Humans</td><td class="num">7 of 10</td><td>Spearman 91%, Swordsman 97%, Heavy Swordsman 100%</td></tr><tr><td>Elves</td><td class="num">7 of 10</td><td>Woodsman 95%, Dwarf 100%, Ironkin 97%</td></tr><tr><td>Orcs</td><td class="num">7 of 10</td><td>Berserker 98%, Wolf Rider 96%, Warg Rider 95%</td></tr><tr><td>Undead</td><td class="num">7 of 10</td><td>Skeleton 100%, Skeleton Warrior 98%, Zombie 100%</td></tr><tr><td>Mages</td><td class="num">7 of 10</td><td>Stone Golem 94%, Iron Golem 93%, Potion Master 92%</td></tr></tbody></table>
+  <p>Nothing is left out: every unit is bought in at least 10% of games. The automatic buys are each faction's cheap early units plus one mid-tier unit, which is normal. Variety is thinner in the extra buildings: the Graveyard (98% of Undead games) and the Tree of Life (93% of Elves games) are automatic, and the Recruiting Hall is built in 86% of all games. The Mages Guild is the opposite: built in only 18% of Mages games, and Mages win 35% of the games where they build it against 42% where they don't. At 6 gold it looks overpriced, but that's for the next Mages pass.</p>
+
+  <h2 id="mages">Mages: your Tower-inspired faction (24–25 Dec)</h2>
+  <p class="lede">Built from <code>Tower-inspired faction design draft.docx</code>, tuned with Hard v2 (the balance marker) on 24 Dec, then retuned overnight after your late changes (Stone Golem 1 attack, Genie +2, heals put Burn out, Mage and Archmage Sweep, Immune, draws score nothing). Only Mages prices changed in the Mages runs; every faction's AI retrained against them each pass. Working name "Mages": rename it if you like.</p>
+  <div class="callout ok"><b>Final measurement</b> (200 games per pairing and seat, Hard v2, your three heroes and all your late changes): <b>Mages 40%</b> (vs Humans 56%, vs Elves 42%, vs Orcs 58%, vs Undead 5%). In the all-faction check that followed, after the other factions' mild tune and two more retrains: 40% (vs Humans 68%, vs Elves 43%, vs Orcs 32%, vs Undead 20%). The swings between the two (vs Orcs especially) are AI retrain noise: each retrain moves single matchups by 10–25 points, so only large, repeated gaps are real. The real one is <b>Undead</b>, which now beats everyone: see <a href="#balance25">Balance check, all factions</a>.</div>
+
+  <h3>What's in the game</h3>
+  <ul>
+    <li><b>Ten units</b> with your draft's stats (Stone Golem now 1 attack, your change). Buildings started at the unit's own price; changes are highlighted. "Bought in" is the share of Mages games that bought the unit; fight score is the share of fights it was in that its side won (0.5 = average).</li>
+  </ul>
+  <table><tbody><tr><th>Unit</th><th>Tier</th><th>Cost (draft → now)</th><th>Building</th><th>Stats</th><th>Keywords</th><th>Bought in</th><th>Fight score</th></tr><tr><td><b>Gremlin</b></td><td>1</td><td class="num">3 → <span class="chg">2</span></td><td class="num">–</td><td class="num">1/2</td><td>Applies Weak 1</td><td class="num">89%</td><td class="num">0.52</td></tr><tr><td><b>Master Gremlin</b></td><td>1.5</td><td class="num">5 → <span class="chg">4</span></td><td class="num">5</td><td class="num">1/3</td><td>Half-Ranged, Applies Weak 1</td><td class="num">38%</td><td class="num">0.40</td></tr><tr><td><b>Stone Golem</b></td><td>2</td><td class="num">5 → <span class="chg">6</span></td><td class="num">5</td><td class="num"><span class="chg">1</span>/3</td><td>Armor 1, Shield, Applies Vulnerable 1</td><td class="num">73%</td><td class="num">0.48</td></tr><tr><td><b>Iron Golem</b></td><td>2.5</td><td class="num">8 → <span class="chg">10</span></td><td class="num">8</td><td class="num">2/4</td><td>Heavy Armor 1, Shield, Applies Vulnerable 2</td><td class="num">93%</td><td class="num">0.46</td></tr><tr><td><b>Alchemist</b></td><td>3</td><td class="num">7 → <span class="chg">5</span></td><td class="num">7</td><td class="num">2/4</td><td>Strengthen Ally 1</td><td class="num">94%</td><td class="num">0.49</td></tr><tr><td><b>Potion Master</b></td><td>3.5</td><td class="num">10 → <span class="chg">9</span></td><td class="num">10</td><td class="num">3/5</td><td>Strengthen Ally 1, Toughen Ally 1</td><td class="num">89%</td><td class="num">0.55</td></tr><tr><td><b>Mage</b></td><td>4</td><td class="num">8 → <span class="chg">6</span></td><td class="num">8</td><td class="num">2/3</td><td>Ranged, Magical Attack, Sweep</td><td class="num">33%</td><td class="num">0.43</td></tr><tr><td><b>Archmage</b></td><td>4.5</td><td class="num">13 → <span class="chg">11</span></td><td class="num">13 → <span class="chg">8</span></td><td class="num">3/5</td><td>Ranged, Advanced Magical Attack, Sweep</td><td class="num">9%</td><td class="num">0.44</td></tr><tr><td><b>Genie</b></td><td>5</td><td class="num">11 → <span class="chg">9</span></td><td class="num">11</td><td class="num">3/5</td><td>Flying, Random Buff 1</td><td class="num">87%</td><td class="num">0.48</td></tr><tr><td><b>Djinn</b></td><td>5.5</td><td class="num">17 → <span class="chg">15</span></td><td class="num">17</td><td class="num">2/7</td><td>Flying, Attacks 2, Harass, Applies Burn 1, Random Buff 2</td><td class="num">43%</td><td class="num">0.42</td></tr></tbody></table>
+  <ul>
+    <li><b>Statuses</b>: Weak, Vulnerable, Burn (damage after the unit's next turn, ignoring armour), Blind, Slow, Strengthen, Toughen and Haste, up to 9 of a kind. <b>Strengthen X</b> is +X attack <i>and Sweep X</i> on the next attack; <b>Burn</b> is put out by a heal or revive, which then heals nothing; the <b>Mage and Archmage</b> have Sweep. <b>Random buffs</b> (Genie, Djinn, Mages Guild) pick Strengthen 1, Toughen 1 or Haste. <b>Immune</b> units (Dragons, Wight/Banshee, Priest/Archpriest, Cave/Mountain Troll, and three mercenaries) can't be given debuffs.</li>
+    <li><b>Mages Guild</b>: 5 levels at <b>6/7/8/9/10</b> (draft 5/6/7/8/9). Built: level 1 in 19% · level 2 in 7% · level 3 in 5% · level 4 in 3% · level 5 in 2%. Games with it won 37%, without it 41%: the AIs rightly see it as weak for its price (see below).</li>
+    <li><b>Faction buildings</b>: Pairing I 11 → <span class="chg">9</span> (built in 24%), Pairing II 16 → <span class="chg">17</span> (65%), <b>University</b> 40 → <span class="chg">28</span> (unique: your units' buff and debuff numbers +1; 17%).</li>
+  </ul>
+
+  <h3>How the tuning went</h3>
+  <ol>
+    <li><b>Baseline</b> (draft prices, placeholder heroes with no ability): Mages 80%. Stone and Iron Golems were bought in every game; tiers 4–5 in under 5%.</li>
+    <li>Golems +2 overshot (Mages 26%), so steps became +1 only. Three passes settled at 41–54%.</li>
+    <li><b>An AI bug</b>: Hard v2's position judge counted a unit nobody had bought about 1000× too much, so rare units got random verdicts. Fixed (commit 35a7d5f), and Hard v2 now also tries each affordable unbuilt building as its own plan. This changed how the AI plays <i>every</i> faction (see the Undead finding in the balance check).</li>
+    <li>The five concept heroes, then your picks (Solenne, Mirena, Kael) and Sweep 1 in the random buffs: <b>48%</b>, vs Undead 21% (22:22, 24 Dec).</li>
+    <li><b>Your late changes</b>, then overnight: a big retrain (Medium 8 rounds, Hard network 12 generations, judge 8000 games), four passes and this measurement. Pass by pass: 33%, 31%, 39%, 47%, then 40% in the larger final measurement. The tuner moved Stone Golem 8 → 6, Gremlin 3 → 2, Potion Master 10 → 9, Archmage building 9 → 8, Kael's start gold +1 → 0, and <b>Genie 9 → 7</b>, undoing your +2 (S170 below).</li>
+  </ol>
+  <table>
+    <tbody><tr><th>Genie price</th><th>Your call</th></tr>
+    <tr data-pick="S170" data-label="Genie price: 9, my +2 (the game has 9 now)" class=""><td><b>9, your +2.</b> I put it back after the tuner: the tuner lowered it only because Mages were at 33% after the changes, mostly from the Undead matchup. A tier 5 unit at 7 is the cheapest T5 in the game (Reaper 10, Giant 12, Dragon 14, Knight 14), and it was bought in 87% of games at 7. Tested this morning in the Mages pairings: Mages 36% with the Genie at 9 against 38% at 7, so the price is worth about 2 points. The game has <b>9</b> now.</td></tr>
+    <tr data-pick="S171" data-label="Genie price: 7, the tuner's value" class=""><td><b>7, the tuner's value</b>: Mages about 2 points stronger while the Undead problem stands.</td></tr>
+  </tbody></table>
+  <p>The full log is in <code>TestResults/mages-tuning.txt</code>. Medium (ValueAI) got short retrains only and still needs its proper retrain.</p>
+
+  <h3>Heroes (your picks, 24 Dec)</h3>
+  <p>All three are now within a few points of each other and of the faction (40%). With about 133 games per hero per opponent, each per-faction number is ±4 points. Kael's +1 went back to 0 overnight.</p>
+  <table><tbody><tr><th>Hero</th><th>Ability</th><th>Start gold</th><th>Overall</th><th>vs Humans</th><th>vs Elves</th><th>vs Orcs</th><th>vs Undead</th></tr><tr><td><b>Archmagus Solenne</b><br><i>Guild scholar</i></td><td>Every Mages Guild level costs 2 less. <span style="color:var(--muted)">Spells first: build the Guild early and high, so every fight opens with several buffs on your side and debuffs on theirs.</span></td><td class="num">+3</td><td class="num"><b>38%</b> (584 games)</td><td class="num">48%</td><td class="num">38%</td><td class="num">57%</td><td class="num">9%</td></tr><tr><td><b>Hexblade Mirena</b><br><i>Hex</i></td><td>At the start of each fight, the enemy's first 2 cards get Weak 1 and Vulnerable 1. <span style="color:var(--muted)">Disruption that works with any army: their openers hit softer and fall faster.</span></td><td class="num">+0</td><td class="num"><b>42%</b> (525 games)</td><td class="num">61%</td><td class="num">38%</td><td class="num">64%</td><td class="num">3%</td></tr><tr><td><b>Brewmaster Kael</b><br><i>Potent brews</i></td><td>The buffs your units give are 1 stronger (Strengthen, with its Sweep, and Toughen from Alchemists, Potion Masters, Genies and the Djinn). <span style="color:var(--muted)">Support-heavy middle tiers: Alchemists and Potion Masters make every other unit better.</span></td><td class="num">+0</td><td class="num"><b>41%</b> (491 games)</td><td class="num">61%</td><td class="num">50%</td><td class="num">54%</td><td class="num">3%</td></tr></tbody></table>
+
+  <h3>The Undead matchup</h3>
+  <div class="callout block"><b>Mages win 5% against Undead</b> in this measurement (20% in the later all-faction check). It is no longer a Mages-only problem: Undead now beat Elves and Orcs about 4 to 1 as well. The cause and the options are in <a href="#balance25">Balance check, all factions</a>. Against Mages specifically, Undead Hordes and Revive soak up one-target debuffs (Wight and Banshee are now Immune too), and Undead <i>Heavy</i> ignores the golems' armour.</div>
+
+  <h3>Rules I had to decide</h3>
+  <p>The draft or your requests left these open. Tick <b>No</b> and comment on any you'd change.</p>
+  <table><tbody><tr><th>Rule I chose (the draft or your request left it open)</th><th>Keep it?</th></tr><tr data-pick="S153" data-label="Mages rule: Advanced Magical Attack (Archmage) applies one debuff, chosen in order: Blind on ranged, Slow on flying or mounted, Burn on armoured, Weak on attack 3+, Vulnerable on health 3+, otherwise Weak" class=""><td>Advanced Magical Attack (Archmage) applies one debuff, chosen in order: Blind on ranged, Slow on flying or mounted, Burn on armoured, Weak on attack 3+, Vulnerable on health 3+, otherwise Weak.</td></tr><tr data-pick="S154" data-label="Mages rule: Strengthen Ally, Toughen Ally and Random Buff are given when the unit activates, to random other allies" class=""><td>Strengthen Ally, Toughen Ally and Random Buff are given when the unit activates, to random other allies.</td></tr><tr data-pick="S155" data-label="Mages rule: Statuses of the same kind stack (Weak 1 + Weak 1 = Weak 2)" class=""><td>Statuses of the same kind stack (Weak 1 + Weak 1 = Weak 2).</td></tr><tr data-pick="S156" data-label="Mages rule: Blind, Slow and Haste last for one attack" class=""><td>Blind, Slow and Haste last for one attack.</td></tr><tr data-pick="S157" data-label="Mages rule: Weak and Strengthen apply to the next attack only (the Djinn's first of its two attacks)" class=""><td>Weak and Strengthen apply to the next attack only (the Djinn's first of its two attacks).</td></tr><tr data-pick="S158" data-label="Mages rule: University: +1 to the numbers your units apply (Iron Golem Vulnerable 2 becomes 3); the Mages Guild's casts are not amplified" class=""><td>University: +1 to the numbers your units apply (Iron Golem Vulnerable 2 becomes 3); the Mages Guild's casts are not amplified.</td></tr><tr data-pick="S159" data-label="Mages rule: Upgraded units have a full price and upgrading pays the difference, as for the other factions" class=""><td>Upgraded units have a full price and upgrading pays the difference, as for the other factions.</td></tr><tr data-pick="S160" data-label="Mages rule: Mages Guild casts happen before the first card: one random buff on one of your units and one random debuff on an enemy, per level" class=""><td>Mages Guild casts happen before the first card: one random buff on one of your units and one random debuff on an enemy, per level.</td></tr><tr data-pick="S161" data-label="Mages rule: Working name of the faction: Mages" class=""><td>Working name of the faction: Mages.</td></tr><tr data-pick="S165" data-label="Mages rule: Strengthen X brings Sweep X (your change): a bigger Strengthen sweeps harder too (University or Kael: Strengthen 2 = +2 attack and Sweep 2); it adds to a Sweep keyword; the Mages Guild's Strengthen stays 1, like its other casts" class=""><td>Strengthen X brings Sweep X (your change): a bigger Strengthen sweeps harder too (University or Kael: Strengthen 2 = +2 attack and Sweep 2); it adds to a Sweep keyword; the Mages Guild's Strengthen stays 1, like its other casts.</td></tr><tr data-pick="S166" data-label="Mages rule: A heal or revive on a burning unit puts the burn out instead of healing (your change, replacing the mini-wound); the same for Holy Water, the First Aid Tent and Leech; a burn also ends when its unit dies" class=""><td>A heal or revive on a burning unit puts the burn out instead of healing (your change, replacing the mini-wound); the same for Holy Water, the First Aid Tent and Leech; a burn also ends when its unit dies.</td></tr><tr data-pick="S167" data-label="Mages rule: Statuses stack up to 9 at most (needed so two units that can only deal each other 0 damage still end in a stalemate)" class=""><td>Statuses stack up to 9 at most (needed so two units that can only deal each other 0 damage still end in a stalemate).</td></tr><tr data-pick="S168" data-label="Mages rule: Immune blocks Weak, Vulnerable, Burn, Blind and Slow from any source (units, the Mages Guild and Hexblade Mirena's hex); the Guild's random debuffs only pick enemies they can affect, but Mirena's hex on an Immune front card is wasted" class=""><td>Immune blocks Weak, Vulnerable, Burn, Blind and Slow from any source (units, the Mages Guild and Hexblade Mirena's hex); the Guild's random debuffs only pick enemies they can affect, but Mirena's hex on an Immune front card is wasted.</td></tr><tr data-pick="S169" data-label="Mages rule: Immune mercenaries, one per camp tier (you asked me to choose): Gargoyle (T1.5 camp), Dwarven Ballista (T3.5) and Steel Golem (T5.5): stone, machines and metal" class=""><td>Immune mercenaries, one per camp tier (you asked me to choose): Gargoyle (T1.5 camp), Dwarven Ballista (T3.5) and Steel Golem (T5.5): stone, machines and metal.</td></tr></tbody></table>
+
+  <h3>Also worth knowing</h3>
+  <ul>
+    <li><b>Mages Guild</b>: built in 19% of Mages games, and games with it won less. One random buff and one random debuff per level is weak for 6+ gold, and Immune enemies now dodge the debuffs. If you want the Guild central: cheaper levels (e.g. 4/5/6/7/8) or two casts per level (not tested).</li>
+    <li><b>University</b> is built in 17% at 28: +1 on statuses is a small boost for its price.</li>
+    <li><b>Mage and Archmage</b> are still rare (33% and 9% of games), even with Sweep and the Archmage building at 8.</li>
+  </ul>
+  <h2 id="uipass">UI and sound pass (23 Dec, night)</h2>
+  <div class="callout ok" id="ui-24dec"><b>Your UI notes (24 Dec evening, done; commit 2f03fed):</b>
+  <ul>
+    <li><b>Start screen:</b> faction, hero, opponent and difficulty are four large buttons. Each opens a list of its choices under the button, with pictures and descriptions; on phones the list opens in the middle of the screen. Hover or press and hold a choice to read all of it.</li>
+    <li><b>Tooltips:</b> on a touch screen the box sits wholly above your finger, about 0.6 inch clear, or beside it when there isn't room above.</li>
+    <li><b>Build screen:</b> every building is a button of the same size, in a grid: one per tier (tap to build, tap again for the upgrade building), the faction buildings, then the extras. The Mages Guild is one button through its five levels; the Workshop's machines and the Potion Tent's potions have a button each. A tap builds; press and hold only reads. The per-tier Recruit buttons are gone: one <b>Recruit units</b> button opens the window with every unit.</li>
+    <li><b>Banks:</b> unbuilt tiers show their bank too ("Bank 1 once built", starting at 1). A green <b>+N</b> shows what was added this round, and the tooltip says why (its growth, an item, a hero, the Recruiting Hall, a new building). A bank a hero makes grow before its building is built (Gwendalyn, Arthur) has a green bar with the hero's name; one an item speeds up (Elven Bread, Cornucopia...) has a blue bar naming the item.</li>
+    <li><b>Building pictures:</b> HoMM3 town-screen icons, matched by town (Humans Castle, Elves Rampart, Orcs Stronghold, Undead Necropolis, Mages Tower), with the upgraded dwelling once upgraded and the Mage Guild's five levels. Like the unit portraits, they are placeholders, git-ignored and private: replace them before anyone else sees the game.</li>
+  </ul></div>
+  <div class="callout ok" id="ui-24dec-late"><b>UI pass 2, phones in portrait first (24 Dec, late; three rounds of screenshots, review and fixes; commits 2bab46b, a279792):</b>
+  <ul>
+    <li><b>Size:</b> on phones held upright everything is about a third bigger. Text was about 9–10 sp and buttons about 25 dp on a Pixel 6 Pro; now text is about 13 sp and the main buttons about 40 dp.</li>
+    <li><b>Top bar:</b> one row on phones: round, your gold, the score in faction colours, and a menu button (audio, and New game, which asks first). Army sizes moved to the army buttons.</li>
+    <li><b>Build screen:</b> <b>Recruit units</b> and <b>End turn</b> are the two big buttons at the bottom (Recruit larger, as you asked), with your army, theirs, the camp or merchant and Auto-buy below. Building pictures fill their frames, and unbuilt banks take one line. The Workshop's machines are bought in Recruit now.</li>
+    <li><b>Army windows:</b> each side's hero is shown large (portrait, name, ability), the army as portraits with counts, and items as icons.</li>
+    <li><b>Fights:</b> on phones the cards grow to fill the tall lanes, the FRONT column is narrow, the battlefield has its own line, and the buttons drop keyboard hints. Mages statuses show as HoMM-style spell icons with their numbers (hover or hold for the rule).</li>
+    <li><b>Popups:</b> the mercenary camp and the merchant list one offer per row on phones; items have artifact icons; locked units stay visible under a lighter padlock.</li>
+    <li><b>Pictures (placeholders, git-ignored and private like the others):</b> every unit and mercenary now uses HoMM3's larger creature-window cut-outs (100×130, crisper than the old 58×64 portraits), heroes have HoMM3 hero portraits, items HoMM3 artifacts and statuses HoMM3 spell icons. Each folder's README lists what stands in for what.</li>
+  </ul></div>
+  <div class="callout"><b>Critique before the pass:</b> flat grey rectangles and a system font made it read as a debug tool, not a fantasy game. There was no backdrop, depth or texture. Buttons had no shape, shading or press feedback. The fight log spilled over the opponent's lane. Fight and game results were a line of text in a corner. The Build screen's mini-cards were too small to read. There was no sound at all.</div>
+  <div class="callout ok"><b>What I took from other games:</b>
+  <ul>
+    <li><b>Auto-battlers</b> (Teamfight Tactics' shop work, card-battler devlogs): unit readability in the shop matters most. Keep the board open and the round information to one side.</li>
+    <li><b>Game feel</b> ("juice" guides, Balatro breakdowns): each hit combines a short freeze (60–120 ms), a flash, a small shake that grows with the damage, and a number that pops up. Values roll rather than snap, and cards enter with a spring. Too much juice hides the mechanics, so keep it short.</li>
+    <li><b>Heroes of Might and Magic</b>: the town screen shows buildings, and a dwelling opens a recruit dialog with the cost per unit and a <i>Max</i> button. Your Build screen and Recruit window already follow this. Max is now added.</li>
+  </ul></div>
+  <div class="callout ok"><b>Done (commits 2e08198, a32cb7f):</b>
+  <ul>
+    <li><b>Look:</b> a textured slate backdrop with a warm glow and slowly drifting embers, and a gold-trimmed top bar. Rounded, bevelled buttons grow under the pointer and press in. Panels are rounded with soft shadows. Headings use Marcellus and the logo Cinzel Decorative (both SIL Open Font License).</li>
+    <li><b>Setup:</b> faction cards show their tier 5 unit's art.</li>
+    <li><b>Build screen:</b> portrait tiles in place of the tiny cards. The Recruit window has a <b>Max</b> button. Popups ease in once, a bought unit bumps, the gold count rolls, and a round title card ("Round 5 · +9 gold · Marsh") sweeps in at each round start.</li>
+    <li><b>Fight:</b> lanes glow in the battlefield's colour, with its name and rule shown. Hits have impact rings, and big hits get a short freeze and a board shake (skipped in fast forward). The log is clipped to its panel. A VICTORY / DEFEAT / FIGHT WON banner plays with a jingle. Mercenaries have bronze cards.</li>
+    <li><b>Sound:</b> 37 effects from Kenney's CC0 packs: clicks, coins, building, potions, cards, hits by kind (melee, heavy, ranged, armour-blocked, spear, cleave, machines), deaths, heals and revives. Pizzicato jingles for wins, losses and events, chosen by measuring their pitch: rising for wins, falling for losses. Volumes are evened out by measured loudness.</li>
+    <li><b>Music:</b> two CC0 medieval loops by RandomMind, quiet, with fade-ins. One audio button cycles on, effects only and muted. Credits are in <code>Assets/Hommage/Audio/CREDITS.txt</code>.</li>
+  </ul></div>
+  <div class="callout"><b>Further ideas (not done):</b>
+  <ul>
+    <li>Art for the mercenaries (they show monograms) and a proper card back.</li>
+    <li>Health bars that drain smoothly.</li>
+    <li>Gold coins that fly to the counter when income arrives.</li>
+    <li>A short fight intro ("Round 8: Orcs vs Humans").</li>
+    <li>A settings panel with volume sliders.</li>
+    <li>Phone vibration on big hits.</li>
+    <li>A colour-blind check of the faction colours.</li>
+    <li>Hover previews of a unit's full card on the Build screen (PC).</li>
+  </ul></div>
+
+  <h2 id="findings">1. What the data says (and corrections to the brief)</h2>
+  <p>From this morning's 48,000-game evaluation (main AI, 3 seeds × 1,000 games per pairing) and the buff tests. Where the brief and the data disagree, the data probably reflects how the <em>AI</em> plays. Your games may feel different.</p>
+
+  <h3 id="f-rush">1.1 The tier 5 rush is universal, not just strong</h3>
+  <table>
+    <tbody><tr><th>Faction</th><th>T5 built</th><th>Avg round</th><th>T4 built</th><th>Win rate when T4 is never built</th><th>Notes</th></tr>
+    <tr><td>Humans</td><td class="num">100%</td><td class="num">4.4</td><td class="num">90%</td><td class="num">60%</td><td>T2 and T3 built early (Arthur is forced to)</td></tr>
+    <tr><td>Elves</td><td class="num">100%</td><td class="num">5.1</td><td class="num">34%</td><td class="num">49%</td><td>T2/T3 bought in round 1–2 (cheap), then straight to Dragon</td></tr>
+    <tr><td>Orcs</td><td class="num">100%</td><td class="num">7.1</td><td class="num">64%</td><td class="num">59%</td><td><b>T3 built in only 20% of games</b>; skipping it wins 52% vs 40%</td></tr>
+    <tr><td>Undead</td><td class="num">100%</td><td class="num">5.7</td><td class="num">36%</td><td class="num">61%</td><td>T2/T3 in round 1–2, then Reaper</td></tr>
+  </tbody></table>
+  <p><b>Win rate barely depends on <em>when</em> T5 is built</b> (46–58% across build rounds). Every AI does it, so it doesn't separate winners from losers. It's the only plan. Games that <em>skip</em> T4 are won more often. Mid tiers aren't just unused: buying them actively loses.</p>
+
+  <h3 id="f-units">1.2 Underused units: brief vs data</h3>
+  <table>
+    <tbody><tr><th>Faction</th><th>Brief says rarely seen</th><th>Data (bought in % of games)</th><th>Verdict</th></tr>
+    <tr><td>Humans</td><td>T2, T3</td><td>Crossbowman 68%, <b>Arbelist 96%</b>, Priest 2%, Archpriest 94%, <b>Heavy Swordsman 0%</b>, Pikeman 24%</td><td>The T2/T3 lines <em>are</em> used (as upgraded units); the real hole is T4.5. The Priest is a stepping stone, which is fine.</td></tr>
+    <tr><td>Elves</td><td>T1, T4</td><td>Woodsman 91%, Ranger 56%, <b>Pegasus 0%</b>, <b>Longbowman 21%</b>, <b>Sniper 0%</b></td><td>T4 confirmed. T1 is fine as fodder.</td></tr>
+    <tr><td>Orcs</td><td>T2, T3 (T4 somewhat)</td><td>Wolf Rider 35%, Warg Rider 95%, <b>Ogre 0%</b>, Rockthrower 14%, Cave Troll 50%, Mountain Troll 38%</td><td>T3 confirmed (the worst line in the game). Warg Riders are used.</td></tr>
+    <tr><td>Undead</td><td>T2</td><td>Zombie 100%, Abomination 72%, Banshee 0%, Lich 8%, Demilich 24%</td><td>T2 is core. The gaps are T3.5 and T4.</td></tr>
+  </tbody></table>
+  <p>Buffs from the earlier tests that changed AI behaviour: Skeleton cost 1 (0%→30%), Banshee Wound (0%→13%), Longbowman 3 health (17%→32%), Rockthrower cost 10 (8%→15%). The last three, plus Ogre 3 health, are now in the game; Skeleton cost 1 is not yet. Their effect only shows after a retrain (stage A).</p>
+
+  <h3 id="f-knight">1.3 Knights, Arthur and Gwendalyn</h3>
+  <ul>
+    <li><b>The Knight has the worst fight score of any T5</b> (0.40, against 0.48–0.54 for Dragon, Giant and Reaper). It survives 26% of fights, against 41% for the Dragon. It is bought in 99% of Human games because it's the cheapest T5 (cost 9, building 10). The brief's diagnosis (too cheap and too fragile) fits.</li>
+    <li><b>Arthur:</b> the earlier experiments show his build-order rule costs about 17 points, and his +6 gold buys that back. He loses tempo to the forced T2/T3 buildings, and the units behind them (Crossbowman, Priest) add little to a T5 rush. A tougher Knight improves his early-growth units, which lets his gold bonus come down.</li>
+    <li><b>Correction on Gwendalyn:</b> she <em>does</em> pay: −5 gold, tuned from −4. Her Spearman and Crossbowman (7 gold of units) sit <em>outside</em> the shared bank, so they are a free extra body and an early ranged unit for round-1 fights, and the Priest bank grows from round 1. Net she's ahead about 2 gold plus a bank slot, which is why the tuner charged her rather than paid her.</li>
+  </ul>
+
+  <h3 id="f-prices">1.4 Why some building prices barely moved</h3>
+  <ul>
+    <li><b>Many did move:</b>
+      <ul>
+        <li>Humans Pairing II 20→24, unique 40→45.</li>
+        <li>Elves Pairing I 10→15, Pairing II 20→17, unique 35→34.</li>
+        <li>Orcs Pairing I 9→3.</li>
+        <li>Undead Pairing I 8→4.</li>
+      </ul>
+      The ones that never moved: Undead Pairing II (12) and Pairing III (20), Orcs Pairing II (15) and unique (30), Humans Pairing I (15).</li>
+    <li><b>Reason 1, a flat search landscape:</b> a building that's rarely bought (Undead Pairing II 11%, Humans Pairing I 19%) barely affects win rates whatever its price. The search only accepts a change that beats sampling noise (±1–2 points), so it can't "see" these buildings.</li>
+    <li><b>Reason 2, the AI wasn't retrained during the price search:</b> the AI values a faction building as a learned share of the units it strengthens. Lowering a price makes it a little more attractive, but if the learned share is low, the AI still skips it until it's retrained. Price and AI were tuned in alternation, not together.</li>
+    <li><b>Reason 3, structure:</b> Undead Pairing II turns Zombies into triples, but Zombies already pair through Horde, so the upgrade from pair to triple is worth less than a non-Horde faction's single-to-pair.</li>
+    <li><b>Suggested starting changes</b> (question <a class="qref" href="#q-B7">B7</a>), then a joint search with a retrain between passes corrects them:
+      <ul>
+        <li data-pick="S01" data-label="Undead Pairing II 12 -&gt; 9">Undead Pairing II 12→9</li>
+        <li data-pick="S02" data-label="Undead Pairing III 20 -&gt; 16">Undead Pairing III 20→16</li>
+        <li data-pick="S03" data-label="Humans Pairing I 15 -&gt; 12">Humans Pairing I 15→12</li>
+        <li data-pick="S04" data-label="Elves Pairing I 15 -&gt; 12">Elves Pairing I 15→12</li>
+      </ul></li>
+  </ul>
+
+  <h3 id="f-bank">1.5 Strategy bank</h3>
+  <p>The bank has 24 AIs. After this morning's purge it is mostly "main" AIs descended from one line, plus 12 strategy AIs from 20 Dec. They are diverse in name, but all of them rush T5 (see 1.1), so there is little real strategic variety. The brief's cycle goal (A beats B beats C beats A within each matchup) is the right test of depth. Plan: stage C.</p>
+  <div class="card" data-pick="S05" data-label="Strategy bank rebuilt around matchup cycles (stage C)"><b>Suggestion:</b> rebuild the bank around matchup cycles: 3 archetypes per faction, keep 2–3 that form A&gt;B&gt;C&gt;A cycles.</div>
+
+  <h2 id="analysis">2. Proposals and critique</h2>
+
+  <h3 id="p-skip">2.1 Tier-skip penalty (brief 2a)</h3>
+  <p><b>Rule:</b> each normal building costs +1 for every unbuilt normal building of a lower tier, so T5 costs +3 at the start. <b>Expected effect:</b> small on its own. Income around rounds 3–6 is 5–10 a round, so +3 delays a T5 rush by under a round, and section 1.1 shows the build round barely matters. A T3 building (5–6 gold) refunds only 2 (1 off T4, 1 off T5), so skipping stays cheaper.</p>
+  <ul>
+    <li data-pick="S06" data-label="Tier-skip penalty +1 per missing lower tier">Penalty +1 per missing lower tier (the brief's version)</li>
+    <li data-pick="S07" data-label="Tier-skip penalty +2 per missing lower tier">Penalty +2 per missing lower tier</li>
+    <li data-pick="S08" data-label="Tier-skip penalty +1 combined with T5 counters">Penalty +1 combined with the T5 counters (2.2)</li>
+  </ul>
+  <p><b>Better:</b> test +1 (as the brief proposes) and +2 per missing tier, or +1 combined with the counters below. Stage B runs all three as A/B tests. Thematically it's clean: you need the infrastructure. It also strengthens Arthur's identity, since he follows the order anyway, so his gold bonus can drop.</p>
+
+  <h3 id="p-counters">2.2 Tier 5 counters (brief 2b)</h3>
+  <div class="grid2">
+    <div class="card" data-pick="S09" data-label="Hunter keyword (Ranged target T5 first)"><h4>"Hunter" (targeting keyword)</h4><p>Ranged attacks target a T5 enemy if one is on the table; otherwise normal targeting. <b>Fits:</b> Crossbowman/Arbelist (gives the Arbelist the role the brief asks for), Longbowman/Sniper (dragon hunters), Ogre Rockthrower. <b>Risk:</b> Ranged units already pick the "least-waste kill", so Hunter can make them worse against swarms. That's a real trade-off, which is good. Tooltip: "Hunter: always shoots at the largest enemy (tier 5) first."</p></div>
+    <div class="card" data-pick="S10" data-label="Giant Slayer keyword (+1 vs T5), one line per faction"><h4>"Giant Slayer x" (+x attack against T5)</h4><p>Simple and readable. <b>Fits:</b> Pikeman (spears against cavalry and dragons), Wolf/Warg Rider (pack hunters), Wight (deathly chill), Dwarf/Ironkin (classic giant-killers). Recommend <b>one unit line per faction</b> at T1–T4 so every faction has an answer. Also as an item: "Dragonbane", T2, your T2–T3 units gain Giant Slayer 1.</p></div>
+  </div>
+  <p>Counters beat nerfs here because they give a mid-tier unit a reason to exist <em>and</em> punish a rush without making T5 weak in the late game, which is the brief's aim. Each needs a short retrain in its test, otherwise the AI won't buy the counter unit (this is what the buff tests showed).</p>
+
+  <h3 id="p-roles">2.3 Underused units (brief 2c), "stepping stone" allowed</h3>
+  <table>
+    <tbody><tr><th>Unit</th><th>Problem</th><th>Suggestion</th><th>Theme / risk</th><th>Your call</th></tr>
+    <tr data-pick="S11" data-label="Arbelist: Hunter (or +1 health)"><td>Arbelist</td><td>Used heavily, but it's a T2.5 that does nothing special against T5</td><td>Hunter (2.2), or +1 health (4)</td><td>A crossbow that punches armour (it has Pierce) and now picks big targets. Hunter is better than more health.</td></tr>
+    <tr data-pick="S12" data-label="Heavy Swordsman: Armor 2 (keep Sweep) or Giant Slayer 1"><td>Heavy Swordsman</td><td>0% even with Sweep: +2 health for +4 gold and a building</td><td>Armor 2 (keep Sweep), or Giant Slayer 1</td><td>"Heavy" should mean armour. Armor 2 is a big step; watch Orcs vs Humans.</td></tr>
+    <tr data-pick="S13" data-label="Knight: +1 health, +3 cost (also test +2)"><td>Knight</td><td>Cheapest T5, worst T5</td><td>+1 health, +3 cost (brief); test +1/+2 as well</td><td>Fits: knights are expensive and sturdy. Lets Arthur's bonus drop.</td></tr>
+    <tr data-pick="S14" data-label="Sniper: Hunter + Giant Slayer 1"><td>Pegasus / Sniper</td><td>0%, Unicorn and Longbowman preferred</td><td>Sniper: Hunter + Giant Slayer 1 (a dragon-killer niche, matching the brief's note on Elf archers)</td><td>Pegasus can stay a stepping stone.</td></tr>
+    <tr data-pick="S15" data-label="Rockthrower: Hunter; Ogre building 7 -&gt; 6"><td>Ogre line</td><td>Ogre 0%, Rockthrower 14%</td><td>Rockthrower: Hunter (rocks at giants); Ogre building 7→6</td><td>Thematic. Rockthrower has many keywords already, so keep its tooltip readable.</td></tr>
+    <tr data-pick="S16" data-label="Cave Troll health 3 -&gt; 4"><td>Cave/Mountain Troll</td><td>50% / 38%, Cave Troll fight score 0.36</td><td>Cave Troll health 3→4</td><td>Trolls regenerate and are tough; very thematic.</td></tr>
+    <tr data-pick="S17" data-label="Lich building 8 -&gt; 7 (or Giant Slayer 1)"><td>Lich / Demilich</td><td>8% / 24%</td><td>Lich building 8→7, or Lich gains Giant Slayer 1 (curses)</td><td>Weaker theme; prefer the cost cut.</td></tr>
+    <tr data-pick="S18" data-label="Skeleton cost 1"><td>Skeleton</td><td>1%</td><td>Cost 1 (tested: 0%→30%)</td><td>Endless fodder. Recommended.</td></tr>
+    <tr data-pick="S19" data-label="Hunter on one ranged line per faction"><td>Ranged in general</td><td>Weak early: low attack, and they die to Flying</td><td>Hunter on one ranged line per faction</td><td>Avoid blanket Pierce, which would remove the Arbelist's identity.</td></tr>
+  </tbody></table>
+
+  <h3 id="p-content">2.4 New heroes (brief 5): one per faction, subtle, pushing mid tiers</h3>
+  <table>
+    <tbody><tr><th>Faction</th><th>Hero</th><th>Effect</th><th>Why it's different</th><th>Your call</th></tr>
+    <tr data-pick="S20" data-label="Hero: Marshal Edric (Humans)"><td>Humans</td><td><b>Marshal Edric</b></td><td>Muster: whenever you build a T2–T4 building, gain that tier's base unit free (outside the bank).</td><td>Pays you for building mid tiers in tempo, not in stats. Mirrors Gwendalyn's free units but tied to building.</td></tr>
+    <tr data-pick="S21" data-label="Hero: Thalia the Warden (Elves)"><td>Elves</td><td><b>Thalia the Warden</b></td><td>Waystones: each round you buy a T2–T4 unit, that tier's bank ticks 1 round sooner.</td><td>Rewards buying mid units every round; no stat buffs.</td></tr>
+    <tr data-pick="S22" data-label="Hero: Warchief Gorza (Orcs)"><td>Orcs</td><td><b>Warchief Gorza</b></td><td>Warband: for each of T2, T3 and T4 you own at least one unit of, all your units get +1 attack on their first attack.</td><td>Rewards a broad army over a narrow rush; up to +3 (needs a cap check in the sims).</td></tr>
+    <tr data-pick="S23" data-label="Hero: Velka the Gravecaller (Undead)"><td>Undead</td><td><b>Velka the Gravecaller</b></td><td>Corpse Harvest: when one of your T2–T4 units dies, add 1 to that tier's bank (once per tier per fight).</td><td>Death refills the mid tiers. Thematic.</td></tr>
+  </tbody></table>
+  <h3 id="p-items">2.5 New items (brief 5)</h3>
+  <table>
+    <tbody><tr><th>Item</th><th>Tier</th><th>Effect</th><th>Purpose</th><th>Your call</th></tr>
+    <tr data-pick="S24" data-label="Item: Guild Charter (T1)"><td>Guild Charter</td><td>T1</td><td>Your T2–T4 upgrade buildings cost 2 less.</td><td>Makes mid-tier upgrades (Heavy Swordsman, Banshee, Sniper) reachable.</td></tr>
+    <tr data-pick="S25" data-label="Item: Dragonbane (T2)"><td>Dragonbane</td><td>T2</td><td>Your T2–T3 units gain Giant Slayer 1.</td><td>A T5 counter you can draft into.</td></tr>
+    <tr data-pick="S26" data-label="Item: Signal Horn (T2)"><td>Signal Horn</td><td>T2</td><td>Your T2–T4 units gain First Strike 1.</td><td>A mid-tier tempo boost.</td></tr>
+    <tr data-pick="S27" data-label="Item: Watchtower (T3)"><td>Watchtower</td><td>T3</td><td>Your T3 and T4 banks gain 1 now and tick 1 round sooner.</td><td>Mid-tier supply.</td></tr>
+    <tr data-pick="S28" data-label="Item: Tower Shield (T4)"><td>Tower Shield</td><td>T4</td><td>Your T1–T4 units take 1 less damage from T5 attackers.</td><td>A late anti-rush defence. Distinct from armour (it only applies against T5).</td></tr>
+  </tbody></table>
+
+  <h3 id="p-mods">2.6 Daily modifiers (brief 7)</h3>
+  <ul>
+    <li data-pick="S29" data-label="Daily modifier popup"><b>UI:</b> a popup like the item choice, shown at the start of every buy phase that has a modifier: name, effect, and what changed for you (e.g. "+1 Swordsman in your T4 bank"). It stays until you close it. Non-CPU; stage A.</li>
+    <li><b>New modifiers that reward mid tiers:</b>
+      <ul>
+        <li data-pick="S30" data-label="Modifier: Mustering Day">Mustering Day: only T2–T4 banks tick this round, each by 1.</li>
+        <li data-pick="S31" data-label="Modifier: Market Day">Market Day: T2–T4 units cost 1 less this round.</li>
+        <li data-pick="S32" data-label="Modifier: Drill">Drill: your T2–T4 units get +1 health in this round's fight.</li>
+        <li data-pick="S33" data-label="Modifier: Veterans">Veterans: T2–T4 units bought this round arrive upgraded if you own the upgrade building.</li>
+      </ul>
+      As the brief says, these help at the margins only.</li>
+  </ul>
+
+  <h3 id="p-t5items">2.7 Tier 5 item check (brief 6)</h3>
+  <p data-pick="S34" data-label="T5 item check with items every 3 rounds (test only)">A test-only switch moves item rounds to every 3 rounds (3, 6, 9, 12, 15), so T5 items appear in most games. It only flags T5 items that are far off (more than ±10 points taken-vs-passed). It never balances T1–T4 items. One CPU job of about 20 minutes, stage B.</p>
+
+  <h2 id="schedule">3. Two-track schedule</h2>
+  <p>Only one heavy CPU job runs at a time: the simulator uses every core, so parallel jobs would just slow each other down. While it runs, I work on code and UI that doesn't need the CPU. Experiments use a separate simulator build, a separate AI values file and a separate units file, so they never disturb the live game or the playable build. Every job writes its log to <code>TestResults\</code> and is committed when it finishes, if the tests pass.</p>
+  <table>
+    <tbody><tr><th>Stage</th><th>CPU job (background)</th><th>Est.</th><th>Non-CPU work in parallel</th><th>Gate</th><th>Your call</th></tr>
+    <tr data-pick="S35" data-label="Schedule stage A"><td class="id">A</td><td>A1: retrain 30 generations on the current units (so the AI learns this morning's 8 unit changes), then a building-price pass with the price suggestions from 1.4 as the start.<br>A2: payoff matrix of the bank (who beats whom, strategy fingerprints).</td><td class="num">~3h</td><td>Daily-modifier popup UI.<br>Test switches for: tier-skip penalty (+1/+2), Hunter, Giant Slayer, Knight variants, item rounds every 3.<br>Mobile M1: touch input and hold-for-tooltip.</td><td>Your answers to <a class="qref" href="#q-B1">B1</a>–<a class="qref" href="#q-B6">B6</a> and <a class="qref" href="#q-M1">M1</a>/<a class="qref" href="#q-M2">M2</a></td></tr>
+    <tr data-pick="S36" data-label="Schedule stage B"><td class="id">B</td><td>A/B experiments, each with its own short retrain against a no-change control:
+      <ul>
+        <li>B-1: skip penalty +1</li>
+        <li>B-2: skip penalty +2</li>
+        <li>B-3: Hunter (chosen units)</li>
+        <li>B-4: Giant Slayer (chosen units)</li>
+        <li>B-5: Knight + Arthur</li>
+        <li>B-6: unit role tweaks (2.3)</li>
+        <li>B-7: T5 item check</li>
+      </ul></td><td class="num">~3h</td><td>Mobile M2: responsive layout (safe areas, phone aspect ratios, minimum touch sizes).<br>Mobile M3: Android build pipeline. Needs the Android module in Unity Hub; I'll give you the command.</td><td>You pick which changes go in (report with win rates, adoption and theme notes)</td></tr>
+    <tr data-pick="S37" data-label="Schedule stage C"><td class="id">C</td><td>Full cycle with the chosen changes: retrain 30, hero numbers (including Arthur's gold falling), faction buildings, unit buildings, retrain, then evaluation. Overnight.<br>Then the strategy-bank rebuild: 3 archetypes per faction trained against each other; keep a cycle-forming set of 2–3 per faction.</td><td class="num">~5h + 3h</td><td>New heroes and items (2.4/2.5, the ones you pick) implemented behind switches, with tests.<br>Mobile M4: save and resume (app sent to the background mid-game).</td><td>Balance review; you pick which new heroes and items to add</td></tr>
+    <tr data-pick="S38" data-label="Schedule stage D"><td class="id">D</td><td>New content: AI learns the new heroes and items (context values and item preferences, short retrain), then only their x-numbers are tuned (no wholesale retune, as the brief asks).</td><td class="num">~3h</td><td>Mobile M5: device testing on your phone, performance, polish.<br>Plan, balance log and suggestions doc updated.</td><td>Playtest on mobile</td></tr>
+  </tbody></table>
+
+  <h3 id="protocol">Experiment protocol</h3>
+  <ul>
+    <li data-pick="S39" data-label="Protocol: isolated short retrain + control per change">Every change gets an isolated <b>8–15 generation retrain</b> and is compared with a <b>control</b> that had the same retrain (otherwise the AI never buys a changed unit).</li>
+    <li>Report: faction win rates, worst matchup, hero rates, and <b>adoption</b> (how often the changed unit or building is bought). Noise is about ±3 points with 1 seed and 600 games, ±1.5 with 3 seeds and 1,000 games.</li>
+    <li data-pick="S40" data-label="Success criteria (T5 under 100%, worst matchup &lt;= 70%, heroes 45-55%)">Success means T5 is built in fewer than 100% of games, a T5 rush and a mid-tier plan both appear among winning AIs, the worst matchup is ≤ 70% and heroes are within 45–55%.</li>
+  </ul>
+
+  <h2 id="mobile">4. Mobile</h2>
+  <div class="grid2">
+    <div class="card" data-pick="S41" data-label="Mobile M1: touch input and hold-for-tooltip"><h4>M1 Input</h4><ul><li>Unity's UI already takes taps through the Input System; check that every button works by touch.</li><li>Keyword and hero/item tooltips use hover, which phones don't have: switch to press-and-hold (or tap a chip to open a small panel).</li><li>Keyboard shortcuts (Space/P/S/Enter) already have on-screen buttons.</li></ul></div>
+    <div class="card" data-pick="S42" data-label="Mobile M2: responsive landscape layout"><h4>M2 Layout</h4><ul><li>The UI is built for 1600×900 landscape. Add a canvas scaler matched to height, safe-area insets (notches), and minimum touch targets of about 44 points.</li><li>Phone aspect is about 19.5:9 (wider), which suits the lanes. The buy screen's side panel may need to collapse into a drawer.</li><li>Portrait would mean a new layout (<a class="qref" href="#q-M2">M2</a>).</li></ul></div>
+    <div class="card" data-pick="S43" data-label="Mobile M3: Android build pipeline"><h4>M3 Build</h4><ul><li>Android: Unity Hub → Add modules → Android Build Support (SDK/NDK/OpenJDK). IL2CPP, ARM64, and a debug keystore first.</li><li>I add a "Build Android" menu item and a command-line build. You install the APK over USB (<code>adb install</code>) or by copying it to the phone.</li><li>iOS needs a Mac with Xcode; Windows can only export the Xcode project.</li></ul></div>
+    <div class="card" data-pick="S44" data-label="Mobile M4-M5: save/resume via seed + choices, device testing"><h4>M4–M5 Lifecycle and testing</h4><ul><li>Save and resume: the game is deterministic, so saving seed + choices and replaying them restores a game. No big save format is needed.</li><li>Performance is low risk (uGUI, a few dozen cards); check frame time during fight animations on your phone.</li><li>Audio, haptics, store release: later.</li></ul></div>
+  </div>
+
+  <h2 id="questions">5. Questions (round 2; round 1 is answered in <code>Plan Advanced answers 1.html</code>)</h2>
+  <div class="q-filter"><label><input type="checkbox" id="hideAnswered"> Hide answered</label></div>
+  <div id="questionsRoot"></div>
+  <h3>General notes</h3>
+  <textarea id="generalNotes" placeholder="Anything else…"></textarea>
+</main>
+
+</div>
+
+<!-- Saved answers are embedded here by the "Save to file" button. -->
+<script id="saved-answers" type="application/json">{
+  "savedAt": "2026-12-25T12:19:16.246Z",
+  "answers": {
+    "S73": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S74": {
+      "sel": [
+        1
+      ],
+      "note": "Instead, lets apply battlefields from modifiers for multiple rounds. I like the ones already in the game, and the ones you have suggested EXCEPT hunted field, which only affects Undead."
+    },
+    "S75": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S76": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S77": {
+      "sel": [
+        0
+      ],
+      "note": "Please suggest new cards and mechanics which would help solve issues with currently problematic matchups."
+    },
+    "S78": {
+      "sel": [
+        0
+      ],
+      "note": "But have those costs as a starting point, then tune. Ensure items are only shown that are purchasable. And have one of the items be \"short supply\" at +1 cost and one of the items be \"on sale\" at -1 cost. This way individual items won't be as easily routinely ignored."
+    },
+    "S79": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S80": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S81": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S82": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S83": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S84": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S85": {
+      "sel": [
+        2
+      ],
+      "note": "I think Humans can have something like this. Or a \"workshop\" where you can purchase (or get given) 3 siege weapons (only one of each): Ballista: the first enemy each fight left on 1 health after it is attacked is shot and killed. First Aid Tent: The first allied unit each fight injured not killed when attacked is healed 1. Catapult: a 1 attack with Sweep made when your deck is emptied. Other teams can have other different building options to this."
+    },
+    "S86": {
+      "sel": [
+        2
+      ],
+      "note": "I think make this an event. \"Sell 1 unit for full value\", or a different one \"sell any number of units for half their value\""
+    },
+    "S87": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S88": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S89": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S90": {
+      "sel": [
+        1
+      ],
+      "note": "Maybe later"
+    },
+    "S91": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S92": {
+      "sel": [
+        1
+      ],
+      "note": "If we end up with more building options, we may make it so that T3-T5 buildings need 2-4 other buildings built before they can be built, this would include upgraded and non-unit-buildings"
+    },
+    "S93": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S94": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S95": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S96": {
+      "sel": [
+        0
+      ],
+      "note": "Make Open Plains \"Mounted and Flying +1 attack on first attack\""
+    },
+    "S97": {
+      "sel": [
+        0
+      ],
+      "note": "Make it just round 6 and 14, we can then make round 2, 10, and 18 mercenary rounds. Mercenaries can be drawn from a different tier for each (T1.5, T3.5, T5.5 unit equivalent strength)"
+    },
+    "S98": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S99": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S100": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S101": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S102": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S103": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S104": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S105": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S106": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S107": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S108": {
+      "sel": [
+        1
+      ],
+      "note": "I'd like a different Elf, Orc, and Undead building suggestions, workshop is thematic for Humans"
+    },
+    "S109": {
+      "sel": [
+        1
+      ],
+      "note": "I'd like a different Elf, Orc, and Undead building suggestions, workshop is thematic for Humans"
+    },
+    "S110": {
+      "sel": [
+        1
+      ],
+      "note": "I'd like a different Elf, Orc, and Undead building suggestions, workshop is thematic for Humans"
+    },
+    "S111": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S112": {
+      "sel": [],
+      "note": "Recruiting Hall can be \"Every round tick a unit bank 1, starting at T1 then up to T5\" (ie tick T1 next round, tick T2 the round after, tick T3 the round after etc.) It doesn't have to cost much I don't think"
+    },
+    "S113": {
+      "sel": [
+        2
+      ],
+      "note": "Lets leave this until later. It is a cool idea, but it will take a lot of work and balancing"
+    },
+    "S114": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S115": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S116": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S117": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S118": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S119": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S120": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S121": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S122": {
+      "sel": [
+        1
+      ],
+      "note": "Too targeted at 1 team. If we want an undead counter I suggest we swap with Griffin Rider. New name: Gargoyle. 6 gold. 2/2 Flying, Armor 1."
+    },
+    "S123": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S124": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S125": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S126": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S127": {
+      "sel": [
+        1
+      ],
+      "note": "Swapping use with Exorcist, new unit suggestion:\nDwarven Chain Shooter: 10 Gold. 1/5, Ranged, Attacks 2ce, Pierce, Sweep"
+    },
+    "S128": {
+      "sel": [
+        0
+      ],
+      "note": "Give it Heavy infinite. Armor counter moved from the archmage"
+    },
+    "S129": {
+      "sel": [
+        0
+      ],
+      "note": "What do you mean \"revives on what it hits\"? Also I think make it attack 3, and attacks 2, but give it a new keyword \"Harass\" which makes the 2 attacks always target different units (so it wounds multiple units)"
+    },
+    "S130": {
+      "sel": [
+        0
+      ],
+      "note": "Change name to Steel Golem"
+    },
+    "S131": {
+      "sel": [
+        0
+      ],
+      "note": "Same idea, but make it \"4/7, half-ranged, sweep\" without pierce, call it Oliphaunt"
+    },
+    "S133": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S134": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S135": {
+      "sel": [
+        1
+      ],
+      "note": "I suggest instead a \"Potion Tent\", it allows you to buy potions for the fight which themselves cost gold and give single fight benefits. Example \"Potion of Bloodlust: Cost 2. All units gain +1 attack against injured enemies this fight. Potion of Bigness: Cost 4. All units gain +1 health this fight. and Potion of Bravery: 3 Cost: All Units gain Giant Slayer 1 this fight.\""
+    },
+    "S136": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S137": {
+      "sel": [
+        0
+      ],
+      "note": "Base cost 12. 3 Corpses per gold, and units have to be bought entirely with corpses, but don't come from the bank when they are."
+    },
+    "S138": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S139": {
+      "sel": [
+        0
+      ],
+      "note": "Make the machine prices 3, and make them tunable"
+    },
+    "S140": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S141": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S142": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S143": {
+      "sel": [
+        0
+      ],
+      "note": "Drop Vanguard, might be a nice item or building ability but not a general one. For now I think it interrupts flow too much."
+    },
+    "S144": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S145": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S146": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S147": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S176": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S172": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S173": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S174": {
+      "sel": [
+        0
+      ],
+      "note": "Reduce the cost of Graveyard by 2-3 to make up for it. Max corpses to 20"
+    },
+    "S175": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S177": {
+      "sel": [
+        0
+      ],
+      "note": "Make it 7"
+    },
+    "S178": {
+      "sel": [
+        0
+      ],
+      "note": "Make it 8"
+    },
+    "S179": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S180": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S181": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S182": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S183": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S170": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S171": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S153": {
+      "sel": [],
+      "note": "I'm going to change it. Magical attack is now going to use useful debuffs like the old Advanced Magical Attack. Magical Attack can be:\nChoose randomly from the following debuffs to apply: Blind on ranged, Slow on flying or mounted, Burn on armoured, Weak on attack 3+, Vulnerable on health 3+, otherwise Weak. If the enemy has none of the above, apply either Burn 1, Weak 1, or Vulnerable 1 randomly.\n\nAdvanced Magical Attack should now be Magical Attack but with Weak 2. Burning 2, and Vulnerable 2 instead of 1. Change Genie's ability \"Apply\" to Magical Attack."
+    },
+    "S154": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S155": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S156": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S157": {
+      "sel": [
+        1
+      ],
+      "note": "Both Djinn attacks"
+    },
+    "S158": {
+      "sel": [
+        0
+      ],
+      "note": "Make Mages Guild only apply slow or blind if the enemy is mounted/flying or ranged."
+    },
+    "S159": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S160": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S161": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S165": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S166": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S167": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S168": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S169": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "_general": {
+      "note": "There may also need to be a UI change for more buildings, such as buildings being on the main purchase screen, with a tappable window to bring up a screen to purchase units. This would also allow units and their text/keywords to be larger on this second screen."
+    }
+  }
+}</script>
+
+<script>
+const QUESTIONS = [
+  { group: "Round 2" },
+  { id: "R1", title: "Pegasus cost 3 now equals the Dwarf's (your rule: costs rise strictly with tier). Keep it?",
+    opts: [ { t: "Keep Pegasus at 3 (an exception, like Pikeman = Arbelist).", rec: true }, { t: "Pegasus 4 and Dwarf 2 instead (the Dwarf is the T2 base)." }, { t: "Something else (explain)." } ] },
+  { id: "R2", title: "Portrait mode (M2): which screens matter most on the phone?",
+    ctx: "Landscape works now. Portrait needs a separate layout per screen: buy screen with tiers stacked and the army in a drawer; fight with the lanes stacked vertically.",
+    opts: [ { t: "Do both screens in portrait; same features as landscape.", rec: true }, { t: "Portrait only for the buy screen; fights rotate to landscape." }, { t: "Postpone portrait." } ] },
+  { id: "R3", title: "Marshal Edric's starting gold",
+    opts: [ { t: "Start at -3 gold and let the hero tuning find x (aim 45-55%).", rec: true }, { t: "Start at 0." } ] },
+];
+
+const STORE_KEY = "hommage-plan-advanced-r2";
+let answers = {};
+let updatedAt = null;
+let fileHandle = null;
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function renderQuestions() {
+  const root = document.getElementById("questionsRoot");
+  const toc = document.getElementById("tocQuestions");
+  root.innerHTML = ""; toc.innerHTML = "";
+  let gi = 0;
+  for (const q of QUESTIONS) {
+    if (q.group) {
+      const h = document.createElement("h3");
+      h.textContent = q.group; h.id = "grp-" + (gi++);
+      root.appendChild(h);
+      const a = document.createElement("a");
+      a.href = "#" + h.id; a.className = "sub"; a.textContent = q.group;
+      toc.appendChild(a);
+      continue;
+    }
+    const div = document.createElement("div");
+    div.className = "q" + (q.blocking ? " blocking" : "");
+    div.id = "q-" + q.id;
+    const type = q.multi ? "checkbox" : "radio";
+    div.innerHTML = `
+      <div class="q-head"><span class="q-id">${q.id}</span><span class="q-title">${esc(q.title)}</span>
+        <span class="pill ${q.blocking ? "blocking" : "default"}" data-pill>${q.blocking ? "blocking" : "has default"}</span></div>
+      ${q.ctx ? `<div class="q-ctx">${esc(q.ctx)}</div>` : ""}
+      <div class="q-opts">${q.opts.map((o, i) => `
+        <label><input type="${type}" name="${q.id}" value="${i}"><span>${esc(o.t)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span></label>`).join("")}
+      </div>
+      ${q.extra ? `<div class="q-ctx">${esc(q.extra)}</div>` : ""}
+      <textarea data-key="${q.id}" placeholder="${q.opts.length ? "Notes or a different answer…" : "Your answer…"}"></textarea>`;
+    root.appendChild(div);
+  }
+  root.addEventListener("change", onInput);
+  root.addEventListener("input", onInput);
+  document.getElementById("generalNotes").addEventListener("input", onInput);
+}
+
+const PICK_OPTS = ["Yes", "No", "Test first"];
+function picks() { return [...document.querySelectorAll("[data-pick]")]; }
+function renderPicks() {
+  for (const el of picks()) {
+    const id = el.dataset.pick;
+    const ui = document.createElement(el.tagName === "TR" ? "td" : "div");
+    ui.className = "pick-ui";
+    ui.innerHTML = PICK_OPTS.map((o, i) => `<label><input type="radio" name="${id}" value="${i}"> ${o}</label>`).join("") +
+      `<textarea data-key="${id}" placeholder="Comment…"></textarea>`;
+    el.appendChild(ui);
+  }
+}
+
+function applyAnswers() {
+  for (const el of picks()) {
+    const id = el.dataset.pick, a = answers[id] || {};
+    el.querySelectorAll(`input[name="${id}"]`).forEach(inp => { inp.checked = (a.sel || []).includes(+inp.value); });
+    const ta = el.querySelector(`textarea[data-key="${id}"]`);
+    if (ta) ta.value = a.note || "";
+  }
+  for (const q of QUESTIONS) {
+    if (!q.id) continue;
+    const a = answers[q.id] || {};
+    document.querySelectorAll(`input[name="${q.id}"]`).forEach(inp => { inp.checked = (a.sel || []).includes(+inp.value); });
+    const ta = document.querySelector(`textarea[data-key="${q.id}"]`);
+    if (ta) ta.value = a.note || "";
+  }
+  document.getElementById("generalNotes").value = (answers._general || {}).note || "";
+  refreshStatus();
+}
+
+function readAnswers() {
+  const out = {};
+  for (const q of QUESTIONS) {
+    if (!q.id) continue;
+    const sel = [...document.querySelectorAll(`input[name="${q.id}"]:checked`)].map(i => +i.value);
+    const note = document.querySelector(`textarea[data-key="${q.id}"]`).value;
+    if (sel.length || note.trim()) out[q.id] = { sel, note };
+  }
+  for (const el of picks()) {
+    const id = el.dataset.pick;
+    const sel = [...el.querySelectorAll(`input[name="${id}"]:checked`)].map(i => +i.value);
+    const note = el.querySelector(`textarea[data-key="${id}"]`).value;
+    if (sel.length || note.trim()) out[id] = { sel, note };
+  }
+  const g = document.getElementById("generalNotes").value;
+  if (g.trim()) out._general = { note: g };
+  return out;
+}
+
+function onInput() {
+  answers = readAnswers();
+  updatedAt = new Date().toISOString();
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ updatedAt, answers })); } catch (e) {}
+  setStatus("Saved in browser");
+  refreshStatus();
+}
+
+function refreshStatus() {
+  const qs = QUESTIONS.filter(q => q.id);
+  let done = 0, blockingLeft = 0;
+  for (const q of qs) {
+    const el = document.getElementById("q-" + q.id);
+    const isDone = !!answers[q.id];
+    el.classList.toggle("answered", isDone);
+    const pill = el.querySelector("[data-pill]");
+    pill.className = "pill " + (isDone ? "done" : q.blocking ? "blocking" : "default");
+    pill.textContent = isDone ? "answered" : q.blocking ? "blocking" : "has default";
+    if (isDone) done++; else if (q.blocking) blockingLeft++;
+  }
+  const ps = picks();
+  let pdone = 0;
+  for (const el of ps) { const on = !!answers[el.dataset.pick]; el.classList.toggle("picked", on); if (on) pdone++; }
+  document.getElementById("progressText").textContent = `${done} / ${qs.length} questions · ${pdone} / ${ps.length} suggestions`;
+  document.getElementById("bar").style.width = (qs.length ? 100 * done / qs.length : 100) + "%";
+  document.getElementById("blockingLeft").textContent = blockingLeft ? `${blockingLeft} blocking question${blockingLeft > 1 ? "s" : ""} left` : "All blocking questions answered ✓";
+}
+
+function setStatus(msg) {
+  const s = document.getElementById("status");
+  s.textContent = msg;
+  clearTimeout(setStatus.t);
+  setStatus.t = setTimeout(() => { s.textContent = ""; }, 4000);
+}
+
+function answersAsText() {
+  const lines = ["Hommage Plan Advanced – round 2 answers", ""];
+  for (const q of QUESTIONS) {
+    if (q.group) { lines.push("", "## " + q.group); continue; }
+    const a = answers[q.id];
+    if (!a) { lines.push(`${q.id} ${q.title}: (unanswered${q.blocking ? ", BLOCKING" : " – use default"})`); continue; }
+    const picks = (a.sel || []).map(i => q.opts[i].t).join(" | ");
+    lines.push(`${q.id} ${q.title}: ${picks || "(no option picked)"}${a.note && a.note.trim() ? "\n    Notes: " + a.note.trim().replace(/\n/g, "\n    ") : ""}`);
+  }
+  lines.push("", "## Suggested changes (Yes / No / Test first)");
+  for (const el of picks()) {
+    const id = el.dataset.pick, a = answers[id];
+    const label = el.dataset.label || el.textContent.trim().slice(0, 80);
+    if (!a) { lines.push(`${id} ${label}: (no answer)`); continue; }
+    const pick = (a.sel || []).map(i => PICK_OPTS[i]).join(" | ") || "(no tick)";
+    lines.push(`${id} ${label}: ${pick}${a.note && a.note.trim() ? "\n    Comment: " + a.note.trim().replace(/\n/g, "\n    ") : ""}`);
+  }
+  if (answers._general) lines.push("", "General notes: " + answers._general.note.trim());
+  return lines.join("\n");
+}
+
+function buildFileHtml() {
+  const clone = document.documentElement.cloneNode(true);
+  for (const id of ["questionsRoot", "tocQuestions"]) clone.querySelector("#" + id).innerHTML = "";
+  clone.querySelectorAll(".pick-ui").forEach(n => n.remove());
+  clone.querySelectorAll(".picked").forEach(n => n.classList.remove("picked"));
+  clone.querySelector("#status").textContent = "";
+  clone.querySelector("#generalNotes").textContent = "";
+  clone.querySelector("main").classList.remove("hide-answered");
+  const payload = JSON.stringify({ savedAt: updatedAt || new Date().toISOString(), answers }, null, 2).replace(/</g, "\\u003c");
+  clone.querySelector("#saved-answers").textContent = payload;
+  return "<!doctype html>\n" + clone.outerHTML + "\n";
+}
+
+async function saveToFile() {
+  if (!updatedAt) updatedAt = new Date().toISOString();
+  const html = buildFileHtml();
+  const name = "Plan Advanced answers " + new Date().toISOString().slice(0, 10) + ".html";
+  const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  const offerLink = (why) => {
+    const st = document.getElementById("status");
+    st.innerHTML = `${why} <a href="${url}" download="${name}"><b>Click here to download your answers</b></a> (then move the file into Plan\), or use Copy answers.`;
+  };
+  if (!window.showSaveFilePicker) {
+    // No save dialog in this browser: download now, while this still counts as your click.
+    const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+    offerLink("Downloaded (check your Downloads folder).");
+    return;
+  }
+  try {
+    if (!fileHandle) {
+      fileHandle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "HTML file", accept: { "text/html": [".html"] } }] });
+    }
+    const w = await fileHandle.createWritable();
+    await w.write(html);
+    await w.close();
+    setStatus("Saved to " + fileHandle.name);
+  } catch (e) {
+    if (e && e.name === "AbortError") { setStatus("Save cancelled"); return; }
+    fileHandle = null;
+    console.warn(e);
+    offerLink(`Couldn't save directly (${e && e.name ? e.name + ": " + e.message : e}).`);
+  }
+}
+
+function load() {
+  let embedded = {};
+  try { embedded = JSON.parse(document.getElementById("saved-answers").textContent || "{}"); } catch (e) {}
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
+  const eTime = embedded.savedAt || "", lTime = (local && local.updatedAt) || "";
+  if (local && lTime > eTime) { answers = local.answers || {}; updatedAt = lTime; }
+  else { answers = embedded.answers || {}; updatedAt = eTime || null; }
+}
+
+renderQuestions();
+renderPicks();
+document.querySelector("main").addEventListener("change", onInput);
+document.querySelector("main").addEventListener("input", onInput);
+load();
+applyAnswers();
+
+document.getElementById("saveBtn").addEventListener("click", saveToFile);
+document.getElementById("copyBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(answersAsText()); setStatus("Answers copied"); }
+  catch (e) { prompt("Copy your answers:", answersAsText()); }
+});
+document.getElementById("hideAnswered").addEventListener("change", e => {
+  document.querySelector("main").classList.toggle("hide-answered", e.target.checked);
+});
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); saveToFile(); }
+});
+</script>
+
+
+</body></html>

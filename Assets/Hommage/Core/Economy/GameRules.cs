@@ -4,6 +4,9 @@ using Hommage.Core.Combat;
 
 namespace Hommage.Core.Economy
 {
+    /// <summary>Which deaths in a fight give the Graveyard corpses.</summary>
+    public enum CorpseSource { Enemy, All, Own }
+
     public enum IncomeMode
     {
         /// <summary>2 × round from round 2 (the board-game rule).</summary>
@@ -92,13 +95,13 @@ namespace Hommage.Core.Economy
         public static Dictionary<string, int> DefaultExtraCosts = new Dictionary<string, int>();
         /// <summary>Graveyard: corpses per gold of price, and the most corpses it holds.</summary>
         public int CorpsesPerGold { get; set; } = 3;
-        public int GraveyardCap { get; set; } = 30;
+        public int GraveyardCap { get; set; } = 20;   // user, 25 Dec (was 30)
         /// <summary>
-        /// Graveyard: every death in a fight gives corpses (your rule), or only your own units' deaths (false: an experiment,
-        /// 24 Dec, after the Mages' Gremlin swarms fed the Undead about 28 corpse-bought Zombies a game).
+        /// Graveyard: which deaths in a fight give you corpses. Enemy (user, 25 Dec, S174: HoMM3's Necromancy; it was All, every
+        /// death on both sides, until the AI learned to build the Graveyard every game); Own is a simulator experiment.
         /// </summary>
-        public bool CorpsesFromEnemies { get; set; } = DefaultCorpsesFromEnemies;
-        public static bool DefaultCorpsesFromEnemies = true;
+        public CorpseSource Corpses { get; set; } = DefaultCorpses;
+        public static CorpseSource DefaultCorpses = CorpseSource.Enemy;
         public int MarketIncome { get; set; } = 2;
         /// <summary>Treasury: +1 per this much unspent gold at the end of the round, at most TreasuryMax.</summary>
         public int TreasuryPer { get; set; } = 5;

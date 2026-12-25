@@ -94,22 +94,54 @@ namespace Hommage.Core.Tests
             Assert.That(g.ChooseTarget(g.A.Queue[0]).Def.Name, Is.EqualTo("Bow"));
         }
 
-        [Test]
-        public void AdvancedMagicalAttack_PicksTheDebuffThatSuitsTheTarget()
+        static string FirstStatus(UnitDef attacker, UnitDef target)
         {
-            var cases = new (UnitDef target, string expect)[]
+            var f = F(new[] { attacker }, new[] { target });
+            LayOut(f, 1);
+            f.Step();
+            return f.Events.Where(e => e.Type == FightEventType.Status).Select(e => e.Note).FirstOrDefault();
+        }
+
+        [Test]
+        public void MagicalAttacks_PickADebuffThatSuitsTheTarget()
+        {
+            // targets that suit exactly one debuff (health 2 and attack 0-1, so neither Vulnerable nor Weak suits)
+            var cases = new (UnitDef target, string magic, string advanced)[]
             {
-                (U("Bow", 0, 9, "Ranged"), "Blind"), (U("Bird", 0, 9, "Flying"), "Slow"), (U("Knight", 0, 9, "Armor 1"), "Burn"),
-                (U("Brute", 3, 9), "Weak"), (U("Big", 1, 9), "Vulnerable"), (U("Tiny", 1, 2), "Weak"),
+                (U("Bow", 0, 2, "Ranged"), "Blind", "Blind"), (U("Bird", 0, 2, "Flying"), "Slow", "Slow"), (U("Knight", 0, 2, "Armor 1"), "Burn 1", "Burn 2"),
+                (U("Brute", 3, 2), "Weak 1", "Weak 2"), (U("Big", 1, 9), "Vulnerable 1", "Vulnerable 2"),
             };
-            foreach (var (target, expect) in cases)
+            foreach (var (target, magic, advanced) in cases)
             {
-                var f = F(new[] { U("Archmage", 1, 5, "Ranged", "Advanced Magical Attack") }, new[] { target });
-                LayOut(f, 1);
-                f.Step();
-                var status = f.Events.Where(e => e.Type == FightEventType.Status).Select(e => e.Note).FirstOrDefault();
-                Assert.That(status, Does.StartWith(expect), target.Name);
+                Assert.That(FirstStatus(U("Mage", 1, 5, "Ranged", "Magical Attack"), target), Does.StartWith(magic), target.Name);
+                Assert.That(FirstStatus(U("Archmage", 1, 5, "Ranged", "Advanced Magical Attack"), target), Does.StartWith(advanced), target.Name);
             }
+            // a target nothing suits gets Weak, Vulnerable or Burn
+            for (int seed = 0; seed < 6; seed++)
+                Assert.That(FirstStatus(U("Mage", 1, 5, "Ranged", "Magical Attack"), U("Tiny" + seed, 1, 2)), Does.StartWith("Weak 1").Or.StartWith("Vulnerable 1").Or.StartWith("Burn 1"));
+            // a ranged flyer with 3+ health can get any of Blind, Slow or Vulnerable, never Weak or Burn
+            for (int k = 0; k < 6; k++)
+                Assert.That(FirstStatus(U("Mage", 1, 5, "Ranged", "Magical Attack"), U("Harpy" + k, 1, 5, "Ranged", "Flying")), Does.StartWith("Blind").Or.StartWith("Slow").Or.StartWith("Vulnerable"));
+        }
+
+        [Test]
+        public void Guild_GivesBlindOnlyToRanged_AndSlowOnlyToFlyingOrMounted()
+        {
+            var g = WithBonus(new[] { U("Mine", 1, 3) }, new[] { U("Foot", 0, 9) }, new FightBonus { GuildLevel = 9 });
+            var debuffs = g.Events.Where(e => e.Type == FightEventType.Status && e.Turn == 0 && e.Target.Side == 1).Select(e => e.Note).ToList();
+            Assert.That(debuffs.Count, Is.GreaterThan(0));
+            Assert.That(debuffs.Any(n => n.StartsWith("Blind") || n.StartsWith("Slow")), Is.False);
+        }
+
+        [Test]
+        public void Weak_LastsAllOfTheUnitsAttacksThatTurn()
+        {
+            var f = F(new[] { U("Gremlin", 1, 9, "Applies Weak 1") }, new[] { U("Djinn", 3, 9, "Attacks 2") });
+            LayOut(f, 1);
+            f.Step();   // the Gremlin weakens the Djinn
+            f.Step();   // the Djinn hits twice, each for 3 - 1
+            Assert.That(Find(f, "Gremlin").Health, Is.EqualTo(9 - 2 - 2));
+            Assert.That(Find(f, "Djinn").Weak, Is.EqualTo(0), "used up after the turn");
         }
 
         [Test]

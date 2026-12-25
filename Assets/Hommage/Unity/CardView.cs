@@ -49,12 +49,12 @@ namespace Hommage.UnityUI
             ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight.",
             ["Immune"] = "Immune: it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex).",
             ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
-            ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: it takes X extra damage the next time it is damaged. Burn X: it takes X damage after its next turn, ignoring armor; a heal or revive on it puts the burn out instead of healing.",
-            ["Strengthen"] = "Strengthen Ally X: when it activates, a random other ally gets Strengthen X: its next attack has X more attack and Sweep X (+X damage per other unit in the target's pair or triple).",
+            ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its attacks next turn have X less attack. Vulnerable X: it takes X extra damage the next time it is damaged. Burn X: it takes X damage after its next turn, ignoring armor; a heal or revive on it puts the burn out instead of healing.",
+            ["Strengthen"] = "Strengthen Ally X: when it activates, a random other ally gets Strengthen X: its attacks next turn have X more attack and Sweep X (+X damage per other unit in the target's pair or triple).",
             ["Toughen"] = "Toughen Ally X: when it activates, a random other ally gets Toughen X (X more armor against the next hit).",
-            ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1 (+1 attack and Sweep 1 on its next attack), Toughen 1 or Haste (its next attack is mounted).",
-            ["Magical"] = "Magical Attack: each hit applies a random debuff: Weak 1, Vulnerable 1, Burn 1, Blind (its next attack is not ranged) or Slow (its next attack is not flying or mounted).",
-            ["Advanced"] = "Advanced Magical Attack: each hit applies the debuff that suits the target: Blind to ranged, Slow to flying or mounted, Burn to armoured, Weak to 3+ attack, Vulnerable to 3+ health.",
+            ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1 (+1 attack and Sweep 1 on its attacks next turn), Toughen 1 or Haste (its next attack is mounted).",
+            ["Magical"] = "Magical Attack: each hit applies a random debuff that suits the target: Blind (its next attack is not ranged) if ranged, Slow (its next attack is not flying or mounted) if flying or mounted, Burn 1 if armoured, Weak 1 if 3+ attack, Vulnerable 1 if 3+ health. If none suit it: Weak 1, Vulnerable 1 or Burn 1.",
+            ["Advanced"] = "Advanced Magical Attack: as Magical Attack, but Weak, Vulnerable and Burn are 2 instead of 1.",
         };
 
         /// <summary>Short forms so long keywords fit a card chip (the tooltip shows the full rules).</summary>
@@ -119,12 +119,12 @@ namespace Hommage.UnityUI
         {
             switch (kind)
             {
-                case "Weak": return $"Weak {n}: its next attack has {n} less attack.";
+                case "Weak": return $"Weak {n}: its attacks next turn have {n} less attack.";
                 case "Vulnerable": return $"Vulnerable {n}: it takes {n} extra damage the next time it is damaged.";
                 case "Burn": return $"Burn {n}: it takes {n} damage after its next turn, ignoring armor. A heal or revive on it puts the burn out instead of healing.";
                 case "Blind": return "Blind: its next attack is not ranged.";
                 case "Slow": return "Slow: its next attack is not flying or mounted.";
-                case "Strengthen": return $"Strengthen {n}: its next attack has {n} more attack and Sweep {n} (+{n} per other unit in the target's pair or triple).";
+                case "Strengthen": return $"Strengthen {n}: its attacks next turn have {n} more attack and Sweep {n} (+{n} per other unit in the target's pair or triple).";
                 case "Toughen": return $"Toughen {n}: {n} more armor against the next hit.";
                 case "Haste": return "Haste: its next attack is mounted (ignores protection).";
                 default: return kind;

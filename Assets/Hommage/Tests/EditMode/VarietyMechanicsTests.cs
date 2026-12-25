@@ -303,7 +303,7 @@ namespace Hommage.Core.Tests
         public void Graveyard_CollectsCorpses_AndBuysOutsideTheBank()
         {
             var rules = Rules();
-            rules.UseEvents = false; rules.UseBattlefields = false; rules.UseModifiers = false; rules.UseItems = false;
+            rules.UseEvents = false; rules.UseBattlefields = false; rules.UseModifiers = false; rules.UseItems = false; rules.KeepFights = true;
             var g = new Game(T.Data.Faction("Undead"), T.Data.Faction("Humans"),
                 new ScriptedController(t => { t.TryApply(TurnAction.BuildExtra(Extras.Graveyard)); foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
                 new ScriptedController(t => { foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
@@ -313,6 +313,8 @@ namespace Hommage.Core.Tests
             Assert.That(p.HasExtra(Extras.Graveyard));
             Assert.That(p.Corpses, Is.GreaterThan(0));
             Assert.That(p.Corpses, Is.LessThanOrEqualTo(rules.GraveyardCap));
+            var fight = g.History.Last().Fight;
+            Assert.That(p.Corpses, Is.EqualTo(System.Math.Min(rules.GraveyardCap, fight.Deaths[1])), "only the enemy's deaths give corpses (25 Dec)");
             p.Corpses = 30;
             g.BeginRound();
             var skeleton = T.Data.Unit("Skeleton");
@@ -387,7 +389,7 @@ namespace Hommage.Core.Tests
             {
                 Mercenaries.Set("Hill Giant.cost=21");
                 Assert.That(Mercenaries.Named("Hill Giant").Cost, Is.EqualTo(21));
-                Assert.That(Mercenaries.ForTier(1).Count(), Is.EqualTo(4));
+                Assert.That(Mercenaries.ForTier(1).Count(), Is.EqualTo(5));   // + Flail Swinger (25 Dec)
                 Assert.That(Mercenaries.ForTier(3).Count(), Is.EqualTo(4));
                 Assert.That(Mercenaries.ForTier(5).Count(), Is.EqualTo(4));
             }

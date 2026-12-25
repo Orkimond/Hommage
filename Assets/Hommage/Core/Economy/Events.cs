@@ -83,6 +83,7 @@ namespace Hommage.Core.Economy
             new Spec { Name = "Shieldbearer", Tier = 1, Cost = 4, Attack = 1, Health = 5, Keywords = new[] { "Armor 1", "Taunt" } },
             new Spec { Name = "Field Surgeon", Tier = 1, Cost = 3, Attack = 0, Health = 3, Keywords = new[] { "Ranged", "Heal 2" } },
             new Spec { Name = "Gargoyle", Tier = 1, Cost = 4, Attack = 2, Health = 2, Keywords = new[] { "Flying", "Armor 1", "Immune" } },
+            new Spec { Name = "Flail Swinger", Tier = 1, Cost = 4, Attack = 1, Health = 3, Keywords = new[] { "Sweep" } },   // user, 25 Dec (S183)
             // Round 10 camp (T3.5)
             new Spec { Name = "Dwarven Ballista", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Pierce", "Skyhunter 2", "Immune" } },
             new Spec { Name = "Siege Breaker", Tier = 3, Cost = 6, Attack = 3, Health = 5, Keywords = new[] { "Heavy 1", "Breaker" } },
@@ -218,12 +219,12 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = Ballista, Faction = "Humans", Requires = Workshop, DefaultCost = 7, Description = "The first enemy each fight left on 1 health after being attacked is shot and killed." },
             new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, DefaultCost = 4, Description = "The first of your units each fight injured but not killed by an attack is healed 1." },
             new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, DefaultCost = 4, Description = "When your deck runs out, a 1-attack hit with Sweep on the enemy's front unit." },
-            new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 8, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3." },
+            new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 7, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3." },
             new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 11, Description = "Lets you buy potions for each fight." },
             new ExtraDef { Name = Bloodlust, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 5, Description = "This fight: all your units +1 attack against injured enemies." },
             new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 7, Description = "This fight: all your units +1 health." },
             new ExtraDef { Name = Bravery, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 1, Description = "This fight: all your units have Giant Slayer 1." },
-            new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 17, Description = "Every death in a fight adds a corpse. 3 corpses = 1 gold, for T1-T2 units and upgrades bought only with corpses, outside the bank." },
+            new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 14, Description = "Every enemy unit killed in a fight adds a corpse (at most 20). 3 corpses = 1 gold, for T1-T2 units and upgrades bought only with corpses, outside the bank." },
             new ExtraDef { Name = MagesGuild, Faction = "Mages", DefaultCost = 6, Description = "Level 1: at the start of each fight, a random buff on one of your units and a random debuff on an enemy." },
             new ExtraDef { Name = MagesGuild + " II", Faction = "Mages", Requires = MagesGuild, DefaultCost = 7, Description = "Level 2: two buffs and two debuffs at the start of each fight." },
             new ExtraDef { Name = MagesGuild + " III", Faction = "Mages", Requires = MagesGuild + " II", DefaultCost = 8, Description = "Level 3: three buffs and three debuffs at the start of each fight." },

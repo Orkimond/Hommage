@@ -384,7 +384,7 @@ namespace Hommage.Core.Economy
             rec.FightResult = fight.Result;
             if (Rules.KeepFights) rec.Fight = fight;
             int deaths = fight.Deaths[0] + fight.Deaths[1];
-            for (int i = 0; i < players.Length; i++) { players[i].AddCorpses(Rules.CorpsesFromEnemies ? deaths : fight.Deaths[i]); players[i].EndOfRound(); }
+            for (int i = 0; i < players.Length; i++) { players[i].AddCorpses(Rules.Corpses == CorpseSource.Enemy ? fight.Deaths[1 - i] : Rules.Corpses == CorpseSource.All ? deaths : fight.Deaths[i]); players[i].EndOfRound(); }
             players[0].Points += rec.FightResult.PointsA;
             players[1].Points += rec.FightResult.PointsB;
             rec.PointsAfter[0] = players[0].Points;

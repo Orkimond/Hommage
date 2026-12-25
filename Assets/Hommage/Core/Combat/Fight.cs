@@ -358,23 +358,39 @@ namespace Hommage.Core.Combat
             if (d.AppliesWeak > 0) GiveDebuff(u, target, 0, d.AppliesWeak + amp);
             if (d.AppliesVulnerable > 0) GiveDebuff(u, target, 1, d.AppliesVulnerable + amp);
             if (d.AppliesBurn > 0) GiveDebuff(u, target, 2, d.AppliesBurn + amp);
-            if (d.MagicalAttack) GiveDebuff(u, target, R(5), 1 + amp);
-            if (d.AdvancedMagicalAttack) GiveDebuff(u, target, AdvancedChoice(target), 1 + amp);
+            if (d.MagicalAttack || d.AdvancedMagicalAttack)
+            {
+                int kind = MagicChoice(target);
+                // Advanced: Weak, Vulnerable and Burn are 2 instead of 1 (Blind and Slow have no number)
+                GiveDebuff(u, target, kind, (d.AdvancedMagicalAttack && kind <= 2 ? 2 : 1) + amp);
+            }
         }
 
         /// <summary>
-        /// Advanced Magical Attack: the debuff that suits the target, most specific first: Ranged/Half-Ranged -> Blind,
-        /// Flying/Mounted -> Slow, armor -> Burn, attack 3+ -> Weak, health 3+ -> Vulnerable, otherwise Weak.
+        /// Magical Attack (user, 25 Dec): a random debuff among those that suit the target: Blind if ranged or half-ranged,
+        /// Slow if flying or mounted, Burn if armoured, Weak if attack 3+, Vulnerable if health 3+. A target with none of
+        /// those gets Weak, Vulnerable or Burn at random. (Kinds: 0 Weak, 1 Vulnerable, 2 Burn, 3 Blind, 4 Slow.)
         /// </summary>
-        static int AdvancedChoice(FightUnit t)
+        int MagicChoice(FightUnit t)
         {
             var d = t.Def;
-            if (d.Ranged || d.HalfRanged) return 3;
-            if (d.Flying || d.Mounted) return 4;
-            if (d.Armor + d.HeavyArmor > 0) return 2;
-            if (d.Attack >= 3) return 0;
-            if (t.MaxHealth >= 3) return 1;
-            return 0;
+            var suits = new List<int>(5);
+            if (d.Ranged || d.HalfRanged) suits.Add(3);
+            if (d.Flying || d.Mounted) suits.Add(4);
+            if (d.Armor + d.HeavyArmor > 0) suits.Add(2);
+            if (d.Attack >= 3) suits.Add(0);
+            if (t.MaxHealth >= 3) suits.Add(1);
+            return suits.Count > 0 ? suits[R(suits.Count)] : R(3);
+        }
+
+        /// <summary>A random debuff the Mages Guild can give this target: Blind only to ranged, Slow only to flying or mounted (user, 25 Dec).</summary>
+        int GuildChoice(FightUnit t)
+        {
+            var d = t.Def;
+            var kinds = new List<int>(5) { 0, 1, 2 };
+            if (d.Ranged || d.HalfRanged) kinds.Add(3);
+            if (d.Flying || d.Mounted) kinds.Add(4);
+            return kinds[R(kinds.Count)];
         }
 
         /// <summary>Mages Guild (random buffs on allies, debuffs on enemies, one each per level) and the Hexblade's hex, before the first card.</summary>
@@ -396,7 +412,7 @@ namespace Hommage.Core.Combat
                 {
                     if (mine.Count > 0) GiveBuff(null, mine[R(mine.Count)], R(RandomBuffKinds), 1);
                     var open = theirs.Where(t => !t.Def.Immune).ToList();   // the Guild's debuffs go to enemies they can affect
-                    if (open.Count > 0) GiveDebuff(null, open[R(open.Count)], R(5), 1);
+                    if (open.Count > 0) { var t = open[R(open.Count)]; GiveDebuff(null, t, GuildChoice(t), 1); }
                 }
                 for (int i = 0; i < b.HexStart && i < sides[1 - s].Deck.Count; i++)
                 {
@@ -601,7 +617,9 @@ namespace Hommage.Core.Combat
                 // Reap: once per activation, a kill earns one more attack, at 1 less attack.
                 if (u.Def.Reap && reapAttack < 0 && target.IsDead) { reapAttack = count; count++; }
                 AfterAttack(u, target, dmg);
-                u.Weak = 0; u.Strengthen = 0; u.Blind = false; u.Slow = false; u.Haste = false;
+                // Blind, Slow and Haste last one attack; Weak and Strengthen last the whole turn (both of the Djinn's attacks; user, 25 Dec)
+                u.Blind = false; u.Slow = false; u.Haste = false;
+                if (i == count - 1) { u.Weak = 0; u.Strengthen = 0; }
             }
         }
 
