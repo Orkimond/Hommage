@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Hommage.Core.AI;
 using Hommage.Core.Economy;
@@ -12,7 +13,7 @@ namespace Hommage.Core.Tests
         public void BankUnlocksByRound()
         {
             var bank = RoundModifier.Bank();
-            Assert.That(bank.Count, Is.EqualTo(17));   // + Drill, Fresh Recruits, War Drums, Narrow Pass (21 Dec)
+            Assert.That(bank.Count, Is.EqualTo(19));   // + Drill, Fresh Recruits, War Drums, Narrow Pass (21 Dec); + the two selling days (26 Dec)
             Assert.That(bank.Where(m => m.AvailableFrom <= 2).Count(), Is.EqualTo(7));
             Assert.That(bank.Max(m => m.AvailableFrom), Is.EqualTo(16));
         }
@@ -30,6 +31,58 @@ namespace Hommage.Core.Tests
                 Assert.That(g.History[0].Modifier, Is.Null, "nothing is available in round 1");
                 Assert.That(g.History.All(r => r.GoldAfterTurn.All(x => x >= 0)), Is.True);
             }
+        }
+
+        [Test]
+        public void SellingDays_OneAtFullPrice_AnyAtHalfPrice_BackToTheBank()
+        {
+            var g = new Game(T.RulesData.Faction("Humans"), T.RulesData.Faction("Orcs"), new PassController(), new PassController(), new GameRules(), new SeededRng(1));
+            g.BeginRound();
+            var p = g.Players[0];
+            var t1 = p.Faction.Lines[0].Base;
+            var turn = g.BuyTurn(0);
+            Assert.That(turn.TryApply(TurnAction.Buy(t1)) && turn.TryApply(TurnAction.Buy(t1)), Is.True);
+            Assert.That(p.CanApply(TurnAction.Sell(t1), out _), Is.False, "no selling without a selling day");
+
+            p.OpenSelling(SellEvent.OneAtFullPrice);
+            int gold = p.Gold, bank = p.Pool(t1.Tier);
+            Assert.That(turn.TryApply(TurnAction.Sell(t1)), Is.True);
+            Assert.That(p.Gold, Is.EqualTo(gold + p.UnitPrice(t1)), "full price back");
+            Assert.That(p.Pool(t1.Tier), Is.EqualTo(bank + 1), "back to its bank");
+            Assert.That(p.Count(t1), Is.EqualTo(1));
+            Assert.That(p.CanApply(TurnAction.Sell(t1), out _), Is.False, "only one at full price");
+
+            Assert.That(turn.TryApply(TurnAction.Buy(t1)), Is.True);
+            p.OpenSelling(SellEvent.AnyAtHalfPrice);
+            gold = p.Gold;
+            Assert.That(turn.TryApply(TurnAction.Sell(t1)) && turn.TryApply(TurnAction.Sell(t1)), Is.True, "any number at half price");
+            Assert.That(p.Gold, Is.EqualTo(gold + 2 * Math.Max(1, p.UnitPrice(t1) / 2)));
+            Assert.That(p.Count(t1), Is.EqualTo(0));
+            Assert.That(p.CanApply(TurnAction.Sell(t1), out _), Is.False, "nothing left to sell");
+            Assert.That(Hommage.Core.AI.Openings.Decode(p.Faction, Hommage.Core.AI.Openings.Encode(TurnAction.Sell(t1))).Kind, Is.EqualTo(TurnActionKind.Sell));
+            g.BeginFight().Run();
+            g.EndRound();
+            Assert.That(p.Selling, Is.EqualTo(SellEvent.None), "the selling day ends with the round");
+        }
+
+        [Test]
+        public void TheAISellsOnSomeSellingDays()
+        {
+            int sold = 0, days = 0;
+            for (ulong seed = 1; seed <= 12; seed++)
+            {
+                var rules = GameRules.Simulation();
+                rules.UseModifiers = true;
+                var table = ValueTable.Default(T.RulesData);
+                var g = new Game(T.RulesData.Faction("Humans"), T.RulesData.Faction("Orcs"), new ValueAI(table), new ValueAI(table), rules, new SeededRng(seed)).Run();
+                foreach (var r in g.History)
+                {
+                    if (r.Modifier == RoundModifier.SellOneName || r.Modifier == RoundModifier.SellAnyName) days++;
+                    sold += r.Actions.Sum(a => a?.Count(x => x.Kind == TurnActionKind.Sell) ?? 0);
+                }
+            }
+            Assert.That(days, Is.GreaterThan(0));
+            Assert.That(sold, Is.GreaterThan(0), $"{days} selling days, nothing sold");
         }
 
         [Test]

@@ -48,7 +48,7 @@ namespace Hommage.Core.Tests
             Assert.That(d.Unit("Giant").Ranged, Is.False);
             Assert.That(d.Unit("Knight").Mounted && d.Unit("Knight").IgnoresProtection, Is.True);
             Assert.That(d.Unit("Dwarf").Shield, Is.True);
-            Assert.That(d.Unit("Woodsman").Keywords.Count, Is.EqualTo(0));
+            Assert.That(d.Unit("Woodsman").Keywords, Is.EqualTo(new[] { "Pierce" }));   // user, 26 Dec
         }
 
         [Test]

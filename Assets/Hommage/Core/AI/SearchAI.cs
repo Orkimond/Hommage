@@ -130,6 +130,7 @@ namespace Hommage.Core.AI
                 list.Add(("variation", Plan(w)));
             }
             list.Add(("save all", new List<TurnAction>()));
+            if (turn.Player.SellsLeft > 0) list.Add(("keep", ValueAI.PlanTurn(turn.Player, turn.Round, turn.Rules, net, selling: false).Actions.ToList()));   // selling day: also try selling nothing
             // Every camp and merchant offer gets its own candidate ("take this, then plan the rest"), so the play-outs judge it
             // on results even when the learned values undervalue it: mercenaries and items are offered rarely, so their values
             // are learned from few, noisy samples (user's note, 23 Dec).

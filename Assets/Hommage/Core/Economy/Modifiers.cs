@@ -6,6 +6,9 @@ using Hommage.Core.Sim;
 
 namespace Hommage.Core.Economy
 {
+    /// <summary>Selling events (user, 26 Dec; S111): what the round's modifier lets each player sell.</summary>
+    public enum SellEvent { None, OneAtFullPrice, AnyAtHalfPrice }
+
     /// <summary>
     /// M6 round modifiers (economy only; pairing not yet). One random modifier from those available by this round is
     /// revealed at the start of each buy phase and applies to both players (decisions F14, H1-H3, user notes of 18 Dec).
@@ -30,6 +33,9 @@ namespace Hommage.Core.Economy
 
         static readonly int[] TierFrom = { 0, 2, 4, 7, 11, 16 };
 
+        public const string SellOneName = "Market day: you may sell 1 unit for its full price (it goes back to its bank)",
+            SellAnyName = "Clearance: you may sell any number of units for half price, rounded down (they go back to their banks)";
+
         /// <summary>The bank. Assumptions where the notes left values open: +x gold = +round gold; "destroy half T1" from round 4.</summary>
         public static List<RoundModifier> Bank()
         {
@@ -43,6 +49,9 @@ namespace Hommage.Core.Economy
                 new RoundModifier("Fresh Recruits: units bought this round get +1 health today", 2, (g, p) => { }) { FightEffect = b => b.FreshRecruits = true },
                 new RoundModifier("War Drums: units with a copy of themselves on their side's table get +1 attack today", 2, (g, p) => { }) { FightEffect = b => b.WarDrums = true },
                 new RoundModifier("Narrow Pass: Ranged and Flying units can only target the front 3 enemies today", 2, (g, p) => { }) { FightEffect = b => b.NarrowPass = true },
+                // Selling events (user, 26 Dec; S111): sold units go back to their bank (mercenaries just leave).
+                new RoundModifier(SellOneName, 4, (g, p) => p.OpenSelling(SellEvent.OneAtFullPrice)),
+                new RoundModifier(SellAnyName, 4, (g, p) => p.OpenSelling(SellEvent.AnyAtHalfPrice)),
             };
             for (int t = 1; t <= 5; t++)
             {

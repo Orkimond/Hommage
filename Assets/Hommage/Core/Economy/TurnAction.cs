@@ -15,6 +15,8 @@ namespace Hommage.Core.Economy
         CorpseBuy,
         /// <summary>Graveyard: upgrade an owned T1-T2 base unit with corpses.</summary>
         CorpseUpgrade,
+        /// <summary>Selling events (user, 26 Dec): sell an owned unit; it goes back to its bank.</summary>
+        Sell,
     }
 
     /// <summary>
@@ -52,6 +54,7 @@ namespace Hommage.Core.Economy
         public static TurnAction BuildExtra(string name) => new TurnAction(TurnActionKind.BuildExtra, 0, null, null, name);
         public static TurnAction CorpseBuy(UnitDef unit) => new TurnAction(TurnActionKind.CorpseBuy, unit.Tier, unit);
         public static TurnAction CorpseUpgrade(UnitDef baseUnit) => new TurnAction(TurnActionKind.CorpseUpgrade, baseUnit.Tier, baseUnit);
+        public static TurnAction Sell(UnitDef unit) => new TurnAction(TurnActionKind.Sell, unit.Tier, unit);
 
         /// <summary>True for the kinds that buy a unit line's unit or building (the ones that existed before 23 Dec).</summary>
         public bool IsLineAction => Kind <= TurnActionKind.Upgrade;
@@ -69,6 +72,7 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.BuildExtra: return $"build {Extra}";
                 case TurnActionKind.CorpseBuy: return $"raise {Unit.Name} with corpses";
                 case TurnActionKind.CorpseUpgrade: return $"upgrade {Unit.Name} with corpses";
+                case TurnActionKind.Sell: return $"sell {Unit.Name}";
                 default: return $"upgrade {Unit.Name} -> {Unit.Line?.Upgrade.Name}";
             }
         }

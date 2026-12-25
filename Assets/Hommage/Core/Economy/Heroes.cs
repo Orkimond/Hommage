@@ -114,7 +114,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Grog", Faction = "Orcs", GoldDelta = 1, EarlyGrowthUnits = new[] { "Ogre", "Cave Troll" },
+                Name = "Grog", Faction = "Orcs", GoldDelta = 2, EarlyGrowthUnits = new[] { "Ogre", "Cave Troll" },
                 UnitMods = { new UnitMod { Unit = "Ogre Rockthrower", Health = 1 }, new UnitMod { Unit = "Mountain Troll", Health = 1 } },
                 Description = "Ogres' and Trolls' banks grow from the start of the game. Ogre Rockthrowers and Mountain Trolls +1 health.",
             },
@@ -126,7 +126,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Oluk the Bloodshaman", Faction = "Orcs", GoldDelta = -1, InjuredDamageBonus = 1,
+                Name = "Oluk the Bloodshaman", Faction = "Orcs", GoldDelta = -2, InjuredDamageBonus = 1,
                 Description = "Bloodlust: your units deal +1 damage to enemies that are already injured. Start with {gold} gold.",
             },
             new HeroDef
@@ -176,7 +176,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Hexblade Mirena", Faction = "Mages", GoldDelta = -1, HexStart = 2,
+                Name = "Hexblade Mirena", Faction = "Mages", GoldDelta = -2, HexStart = 2,
                 Description = "Hex: at the start of each fight, the enemy's first 2 cards get Weak 1 and Vulnerable 1. Start with {gold} gold.",
             },
             new HeroDef

@@ -33,9 +33,9 @@ namespace Hommage.Core.Economy
         public IncomeMode Income { get; set; } = IncomeMode.Fixed;
         /// <summary>
         /// RandomShared income range as multiples of the round number. 18 Dec 2026: 2.5 -> 2.0 (too much late gold),
-        /// then 1.9 (income search: worst matchup 53% across seeds, vs 72% at 2.0).
+        /// then 1.9 (income search: worst matchup 53% across seeds, vs 72% at 2.0); 26 Dec (user): 1.6-2.0.
         /// </summary>
-        public const double DefaultRandomIncomeMin = 1.5, DefaultRandomIncomeMax = 1.9;
+        public const double DefaultRandomIncomeMin = 1.6, DefaultRandomIncomeMax = 2.0;
         public double RandomIncomeMin { get; set; } = DefaultRandomIncomeMin;
         public double RandomIncomeMax { get; set; } = DefaultRandomIncomeMax;
         public int Tier1StartingPool { get; set; } = 2;

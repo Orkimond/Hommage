@@ -168,7 +168,52 @@ namespace Hommage.Core.AI
             public double Gain;
         }
 
-        public static TurnPlan PlanTurn(IPlanState p, int round, GameRules rules, FactionValues v) => PlanTurn(p, round, rules, v, null, null);
+        public static TurnPlan PlanTurn(IPlanState p, int round, GameRules rules, FactionValues v) => PlanTurn(p, round, rules, v, selling: true);
+
+        /// <param name="selling">On a selling day, also consider selling units first (<see cref="WithSelling"/>).</param>
+        public static TurnPlan PlanTurn(IPlanState p, int round, GameRules rules, FactionValues v, bool selling)
+        {
+            var plan = PlanTurn(p, round, rules, v, null, null);
+            return selling && p is PlayerState ps && ps.SellsLeft > 0 && ps.Army.Count > 0 ? WithSelling(ps, round, rules, v, plan) : plan;
+        }
+
+        /// <summary>Most units one plan sells, and how many kinds it considers each time (the ones worth least per gold back).</summary>
+        const int MaxSells = 4, SellKinds = 5;
+
+        /// <summary>
+        /// Selling events (user, 26 Dec): sell a unit when the gold it brings back (at the gold value) plus what that gold then
+        /// buys is worth more than the unit. Greedy: the best single sale, then the next, while each one improves the plan.
+        /// </summary>
+        static TurnPlan WithSelling(PlayerState p, int round, GameRules rules, FactionValues v, TurnPlan plan)
+        {
+            double g = v.Gold.At(round), soldGain = 0;
+            var sells = new List<TurnAction>();
+            var cur = p;
+            for (int n = 0; n < MaxSells && cur.SellsLeft > 0; n++)
+            {
+                TurnAction bestSell = null;
+                TurnPlan bestRest = null;
+                PlayerState bestAfter = null;
+                double bestTotal = plan.Gain + 1e-6, bestSold = 0;
+                var kinds = cur.Army.Distinct().OrderBy(u => v.Unit(u, round) / Math.Max(1, cur.SellPrice(u))).ThenBy(u => u.Name, StringComparer.Ordinal).Take(SellKinds);
+                foreach (var u in kinds)
+                {
+                    var a = TurnAction.Sell(u);
+                    if (!cur.CanApply(a, out _)) continue;
+                    double sold = soldGain + g * cur.SellPrice(u) - v.Unit(u, round);
+                    var after = cur.Clone(rules);
+                    after.Apply(a, round);
+                    var rest = PlanTurn(after, round, rules, v, null, null);
+                    if (sold + rest.Gain > bestTotal) { bestTotal = sold + rest.Gain; bestSold = sold; bestSell = a; bestRest = rest; bestAfter = after; }
+                }
+                if (bestSell == null) break;
+                sells.Add(bestSell);
+                soldGain = bestSold;
+                cur = bestAfter;
+                plan = new TurnPlan { Gain = bestTotal, Spent = bestRest.Spent, Actions = sells.Concat(bestRest.Actions).ToList() };
+            }
+            return plan;
+        }
 
         /// <param name="budgetCap">Spend at most this much (look-ahead keeps the rest).</param>
         /// <param name="goldValue">Override the value of unspent gold (look-ahead values gold through next turn instead).</param>

@@ -277,9 +277,10 @@ namespace Hommage.Core.Play
                 return false;
             }
             int cost = Game.Players[Me].CostOf(action), corpses = Game.Players[Me].CorpseCostOf(action);
+            int sold = action.Kind == TurnActionKind.Sell ? Game.Players[Me].SellPrice(action.Unit) : 0;
             Game.BuyTurn(Me).Apply(action);
             Record("act|" + Openings.Encode(action));
-            Message = corpses > 0 ? $"You {Describe(action)} for {corpses} corpses." : $"You {Describe(action)} for {cost} gold.";
+            Message = corpses > 0 ? $"You {Describe(action)} for {corpses} corpses." : sold > 0 ? $"You {Describe(action)} and get {sold} gold." : $"You {Describe(action)} for {cost} gold.";
             Notify();
             return true;
         }
@@ -404,6 +405,7 @@ namespace Hommage.Core.Play
                 case TurnActionKind.BuyItem: return $"buy the {a.Item.Name}";
                 case TurnActionKind.BuildExtra: return Extras.Named(a.Extra)?.Potion ?? false ? $"brew a {a.Extra}" : $"build the {a.Extra}";
                 case TurnActionKind.CorpseBuy: return $"raise a {a.Unit.Name}";
+                case TurnActionKind.Sell: return $"sell a {a.Unit.Name}";
                 case TurnActionKind.CorpseUpgrade: return $"upgrade a {a.Unit.Name} to {a.Unit.Line.Upgrade.Name} with corpses";
                 default: return $"upgrade a {a.Unit.Name} to {a.Unit.Line.Upgrade.Name}";
             }

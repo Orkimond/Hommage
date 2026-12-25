@@ -449,7 +449,7 @@ namespace Hommage.UnityUI
         static readonly (string id, string title, string text)[] TutorialSteps =
         {
             ("welcome", "Welcome to Hommage", "You and the AI each build an army. Every round you both buy, then the two armies fight on their own. Win the fight to score a point. First to 10 points, and ahead, wins the game."),
-            ("gold", "Gold", "Your gold is the coin in the top bar. You start with 10, and from round 2 both players get the same random income each round (1.5 to 1.9 times the round number). Gold you don't spend carries over."),
+            ("gold", "Gold", "Your gold is the coin in the top bar. You start with 10, and from round 2 both players get the same random income each round (1.6 to 2 times the round number). Gold you don't spend carries over."),
             ("cards", "Unit cards", "Each card is a unit: the coin is its cost, the sword its attack, the heart its health and the shield its armour. Keywords sit under the stats: press and hold one (or hover with a mouse) to read its rules."),
             ("tiers", "Tiers, buildings and banks", "Units come in five tiers, one building button each. Your Tier 1 building is free. Tap a tier's button to build it and unlock its unit, then again for the upgrade building (T1.5, T2.5 ...) and the stronger unit. A tier's two units share one bank, shown on its button: buying takes a unit from it, and the bar shows when it next grows. Buy units in Recruit."),
             ("locks", "Padlocks and red prices", "A padlock means a rule is in the way: the building isn't built, the bank is empty, or your hero forbids it. A red price only means you're short of gold."),
@@ -1316,6 +1316,7 @@ namespace Hommage.UnityUI
             ArmyButton(armies, portrait ? $"<color={Ui.FactionHex(opp.Faction.Name)}>{opp.Faction.Name}</color> · {opp.Army.Count}" : $"<color={Ui.FactionHex(opp.Faction.Name)}>{opp.Faction.Name}</color> army · {opp.Army.Count} ›", 2);
             if (you.CampOffer != null) EventButton(armies, portrait ? "Camp" : "Mercenary camp ›", () => { campSeenRound = 0; Render(); });
             if (you.MerchantOffer != null) EventButton(armies, portrait ? "Merchant" : "Merchant ›", () => { merchantSeenRound = 0; Render(); });
+            if (you.Selling != SellEvent.None && you.SellsLeft > 0) EventButton(armies, portrait ? "Sell" : "Sell units ›", () => { sellSeenRound = 0; Render(); });
             if (portrait)
             {
                 var autoP = Ui.Btn(armies, "Auto-buy", () => session.AutoBuy(), size: 15);
@@ -1378,6 +1379,7 @@ namespace Hommage.UnityUI
             if (you.PendingOffer != null) ItemOffer(you);
             else if (you.CampOffer != null && campSeenRound != session.Round) CampPopup(you);
             else if (you.MerchantOffer != null && merchantSeenRound != session.Round) MerchantPopup(you);
+            else if (you.Selling != SellEvent.None && you.SellsLeft > 0 && you.Army.Count > 0 && sellSeenRound != session.Round) SellPopup(you);
             else if ((game.ActiveModifier != null || newBattlefield) && modifierSeenRound != session.Round)
                 ModifierPopup(string.Join("\n\n", new[]
                 {
@@ -1917,7 +1919,7 @@ namespace Hommage.UnityUI
                 case TurnActionKind.BuildExtra: return Extras.Named(a.Extra)?.Potion ?? false ? "potion" : "build";
                 case TurnActionKind.BuyItem: return "item";
                 case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: return "revive";
-                default: return "coins";
+                default: return "coins";   // buying, hiring, selling
             }
         }
 
@@ -2005,6 +2007,64 @@ namespace Hommage.UnityUI
             }
             var skip = Ui.Btn(col.transform, "Not now", () => { merchantSeenRound = session.Round; Render(); }, Ui.Raised, 16, sound: "close");
             Ui.Layout(skip, prefH: 44);
+        }
+
+        int sellSeenRound;
+
+        /// <summary>
+        /// Selling days (user, 26 Dec; S111): your army, cheapest first, with a Sell button on each kind of unit. Market day sells
+        /// one unit at its full price; Clearance sells any number at half price, rounded down. Sold units go back to their bank.
+        /// </summary>
+        void SellPopup(PlayerState you)
+        {
+            bool full = you.Selling == SellEvent.OneAtFullPrice;
+            void Close() { sellSeenRound = modifierSeenRound = session.Round; Render(); }
+            var groups = you.Army.GroupBy(u => u).OrderBy(g => g.Key.TierRank).ThenBy(g => g.Key.Name).ToList();
+            int cols = portrait ? 4 : 6;
+            float cell = 96, rowH = cell + 82 * Ui.TextScale;
+            int rows = (groups.Count + cols - 1) / cols;
+            var col = Modal("Selling", 860, Mathf.Min(portrait ? 980 : 720, 250 + rows * (rowH + 8)), Close);   // as tall as the army needs
+            col.spacing = 10;
+            Ui.Title(col.transform, $"Round {session.Round}: {(full ? "Market day" : "Clearance")}", 28, Ui.Accent);
+            Ui.Label(col.transform, full
+                ? "You may sell 1 unit for its full price (optional). It goes back to its bank, so it can be bought again."
+                : "You may sell any number of units for half their price, rounded down (optional). They go back to their banks; mercenaries just leave.", 15, Ui.Muted);
+            var area = Ui.Node("Army", col.transform);
+            Ui.Layout(area, flexH: 1, flexW: 1);
+            float scroll = 1;
+            var list = ScrollColumn(area, 8, ref scroll);
+            for (int i = 0; i < groups.Count; i += cols)
+            {
+                var row = Ui.Row(list.transform, 8);
+                row.childForceExpandHeight = false;
+                Ui.Layout(row, prefH: rowH);
+                for (int j = i; j < i + cols; j++)
+                {
+                    if (j >= groups.Count) { Ui.Layout(Ui.Node("Empty", row.transform), flexW: 1); continue; }
+                    var g = groups[j];
+                    var u = g.Key;
+                    var c = Ui.Column(row.transform, 2, 0);
+                    c.childAlignment = TextAnchor.UpperCenter;
+                    c.childForceExpandWidth = false;
+                    Ui.Layout(c, flexW: 1);
+                    var pic = Portrait(c.transform, u, cell, true);
+                    OwnedBadge(pic, g.Count());
+                    var label = Ui.Label(c.transform, $"<b>{u.Name}</b>", 12, Ui.Ink, TextAnchor.UpperCenter);
+                    label.verticalOverflow = VerticalWrapMode.Truncate;
+                    Ui.Layout(label, prefH: 20 * Ui.TextScale, prefW: cell + 8);
+                    var sell = TurnAction.Sell(u);
+                    bool ok = session.CanApply(sell);
+                    var b = Ui.Btn(c.transform, $"Sell · {you.SellPrice(u)} gold", () =>
+                    {
+                        if (!session.Apply(sell)) { Sfx.Play("error"); return; }
+                        Sfx.Play("coins");
+                        if (session.Player(session.Me).SellsLeft <= 0) Close(); else Render();
+                    }, ok ? Ui.Raised : Ui.Panel, 13, dim: !ok, sound: null);
+                    Ui.Layout(b, prefW: cell + 8, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
+                }
+            }
+            var done = Ui.Btn(col.transform, full ? "Keep them all" : "Done", Close, Ui.Raised, 16, sound: "close");
+            Ui.Layout(done, prefH: 44);
         }
 
         /// <summary>0 = closed, 1 = your army, 2 = the opponent's.</summary>
@@ -2663,6 +2723,22 @@ namespace Hommage.UnityUI
                 }
                 var tileHover = FindObjectsByType<UnitCardHover>(FindObjectsSortMode.None).FirstOrDefault();
                 if (tileHover != null) { tileHover.OnPointerEnter(null); yield return Shot(dir, "fight-late-tile-hold"); Tooltip.Hide(); }
+                Application.Quit();
+                yield break;
+            }
+            if (Array.IndexOf(demoArgs, "-hommageDemoSell") >= 0)   // optional: play on to the first selling day, show it, sell one unit
+            {
+                for (int r = 0; r < 40 && session.Phase != SessionPhase.GameOver; r++)
+                {
+                    var me = session.Player(session.Me);
+                    if (session.Phase == SessionPhase.Buying && me.Selling != SellEvent.None && me.Army.Count > 0) break;
+                    PlayOn(session.Round);
+                }
+                modifierSeenRound = 0; sellSeenRound = 0; Render();
+                yield return new WaitForSeconds(0.5f);
+                yield return Shot(dir, "sell-popup");
+                var cheapest = session.Player(session.Me).Army.OrderBy(u => u.TierRank).FirstOrDefault();
+                if (cheapest != null && session.Apply(TurnAction.Sell(cheapest))) { sellSeenRound = modifierSeenRound = session.Round; Render(); yield return new WaitForSeconds(0.35f); yield return Shot(dir, "sell-after"); }
                 Application.Quit();
                 yield break;
             }

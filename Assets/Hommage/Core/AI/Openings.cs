@@ -29,13 +29,14 @@ namespace Hommage.Core.AI
                 case TurnActionKind.BuildExtra: return "X:" + a.Extra;
                 case TurnActionKind.CorpseBuy: return "C:" + a.Unit.Name;
                 case TurnActionKind.CorpseUpgrade: return "D:" + a.Unit.Name;
+                case TurnActionKind.Sell: return "S:" + a.Unit.Name;
                 default: return "P:" + a.Unit.Name;
             }
         }
 
         public static TurnAction Decode(FactionDef f, string s)
         {
-            if (s.Length > 2 && s[1] == ':' && "HIXCD".IndexOf(s[0]) >= 0)
+            if (s.Length > 2 && s[1] == ':' && "HIXCDS".IndexOf(s[0]) >= 0)
             {
                 string name = s.Substring(2);
                 switch (s[0])
@@ -43,6 +44,7 @@ namespace Hommage.Core.AI
                     case 'H': { var m = Mercenaries.Named(name); return m == null ? null : TurnAction.Hire(m); }
                     case 'I': { var i = Items.Named(name); return i == null ? null : TurnAction.BuyItem(i); }
                     case 'X': return Extras.Named(name) == null ? null : TurnAction.BuildExtra(name);
+                    case 'S': { var u = f.Units.FirstOrDefault(x => x.Name == name) ?? Mercenaries.Named(name); return u == null ? null : TurnAction.Sell(u); }
                     default:
                     {
                         var u = f.Units.FirstOrDefault(x => x.Name == name);

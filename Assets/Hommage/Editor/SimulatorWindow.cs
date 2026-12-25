@@ -31,7 +31,7 @@ namespace Hommage.EditorTools
                                     "Unit stats are read from units.json each run.", MessageType.None);
             gamesPerPairing = Mathf.Max(1, EditorGUILayout.IntField("Games per pairing", gamesPerPairing));
             seed = Math.Max(0, EditorGUILayout.LongField("Seed", seed));
-            income = (IncomeMode)EditorGUILayout.EnumPopup(new GUIContent("Income", "RandomShared: one roll per round in [1.5r, 1.9r], same for both players."), income);
+            income = (IncomeMode)EditorGUILayout.EnumPopup(new GUIContent("Income", "RandomShared: one roll per round in [1.6r, 2.0r], same for both players."), income);
             openWhenDone = EditorGUILayout.Toggle("Open report when done", openWhenDone);
             EditorGUILayout.LabelField("Total games", (gamesPerPairing * 9).ToString("N0"));
 

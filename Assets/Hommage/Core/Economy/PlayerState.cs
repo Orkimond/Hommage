@@ -123,6 +123,12 @@ namespace Hommage.Core.Economy
         public UnitDef[] CampOffer { get; internal set; }
         /// <summary>This round's Travelling Merchant offer (null outside merchant rounds or once an item is bought).</summary>
         public MerchantOffer[] MerchantOffer { get; internal set; }
+        /// <summary>Selling events (user, 26 Dec): what this round lets you sell, and how many sales are left.</summary>
+        public SellEvent Selling { get; internal set; }
+        public int SellsLeft { get; internal set; }
+        /// <summary>What a unit sells for this round: its price (full) or half its price rounded down (at least 1).</summary>
+        public int SellPrice(UnitDef unit) => Selling == SellEvent.AnyAtHalfPrice ? Math.Max(1, UnitPrice(unit) / 2) : UnitPrice(unit);
+        internal void OpenSelling(SellEvent kind) { Selling = kind; SellsLeft = kind == SellEvent.OneAtFullPrice ? 1 : kind == SellEvent.AnyAtHalfPrice ? int.MaxValue : 0; }
         public bool HasExtra(string name) => extras.Contains(name);
         public int ExtraBuiltRound(string name) => extraBuiltRound.TryGetValue(name, out int r) ? r : 0;
         public IEnumerable<string> ExtrasBuilt => extras;
@@ -169,7 +175,8 @@ namespace Hommage.Core.Economy
         internal PlayerState Clone(GameRules withRules)
         {
             var c = new PlayerState(Index, Faction, withRules) { Gold = Gold, Points = Points, Hero = Hero, PendingOffer = PendingOffer, SingleUnitBuffs = SingleUnitBuffs,
-                Round = Round, Corpses = Corpses, CampOffer = CampOffer, MerchantOffer = MerchantOffer, Battlefield = Battlefield, BattlefieldLastRound = BattlefieldLastRound };
+                Round = Round, Corpses = Corpses, CampOffer = CampOffer, MerchantOffer = MerchantOffer, Battlefield = Battlefield, BattlefieldLastRound = BattlefieldLastRound,
+                Selling = Selling, SellsLeft = SellsLeft };
             c.hallNext = hallNext;
             foreach (var e in extras) c.extras.Add(e);
             foreach (var kv in extraBuiltRound) c.extraBuiltRound[kv.Key] = kv.Value;
@@ -348,6 +355,7 @@ namespace Hommage.Core.Economy
         /// <summary>After the fight: the Treasury pays interest and potions are used up.</summary>
         internal void EndOfRound()
         {
+            OpenSelling(SellEvent.None);
             if (HasExtra(Extras.Treasury)) Gold += Math.Min(rules.TreasuryMax, Gold / Math.Max(1, rules.TreasuryPer));
             potions.Clear();
         }
@@ -418,7 +426,7 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.Hire: return a.Unit.Cost;
                 case TurnActionKind.BuyItem: return MerchantOffer?.FirstOrDefault(o => o.Item == a.Item)?.Price ?? Merchant.BasePrice(rules, a.Item.Tier);
                 case TurnActionKind.BuildExtra: return ExtraCost(a.Extra);
-                case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: return 0;
+                case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: case TurnActionKind.Sell: return 0;
             }
             var line = Line(a.Tier);
             switch (a.Kind)
@@ -521,6 +529,11 @@ namespace Hommage.Core.Economy
                     if (!ignoreGold && cc > Corpses) { reason = $"{a} needs {cc} corpses, only {Corpses}"; return false; }
                     return true;
                 }
+                case TurnActionKind.Sell:
+                    if (Selling == SellEvent.None) { reason = "you can only sell on a selling day"; return false; }
+                    if (SellsLeft <= 0) { reason = "you have already sold a unit this round"; return false; }
+                    if (a.Unit == null || !army.Contains(a.Unit)) { reason = $"no {a.Unit?.Name} to sell"; return false; }
+                    return true;
                 default: reason = $"unknown action {a.Kind}"; return false;
             }
             int cost = CostOf(a);
@@ -558,6 +571,12 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.CorpseUpgrade:
                     Corpses -= CorpseCostOf(a);
                     army[army.IndexOf(a.Unit)] = a.Unit.Line.Upgrade;
+                    return;
+                case TurnActionKind.Sell:
+                    Gold += SellPrice(a.Unit);
+                    army.Remove(a.Unit);
+                    if (a.Unit.Line != null && a.Unit.Line.Faction == Faction && InRange(a.Unit.Tier)) { pool[a.Unit.Tier]++; Gained(a.Unit.Tier, 1, "a unit sold"); }
+                    SellsLeft--;
                     return;
                 case TurnActionKind.Build:
                     building[a.Tier] = true;

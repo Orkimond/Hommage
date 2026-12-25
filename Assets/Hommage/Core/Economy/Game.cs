@@ -245,6 +245,7 @@ namespace Hommage.Core.Economy
             foreach (var p in players)
             {
                 p.Round = Round;
+                p.OpenSelling(SellEvent.None);
                 p.Gold += current.Income + p.IncomeBonus;
                 p.GrowPools(Round);
             }
@@ -359,6 +360,7 @@ namespace Hommage.Core.Economy
                 if (players[i].PendingOffer != null) ChooseItem(i, Rng.Next(players[i].PendingOffer.Length));   // no choice made: random
                 players[i].CampOffer = null;       // the camp and the merchant leave at the end of the buy phase
                 players[i].MerchantOffer = null;
+                players[i].OpenSelling(SellEvent.None);
                 current.Actions[i] = turns[i].Taken.ToList();
                 current.GoldAfterTurn[i] = players[i].Gold;
                 current.Armies[i] = players[i].Army.ToList();

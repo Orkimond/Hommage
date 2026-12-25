@@ -367,7 +367,7 @@ namespace Hommage.Core.Combat
         }
 
         /// <summary>
-        /// Magical Attack (user, 25 Dec): a random debuff among those that suit the target: Blind if ranged or half-ranged,
+        /// Magical Attack (user, 25 Dec) and the Mages Guild (26 Dec): a random debuff among those that suit the target: Blind if ranged or half-ranged,
         /// Slow if flying or mounted, Burn if armoured, Weak if attack 3+, Vulnerable if health 3+. A target with none of
         /// those gets Weak, Vulnerable or Burn at random. (Kinds: 0 Weak, 1 Vulnerable, 2 Burn, 3 Blind, 4 Slow.)
         /// </summary>
@@ -381,16 +381,6 @@ namespace Hommage.Core.Combat
             if (d.Attack >= 3) suits.Add(0);
             if (t.MaxHealth >= 3) suits.Add(1);
             return suits.Count > 0 ? suits[R(suits.Count)] : R(3);
-        }
-
-        /// <summary>A random debuff the Mages Guild can give this target: Blind only to ranged, Slow only to flying or mounted (user, 25 Dec).</summary>
-        int GuildChoice(FightUnit t)
-        {
-            var d = t.Def;
-            var kinds = new List<int>(5) { 0, 1, 2 };
-            if (d.Ranged || d.HalfRanged) kinds.Add(3);
-            if (d.Flying || d.Mounted) kinds.Add(4);
-            return kinds[R(kinds.Count)];
         }
 
         /// <summary>Mages Guild (random buffs on allies, debuffs on enemies, one each per level) and the Hexblade's hex, before the first card.</summary>
@@ -412,7 +402,7 @@ namespace Hommage.Core.Combat
                 {
                     if (mine.Count > 0) GiveBuff(null, mine[R(mine.Count)], R(RandomBuffKinds), 1);
                     var open = theirs.Where(t => !t.Def.Immune).ToList();   // the Guild's debuffs go to enemies they can affect
-                    if (open.Count > 0) { var t = open[R(open.Count)]; GiveDebuff(null, t, GuildChoice(t), 1); }
+                    if (open.Count > 0) { var t = open[R(open.Count)]; GiveDebuff(null, t, MagicChoice(t), 1); }   // user, 26 Dec: as Magical Attack
                 }
                 for (int i = 0; i < b.HexStart && i < sides[1 - s].Deck.Count; i++)
                 {
