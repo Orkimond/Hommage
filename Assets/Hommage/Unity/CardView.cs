@@ -273,6 +273,134 @@ namespace Hommage.UnityUI
             return outer.rectTransform;
         }
 
+        /// <summary>
+        /// A compact fight tile for the units behind the front card (user, 26 Dec: late fights were a wall of overlapping
+        /// cards). Built at full card size and shown scaled down, so its few things are drawn big: the picture, attack and
+        /// health, x2 / x3 for a pair or triple, armour, statuses and WAIT. Hold it (or hover) for the full card and its rules.
+        /// </summary>
+        public static RectTransform BuildTile(Transform parent, UnitDef u, int hp, int max, float width, float height, Color border,
+            int stack, bool waiting, IReadOnlyList<(string kind, int amount)> statuses, string badge)
+        {
+            bool wasSuspended = Ui.SuspendScale;
+            Ui.SuspendScale = true;
+            try
+            {
+                var outer = Ui.Round(Ui.Box(parent, border, u.Name), 12, Ui.Shape.Flat, shadow: true);
+                outer.raycastTarget = true;
+                var hover = outer.gameObject.AddComponent<UnitCardHover>();
+                hover.Def = u; hover.Hp = hp; hover.Max = max; hover.Statuses = statuses; hover.Badge = badge;
+                var card = Ui.Round(Ui.Box(outer.transform, Color.Lerp(Ui.Page, Ui.CardColor(u.Faction), 0.5f), "Face"), 9, Ui.Shape.Panel).rectTransform;
+                Ui.Stretch(card, 6, 6, 6, 6);
+
+                // the picture fills the top two thirds
+                var artBox = Ui.Box(card, Color.Lerp(Ui.Page, Ui.CardColor(u.Faction), 0.7f), "Art");
+                Ui.Place(artBox.rectTransform, 0, 0.36f, 1, 1, 3, 2, 3, 3);
+                var tex = Art(u.Name);
+                if (tex != null)
+                {
+                    var glow = Ui.Box(artBox.transform, Color.Lerp(Ui.CardColor(u.Faction), Color.white, 0.25f) * new Color(1, 1, 1, 0.5f), "Glow");
+                    glow.sprite = Ui.GlowSprite();
+                    Ui.Stretch(glow.rectTransform, -10, -6, -10, -16);
+                    var raw = Ui.Node("Picture", artBox.transform).gameObject.AddComponent<RawImage>();
+                    raw.texture = tex;
+                    raw.raycastTarget = false;
+                    Ui.Stretch(raw.rectTransform, 2, 4, 2, 2);
+                    var fit = raw.gameObject.AddComponent<AspectRatioFitter>();
+                    fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                    fit.aspectRatio = tex.width / (float)tex.height;
+                }
+                else Ui.Stretch(Ui.Label(artBox.transform, $"<b>{Monogram(u.Name)}</b>", 54, Color.Lerp(Ui.Ink, Ui.FactionColor(u.Faction), 0.25f), TextAnchor.MiddleCenter).rectTransform);
+
+                // attack (left) and health (right), big numbers; the colours say which is which
+                BigStat(card, 0, 0.5f, AttackColor, u.Attack.ToString(), Ui.IconKind.Sword);
+                BigStat(card, 0.5f, 1, hp < max ? Color.Lerp(HealthColor, Ui.Bad, hp * 2 <= max ? 0.55f : 0.25f) : HealthColor, System.Math.Max(0, hp).ToString(), Ui.IconKind.Heart);
+                if (hp < max)
+                {
+                    float ratio = Mathf.Clamp01(hp / (float)max);
+                    var bar = Ui.Box(card, Ui.Page, "Health bar");
+                    Ui.Place(bar.rectTransform, 0, 0.36f, 1, 0.36f, 3, -1, 3, -9);
+                    var fill = Ui.Box(bar.transform, ratio > 0.6f ? Ui.Good : ratio > 0.3f ? Ui.Accent : Ui.Bad, "Fill");
+                    Ui.Place(fill.rectTransform, 0, 0, ratio, 1);
+                }
+
+                // armour: a shield with its number, top left
+                int armor = u.Armor + u.HeavyArmor;
+                float y = 6;
+                if (armor > 0)
+                {
+                    var sh = Ui.Box(card, ArmorColor, "Armor");
+                    TopLeft(sh.rectTransform, 6, y, 50, 40);
+                    Ui.Stretch(Ui.Label(sh.transform, $"<b>{armor}</b>", 30, Ui.Ink, TextAnchor.MiddleCenter).rectTransform);
+                    var ic = Ui.Icon(sh.transform, Ui.IconKind.Shield, 16, new Color(1, 1, 1, 0.8f));
+                    ic.rectTransform.anchorMin = ic.rectTransform.anchorMax = new Vector2(0, 1);
+                    ic.rectTransform.anchoredPosition = new Vector2(9, -9);
+                    y += 44;
+                }
+                // statuses: up to three spell icons down the left edge
+                if (statuses != null)
+                    foreach (var (kind, n) in statuses.Take(armor > 0 ? 2 : 3))
+                    {
+                        bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste";
+                        var frame = Ui.Box(card, buff ? new Color(0.3f, 0.75f, 0.35f, 0.95f) : new Color(0.75f, 0.35f, 0.85f, 0.95f), kind);
+                        TopLeft(frame.rectTransform, 6, y, 40, 40);
+                        var spell = StatusIcon(kind);
+                        if (spell != null)
+                        {
+                            var img = Ui.Node("Icon", frame.transform).gameObject.AddComponent<RawImage>();
+                            img.texture = spell;
+                            img.raycastTarget = false;
+                            Ui.Stretch(img.rectTransform, 2, 2, 2, 2);
+                        }
+                        else Ui.Stretch(Ui.Label(frame.transform, kind.Substring(0, 2), 18, Ui.Ink, TextAnchor.MiddleCenter).rectTransform);
+                        if (n > 0) Outlined(Ui.Label(frame.transform, $"<b>{n}</b>", 20, Ui.Ink, TextAnchor.LowerRight));
+                        y += 44;
+                    }
+
+                // a pair or triple: x2 / x3 on an accent tag, top right
+                if (stack > 1)
+                {
+                    var tag = Ui.Round(Ui.Box(card, Ui.Accent, "Stack"), 6, Ui.Shape.Flat);
+                    tag.rectTransform.anchorMin = tag.rectTransform.anchorMax = tag.rectTransform.pivot = new Vector2(1, 1);
+                    tag.rectTransform.anchoredPosition = new Vector2(-4, -4);
+                    tag.rectTransform.sizeDelta = new Vector2(62, 44);
+                    Ui.Stretch(Ui.Label(tag.transform, $"<b>\u00d7{stack}</b>", 32, Ui.Page, TextAnchor.MiddleCenter).rectTransform);
+                }
+                if (waiting)
+                {
+                    var dim = Ui.Box(card, new Color(0, 0, 0, 0.45f), "Waiting");
+                    Ui.Place(dim.rectTransform, 0, 0.36f, 1, 1);
+                    Outlined(Ui.Label(dim.transform, "<b>WAIT</b>", 30, Ui.Accent, TextAnchor.MiddleCenter));
+                }
+                return outer.rectTransform;
+            }
+            finally { Ui.SuspendScale = wasSuspended; }
+        }
+
+        static void TopLeft(RectTransform r, float x, float y, float w, float h)
+        {
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1);
+            r.anchoredPosition = new Vector2(x, -y);
+            r.sizeDelta = new Vector2(w, h);
+        }
+
+        static void Outlined(UnityEngine.UI.Text t)
+        {
+            var o = t.gameObject.AddComponent<Outline>();
+            o.effectColor = Color.black;
+            o.effectDistance = new Vector2(2, -2);
+            Ui.Stretch(t.rectTransform, 0, 0, 3, 0);
+        }
+
+        static void BigStat(RectTransform card, float x0, float x1, Color color, string value, Ui.IconKind icon)
+        {
+            var box = Ui.Box(card, color, icon.ToString());
+            Ui.Place(box.rectTransform, x0, 0, x1, 0.36f, 3, 3, 3, 1);
+            var ic = Ui.Icon(box.transform, icon, 18, new Color(1, 1, 1, 0.55f));
+            ic.rectTransform.anchorMin = ic.rectTransform.anchorMax = new Vector2(0, 1);
+            ic.rectTransform.anchoredPosition = new Vector2(12, -12);
+            Ui.Stretch(Ui.Label(box.transform, $"<b>{value}</b>", 50, Ui.Ink, TextAnchor.MiddleCenter).rectTransform, 6, 4, 0, 0);
+        }
+
         /// <summary>A stat box: icon (sword / shield / heart) and the value.</summary>
         static void Stat(RectTransform card, float x0, float x1, Color color, Ui.IconKind icon, string value, bool small)
         {
@@ -290,6 +418,45 @@ namespace Hommage.UnityUI
     {
         public string Text;
         public void OnPointerEnter(PointerEventData e) => Tooltip.Show(Text);
+        public void OnPointerExit(PointerEventData e) => Tooltip.Hide();
+        void OnDisable() => Tooltip.Hide();
+    }
+
+    /// <summary>Hover (or press and hold) a fight tile: the full card as it stands, with its keywords' and statuses' rules.</summary>
+    public sealed class UnitCardHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        public UnitDef Def;
+        public int Hp, Max;
+        public string Badge;
+        public IReadOnlyList<(string kind, int amount)> Statuses;
+
+        public void OnPointerEnter(PointerEventData e)
+        {
+            if (Def == null) return;
+            Tooltip.ShowCustom(root =>
+            {
+                const float pad = 12, cardW = 150, cardH = 210, colW = 230, gap = 14;
+                var card = CardView.Build(root, Def, Hp, cardW, cardH, Ui.Border, Badge, Max, null, Statuses);
+                Place(card, pad, pad, cardW, cardH);
+                var text = new System.Text.StringBuilder($"<b>{Def.Name}</b>");
+                foreach (var k in Def.Keywords) text.Append("\n" + CardView.ExplainBold(k));
+                if (Statuses != null) foreach (var (kind, n) in Statuses) text.Append("\n" + CardView.StatusRule(kind, n));
+                var label = Ui.Label(root, text.ToString(), 12, Ui.Ink, TextAnchor.UpperLeft);
+                Place(label.rectTransform, pad + cardW + gap, pad, colW, 10);
+                float textH = label.preferredHeight + 4;
+                label.rectTransform.sizeDelta = new Vector2(colW, textH);
+                return new Vector2(pad * 2 + cardW + gap + colW, pad * 2 + Mathf.Max(cardH, textH));
+            });
+        }
+
+        static void Place(RectTransform r, float x, float y, float w, float h)
+        {
+            r.anchorMin = r.anchorMax = new Vector2(0, 1);
+            r.pivot = new Vector2(0, 1);
+            r.anchoredPosition = new Vector2(x, -y);
+            r.sizeDelta = new Vector2(w, h);
+        }
+
         public void OnPointerExit(PointerEventData e) => Tooltip.Hide();
         void OnDisable() => Tooltip.Hide();
     }

@@ -2646,6 +2646,26 @@ namespace Hommage.UnityUI
             if (Array.IndexOf(demoArgs, "-hommageDemoTutorial") >= 0) StartTutorial();
             else session.StartGame(yourFaction, opponentChoice, 7, opponent: MakeOpponent(), yourHero: fi >= 0 && fi + 3 < demoArgs.Length && !demoArgs[fi + 3].StartsWith("-") ? demoArgs[fi + 3] : null);
             if (session.Game.ActiveModifier != null) { modifierSeenRound = session.Round; Render(); }
+            int late = Array.IndexOf(demoArgs, "-hommageDemoLate");   // optional: jump to a late fight (round N) and stop there
+            if (late >= 0 && late + 1 < demoArgs.Length && int.TryParse(demoArgs[late + 1], out int lateRound))
+            {
+                PlayOn(lateRound - 1);
+                if (session.Phase == SessionPhase.Buying) { session.AutoBuy(); session.EndTurn(); }
+                for (int k = 0; k < 3; k++)
+                {
+                    for (int i = 0; i < 3 && session.Phase == SessionPhase.Fighting; i++)
+                    {
+                        session.StepFight();
+                        while (fightView != null && fightView.Busy) yield return null;
+                    }
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Shot(dir, $"fight-late-{k}");
+                }
+                var tileHover = FindObjectsByType<UnitCardHover>(FindObjectsSortMode.None).FirstOrDefault();
+                if (tileHover != null) { tileHover.OnPointerEnter(null); yield return Shot(dir, "fight-late-tile-hold"); Tooltip.Hide(); }
+                Application.Quit();
+                yield break;
+            }
             yield return Shot(dir, "buy-round1");
             recruitAll = true; recruitAllBuyableOnly = false; Render();
             yield return new WaitForSeconds(0.35f);

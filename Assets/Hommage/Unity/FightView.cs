@@ -59,6 +59,8 @@ namespace Hommage.UnityUI
             public CanvasGroup Group;
             public string Key;
             public bool Snap = true;
+            /// <summary>Drawn as a compact tile (a unit behind the front card in a crowded lane).</summary>
+            public bool Tile;
             /// <summary>Health shown last time (for the draining damage ghost).</summary>
             public int? LastHp;
         }
@@ -87,7 +89,8 @@ namespace Hommage.UnityUI
             root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
             root.sizeDelta = new Vector2(CardW, CardH);
             var back = CardBack(root, factions[side]);
-            deckLabels[side] = Ui.Label(back, "", 15, Ui.Ink, TextAnchor.LowerCenter, FontStyle.Bold);
+            deckLabels[side] = Ui.Label(back, "", Upright ? 30 : 24, Ui.Ink, TextAnchor.LowerCenter, FontStyle.Bold);   // the deck is drawn small
+            deckLabels[side].horizontalOverflow = HorizontalWrapMode.Overflow;   // one line, even on the small phone deck
             Ui.Stretch(deckLabels[side].rectTransform, 4, 4, 4, 12);
             return root;
         }
@@ -229,12 +232,20 @@ namespace Hommage.UnityUI
                 : null;
             var statuses = Statuses(u);   // Mages buffs and debuffs: icons on the card
             Color border = actor == u ? Ui.Accent : Ui.Border;
-            string key = $"{Hp(u)}|{badge}|{border}|{u.MaxHealth}|{u.StatusText}";
+            string key = $"{Hp(u)}|{badge}|{border}|{u.MaxHealth}|{u.StatusText}|{w.Tile}";
             if (key == w.Key) return;
             w.Key = key;
             Ui.Clear(w.Content);
             int? ghost = w.LastHp.HasValue && w.LastHp.Value > Hp(u) ? w.LastHp : null;
             w.LastHp = Hp(u);
+            if (w.Tile)
+            {
+                var tile = CardView.BuildTile(w.Content, u.Def, Hp(u), u.MaxHealth, CardW, CardH, actor == u ? Ui.Accent : Color.Lerp(Ui.Border, Ui.FactionColor(u.Def.Faction), 0.35f),
+                    1 + under.Count, waitingShown.Contains(u), statuses, badge);
+                Ui.Stretch(tile);
+                Ui.Clear(w.Shadows);
+                return;
+            }
             var card = CardView.Build(w.Content, u.Def, Hp(u), CardW, CardH, border, badge, u.MaxHealth, ghost, statuses);
             Ui.Stretch(card);
             Ui.Clear(w.Shadows);
@@ -265,29 +276,65 @@ namespace Hommage.UnityUI
         // ------------------------------------------------------------ layout (every frame)
 
         float LaneScale(int side) => tables[side] == null ? 1 : Mathf.Clamp(tables[side].rect.height / CardH, 0.45f, Upright ? 1.3f : 1f);
+        /// <summary>The deck is a small pile at the end of the lane (26 Dec: it used to take a full card's room).</summary>
+        float DeckScale(int side) => LaneScale(side) * (Upright ? 0.45f : 0.6f);
+        const float TileGap = 6, MinTile = 0.3f;
 
-        Vector2 ToLayer(RectTransform table, float x)
+        /// <param name="y">Offset up from the lane's middle.</param>
+        Vector2 ToLayer(RectTransform table, float x, float y = 0)
         {
             var r = table.rect;
-            var world = table.TransformPoint(new Vector3(r.xMin + x, r.center.y, 0));
+            var world = table.TransformPoint(new Vector3(r.xMin + x, r.center.y + y, 0));
             return layer.InverseTransformPoint(world);
         }
 
-        Vector2 DeckPos(int side)
-        {
-            float s = LaneScale(side);
-            return ToLayer(tables[side], tables[side].rect.width - CardW * s / 2 - 4);
-        }
+        Vector2 DeckPos(int side) => ToLayer(tables[side], tables[side].rect.width - CardW * DeckScale(side) / 2 - 4);
 
-        Vector2 SlotPos(int side, int index, out float scale)
+        struct Slot { public Vector2 Pos; public float Scale; public bool Tile; }
+        readonly List<Slot>[] slots = { new List<Slot>(), new List<Slot>() };
+
+        /// <summary>
+        /// Where each card of a lane goes (user, 26 Dec: late fights were a wall of overlapping cards). The front card is
+        /// always full size. Behind it, full cards in a row while they fit; otherwise compact tiles in one to three rows,
+        /// filled column by column so the next units stay near the front, as big as the room allows. Only when even three
+        /// rows of the smallest tiles don't fit do the columns overlap.
+        /// </summary>
+        void LayoutLane(int side)
         {
-            scale = LaneScale(side);
-            float cw = CardW * scale;
-            float avail = tables[side].rect.width - FrontLabelW - cw - 24;   // leave room for the deck
-            int n = Math.Max(1, display[side].Count);
-            float step = cw + Gap;
-            if (n * step > avail) step = Mathf.Max(22, (avail - cw) / Math.Max(1, n - 1));
-            return ToLayer(tables[side], FrontLabelW + cw / 2 + index * step);
+            var list = slots[side];
+            list.Clear();
+            int n = display[side].Count;
+            if (n == 0) return;
+            var table = tables[side];
+            float s0 = LaneScale(side), cw = CardW * s0, W = table.rect.width, H = table.rect.height;
+            list.Add(new Slot { Pos = ToLayer(table, FrontLabelW + cw / 2), Scale = s0 });
+            int rest = n - 1;
+            if (rest == 0) return;
+            float deckW = deckCount[side] > 0 ? CardW * DeckScale(side) + 10 : 0;
+            float x0 = FrontLabelW + cw + Gap * 1.5f, areaW = Mathf.Max(CardW * MinTile, W - deckW - 6 - x0);
+            if (rest * (cw + Gap) - Gap <= areaW)
+            {
+                for (int i = 0; i < rest; i++) list.Add(new Slot { Pos = ToLayer(table, x0 + cw / 2 + i * (cw + Gap)), Scale = s0 });
+                return;
+            }
+            float best = 0;
+            int rows = 1;
+            for (int r = 1; r <= 3; r++)
+            {
+                int c = (rest + r - 1) / r;
+                float st = Mathf.Min((areaW - (c - 1) * TileGap) / c / CardW, (H - (r - 1) * TileGap) / r / CardH, s0 * 0.62f);
+                if (st > best + 0.02f) { best = st; rows = r; }
+            }
+            if (best < MinTile) { best = MinTile; rows = Mathf.Max(1, Mathf.Min(3, Mathf.FloorToInt((H + TileGap) / (CardH * MinTile + TileGap)))); }
+            float tw = CardW * best, th = CardH * best;
+            int cols = (rest + rows - 1) / rows;
+            float step = cols > 1 ? Mathf.Min(tw + TileGap, (areaW - tw) / (cols - 1)) : 0;
+            float totalH = rows * th + (rows - 1) * TileGap;
+            for (int j = 0; j < rest; j++)
+            {
+                int col = j / rows, row = j % rows;
+                list.Add(new Slot { Pos = ToLayer(table, x0 + tw / 2 + col * step, totalH / 2 - th / 2 - row * (th + TileGap)), Scale = best, Tile = true });
+            }
         }
 
         void LateUpdate()
@@ -298,7 +345,7 @@ namespace Hommage.UnityUI
             {
                 var dpos = DeckPos(s);
                 decks[s].anchoredPosition = dpos;
-                decks[s].localScale = Vector3.one * LaneScale(s);
+                decks[s].localScale = Vector3.one * DeckScale(s);
                 decks[s].gameObject.SetActive(deckCount[s] > 0);
                 deckLabels[s].text = $"DECK {deckCount[s]}";
                 if (headers[s] != null)
@@ -308,10 +355,14 @@ namespace Hommage.UnityUI
                         + (shieldAside[s] != null ? $" · Shield set aside: {shieldAside[s]}" : "") + "</color></size>";
 
                 // Back to front so the front card is drawn on top of overlapping ones.
+                LayoutLane(s);
                 for (int i = display[s].Count - 1; i >= 0; i--)
                 {
                     if (!widgets.TryGetValue(display[s][i], out var w)) continue;
-                    var target = SlotPos(s, i, out float sc);
+                    var slot = slots[s][i];
+                    var target = slot.Pos;
+                    float sc = slot.Scale;
+                    if (w.Tile != slot.Tile) { w.Tile = slot.Tile; w.Key = null; Refresh(w); }
                     if (w.Snap) { w.Root.anchoredPosition = target; w.Root.localScale = Vector3.one * sc; w.Snap = false; }
                     else
                     {
@@ -356,7 +407,7 @@ namespace Hommage.UnityUI
                     if (widgets.ContainsKey(e.Actor)) break;
                     Sound("card", 0.8f);
                     var w = Make(e.Actor, DeckPos(s), faceDown: true);
-                    w.Root.localScale = Vector3.one * LaneScale(s);
+                    w.Root.localScale = Vector3.one * DeckScale(s);
                     if (e.Type == FightEventType.Played) display[s].Insert(0, e.Actor); else display[s].Add(e.Actor);
                     if (e.Type == FightEventType.Played) SetActor(e.Actor);
                     // Lift off the deck, flip over (face down -> face up) while gliding to its place.

@@ -53,7 +53,7 @@ namespace Hommage.EditorTools
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
-                locationPathName = PlayerPath,
+                locationPathName = System.Environment.GetEnvironmentVariable("HOMMAGE_BUILD_OUT") ?? PlayerPath,   // a scratch build for screenshots
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None,
             });
