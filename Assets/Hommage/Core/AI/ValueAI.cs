@@ -175,8 +175,26 @@ namespace Hommage.Core.AI
         {
             var plan = PlanTurn(p, round, rules, v, null, null);
             if (selling && p is PlayerState ps && ps.SellsLeft > 0 && ps.Army.Count > 0) plan = WithSelling(ps, round, rules, v, plan);
-            return p is PlayerState lp && lp.CanLoan ? WithLoan(lp, round, rules, v, plan) : plan;
+            return !noEconomy && p is PlayerState lp && lp.CanLoan ? WithLoan(lp, round, rules, v, plan) : plan;
         }
+
+        [ThreadStatic] static bool noEconomy;
+
+        /// <summary>
+        /// The plan without the economy building and its loans, deposits and crystals (27 Dec): the search AI weighs both, so
+        /// it can learn when the economy isn't worth the tempo.
+        /// </summary>
+        public static TurnPlan PlanTurnWithoutEconomy(IPlanState p, int round, GameRules rules, FactionValues v)
+        {
+            noEconomy = true;
+            try { return PlanTurn(p, round, rules, v, selling: true); }
+            finally { noEconomy = false; }
+        }
+
+        /// <summary>A loan, deposit, crystal, or building the economy building.</summary>
+        public static bool IsEconomy(TurnAction a) =>
+            a.Kind == TurnActionKind.Loan || a.Kind == TurnActionKind.Deposit || a.Kind == TurnActionKind.Invest
+            || a.Kind == TurnActionKind.BuildExtra && (Extras.Named(a.Extra)?.FactionEconomy ?? false);
 
         /// <summary>
         /// Money Lender (26 Dec): take the loan when what the extra gold buys now is worth more than paying it back with interest
@@ -357,12 +375,12 @@ namespace Hommage.Core.AI
                     new VarietyOption { Cost = o.Price, Gain = v.ItemValue(o.Item, round) - g * o.Price, Actions = { TurnAction.BuyItem(o.Item) } }));
 
             // Economy buildings (26 Dec): a Bank deposit or a crystal, worth the gold that comes back later (learned multiples).
-            if (p.MaxDeposit > 0)
+            if (!noEconomy && p.MaxDeposit > 0)
             {
                 double per = v.ExtraRamp(FactionValues.DepositKey, round) * v.Gold.At(round + rules.BankDelay) - g;
                 AddGroup(Enumerable.Range(1, Math.Min(p.MaxDeposit, gold)).Select(x => new VarietyOption { Cost = x, Gain = x * per, Actions = { TurnAction.Deposit(x) } }));
             }
-            if (p.MaxCrystal > 0)
+            if (!noEconomy && p.MaxCrystal > 0)
             {
                 double per = v.ExtraRamp(FactionValues.CrystalKey, round) * v.Gold.At(round + (rules.CrystalMinDelay + rules.CrystalMaxDelay) / 2) - g;
                 AddGroup(new[] { 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50 }.Where(x => x <= Math.Min(p.MaxCrystal + (gold - p.Gold), gold))
@@ -388,7 +406,7 @@ namespace Hommage.Core.AI
             bool Open(ExtraDef e) => e.Potion ? !p.HasPotion(e.Name) : !p.HasExtra(e.Name);
             // Anything buyable now (no requirement, or its requirement owned) is a group, together with every subset of what
             // it unlocks next (Workshop + machines, Potion Tent + potions, a Mages Guild level + the next level).
-            foreach (var e in extras.Where(x => (x.Requires == null || p.HasExtra(x.Requires)) && Open(x)))
+            foreach (var e in extras.Where(x => (x.Requires == null || p.HasExtra(x.Requires)) && Open(x) && !(noEconomy && x.FactionEconomy)))
             {
                 var deps = extras.Where(d => d.Requires == e.Name && Open(d)).ToList();
                 var subsets = new List<VarietyOption>();

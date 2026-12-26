@@ -18,6 +18,18 @@ namespace Hommage.Core.Economy
     /// <summary>Tunable numbers for a game. Defaults are the locked rules.</summary>
     public sealed class GameRules
     {
+        /// <summary>Simulator (--rule): rule values by property name ("CrystalsAtOnce" = "0"), set on every new GameRules.</summary>
+        public static readonly Dictionary<string, string> Overrides = new Dictionary<string, string>();
+
+        public GameRules()
+        {
+            foreach (var kv in Overrides)
+            {
+                var prop = typeof(GameRules).GetProperty(kv.Key) ?? throw new ArgumentException($"no rule '{kv.Key}'");
+                prop.SetValue(this, Convert.ChangeType(kv.Value, prop.PropertyType, System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }
+
         /// <summary>A copy (look-ahead simulation). The cost dictionary is copied too.</summary>
         public GameRules Clone()
         {

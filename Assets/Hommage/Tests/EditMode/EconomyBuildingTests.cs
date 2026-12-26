@@ -339,6 +339,42 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void RuleOverrides_SetEveryNewGameRules()
+        {
+            GameRules.Overrides["CrystalsAtOnce"] = "0";
+            GameRules.Overrides["CrystalMaxMultiplier"] = "2.5";
+            try
+            {
+                var r = new GameRules { StartingGold = 3 };
+                Assert.That(r.CrystalsAtOnce, Is.EqualTo(0));
+                Assert.That(r.CrystalMaxMultiplier, Is.EqualTo(2.5));
+                Assert.That(r.StartingGold, Is.EqualTo(3), "an initializer still wins");
+            }
+            finally { GameRules.Overrides.Clear(); }
+            Assert.That(new GameRules().CrystalsAtOnce, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ValueAI_WithoutEconomy_LeavesItOut()
+        {
+            var values = ValueTable.Default(T.Data);
+            var rules = Rules(30);
+            ValueTable.IncludeVarietyKeys = true;
+            try
+            {
+                var elves = NewGame("Elves", rules: rules);
+                elves.BeginRound();
+                var fv = values.For(T.Data.Faction("Elves"));
+                Assert.That(ValueAI.PlanTurn(elves.Players[0], 3, rules, fv).Actions.Any(ValueAI.IsEconomy), "with: builds the Bank");
+                Assert.That(ValueAI.PlanTurnWithoutEconomy(elves.Players[0], 3, rules, fv).Actions.Any(ValueAI.IsEconomy), Is.False);
+                elves.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.Bank));
+                Assert.That(ValueAI.PlanTurnWithoutEconomy(elves.Players[0], 3, rules, fv).Actions.Any(ValueAI.IsEconomy), Is.False, "no deposit either");
+                Assert.That(ValueAI.PlanTurn(elves.Players[0], 3, rules, fv).Actions.Any(a => a.Kind == TurnActionKind.Deposit), "and back to normal after");
+            }
+            finally { ValueTable.IncludeVarietyKeys = false; }
+        }
+
+        [Test]
         public void HardAI_PlaysWholeGamesWithEconomyBuildings()
         {
             var values = ValueTable.Default(T.Data);

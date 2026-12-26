@@ -110,6 +110,8 @@ namespace Hommage.Core.AI
             List<TurnAction> Plan(FactionValues v) => ValueAI.PlanTurn(turn.Player, turn.Round, turn.Rules, v).Actions.ToList();
             var net = new NeuralAI(brain, baseValues).ModulatedValues(turn);
             list.Add(("network", Plan(net)));
+            if (list[0].Item2.Any(ValueAI.IsEconomy))   // 27 Dec: the same without the economy, so the play-outs can tell
+                list.Add(("no economy", ValueAI.PlanTurnWithoutEconomy(turn.Player, turn.Round, turn.Rules, net).Actions.ToList()));
             foreach (var (name, table) in styles) list.Add((name, Plan(table.For(f))));
             foreach (double k in new[] { 0.5, 2.0 })
             {
