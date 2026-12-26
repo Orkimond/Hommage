@@ -1658,7 +1658,7 @@ namespace Hommage.UnityUI
             var econ = buildingInfoSells == null ? null : Extras.Named(buildingInfoSells);
             if (econ != null && !(econ.FactionEconomy && you.HasExtra(econ.Name))) econ = null;
             var col = Modal("Building", portrait ? 820 : sold.Count > 0 ? 760 : 680,
-                portrait ? (sold.Count > 0 ? 1100 : econ != null ? 860 : 640) : sold.Count > 0 ? 760 : econ != null ? 600 : 460, Close);
+                portrait ? (sold.Count > 0 ? 1100 : econ != null ? 700 : 640) : sold.Count > 0 ? 760 : econ != null ? 520 : 460, Close);
             col.spacing = 12;
             var head = Ui.Row(col.transform, 10);
             head.childForceExpandWidth = false;
@@ -1689,7 +1689,12 @@ namespace Hommage.UnityUI
             Ui.Layout(brow, prefH: Ui.Mobile ? 40 : 34, flexH: 0);
             if (next != null) ActionButton(brow.transform, label, next);
             else Ui.Label(brow.transform, $"<color={Ui.AccentHex}>✓ {done}</color>", 16);
-            if (econ != null) EconomyPanel(col.transform, you, econ);
+            if (econ != null)
+            {
+                body2.GetComponent<LayoutElement>().flexibleHeight = 0;   // the controls sit right under the description
+                EconomyPanel(col.transform, you, econ);
+                Ui.Spacer(col.transform, flexH: 1);
+            }
             if (sold.Count > 0)
             {
                 body2.GetComponent<LayoutElement>().flexibleHeight = 0;
