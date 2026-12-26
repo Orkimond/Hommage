@@ -2957,6 +2957,7 @@ namespace Hommage.UnityUI
             Ui.Stretch(fx);
             fightView = cards.gameObject.AddComponent<FightView>();
             fightView.SpeedBoost = fastForward ? FastSpeed : 1f;
+            fightView.NarrowPass = ShownBattlefield() == "Narrow Pass";
             // the view draws side 0 then side 1: your side goes in the bottom lane whichever seat you're in
             if (session.Me == 0) fightView.Init(f, tableY, tableT, headerY, headerT, textY, textT, you.Faction.Name, opp.Faction.Name, fx);
             else fightView.Init(f, tableT, tableY, headerT, headerY, textT, textY, opp.Faction.Name, you.Faction.Name, fx);
@@ -2980,22 +2981,30 @@ namespace Hommage.UnityUI
             }
         }
 
+        /// <summary>The battlefield of the fight on screen (null: none, plains). The demo can show any of them.</summary>
+        string ShownBattlefield() => demoBattlefield ?? session.Game?.ActiveBattlefield?.Name;
+        string demoBattlefield;
+
         (RectTransform table, UnityEngine.UI.Text header, string headerText) Lane(RectTransform area, FightSide side, string who, string faction)
         {
             var bg = Ui.Round(Ui.Box(area, new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 0.88f), who), 14, Ui.Shape.Panel, shadow: true);
             Ui.Stretch(bg.rectTransform);
-            // Terrain glow: the battlefield's colour (a neutral slate without one), and the faction's colour along the front.
-            var bfName = session.Game?.ActiveBattlefield?.Name;
-            var terrain = Ui.Box(bg.transform, BattlefieldTint(bfName) * new Color(1, 1, 1, bfName != null ? 0.32f : 0.16f), "Terrain");
-            terrain.sprite = Ui.GlowSprite();
-            Ui.Place(terrain.rectTransform, 0, 0, 1, 1, 20, -30, 20, 10);
+            // The battlefield's own ground (user, 26 Dec), plains without one; without its picture, a glow of its colour.
+            var bfName = ShownBattlefield();
+            if (bfName == "Plains") bfName = null;
+            if (!BattlefieldView.Build(bg.rectTransform, bfName, who == "Opponent"))
+            {
+                var terrain = Ui.Box(bg.transform, BattlefieldTint(bfName) * new Color(1, 1, 1, bfName != null ? 0.32f : 0.16f), "Terrain");
+                terrain.sprite = Ui.GlowSprite();
+                Ui.Place(terrain.rectTransform, 0, 0, 1, 1, 20, -30, 20, 10);
+            }
             var band = Ui.Box(bg.transform, Ui.FactionColor(faction) * new Color(1, 1, 1, 0.09f), "Faction glow");
             band.sprite = Ui.GlowSprite();
             Ui.Place(band.rectTransform, 0, 0, 0.45f, 1, -160, -40, 0, -40);
             bool bfLine = bfName != null && who == "Opponent";
             if (bfLine)
             {
-                var bf = Ui.Label(bg.transform, $"<color={Ui.AccentHex}>Battlefield: {bfName}</color>  <color={Ui.MutedHex}><size=13>{session.Game.ActiveBattlefield.Description}</size></color>", 15, Ui.Ink, portrait ? TextAnchor.UpperLeft : TextAnchor.UpperRight);
+                var bf = Ui.Label(bg.transform, $"<color={Ui.AccentHex}>Battlefield: {bfName}</color>  <color={Ui.MutedHex}><size=13>{Battlefields.Named(bfName)?.Description}</size></color>", 15, Ui.Ink, portrait ? TextAnchor.UpperLeft : TextAnchor.UpperRight);
                 if (portrait) Ui.Place(bf.rectTransform, 0, 1, 1, 1, 14, -62, 14, 36);   // its own line, under the header
                 else Ui.Place(bf.rectTransform, 0.4f, 1, 1, 1, 0, -34, 16, 8);
             }
@@ -3284,6 +3293,26 @@ namespace Hommage.UnityUI
                 }
                 var tileHover = FindObjectsByType<UnitCardHover>(FindObjectsSortMode.None).FirstOrDefault();
                 if (tileHover != null) { tileHover.OnPointerEnter(null); yield return Shot(dir, "fight-late-tile-hold"); Tooltip.Hide(); }
+                Application.Quit();
+                yield break;
+            }
+            if (Array.IndexOf(demoArgs, "-hommageDemoBattlefields") >= 0)
+            {
+                heroIntro = false;
+                PlayOn(7);
+                if (session.Phase == SessionPhase.Buying) { session.AutoBuy(); session.EndTurn(); }
+                for (int i = 0; i < 12 && session.Phase == SessionPhase.Fighting; i++)
+                {
+                    session.StepFight();
+                    while (fightView != null && fightView.Busy) yield return null;
+                }
+                foreach (var name in new[] { "Plains" }.Concat(Battlefields.All.Select(b => b.Name)))
+                {
+                    demoBattlefield = name;
+                    fightView = null; Render();
+                    yield return new WaitForSeconds(1.2f);
+                    yield return Shot(dir, "battlefield-" + name.Replace(' ', '-').ToLowerInvariant());
+                }
                 Application.Quit();
                 yield break;
             }

@@ -28,6 +28,14 @@ namespace Hommage.UnityUI
         public bool Busy => playing || pending.Count > 0;
         /// <summary>Set before skipping a fight: the next catch-up jumps straight to the end.</summary>
         public bool SkipNext;
+        /// <summary>
+        /// The Narrow Pass battlefield (set before Init): in each lane a mountain wall stands behind the 3rd unit and the
+        /// units beyond it stand in the mountains, out of reach of Ranged and Flying attackers.
+        /// </summary>
+        public bool NarrowPass;
+        readonly RectTransform[] ridges = new RectTransform[2];
+        /// <summary>Per lane: the middle of the gap after the 3rd unit (lane x) and the wall's width there.</summary>
+        readonly float[] wallX = new float[2], wallW = new float[2];
 
         RectTransform layer, fx;
         readonly RectTransform[] tables = new RectTransform[2];
@@ -79,6 +87,7 @@ namespace Hommage.UnityUI
             headerText[0] = headerTextA; headerText[1] = headerTextB;
             factions[0] = factionA; factions[1] = factionB;
             for (int s = 0; s < 2; s++) decks[s] = MakeDeck(s);
+            if (NarrowPass) for (int s = 0; s < 2; s++) ridges[s] = MakeRidge();
             seen = fight.Events.Count;
             Reconcile(true);
         }
@@ -92,6 +101,25 @@ namespace Hommage.UnityUI
             deckLabels[side] = Ui.Label(back, "", Upright ? 30 : 24, Ui.Ink, TextAnchor.LowerCenter, FontStyle.Bold);   // the deck is drawn small
             deckLabels[side].horizontalOverflow = HorizontalWrapMode.Overflow;   // one line, even on the small phone deck
             Ui.Stretch(deckLabels[side].rectTransform, 4, 4, 4, 12);
+            return root;
+        }
+
+        /// <summary>The pass's mountains for one lane: a tall wall, then lower peaks to the lane's end (under the cards).</summary>
+        RectTransform MakeRidge()
+        {
+            var root = Ui.Node("Narrow Pass", layer);
+            root.SetAsFirstSibling();
+            root.anchorMin = root.anchorMax = new Vector2(0.5f, 0.5f);
+            root.pivot = new Vector2(0, 0.5f);
+            var rangeImg = Ui.Node("Range", root).gameObject.AddComponent<RawImage>();
+            rangeImg.texture = BattlefieldView.Range();
+            rangeImg.color = new Color(0.78f, 0.76f, 0.75f, 0.92f);
+            rangeImg.raycastTarget = true;   // hover or hold the mountains for what they mean
+            rangeImg.gameObject.AddComponent<KeywordHover>().Text = "<b>Narrow Pass</b>: units beyond the 3rd stand in the mountains, out of reach of Ranged and Flying attackers (they can only target the front 3).";
+            var wallImg = Ui.Node("Wall", root).gameObject.AddComponent<RawImage>();
+            wallImg.texture = BattlefieldView.Wall();
+            wallImg.color = new Color(0.92f, 0.9f, 0.88f, 1);
+            wallImg.raycastTarget = false;
             return root;
         }
 
@@ -311,19 +339,45 @@ namespace Hommage.UnityUI
             var list = slots[side];
             list.Clear();
             int n = display[side].Count;
-            if (n == 0) return;
             var table = tables[side];
             float s0 = LaneScale(side), cw = CardW * s0, W = table.rect.width, H = table.rect.height;
+            float deckW = deckCount[side] > 0 ? CardW * DeckScale(side) + 10 : 0;
+            float x0 = FrontLabelW + cw + Gap * 1.5f, areaW = Mathf.Max(CardW * MinTile, W - deckW - 6 - x0);
+            float ridge = Mathf.Max(30, cw * 0.45f);   // the pass's wall
+            wallW[side] = Mathf.Max(ridge * 2.6f, 90, H * 0.6f);   // a massif, not a spire, however tall the lane
+            wallX[side] = x0 + 2 * cw + 2 * Gap + ridge / 2;   // where it stands while the lane holds 3 units or fewer
+            if (n == 0) return;
             list.Add(new Slot { Pos = ToLayer(table, FrontLabelW + cw / 2), Scale = s0 });
             int rest = n - 1;
             if (rest == 0) return;
-            float deckW = deckCount[side] > 0 ? CardW * DeckScale(side) + 10 : 0;
-            float x0 = FrontLabelW + cw + Gap * 1.5f, areaW = Mathf.Max(CardW * MinTile, W - deckW - 6 - x0);
+            if (NarrowPass && rest > 2)
+            {
+                if (rest * (cw + Gap) - Gap + ridge + 2 * Gap <= areaW)
+                {
+                    // full cards: the 2 after the front, the wall, the rest
+                    for (int i = 0; i < rest; i++) list.Add(new Slot { Pos = ToLayer(table, x0 + cw / 2 + i * (cw + Gap) + (i >= 2 ? ridge + 2 * Gap : 0)), Scale = s0 });
+                    return;
+                }
+                // tiles: the 2 after the front in a row, the wall, the rest in a grid beyond it
+                float sa = Mathf.Min(s0 * 0.62f, H / CardH), ta = CardW * sa;
+                for (int i = 0; i < 2; i++) list.Add(new Slot { Pos = ToLayer(table, x0 + ta / 2 + i * (ta + TileGap)), Scale = sa, Tile = true });
+                float end = x0 + 2 * ta + TileGap;
+                wallX[side] = end + (ridge + Gap) / 2;
+                float xb = end + ridge + Gap;
+                Grid(list, table, xb, Mathf.Max(CardW * MinTile, x0 + areaW - xb), rest - 2, H, s0);
+                return;
+            }
             if (rest * (cw + Gap) - Gap <= areaW)
             {
                 for (int i = 0; i < rest; i++) list.Add(new Slot { Pos = ToLayer(table, x0 + cw / 2 + i * (cw + Gap)), Scale = s0 });
                 return;
             }
+            Grid(list, table, x0, areaW, rest, H, s0);
+        }
+
+        /// <summary>Compact tiles for <paramref name="rest"/> units from lane x <paramref name="x0"/>, one to three rows, column by column.</summary>
+        void Grid(List<Slot> list, RectTransform table, float x0, float areaW, int rest, float H, float s0)
+        {
             float best = 0;
             int rows = 1;
             for (int r = 1; r <= 3; r++)
@@ -363,6 +417,24 @@ namespace Hommage.UnityUI
 
                 // Back to front so the front card is drawn on top of overlapping ones.
                 LayoutLane(s);
+                if (ridges[s] != null)
+                {
+                    var table = tables[s];
+                    float W = table.rect.width, H = table.rect.height, up = Mathf.Min(24, H * 0.12f);
+                    float wx = Mathf.Min(wallX[s], W - 24), ww = wallW[s], left = wx - ww / 2;
+                    ridges[s].anchoredPosition = ToLayer(table, left, up / 2);
+                    ridges[s].sizeDelta = new Vector2(Mathf.Max(ww, W - left), H + up);
+                    var rangeR = (RectTransform)ridges[s].GetChild(0);
+                    rangeR.anchorMin = new Vector2(0, 0); rangeR.anchorMax = new Vector2(1, 0.85f);
+                    rangeR.offsetMin = new Vector2(ww / 2, 0); rangeR.offsetMax = Vector2.zero;
+                    var rangeImg = rangeR.GetComponent<RawImage>();
+                    float rw = Mathf.Max(1, ridges[s].sizeDelta.x - ww / 2), rh = Mathf.Max(1, (H + up) * 0.85f);
+                    rangeImg.uvRect = new Rect(0, 0, rw / (rh * 2f), 1);   // the peaks keep their shape however long the lane
+                    var wallR = (RectTransform)ridges[s].GetChild(1);
+                    wallR.anchorMin = new Vector2(0, 0); wallR.anchorMax = new Vector2(0, 1);
+                    wallR.pivot = new Vector2(0, 0.5f);
+                    wallR.offsetMin = Vector2.zero; wallR.offsetMax = new Vector2(ww, 0);
+                }
                 for (int i = display[s].Count - 1; i >= 0; i--)
                 {
                     if (!widgets.TryGetValue(display[s][i], out var w)) continue;

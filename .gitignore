@@ -62,6 +62,9 @@ Assets/Hommage/Art/Resources/ItemArt/*.gif
 Assets/Hommage/Art/Resources/ItemArt/*.gif.meta
 Assets/Hommage/Art/Resources/StatusArt/*.png
 Assets/Hommage/Art/Resources/StatusArt/*.png.meta
+# Placeholder HoMM3 combat backgrounds (same terms): private prototyping only, never commit or ship
+Assets/Hommage/Art/Resources/BattlefieldArt/*.png
+Assets/Hommage/Art/Resources/BattlefieldArt/*.png.meta
 
 # Unity Android build temp
 .utmp/
