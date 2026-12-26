@@ -78,7 +78,7 @@ namespace Hommage.UnityUI
             gameData = data;
             valueTable = LoadValues(data);
             session = new GameSession(data);
-            if (!DifficultyOpen(aiChoice)) aiChoice = "Easy";   // Medium and Hard wait for the Strategy tutorial
+            if (!DifficultyOpen(aiChoice)) aiChoice = "Easy";   // Medium, Hard and Expert wait for the Strategy tutorial
             session.Changed += Render;
             session.Changed += SaveGame;
             Render();
@@ -142,7 +142,7 @@ namespace Hommage.UnityUI
             {
                 bool live = session.Phase != SessionPhase.Setup && session.Phase != SessionPhase.GameOver && session.Journal.Count > 0;
                 string tut = tutorialOn ? $"tutorial|{tutorialId}|{string.Join(",", tutorialSeen)}|{(tipsHidden ? 1 : 0)}\n" : "";
-                if (live) System.IO.File.WriteAllText(SavePath, "ai|" + aiChoice + "\n" + tut + string.Join("\n", session.Journal));
+                if (live) System.IO.File.WriteAllText(SavePath, "ai2|" + aiChoice + "\n" + tut + string.Join("\n", session.Journal));   // ai2: the 27 Dec difficulty names
                 else if (System.IO.File.Exists(SavePath)) System.IO.File.Delete(SavePath);
             }
             catch (Exception e) { Debug.LogWarning("[Hommage] Could not save: " + e.Message); }
@@ -157,7 +157,8 @@ namespace Hommage.UnityUI
         void ResumeGame(string[] lines)
         {
             autoPlay = false;
-            if (lines[0].StartsWith("ai|")) aiChoice = lines[0].Substring(3) == "Value AI" ? "Medium" : lines[0].Substring(3);
+            if (lines[0].StartsWith("ai2|")) aiChoice = lines[0].Substring(4);
+            else if (lines[0].StartsWith("ai|")) aiChoice = Difficulty.FromOldSave(lines[0].Substring(3));   // saved before 27 Dec: Medium is now Hard, Hard is now Expert
             var tut = lines.FirstOrDefault(l => l.StartsWith("tutorial|"))?.Split('|');
             var def = tut != null ? Tutorials.Named(tut[1]) : null;
             tutorialOn = def != null;
@@ -180,10 +181,12 @@ namespace Hommage.UnityUI
         {
             switch (aiChoice)
             {
-                case "Easy": return new EasyAI(valueTable);
-                case "Hard": return MakeHard() ?? new ValueAI(valueTable, "Medium AI");
+                // 27 Dec (user): the old Medium (value AI) is Hard, the old Hard is Expert, and a new Medium sits between Easy and Hard
+                case Difficulty.Easy: return new EasyAI(valueTable);
+                case Difficulty.Hard: return new ValueAI(valueTable, "Hard AI");
+                case Difficulty.Expert: return MakeExpert() ?? new ValueAI(valueTable, "Hard AI");
                 case "Trivial AI": return new TrivialAI();
-                default: return new ValueAI(valueTable, "Medium AI");
+                default: return new EasyAI(valueTable, EasyAI.MediumShare, "Medium AI");
             }
         }
 
@@ -194,8 +197,9 @@ namespace Hommage.UnityUI
         List<(string name, ValueTable table)> hardStyleTables;
         GameData gameData;
 
-        /// <summary>The Hard AI: the trained network on its own value table, with the opening book (null if the files are missing).</summary>
-        IPlayerController MakeHard()
+        /// <summary>The Expert AI (the Hard AI before 27 Dec): Hard v2's search with the position judge, or the trained network with
+        /// the opening book (null if the files are missing).</summary>
+        IPlayerController MakeExpert()
         {
             try
             {
@@ -221,14 +225,14 @@ namespace Hommage.UnityUI
                     string hs = Text(hardStyles, "Assets/Hommage/Data/hard-styles.json");
                     if (!string.IsNullOrEmpty(vn) && !string.IsNullOrEmpty(hs)) { hardJudge = ValueNet.FromJson(vn); hardStyleTables = ValueTable.StylesFromJson(hs); }
                 }
-                Debug.Log(hardJudge != null ? $"[Hommage] Hard AI v2: search over {hardStyleTables.Count} styles with the position judge" : "[Hommage] Hard AI v1: network + opening book");
+                Debug.Log(hardJudge != null ? $"[Hommage] Expert AI (Hard v2): search over {hardStyleTables.Count} styles with the position judge" : "[Hommage] Expert AI (Hard v1): network + opening book");
                 if (hardJudge != null)   // Hard AI v2 (23 Dec): search over strategy styles, judged by the position network
-                    return new SearchAI(gameData, hardBrain, hardValues, hardJudge, hardStyleTables) { Book = hardBook, OpponentModel = valueTable, Parallel = true };
-                return new NeuralAI(hardBrain, hardValues, "Hard AI") { Book = hardBook, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = valueTable };   // look-ahead: +5-10 points (22 Dec)
+                    return new SearchAI(gameData, hardBrain, hardValues, hardJudge, hardStyleTables, "Expert AI") { Book = hardBook, OpponentModel = valueTable, Parallel = true };
+                return new NeuralAI(hardBrain, hardValues, "Expert AI") { Book = hardBook, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = valueTable };   // look-ahead: +5-10 points (22 Dec)
             }
             catch (Exception e)
             {
-                Debug.LogWarning("[Hommage] Hard AI files could not be read, using the Medium AI: " + e.Message);
+                Debug.LogWarning("[Hommage] Expert AI files could not be read, using the Hard AI: " + e.Message);
                 return null;
             }
         }
@@ -983,9 +987,10 @@ namespace Hommage.UnityUI
 
         static readonly (string id, string blurb)[] Difficulties =
         {
-            ("Easy", "sometimes buys carelessly"),
-            ("Medium", "weighs every purchase"),
-            ("Hard", "plans ahead, adapts its strategy"),
+            (Difficulty.Easy, "often buys carelessly"),
+            (Difficulty.Medium, "now and then buys carelessly"),
+            (Difficulty.Hard, "weighs every purchase"),
+            (Difficulty.Expert, "plans ahead, adapts its strategy"),
         };
         static readonly Color DifficultyTint = Ui.Hex("#7a8aa8");
 

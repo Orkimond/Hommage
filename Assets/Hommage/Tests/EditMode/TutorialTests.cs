@@ -113,5 +113,34 @@ namespace Hommage.Core.Tests
             Assert.That(Tutorials.Blocker(C, "Undead", "Hard", false), Is.Null);
             Assert.That(Tutorials.Blocker(C, "Mages", "Hard", false), Is.EqualTo(Tutorials.Mages));
         }
+
+        [Test]
+        public void Difficulties_OnlyEasyIsOpenBeforeTheStrategyTutorial()
+        {
+            // user, 27 Dec: four difficulties; the new Medium, Hard (the old Medium) and Expert (the old Hard) wait for Strategy
+            Assert.That(Hommage.Core.AI.Difficulty.All, Is.EqualTo(new[] { "Easy", "Medium", "Hard", "Expert" }));
+            foreach (var d in Hommage.Core.AI.Difficulty.All)
+            {
+                Assert.That(Tutorials.DifficultyOpen(id => false, d), Is.EqualTo(d == "Easy"), d);
+                Assert.That(Tutorials.DifficultyOpen(id => id == Tutorials.Strategy, d), Is.True, d);
+            }
+        }
+
+        [TestCase("Easy", "Easy")]
+        [TestCase("Medium", "Hard")]      // the old Medium (value AI) is now called Hard
+        [TestCase("Value AI", "Hard")]
+        [TestCase("Hard", "Expert")]      // the old Hard (Hard v2) is now called Expert
+        [TestCase("Trivial AI", "Trivial AI")]
+        public void Difficulties_OldSavesKeepTheirAI(string saved, string now)
+        {
+            Assert.That(Hommage.Core.AI.Difficulty.FromOldSave(saved), Is.EqualTo(now));
+        }
+
+        [Test]
+        public void Difficulties_MediumIsCarelessLessOftenThanEasy()
+        {
+            Assert.That(Hommage.Core.AI.EasyAI.MediumShare, Is.GreaterThan(Hommage.Core.AI.EasyAI.EasyShare));
+            Assert.That(Hommage.Core.AI.EasyAI.MediumShare, Is.LessThan(1.0));
+        }
     }
 }

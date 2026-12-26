@@ -183,17 +183,35 @@ namespace Hommage.Core.AI
     }
 
     /// <summary>
+    /// The difficulties offered against the computer (user, 27 Dec): the old Medium (the value AI) became Hard, the old Hard
+    /// (Hard v2, search + position judge) became Expert, and a new Medium sits halfway between Easy and the old Medium.
+    /// </summary>
+    public static class Difficulty
+    {
+        public const string Easy = "Easy", Medium = "Medium", Hard = "Hard", Expert = "Expert";
+        public static readonly string[] All = { Easy, Medium, Hard, Expert };
+
+        /// <summary>A difficulty saved before 27 Dec ("ai|" line) under its new name: Medium (or "Value AI") is now Hard, Hard is now Expert.</summary>
+        public static string FromOldSave(string id) => id == "Value AI" || id == Medium ? Hard : id == Hard ? Expert : id;
+    }
+
+    /// <summary>
     /// Easy AI: halfway between the Trivial AI and the Value AI. Each turn it plays the value AI's plan with probability
     /// <see cref="ValueShare"/>, otherwise the Trivial AI's simple rules; items are chosen at random.
+    /// The Medium AI (27 Dec) is the same with a larger share: careless less often.
     /// </summary>
     public sealed class EasyAI : IPlayerController
     {
+        /// <summary>The value AI's share of turns: Easy, and the new Medium (calibrated in the simulator to sit halfway
+        /// between Easy and the value AI, now Hard).</summary>
+        public const double EasyShare = 0.8, MediumShare = 0.9;
+
         readonly ValueAI value;
         readonly TrivialAI trivial = new TrivialAI();
         public double ValueShare { get; }
         public string Name { get; }
 
-        public EasyAI(ValueTable table, double valueShare = 0.8, string name = "Easy AI")
+        public EasyAI(ValueTable table, double valueShare = EasyShare, string name = "Easy AI")
         {
             value = new ValueAI(table);
             ValueShare = valueShare;

@@ -37,7 +37,7 @@ namespace Hommage.Core.Play
 
     /// <summary>
     /// The tutorials (user, 26 Dec), in order: the basics (required before any other game, unless skipped), strategy
-    /// (required before Medium and Hard), and one for each of the Undead and the Mages (required before playing them).
+    /// (required before Medium, Hard and Expert), and one for each of the Undead and the Mages (required before playing them).
     /// Each opponent follows a fixed plan, so the lesson it sets up (armour, a tier 5 unit, healers...) really appears.
     /// </summary>
     public static class Tutorials
@@ -65,7 +65,7 @@ namespace Hommage.Core.Play
                 Id = Strategy, Title = "2. Strategy", You = "Elves", YourHero = "Galadriel", Opponent = "Orcs", OpponentHero = "Grog",
                 PointsToWin = 7,
                 Blurb = "Elves against Orcs, first to 7 wins: building early so pools grow, keywords, countering what the opponent builds, and the calendar's events.",
-                Unlocks = "the Medium and Hard AIs",
+                Unlocks = "the Medium, Hard and Expert AIs",
                 // Armoured Ogres first (Pierce and Heavy beat them), then a Giant (Hunter beats it)
                 MakeOpponent = () => new TutorialAI("Tutorial: Warchief", 0.9,
                     TutorialAI.Buy("Grunt", max: 3, until: 1),
@@ -119,13 +119,13 @@ namespace Hommage.Core.Play
         /// <summary>Whether you may play <paramref name="faction"/> (a faction with a tutorial needs it done or skipped).</summary>
         public static bool FactionOpen(Func<string, bool> cleared, string faction) => FactionTutorial(faction) is string t ? cleared(t) : true;
 
-        /// <summary>The Medium and Hard AIs need the strategy tutorial done or skipped.</summary>
+        /// <summary>The Medium, Hard and Expert AIs need the strategy tutorial done or skipped (only Easy is open).</summary>
         public static bool DifficultyOpen(Func<string, bool> cleared, string difficulty) =>
             difficulty == "Easy" || difficulty == "Trivial AI" || cleared(Strategy);
 
         /// <summary>
         /// The tutorial that stands in the way of a game (null: none), in the order a player meets them: the basics before
-        /// any game, the faction's own tutorial before the Undead or the Mages, the strategy tutorial before Medium or Hard
+        /// any game, the faction's own tutorial before the Undead or the Mages, the strategy tutorial before Medium, Hard or Expert
         /// (not online: a person is no AI difficulty).
         /// </summary>
         public static string Blocker(Func<string, bool> cleared, string yourFaction, string difficulty, bool online)

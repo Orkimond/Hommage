@@ -72,6 +72,8 @@ namespace Hommage.Tools
                     case "--train-value": hardMode = "value"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--variety": hardMode = "variety"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--easy-share": EasyShare = double.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--medium-share": MediumShare = double.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--seat-b": SeatB = Next().ToLowerInvariant(); break;
                     case "--ann-dir": AnnDir = Next(); break;
                     case "--train-factions": TrainFactions = Next().Split(','); break;
                     case "--focus-opponent": FocusOpponent = Next(); break;
@@ -195,6 +197,23 @@ namespace Hommage.Tools
                 config.ControllerA = () => new Hommage.Core.AI.ValueAI(values);
                 config.ControllerB = () => new Hommage.Core.AI.ValueAI(values);
                 BalanceTuner.Controller = () => new Hommage.Core.AI.ValueAI(values);
+            }
+            // Difficulty calibration (27 Dec): --ai KIND sets seat A, --seat-b KIND seat B. Kinds: trivial, easy, medium (the new
+            // Medium), value (the value AI, now called Hard). Seat A wins = wins_a summed over matchups.csv (run both orders).
+            Func<string, Func<IPlayerController>> difficulty = kind => kind switch
+            {
+                "trivial" => () => new Hommage.Core.AI.TrivialAI(),
+                "easy" => () => new Hommage.Core.AI.EasyAI(values, EasyShare),
+                "medium" => () => new Hommage.Core.AI.EasyAI(values, MediumShare, "Medium AI"),
+                "value" => () => new Hommage.Core.AI.ValueAI(values),
+                _ => null,
+            };
+            if (aiKind == "easy" || aiKind == "medium") config.ControllerA = config.ControllerB = difficulty(aiKind);
+            if (SeatB != null)
+            {
+                var b = difficulty(SeatB);
+                if (b == null) { Console.Error.WriteLine("--seat-b takes trivial, easy, medium or value"); return 2; }
+                config.ControllerB = b;
             }
             BalanceTuner.IncomeMin = config.IncomeMin;
             BalanceTuner.IncomeMax = config.IncomeMax;
@@ -606,7 +625,11 @@ namespace Hommage.Tools
         }
         static string hardMode;
         static int hardN;
-        static double EasyShare = 0.8;
+        static double EasyShare = Hommage.Core.AI.EasyAI.EasyShare;
+        /// <summary>The new Medium's value-AI share (27 Dec), for calibrating it with --ai medium / --seat-b medium.</summary>
+        static double MediumShare = Hommage.Core.AI.EasyAI.MediumShare;
+        /// <summary>--seat-b KIND: seat B's AI when it differs from seat A's (difficulty calibration).</summary>
+        static string SeatB;
         static string AnnDir;
         /// <summary>Play-outs per candidate plan for --ai hard2 (the app uses 8).</summary>
         static int Hard2Rollouts = 8;

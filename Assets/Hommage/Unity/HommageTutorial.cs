@@ -11,7 +11,7 @@ namespace Hommage.UnityUI
 {
     /// <summary>
     /// The tutorials (user, 26 Dec): four guided games (the basics, strategy, the Undead, the Mages) with tips as each
-    /// idea comes up, the gates they open (any game, Medium and Hard, playing the Undead or the Mages) and the progress,
+    /// idea comes up, the gates they open (any game, Medium, Hard and Expert, playing the Undead or the Mages) and the progress,
     /// kept on the device (PlayerPrefs survive updates). A gate can always be skipped.
     /// </summary>
     public sealed partial class HommageApp
@@ -183,7 +183,7 @@ namespace Hommage.UnityUI
                         new Tip("faction", "Faction buildings", "After the tiers come your faction buildings. Pairing buildings make a tier's units fight in pairs (Horde units in threes); the unique building gives your faction a special bonus. They're expensive, so plan for them.", () => Buying && round >= 3),
                         new Tip("hero", "Your hero", $"Your hero changes your rules for the whole game. {you?.Hero?.Name}: {you?.Hero?.Text}", () => Buying && round >= 3),
                         new Tip("almanac", "The Almanac", "Every unit and keyword is explained in the Almanac (the top bar, or the menu on a phone).", () => Buying && round >= 4),
-                        new Tip("goal", "Keep going", $"Win the game ({goal}) to finish the tutorial. That unlocks playing games on Easy; the Strategy tutorial unlocks Medium and Hard.", () => Buying && round >= 4),
+                        new Tip("goal", "Keep going", $"Win the game ({goal}) to finish the tutorial. That unlocks playing games on Easy; the Strategy tutorial unlocks Medium, Hard and Expert.", () => Buying && round >= 4),
                     };
                 case Tutorials.Strategy:
                     return new List<Tip>
@@ -202,7 +202,7 @@ namespace Hommage.UnityUI
                         new Tip("merchant", "Travelling merchant", "Buy 1 of 3 items (optional); one is on sale, one in short supply.", () => Buying && you.MerchantOffer != null),
                         new Tip("bank", "Economy buildings: the Bank", "Every faction has one economy building: +1 gold per turn, and its own twist. The Elves' Bank (9 gold) takes a deposit of up to 5 gold and gives it back doubled 3 rounds later. Built early, it pays for itself many times over; tap it to deposit.", () => Buying && round >= 2),
                         new Tip("tree", "The Tree of Life", "The Elves' own building: T1 units +1 health, growing to T1-T2, then T1-T3, then the Longbowman line too over the rounds. Build it early so it grows.", () => Buying && round >= 3),
-                        new Tip("goal", "Keep going", $"Win the game ({goal}) to finish. That unlocks the Medium and Hard AIs.", () => Buying && round >= 6),
+                        new Tip("goal", "Keep going", $"Win the game ({goal}) to finish. That unlocks the Medium, Hard and Expert AIs.", () => Buying && round >= 6),
                     };
                 case Tutorials.Undead:
                     return new List<Tip>
