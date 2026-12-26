@@ -94,6 +94,14 @@ namespace Hommage.Core.Combat
     /// <summary>One side's bonuses in a fight (from faction buildings).</summary>
     public sealed class FightBonus
     {
+        /// <summary>A copy for a replay (a fight uses up its Fresh Recruits counts).</summary>
+        public FightBonus Clone()
+        {
+            var c = (FightBonus)MemberwiseClone();
+            if (FreshCounts != null) c.FreshCounts = new System.Collections.Generic.Dictionary<UnitDef, int>(FreshCounts);
+            return c;
+        }
+
         /// <summary>Stack size per unit when played: 1 = alone, 2 = pair, 3 = triple.</summary>
         public System.Func<UnitDef, int> StackSize;
         public int ExtraHealth, FirstAttackBonus, InjuredAttackBonus, RangedAttackBonus;

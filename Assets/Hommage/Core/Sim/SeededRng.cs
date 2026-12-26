@@ -18,6 +18,9 @@ namespace Hommage.Core.Sim
             state = seed;
         }
 
+        /// <summary>A copy at the same point in its sequence (to replay a fight).</summary>
+        public SeededRng Copy() => new SeededRng(Seed) { state = state };
+
         public ulong NextULong()
         {
             ulong z = state += 0x9E3779B97F4A7C15UL;

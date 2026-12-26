@@ -389,6 +389,11 @@ namespace Hommage.Core.Play
             Notify();
         }
 
+        /// <summary>The latest fight from its start, to watch again (null if there is none to replay).</summary>
+        public Fight ReplayLastFight() => Game?.ReplayLastFight();
+
+        public bool CanReplayFight => Game != null && Game.HasReplay;
+
         /// <summary>Events of the most recent activation (what just happened).</summary>
         public IEnumerable<FightEvent> LastStepEvents =>
             Fight == null ? Enumerable.Empty<FightEvent>() : Fight.Events.Where(e => e.Turn == Fight.Activations || e.Type == FightEventType.FightEnd && e.Turn == Fight.Activations);

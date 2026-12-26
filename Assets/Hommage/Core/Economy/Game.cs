@@ -367,10 +367,27 @@ namespace Hommage.Core.Economy
             }
             current.FirstSide = NextFirstSide;
             NextFirstSide = 1 - NextFirstSide;
-            currentFight = new Fight(players[0].FightArmy(), players[1].FightArmy(), current.FirstSide, Rng, Rules.FightActivationCap,
-                bonuses: new[] { WithFresh(0, BonusFor(players[0], ActiveModifier, ActiveBattlefield)), WithFresh(1, BonusFor(players[1], ActiveModifier, ActiveBattlefield)) });
+            var armyA = players[0].FightArmy();
+            var armyB = players[1].FightArmy();
+            var bonuses = new[] { WithFresh(0, BonusFor(players[0], ActiveModifier, ActiveBattlefield)), WithFresh(1, BonusFor(players[1], ActiveModifier, ActiveBattlefield)) };
+            // what a replay needs, taken before the fight uses any of it
+            var replayBonuses = bonuses.Select(b => b?.Clone()).ToArray();
+            var replayRng = Rng.Copy();
+            int first = current.FirstSide, cap = Rules.FightActivationCap;
+            replay = () => new Fight(armyA.ToList(), armyB.ToList(), first, replayRng.Copy(), cap, bonuses: replayBonuses.Select(b => b?.Clone()).ToArray());
+            currentFight = new Fight(armyA, armyB, current.FirstSide, Rng, Rules.FightActivationCap, bonuses: bonuses);
             return currentFight;
         }
+
+        Func<Fight> replay;
+
+        /// <summary>
+        /// The latest fight again from its start, identical (user, 26 Dec: Replay fight): same cards, order, bonuses and
+        /// random numbers. A new Fight each call; null before the first fight. It never touches the game.
+        /// </summary>
+        public Fight ReplayLastFight() => replay?.Invoke();
+
+        public bool HasReplay => replay != null;
 
         /// <summary>After the fight has finished: score it, record the round and check for a winner.</summary>
         public void EndRound()

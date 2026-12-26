@@ -248,6 +248,13 @@ namespace Hommage.UnityUI
             }
             var card = CardView.Build(w.Content, u.Def, Hp(u), CardW, CardH, border, badge, u.MaxHealth, ghost, statuses);
             Ui.Stretch(card);
+            // hold (or hover) the card, yours or the enemy's: the card large with every keyword's and status's rules
+            // (user, 26 Dec); the chips' own one-line tips give way to it
+            foreach (var tip in card.GetComponentsInChildren<KeywordHover>(true)) Destroy(tip);
+            var whole = card.GetComponent<Image>();
+            if (whole != null) whole.raycastTarget = true;
+            var hover = card.gameObject.AddComponent<UnitCardHover>();
+            hover.Def = u.Def; hover.Hp = Hp(u); hover.Max = u.MaxHealth; hover.Statuses = statuses; hover.Badge = badge;
             Ui.Clear(w.Shadows);
             for (int i = under.Count; i >= 1; i--)
             {

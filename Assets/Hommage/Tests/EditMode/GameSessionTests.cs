@@ -80,6 +80,31 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void ReplayingAFight_GivesTheSameFight_AndLeavesTheGameAlone()
+        {
+            var s = Started(11);
+            for (int round = 0; round < 6; round++)
+            {
+                s.AutoBuy(); s.EndTurn();
+                if (s.Phase == SessionPhase.Buying) { s.AutoBuy(); s.EndTurn(); }
+                s.SkipFight();
+                var live = s.Fight;
+                string gold = string.Join(",", s.Game.Players.Select(p => p.Gold + "/" + p.Points + "/" + p.Army.Count));
+                for (int k = 0; k < 2; k++)
+                {
+                    var again = s.ReplayLastFight();
+                    Assert.That(again, Is.Not.SameAs(live));
+                    again.Run();
+                    Assert.That(again.LogText(), Is.EqualTo(live.LogText()), $"round {round + 1}, replay {k + 1}");
+                    Assert.That(again.Result.Outcome, Is.EqualTo(live.Result.Outcome));
+                }
+                Assert.That(string.Join(",", s.Game.Players.Select(p => p.Gold + "/" + p.Points + "/" + p.Army.Count)), Is.EqualTo(gold));
+                if (s.Phase == SessionPhase.GameOver) break;
+                s.NextRound();
+            }
+        }
+
+        [Test]
         public void PlayingToTheEndReachesGameOver()
         {
             var s = Started(9);

@@ -58,6 +58,8 @@ namespace Hommage.UnityUI
         string opponentChoice = "Orcs";
         string aiChoice = "Medium";
         string heroChoice = "Random";
+        /// <summary>The hero (or faction) was drawn at random: say who it is at the start (user, 26 Dec).</summary>
+        bool heroIntro;
         ValueTable valueTable;
         bool autoPlay;
         float autoTimer;
@@ -307,20 +309,57 @@ namespace Hommage.UnityUI
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if (kb.spaceKey.wasPressedThisFrame && session.Phase == SessionPhase.Fighting) { autoPlay = false; session.StepFight(); }
-                if (kb.pKey.wasPressedThisFrame && session.Phase == SessionPhase.Fighting) ToggleAutoPlay();
-                if ((kb.sKey.wasPressedThisFrame || kb.fKey.wasPressedThisFrame) && session.Phase == SessionPhase.Fighting) ToggleFastForward();
+                bool stepping = session.Phase == SessionPhase.Fighting || Replaying;
+                if (kb.spaceKey.wasPressedThisFrame && stepping) { autoPlay = false; StepShown(); }
+                if (kb.pKey.wasPressedThisFrame && stepping) ToggleAutoPlay();
+                if ((kb.sKey.wasPressedThisFrame || kb.fKey.wasPressedThisFrame) && stepping) ToggleFastForward();
                 if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) Continue();
                 if (kb.escapeKey.wasPressedThisFrame && setupMenu != null) { setupMenu = null; Render(); }
             }
 
             if (!autoPlay) return;
-            if (session.Phase != SessionPhase.Fighting) { autoPlay = false; SetFast(false); Render(); return; }
+            if (session.Phase != SessionPhase.Fighting && !Replaying) { autoPlay = false; SetFast(false); Render(); return; }
             if (fightView != null && fightView.Busy) { autoTimer = 0; return; }   // let the animations finish
             autoTimer += Time.deltaTime;
             if (autoTimer < (fastForward ? 0f : autoPlayDelay)) return;
             autoTimer = 0;
-            session.StepFight();
+            StepShown();
+        }
+
+        // ------------------------------------------------------------ replay (user, 26 Dec)
+
+        /// <summary>The round's fight played again from its start (a copy: the game is not touched), or null.</summary>
+        Fight replay;
+        bool Replaying => replay != null && !replay.IsOver;
+
+        /// <summary>One activation of the fight on screen: the replay if one is running, else the real fight.</summary>
+        void StepShown()
+        {
+            if (replay == null) { session.StepFight(); return; }
+            if (!replay.IsOver) replay.Step();
+            Render();
+        }
+
+        void StartReplay()
+        {
+            var f = session.ReplayLastFight();
+            if (f == null) return;
+            replay = f;
+            fightView = null;   // a new table for the new fight
+            SetFast(false);
+            autoPlay = true;
+            autoTimer = autoPlayDelay;
+            Sfx.Play("card");
+            Render();
+        }
+
+        void StopReplay()
+        {
+            replay = null;
+            autoPlay = false;
+            SetFast(false);
+            fightView = null;
+            Render();
         }
 
         void Continue()
@@ -378,6 +417,7 @@ namespace Hommage.UnityUI
             string opponent = opponentChoice == "Random" ? Factions[UnityEngine.Random.Range(0, Factions.Length)] : opponentChoice;
             string mine = yourFaction == "Random" ? Factions[UnityEngine.Random.Range(0, Factions.Length)] : yourFaction;
             autoPlay = false;
+            heroIntro = heroChoice == "Random" || yourFaction == "Random";
             session.StartGame(mine, opponent, (ulong)DateTime.Now.Ticks, opponent: MakeOpponent(), yourHero: heroChoice == "Random" || yourFaction == "Random" ? null : heroChoice);
         }
 
@@ -386,6 +426,10 @@ namespace Hommage.UnityUI
         void Render()
         {
             Tooltip.Hide();
+            if (replay != null && session.Phase != SessionPhase.FightOver && session.Phase != SessionPhase.GameOver) replay = null;
+            Remember(almanacArea, ref almanacScroll);
+            almanacArea = null;
+            if (almanacPanel != null) { Destroy(almanacPanel); almanacPanel = null; }
             if (tutorialPanel != null) { Destroy(tutorialPanel); tutorialPanel = null; }
             if (menuPanel != null) { Destroy(menuPanel); menuPanel = null; }
             if (onlinePanel != null) { Destroy(onlinePanel); onlinePanel = null; }
@@ -393,20 +437,23 @@ namespace Hommage.UnityUI
             Ui.Clear(topBar);
             RenderTopBar();
             bool fightPhase = session.Phase == SessionPhase.Fighting || session.Phase == SessionPhase.FightOver || session.Phase == SessionPhase.GameOver;
-            if (fightPhase && fightView != null && fightView.Fight == session.Fight && midArea != null)
+            var shownFight = replay ?? session.Fight;
+            if (fightPhase && fightView != null && fightView.Fight == shownFight && midArea != null)
             {
                 // Same fight: keep the animated table, refresh the log and controls.
                 Ui.Clear(midArea);
-                Middle(midArea, session.Fight);
+                Middle(midArea, shownFight);
                 fightView.Advance();
                 TutorialTip();
                 OnlineOverlays();
                 if (gameMenu) GameMenu();
+                if (almanac) AlmanacWindow();
                 if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
                 return;
             }
-            if (session.Phase == SessionPhase.Buying) { Remember(shopScrollArea, ref shopScroll); Remember(recruitAllArea, ref recruitAllScroll); }
-            else { shopScroll = 1; armyPopup = 0; recruitAll = false; recruitAllScroll = 1; }
+            if (session.Phase == SessionPhase.Buying) { Remember(shopScrollArea, ref shopScroll); Remember(recruitAllArea, ref recruitAllScroll); Remember(tierWindowArea, ref tierWindowScroll); }
+            else { shopScroll = 1; armyPopup = 0; recruitAll = false; recruitAllScroll = 1; tierWindow = 0; tierWindowScroll = 1; buildingInfo = null; }
+            if (session.Phase != SessionPhase.Buying || session.Round > 1) heroIntro = false;
             if (session.Phase != SessionPhase.Setup) setupMenu = null;
             Remember(setupScrollArea, ref setupScroll);
             Ui.Clear(body);
@@ -415,6 +462,7 @@ namespace Hommage.UnityUI
             shopScrollArea = null;
             setupScrollArea = null;
             recruitAllArea = null;
+            tierWindowArea = null;
             modalThisRender = null;
             switch (session.Phase)
             {
@@ -427,6 +475,7 @@ namespace Hommage.UnityUI
             TutorialTip();
             OnlineOverlays();
             if (gameMenu) GameMenu();
+            if (almanac) AlmanacWindow();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         }
 
@@ -559,6 +608,7 @@ namespace Hommage.UnityUI
             {
                 if (portrait) Ui.Spacer(row.transform, flexW: 1);
                 else Ui.Layout(Ui.Label(row.transform, "Auto-battler prototype · you against an AI", 16, Ui.Muted), flexW: 1);
+                AlmanacButton(row.transform);
                 SoundToggle(row.transform);
                 return;
             }
@@ -591,6 +641,7 @@ namespace Hommage.UnityUI
             Ui.Layout(Ui.Label(row.transform, Stat("OPPONENT · " + session.OpponentController.Name.ToUpperInvariant(), $"<color={Ui.FactionHex(opp.Faction.Name)}>{opp.Faction.Name}</color>"), 20), prefW: 150 * Ui.TextScale);
             Ui.Layout(Ui.Label(row.transform, Stat("POINTS", opp.Points.ToString()), 20), prefW: 64 * Ui.TextScale);
             Ui.Layout(Ui.Label(row.transform, Stat("ARMY", opp.Army.Count.ToString()), 20), prefW: 54 * Ui.TextScale);
+            AlmanacButton(row.transform);
             SoundToggle(row.transform);
             if (!portrait) Ui.Layout(Ui.Btn(row.transform, session.Online ? "Leave game" : "New game", NewGameClicked, size: 15), prefW: 120, prefH: 40);
         }
@@ -653,7 +704,7 @@ namespace Hommage.UnityUI
             panel.gameObject.AddComponent<PopIn>();
             var r = panel.rectTransform;
             r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
-            r.sizeDelta = new Vector2(Mathf.Min(460, body.rect.width - 32), 400);
+            r.sizeDelta = new Vector2(Mathf.Min(460, body.rect.width - 32), gameMenuConfirm ? 400 : 470);
             var col = Ui.Column(panel.transform, 12, 20);
             Ui.Stretch((RectTransform)col.transform);
             Ui.Title(col.transform, gameMenuConfirm ? (session.Online ? "Leave the game?" : "New game?") : "Menu", 28, Ui.Accent);
@@ -677,6 +728,8 @@ namespace Hommage.UnityUI
                 Render();
             }, Ui.Raised, 18);
             Ui.Layout(a, prefH: 56);
+            var alm = Ui.Btn(col.transform, "Almanac: units and keywords", () => { gameMenu = false; almanac = true; Render(); }, Ui.Raised, 18, sound: "open");
+            Ui.Layout(alm, prefH: 56);
             var ng = Ui.Btn(col.transform, session.Online ? "Leave the online game…" : "New game…", () => { gameMenuConfirm = true; Render(); }, Ui.Raised, 18);
             Ui.Layout(ng, prefH: 56);
             Ui.Spacer(col.transform, flexH: 1);
@@ -722,8 +775,14 @@ namespace Hommage.UnityUI
             string data = unitsJson != null ? unitsJson.text : "";
             ulong h = 1469598103934665603UL;
             foreach (char c in data) { h ^= c; h *= 1099511628211UL; }
-            return Application.version + "-" + h.ToString("x16").Substring(0, 8);
+            return Application.version + "-" + RulesVersion + "-" + h.ToString("x16").Substring(0, 8);
         }
+
+        /// <summary>
+        /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
+        /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
+        /// </summary>
+        const string RulesVersion = "r2612b";
 
         void PollOnline()
         {
@@ -1272,10 +1331,10 @@ namespace Hommage.UnityUI
                 : "";
             if (portrait)
             {
-                Ui.Layout(Ui.Title(col.transform, "Build", 22, Ui.Accent), prefH: header);
+                Ui.Layout(Ui.Title(col.transform, $"Build  <color={Ui.MutedHex}><size=12>tap a building to open it · its price builds it</size></color>", 22, Ui.Accent), prefH: header);
                 if (bf.Length > 0) Ui.Layout(Ui.Label(col.transform, bf.Trim(), 13), prefH: 36 * Ui.TextScale);
             }
-            else Ui.Layout(Ui.Title(col.transform, $"Build  <color={Ui.MutedHex}><size=14>Tap a building to build it. Buy units in Recruit.</size></color>{bf}", 22, Ui.Accent), prefH: header);
+            else Ui.Layout(Ui.Title(col.transform, $"Build  <color={Ui.MutedHex}><size=14>Tap a building to open it (its units, what it does); its price button builds it.</size></color>{bf}", 22, Ui.Accent), prefH: header);
             for (int i = 0; i < tiles.Count; i += cols)
             {
                 var row = Ui.Row(col.transform, 8);
@@ -1378,7 +1437,8 @@ namespace Hommage.UnityUI
 
             // One popup at a time, most urgent first.
             bool newBattlefield = game.ActiveBattlefield != null && game.BattlefieldLastRound - Battlefields.Duration + 1 == session.Round;
-            if (you.PendingOffer != null) ItemOffer(you);
+            if (heroIntro && you.Hero != null) HeroIntroPopup(you);
+            else if (you.PendingOffer != null) ItemOffer(you);
             else if (you.CampOffer != null && campSeenRound != session.Round) CampPopup(you);
             else if (you.MerchantOffer != null && merchantSeenRound != session.Round) MerchantPopup(you);
             else if (you.Selling != SellEvent.None && you.SellsLeft > 0 && you.Army.Count > 0 && sellSeenRound != session.Round) SellPopup(you);
@@ -1389,6 +1449,8 @@ namespace Hommage.UnityUI
                     newBattlefield ? $"Battlefield for {Battlefields.Duration} rounds: {game.ActiveBattlefield.Name}. {game.ActiveBattlefield.Description}." : null,
                 }.Where(t => t != null)));
             else if (recruitAll) RecruitAllWindow(you);
+            else if (tierWindow > 0 && you.Faction.Lines.Any(l => l.Tier == tierWindow)) TierWindow(you, you.Faction.Lines.First(l => l.Tier == tierWindow));
+            else if (buildingInfo != null) BuildingInfoPopup();
             else if (calendarPopup) CalendarPopup();
             else if (armyPopup != 0) ArmyPopup(armyPopup == 1 ? you : opp, armyPopup == 1);
         }
@@ -1473,7 +1535,7 @@ namespace Hommage.UnityUI
                     var info = Ui.Column(inner.transform, 3, 0);
                     info.childForceExpandWidth = false;
                     Ui.Layout(info, flexW: 1, minW: portrait ? 0 : 200);
-                    string kws = fd.Keywords.Count == 0 ? "" : $"\n<color={Ui.MutedHex}><size=12>{string.Join(", ", fd.Keywords)}</size></color>";
+                    string kws = fd.Keywords.Count == 0 ? "" : $"\n<color={Ui.MutedHex}><size=12>{CardView.KeywordList(fd.Keywords)}</size></color>";
                     Ui.Label(info.transform, $"<b>{u.Name}</b>  <color=#e08a80>{fd.Attack}</color>/<color=#8fd18f>{fd.Health}</color>  <color={Ui.MutedHex}><size=12>{you.UnitPrice(u)} gold{(owned > 0 ? $" · own {owned}" : "")}</size></color>{kws}", 14);
                     var buttons = Ui.Row(info.transform, 6);
                     buttons.childForceExpandWidth = false;
@@ -1551,6 +1613,303 @@ namespace Hommage.UnityUI
                     ? "Nothing you can buy right now: build a tier's building, wait for its bank, or save gold. Tap \"Showing: buyable now\" to see every unit."
                     : "No units.", 16, Ui.Muted, TextAnchor.MiddleCenter), prefH: 80);
             if (!string.IsNullOrEmpty(session.Message)) Ui.Layout(Ui.Label(col.transform, session.Message, 14, Ui.Accent), prefH: 22, flexH: 0);
+        }
+
+        // ------------------------------------------------------------ a building's window (user, 26 Dec)
+
+        /// <summary>The tier whose window is open (0: none), and the window's scroll.</summary>
+        int tierWindow;
+        RectTransform tierWindowArea;
+        float tierWindowScroll = 1;
+
+        /// <summary>
+        /// A tier's window, opened by tapping its building (user, 26 Dec: like Recruit for just this tier): the two
+        /// buildings with their Build buttons, the bank, and both units as cards with their rules and Buy / Max / Upgrade.
+        /// </summary>
+        void TierWindow(PlayerState you, UnitLine line)
+        {
+            int t = line.Tier;
+            void Close() { tierWindow = 0; Render(); }
+            var col = Modal("Tier " + t, 1180, portrait ? 1300 : 620, Close);
+            col.spacing = 10;
+            var head = Ui.Row(col.transform, 10);
+            head.childForceExpandWidth = false;
+            Ui.Layout(head, prefH: 44, flexH: 0);
+            Ui.Layout(Ui.Label(head.transform, $"<b>Tier {t}: {line.Base.Name} and {line.Upgrade.Name}</b>" + (portrait ? "" : $"   <color={Ui.MutedHex}><size=15>you have {you.Gold} gold</size></color>"), 24, Ui.Accent), flexW: 1);
+            var close = Ui.Btn(head.transform, "Close", Close, Ui.Accent, 16, sound: "close");
+            close.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+            Ui.Layout(close, prefW: 96, prefH: 44);
+
+            // the two buildings: only these buttons build
+            bool built = you.HasBuilding(t), up = you.HasUpgradeBuilding(t), blocked = you.UpgradeBuildingBlocked(t);
+            var brow = Ui.Row(col.transform, 10);
+            brow.childForceExpandWidth = false;
+            brow.childForceExpandHeight = false;
+            brow.childAlignment = TextAnchor.MiddleLeft;
+            Ui.Layout(brow, prefH: Ui.Mobile ? 40 : 34, flexH: 0);
+            if (built) Ui.Label(brow.transform, $"<color={Ui.AccentHex}>✓ T{t} building</color>", 15);
+            else ActionButton(brow.transform, $"Build the T{t} building", TurnAction.Build(t));
+            if (blocked) Ui.Label(brow.transform, $"<color={Ui.MutedHex}>T{t}.5 building: not with {you.Hero.Name}</color>", 15);
+            else if (up) Ui.Label(brow.transform, $"<color={Ui.AccentHex}>✓ T{t}.5 building</color>", 15);
+            else ActionButton(brow.transform, $"Build the T{t}.5 building", TurnAction.BuildUpgrade(t));
+            Ui.Layout(Ui.Label(col.transform, BankText(you, t), 13, Ui.Muted), flexH: 0);
+
+            var area = Ui.Node("Units", col.transform);
+            Ui.Layout(area, flexH: 1, flexW: 1);
+            tierWindowArea = area;
+            var list = ScrollColumn(area, 10, ref tierWindowScroll);
+            HorizontalLayoutGroup row = null;
+            foreach (var u in new[] { line.Base, line.Upgrade })
+            {
+                if (row == null || portrait) { row = Ui.Row(list.transform, 10); row.childForceExpandHeight = true; row.childForceExpandWidth = true; }
+                TierUnit(row.transform, you, line, u);
+            }
+            if (!string.IsNullOrEmpty(session.Message)) Ui.Layout(Ui.Label(col.transform, session.Message, 14, Ui.Accent), prefH: 22, flexH: 0);
+        }
+
+        /// <summary>A box that sizes itself to what's in it (a vertical layout on a rounded panel).</summary>
+        static VerticalLayoutGroup Panel(Transform parent, Color color, int padding, float spacing, string name)
+        {
+            var box = Ui.Round(Ui.Box(parent, color, name), 10, Ui.Shape.Panel);
+            var g = box.gameObject.AddComponent<VerticalLayoutGroup>();
+            g.padding = new RectOffset(padding, padding, padding, padding);
+            g.spacing = spacing;
+            g.childAlignment = TextAnchor.UpperLeft;
+            g.childControlWidth = g.childControlHeight = true;
+            g.childForceExpandWidth = true;
+            g.childForceExpandHeight = false;
+            return g;
+        }
+
+        /// <summary>A card on the left, and beside it a column that takes the rest of the width (its height sets the row's).</summary>
+        static VerticalLayoutGroup CardBeside(Transform parent, UnitDef u, float w, float h, int? hp = null)
+        {
+            var top = Ui.Row(parent, 12);
+            top.childForceExpandHeight = false;
+            top.childAlignment = TextAnchor.UpperLeft;
+            CardView.Build(top.transform, u, hp, w, h, Ui.Border);
+            var info = Ui.Column(top.transform, 6, 0);
+            info.childForceExpandWidth = true;
+            Ui.Layout(info, flexW: 1);
+            return info;
+        }
+
+        /// <summary>One unit in a tier's window: its card, price, rules (keywords in bold) and its buttons.</summary>
+        void TierUnit(Transform parent, PlayerState you, UnitLine line, UnitDef u)
+        {
+            int t = line.Tier;
+            bool unlocked = u.IsUpgrade ? you.HasUpgradeBuilding(t) : you.HasBuilding(t);
+            var panel = Panel(parent, unlocked ? Ui.CardColor(u.Faction, 0.3f) : Ui.Panel2, 12, 8, u.Name);
+            Ui.Layout(panel, flexW: 1);
+            var fd = you.FightDef(u);
+            var info = CardBeside(panel.transform, fd, 140, 196);
+            int owned = you.Count(u);
+            Ui.Label(info.transform, $"<b>{u.Name}</b>   <color={Ui.MutedHex}><size=14>T{u.TierLabel} · {you.UnitPrice(u)} gold{(owned > 0 ? $" · you own {owned}" : "")}</size></color>", 18);
+            if (!unlocked) Ui.Label(info.transform, $"<color={Ui.MutedHex}>Needs the T{t}{(u.IsUpgrade ? ".5" : "")} building.</color>", 13);
+            var rules = fd.Keywords.Count == 0 ? $"<color={Ui.MutedHex}>No keywords.</color>" : string.Join("\n", fd.Keywords.Select(CardView.ExplainBold));
+            Ui.Label(info.transform, rules, 13, Ui.Ink);
+            var buttons = Ui.Row(info.transform, 6);
+            buttons.childForceExpandWidth = false;
+            buttons.childForceExpandHeight = false;
+            Ui.Layout(buttons, prefH: Ui.Mobile ? 40 : 34, flexH: 0);
+            if (unlocked)
+            {
+                ActionButton(buttons.transform, "Buy", TurnAction.Buy(u));
+                int canBuy = Math.Min(you.Pool(t), you.UnitPrice(u) > 0 ? you.Gold / you.UnitPrice(u) : 0);
+                if (canBuy >= 2)
+                {
+                    var max = Ui.Btn(buttons.transform, $"Max ×{canBuy}", () => BuyMax(u), Ui.Raised, 14, sound: null);
+                    Ui.Layout(max, prefW: 92, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
+                }
+                if (u.IsUpgrade && you.Count(line.Base) > 0) ActionButton(buttons.transform, "Upgrade", TurnAction.Upgrade(line.Base));
+                if (you.HasExtra(Extras.Graveyard) && t <= 2) CorpseButton(buttons.transform, "Raise", TurnAction.CorpseBuy(u));
+            }
+        }
+
+        /// <summary>A non-unit building's window (faction buildings, extras, the Guild): what it does, and its Build button.</summary>
+        Func<(string title, string text, TurnAction next, string label, string done, Texture art)> buildingInfo;
+
+        void OpenBuilding(Func<(string title, string text, TurnAction next, string label, string done, Texture art)> info)
+        {
+            buildingInfo = info;
+            Render();
+        }
+
+        void BuildingInfoPopup()
+        {
+            var (title, text, next, label, done, art) = buildingInfo();
+            void Close() { buildingInfo = null; Render(); }
+            var col = Modal("Building", portrait ? 820 : 680, portrait ? 640 : 460, Close);
+            col.spacing = 12;
+            var head = Ui.Row(col.transform, 10);
+            head.childForceExpandWidth = false;
+            Ui.Layout(head, prefH: 44, flexH: 0);
+            Ui.Layout(Ui.Title(head.transform, title, 26, Ui.Accent), flexW: 1);
+            var close = Ui.Btn(head.transform, "Close", Close, Ui.Raised, 16, sound: "close");
+            Ui.Layout(close, prefW: 96, prefH: 44);
+            var body2 = Ui.Row(col.transform, 14);
+            body2.childForceExpandHeight = false;
+            body2.childAlignment = TextAnchor.UpperLeft;
+            Ui.Layout(body2, flexH: 1);
+            if (art != null)
+            {
+                var frame = Ui.Round(Ui.Box(body2.transform, Ui.Border, "Picture"), 8, Ui.Shape.Flat, shadow: true);
+                Ui.Layout(frame, prefW: 150, minW: 150, prefH: 150, minH: 150, flexW: 0);
+                var raw = Ui.Node("Art", frame.transform).gameObject.AddComponent<RawImage>();
+                raw.texture = art;
+                raw.raycastTarget = false;
+                Ui.Stretch(raw.rectTransform, 3, 3, 3, 3);
+                var fit = raw.gameObject.AddComponent<AspectRatioFitter>();
+                fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                fit.aspectRatio = art.width / (float)art.height;
+            }
+            Ui.Layout(Ui.Label(body2.transform, text, 17, Ui.Ink, TextAnchor.UpperLeft), flexW: 1);
+            var brow = Ui.Row(col.transform, 8);
+            brow.childForceExpandWidth = false;
+            brow.childForceExpandHeight = false;
+            Ui.Layout(brow, prefH: Ui.Mobile ? 40 : 34, flexH: 0);
+            if (next != null) ActionButton(brow.transform, label, next);
+            else Ui.Label(brow.transform, $"<color={Ui.AccentHex}>✓ {done}</color>", 16);
+            if (!string.IsNullOrEmpty(session.Message)) Ui.Layout(Ui.Label(col.transform, session.Message, 14, Ui.Accent), prefH: 22, flexH: 0);
+        }
+
+        /// <summary>After a random hero (or faction): who you are playing, at the start (user, 26 Dec).</summary>
+        void HeroIntroPopup(PlayerState you)
+        {
+            void Close() { heroIntro = false; Render(); }
+            var col = Modal("Your hero", portrait ? 840 : 760, portrait ? 480 : 360, Close);
+            col.spacing = 12;
+            Ui.Title(col.transform, $"You play <color={Ui.FactionHex(you.Faction.Name)}>{you.Faction.Name}</color> with {you.Hero.Name}", 26, Ui.Accent);
+            HeroBanner(col.transform, you);
+            Ui.Layout(Ui.Label(col.transform, $"<color={Ui.MutedHex}>Drawn at random. The hero's portrait in your army keeps this description (hover or hold it).</color>", 14), flexH: 1);
+            var ok = Ui.Btn(col.transform, "Let's go", Close, Ui.Accent, 20, sound: "close");
+            ok.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+            Ui.Layout(ok, prefH: 52);
+        }
+
+        // ------------------------------------------------------------ the almanac (user, 26 Dec)
+
+        bool almanac;
+        string almanacTab = "Humans";
+        GameObject almanacPanel;
+        RectTransform almanacArea;
+        float almanacScroll = 1;
+
+        void AlmanacButton(Transform parent)
+        {
+            var b = Ui.Btn(parent, "Almanac", () => { almanac = true; almanacScroll = 1; Render(); }, Ui.Raised, 15, sound: "open");
+            Ui.Layout(b, prefW: 104, prefH: 40, flexW: 0);
+        }
+
+        /// <summary>
+        /// Every unit (each faction's, the mercenaries) as cards with their rules, and every keyword and status explained.
+        /// Over any screen; it changes nothing in the game.
+        /// </summary>
+        void AlmanacWindow()
+        {
+            void Close() { almanac = false; Render(); }
+            var shade = Ui.Box(body, new Color(0, 0, 0, 0.6f), "Almanac");
+            shade.raycastTarget = true;
+            Ui.Stretch(shade.rectTransform);
+            almanacPanel = shade.gameObject;
+            var panel = Ui.Round(Ui.Box(shade.transform, Ui.Panel, "Panel"), 16, Ui.Shape.Panel, shadow: true);
+            panel.raycastTarget = true;
+            var r = panel.rectTransform;
+            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
+            r.sizeDelta = new Vector2(Mathf.Min(1240, body.rect.width - 24), Mathf.Min(portrait ? 1500 : 920, body.rect.height - 24));
+            var col = Ui.Column(panel.transform, 10, 18);
+            Ui.Stretch((RectTransform)col.transform);
+            var head = Ui.Row(col.transform, 10);
+            head.childForceExpandWidth = false;
+            Ui.Layout(head, prefH: 44, flexH: 0);
+            Ui.Layout(Ui.Title(head.transform, "Almanac", 28, Ui.Accent), flexW: 1);
+            var close = Ui.Btn(head.transform, "Close", Close, Ui.Accent, 16, sound: "close");
+            close.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+            Ui.Layout(close, prefW: 96, prefH: 44);
+
+            var tabs = Factions.Concat(new[] { "Mercenaries", "Keywords" }).ToArray();
+            int perRow = portrait ? 4 : tabs.Length;
+            for (int i = 0; i < tabs.Length; i += perRow)
+            {
+                var tr = Ui.Row(col.transform, 6);
+                Ui.Layout(tr, prefH: 40 * Ui.TextScale, flexH: 0);
+                tr.childForceExpandWidth = true;
+                foreach (var tab in tabs.Skip(i).Take(perRow))
+                {
+                    string tb = tab;
+                    bool on = tb == almanacTab;
+                    string caption = Factions.Contains(tb) ? $"<color={(on ? "#1a1208" : Ui.FactionHex(tb))}>{tb}</color>" : tb;
+                    var b = Ui.Btn(tr.transform, caption, () => { almanacTab = tb; almanacScroll = 1; Render(); }, on ? Ui.Accent : Ui.Raised, 15);
+                    if (on && !Factions.Contains(tb)) b.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+                    Ui.Layout(b, flexW: 1);
+                }
+            }
+
+            var area = Ui.Node("Pages", col.transform);
+            Ui.Layout(area, flexH: 1, flexW: 1);
+            almanacArea = area;
+            var list = ScrollColumn(area, 10, ref almanacScroll);
+            if (almanacTab == "Keywords") AlmanacKeywords(list.transform);
+            else if (almanacTab == "Mercenaries")
+            {
+                Ui.Label(list.transform, "Hired at the mercenary camps (rounds 2, 10 and 18): 1 of 2 offered, optional, and it stays in your army.", 14, Ui.Muted);
+                foreach (var tier in Mercenaries.All.GroupBy(m => m.Tier).OrderBy(g => g.Key))
+                {
+                    int round = tier.Key == 1 ? 2 : tier.Key == 3 ? 10 : 18;
+                    Ui.Label(list.transform, $"<b>T{tier.Key}.5 mercenaries</b>  <color={Ui.MutedHex}><size=14>camp in round {round}</size></color>", 20, Ui.Accent);
+                    AlmanacUnits(list.transform, tier.Select(m => (m, $"T{m.TierLabel} · {m.Cost} gold")).ToList());
+                }
+            }
+            else
+            {
+                var f = gameData.Faction(almanacTab);
+                if (Blurb.TryGetValue(almanacTab, out var blurb)) Ui.Label(list.transform, blurb.Replace("\n", " "), 14, Ui.Muted);
+                foreach (var line in f.Lines)
+                {
+                    Ui.Label(list.transform, $"<b>Tier {line.Tier}</b>  <color={Ui.MutedHex}><size=14>building {line.BuildingCost} gold · upgrade building {line.UpgradeBuildingCost} gold</size></color>", 20, Ui.Accent);
+                    AlmanacUnits(list.transform, new List<(UnitDef, string)>
+                    {
+                        (line.Base, $"T{line.Base.TierLabel} · {line.Base.Cost} gold"),
+                        (line.Upgrade, $"T{line.Upgrade.TierLabel} · {line.Upgrade.Cost} gold · or upgrade for {line.UpgradeCost}"),
+                    });
+                }
+            }
+        }
+
+        /// <summary>Units as cards with their name, price and rules: two to a row (one on a phone held upright).</summary>
+        void AlmanacUnits(Transform list, List<(UnitDef unit, string note)> units)
+        {
+            int per = portrait ? 1 : 2;
+            for (int i = 0; i < units.Count; i += per)
+            {
+                var row = Ui.Row(list, 10);
+                row.childForceExpandHeight = true;
+                row.childForceExpandWidth = true;
+                foreach (var (u, note) in units.Skip(i).Take(per))
+                {
+                    var panel = Panel(row.transform, Ui.CardColor(u.Faction, 0.22f), 10, 6, u.Name);
+                    Ui.Layout(panel, flexW: 1);
+                    var info = CardBeside(panel.transform, u, 120, 168);
+                    Ui.Label(info.transform, $"<b>{u.Name}</b>   <color={Ui.MutedHex}><size=13>{note}</size></color>", 17);
+                    Ui.Label(info.transform, $"<color=#e08a80>{u.Attack} attack</color> · <color=#8fd18f>{u.Health} health</color>" + (u.Armor + u.HeavyArmor > 0 ? $" · {u.Armor + u.HeavyArmor} armor" : ""), 13);
+                    Ui.Label(info.transform, u.Keywords.Count == 0 ? $"<color={Ui.MutedHex}>No keywords.</color>" : string.Join("\n", u.Keywords.Select(CardView.ExplainBold)), 13, Ui.Ink);
+                }
+                for (int k = units.Skip(i).Take(per).Count(); k < per; k++) Ui.Layout(Ui.Node("Empty", row.transform), flexW: 1);
+            }
+        }
+
+        /// <summary>Every keyword's rules, then the statuses, names in bold.</summary>
+        static void AlmanacKeywords(Transform list)
+        {
+            Ui.Title(list, "Keywords", 22, Ui.Accent);
+            foreach (var text in CardView.KeywordText.Values.OrderBy(v => v))
+                Ui.Label(list, CardView.BoldHead(text), 15, Ui.Ink);
+            Ui.Title(list, "Statuses (Mages and the Guild)", 22, Ui.Accent);
+            Ui.Label(list, "Buffs and debuffs a unit carries for its next hit or turn; they stack up to 9.", 14, Ui.Muted);
+            foreach (var kind in CardView.StatusKinds)
+                Ui.Label(list, CardView.BoldHead(CardView.StatusRule(kind, "X")), 15, Ui.Ink);
+            Ui.Title(list, "Pairs and triples", 22, Ui.Accent);
+            Ui.Label(list, "The Pairing buildings make copies of a tier's units fight stacked as a pair (Horde units as a triple): hits land on the top unit and spill into the ones below, and every unit in the stack attacks when it acts.", 15, Ui.Ink);
         }
 
         int campSeenRound, merchantSeenRound;
@@ -1679,7 +2038,7 @@ namespace Hommage.UnityUI
         /// (unit buildings), and the price of its next step. A tap builds that step; press and hold (or hover) to read.
         /// </summary>
         Button BuildingTile(Transform parent, string title, string status, Texture art, bool unitArt, string mono, bool built,
-            TurnAction next, string nextLabel, string doneLabel, string hover, Action<Transform> bank = null)
+            TurnAction next, string nextLabel, string doneLabel, string hover, Action<Transform> bank = null, Action open = null)
         {
             Color tint = Ui.FactionColor(session.Player(session.Me).Faction.Name);
             var b = Ui.Btn(parent, "", null, built ? Color.Lerp(Ui.Panel2, tint, 0.28f) : Color.Lerp(Ui.Panel, Ui.Panel2, 0.6f), 15, sound: null);
@@ -1687,8 +2046,9 @@ namespace Hommage.UnityUI
             b.onClick.AddListener(() =>
             {
                 if (timer.Held > PressTimer.ReadOnly) return;   // a long press only reads the tooltip
-                if (next == null) return;
-                if (session.Apply(next)) Sfx.Play(SoundFor(next)); else Sfx.Play("error");
+                if (open == null) return;
+                Sfx.Play("open");
+                open();   // the building's window: its units, what it does, and its Build button
             });
             Ui.Layout(b, prefW: tileW, minW: tileW, flexW: 0);
             var empty = b.GetComponentInChildren<UnityEngine.UI.Text>();
@@ -1735,20 +2095,34 @@ namespace Hommage.UnityUI
             st.verticalOverflow = VerticalWrapMode.Truncate;
             Ui.Layout(st, prefH: 30 * Ui.TextScale, flexH: 0);
             bank?.Invoke(col.transform);
-            if (next != null) PriceChip(col.transform, nextLabel, next);
+            if (next != null) PriceChip(col.transform, nextLabel, next, button: true);
             else Ui.Layout(Ui.Label(col.transform, $"<color={Ui.AccentHex}>✓ {doneLabel}</color>", 14, Ui.Ink, TextAnchor.MiddleCenter), prefH: Ui.Mobile ? 36 : 30, flexH: 0);
             return b;
         }
 
         /// <summary>A building button's next step and its price: a padlock if a rule blocks it, a red price if only gold is short.</summary>
-        void PriceChip(Transform parent, string label, TurnAction action)
+        void PriceChip(Transform parent, string label, TurnAction action, bool button = false)
         {
             var you = session.Player(session.Me);
             bool ok = session.CanApply(action);
             bool allowed = you.AllowedIgnoringGold(action, out _);
             int cost = you.CostOf(action);
-            var box = Ui.Round(Ui.Box(parent, !allowed ? Ui.Panel : ok ? Color.Lerp(Ui.Raised, Ui.Accent, 0.5f) : Ui.Raised, "Price"), 8, Ui.Shape.Flat);
+            var box = Ui.Round(Ui.Box(parent, !allowed ? Ui.Panel : ok ? Color.Lerp(Ui.Raised, Ui.Accent, 0.5f) : Ui.Raised, "Price"), 8, button ? Ui.Shape.Button : Ui.Shape.Flat);
             Ui.Layout(box, prefH: Ui.Mobile ? 36 : 30, flexH: 0);
+            if (button)
+            {
+                // the one place on a building's button that builds (user, 26 Dec): the rest of it opens its window
+                box.raycastTarget = true;
+                var press = box.gameObject.AddComponent<PressTimer>();
+                var bb = box.gameObject.AddComponent<Button>();
+                bb.targetGraphic = box;
+                bb.navigation = new Navigation { mode = Navigation.Mode.None };
+                bb.onClick.AddListener(() =>
+                {
+                    if (press.Held > PressTimer.ReadOnly) return;
+                    if (session.Apply(action)) Sfx.Play(SoundFor(action)); else Sfx.Play("error");
+                });
+            }
             var row = Ui.Row(box.transform, 4, 0);
             row.childAlignment = TextAnchor.MiddleCenter;
             row.childForceExpandHeight = false;
@@ -1795,7 +2169,7 @@ namespace Hommage.UnityUI
             }
             hover.Append("\n" + BankText(you, t));
             var tile = BuildingTile(parent, $"<b>T{t}</b> · {shown.Name}", status, art, unitArt, Mono(shown.Name), built, next,
-                !built ? "Build" : "Upgrade", "Fully built", null, c => BankRow(c, you, t));
+                !built ? "Build" : "Upgrade", "Fully built", null, c => BankRow(c, you, t), () => { tierWindow = t; tierWindowScroll = 1; Render(); });
             // hover or hold: the two units as two cards side by side (user, 25 Dec)
             var pair = tile.gameObject.AddComponent<UnitPairHover>();
             pair.Base = you.FightDef(line.Base);
@@ -1811,7 +2185,11 @@ namespace Hommage.UnityUI
             string name = FactionBuildings.Name(you.Faction, k), what = FactionBuildings.Describe(you.Faction, k);
             var art = BuildingArt(you.Faction.Name, k == 1 ? "Pairing I" : k == 2 ? "Pairing II" : "Unique");
             BuildingTile(parent, $"<b>{name}</b>", what, art, false, Mono(name), built, built ? null : TurnAction.BuildFaction(k), "Build", "Built",
-                $"<b>{name}</b> (faction building): {what}");
+                $"<b>{name}</b> (faction building): {what}", open: () => OpenBuilding(() =>
+                {
+                    bool b = you.HasFactionBuilding(k);
+                    return (name, $"Faction building: {what}", b ? null : TurnAction.BuildFaction(k), "Build", "Built", art);
+                }));
         }
 
         void ExtraTile(Transform parent, PlayerState you, ExtraDef e)
@@ -1823,7 +2201,12 @@ namespace Hommage.UnityUI
                 : e.Name == Extras.Graveyard ? $"{you.Corpses} / {session.Game.Rules.GraveyardCap} corpses"
                 : "Built";
             BuildingTile(parent, $"<b>{e.Name}</b>", status, BuildingArt(you.Faction.Name, e.Name), false, Mono(e.Name), have,
-                have ? null : TurnAction.BuildExtra(e.Name), e.Potion ? "Buy" : "Build", done, $"<b>{e.Name}</b>: {e.Description}");
+                have ? null : TurnAction.BuildExtra(e.Name), e.Potion ? "Buy" : "Build", done, $"<b>{e.Name}</b>: {e.Description}", open: () => OpenBuilding(() =>
+                {
+                    bool h = e.Potion ? you.HasPotion(e.Name) : you.HasExtra(e.Name);
+                    string text = (e.Requires != null && !you.HasExtra(e.Requires) ? $"Needs the {e.Requires}. " : "") + e.Description;
+                    return (e.Name, text, h ? null : TurnAction.BuildExtra(e.Name), e.Potion ? "Buy" : "Build", done, BuildingArt(you.Faction.Name, e.Name));
+                }));
         }
 
         /// <summary>A building with levels, each needing the one before (the Mages Guild): one button for the next level.</summary>
@@ -1836,7 +2219,15 @@ namespace Hommage.UnityUI
             var hover = new StringBuilder($"<b>{chain[0].Name}</b>: {chain.Count} levels, each needs the one before.");
             for (int i = 0; i < chain.Count; i++) hover.Append($"\n{(i < level ? "✓" : "·")} {chain[i].Description} ({you.ExtraCost(chain[i].Name)} gold)");
             BuildingTile(parent, title, status, BuildingArt(you.Faction.Name, chain[Math.Max(0, level - 1)].Name), false, Mono(chain[0].Name), level > 0,
-                nextDef == null ? null : TurnAction.BuildExtra(nextDef.Name), level == 0 ? "Build" : $"Level {level + 1}", "All levels", hover.ToString());
+                nextDef == null ? null : TurnAction.BuildExtra(nextDef.Name), level == 0 ? "Build" : $"Level {level + 1}", "All levels", hover.ToString(), open: () => OpenBuilding(() =>
+                {
+                    int lv = chain.Count(x => you.HasExtra(x.Name));
+                    var nd = lv < chain.Count ? chain[lv] : null;
+                    var text = new StringBuilder($"{chain.Count} levels, each needs the one before.");
+                    for (int i = 0; i < chain.Count; i++) text.Append($"\n{(i < lv ? "✓" : "·")} {chain[i].Description} ({you.ExtraCost(chain[i].Name)} gold)");
+                    return (chain[0].Name + (lv > 0 ? $"  {lv}/{chain.Count}" : ""), text.ToString(), nd == null ? null : TurnAction.BuildExtra(nd.Name),
+                        lv == 0 ? "Build" : $"Build level {lv + 1}", "All levels", BuildingArt(you.Faction.Name, chain[Math.Max(0, lv - 1)].Name));
+                }));
         }
 
         /// <summary>Bank +N chips already bumped (once per round and tier).</summary>
@@ -2427,7 +2818,7 @@ namespace Hommage.UnityUI
             if (army.Count == 0) return "—";
             return string.Join("\n", army.GroupBy(u => u)
                 .OrderByDescending(g => g.Key.TierRank)
-                .Select(g => $"{g.Count()}× {g.Key.Name}  <color={Ui.MutedHex}><size=13>{g.Key.Attack}/{g.Key.Health}{(g.Key.Keywords.Count > 0 ? " · " + string.Join(", ", g.Key.Keywords) : "")}</size></color>"));
+                .Select(g => $"{g.Count()}× {g.Key.Name}  <color={Ui.MutedHex}><size=13>{g.Key.Attack}/{g.Key.Health}{(g.Key.Keywords.Count > 0 ? " · " + CardView.KeywordList(g.Key.Keywords) : "")}</size></color>"));
         }
 
         /// <summary>
@@ -2438,9 +2829,10 @@ namespace Hommage.UnityUI
         {
             var frame = Ui.Round(Ui.Box(parent, unlocked ? Ui.Border : Ui.Panel, u.Name), 8, Ui.Shape.Flat, shadow: true);
             Ui.Layout(frame, prefW: size, minW: size, prefH: size, minH: size, flexW: 0);
-            frame.raycastTarget = true;   // hover (or press and hold) for the unit's stats and rules
-            frame.gameObject.AddComponent<KeywordHover>().Text = $"{u.Name}  T{u.TierLabel} · {u.Attack} attack, {u.Health} health · {u.Cost} gold"
-                + (u.Keywords.Count == 0 ? "" : "\n" + string.Join("\n", u.Keywords.Select(CardView.Explain)));
+            frame.raycastTarget = true;   // hover (or press and hold) for the unit's card and rules, yours or the enemy's
+            var hover = frame.gameObject.AddComponent<UnitCardHover>();
+            hover.Def = u;
+            hover.Note = $"T{u.TierLabel} · {u.Cost} gold";
             var bg = Ui.Round(Ui.Box(frame.transform, Ui.CardColor(u.Faction), "Back"), 6, Ui.Shape.Panel);
             Ui.Stretch(bg.rectTransform, 3, 3, 3, 3);
             bg.gameObject.AddComponent<RectMask2D>();
@@ -2539,7 +2931,7 @@ namespace Hommage.UnityUI
 
         void RenderFight()
         {
-            var f = session.Fight;
+            var f = replay ?? session.Fight;
             if (f == null) return;
 
             var top = Ui.Node("Opponent lane", body);
@@ -2676,6 +3068,12 @@ namespace Hommage.UnityUI
             var firstEvent = f.Events.FirstOrDefault(e => e.Type == FightEventType.Played);
             string first = firstEvent == null ? "" : firstEvent.Actor.Side == session.Me ? " · you act first" : " · the opponent acts first";
 
+            if (replay != null && f == replay)
+            {
+                ReplayControls(area, col, f, first);
+                return;
+            }
+
             if (session.Phase == SessionPhase.Fighting)
             {
                 Ui.Title(col.transform, $"Fight · round {session.Round}", 24, Ui.Accent);
@@ -2710,12 +3108,41 @@ namespace Hommage.UnityUI
             Ui.Label(col.transform, session.Message, 15, Ui.Ink);
             Ui.Label(col.transform, $"{r.Activations} activations · {ReasonText(r.Reason)}{first}", 13, Ui.Muted);
             Ui.Spacer(col.transform, flexH: 1);
+            if (session.CanReplayFight)
+            {
+                var again = Ui.Btn(col.transform, "Replay fight", StartReplay, Ui.Raised, 16, sound: null);
+                Ui.Layout(again, prefH: 42);
+            }
             var next = gameOver
                 ? Ui.Btn(col.transform, "New game", NewGameClicked, Ui.Accent, 20)
                 : Ui.Btn(col.transform, Ui.Mobile ? "Next round" : "Next round  ·  Enter", NextRound, Ui.Accent, 20, sound: null);
             next.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
             Ui.Layout(next, prefH: 52);
             ResultBannerFor(area, f, gameOver);
+        }
+
+        /// <summary>The controls while a fight is replayed: step, auto-play and fast forward; at its end, again or back.</summary>
+        void ReplayControls(RectTransform area, VerticalLayoutGroup col, Fight f, string first)
+        {
+            Ui.Title(col.transform, $"Replay · round {session.Round}", 24, Ui.Accent);
+            Ui.Label(col.transform, f.IsOver ? $"Replay over: {f.Result.Activations} activations{first}" : $"Activation {f.Activations}{first}", 14, Ui.Muted);
+            Ui.Spacer(col.transform, flexH: 1);
+            if (!f.IsOver)
+            {
+                var buttons = Ui.Row(col.transform, 8);
+                Ui.Layout(buttons, prefH: 46);
+                string k(string key) => Ui.Mobile ? "" : " · " + key;
+                Ui.Layout(Ui.Btn(buttons.transform, "Step" + k("Space"), () => { autoPlay = false; StepShown(); }, Ui.Raised, 15), flexW: 1);
+                Ui.Layout(Ui.Btn(buttons.transform, (autoPlay ? "Pause" : "Auto-play") + k("P"), ToggleAutoPlay, autoPlay ? Ui.Accent : Ui.Raised, 15), flexW: 1);
+                Ui.Layout(Ui.Btn(buttons.transform, (fastForward ? "Normal speed" : "Fast forward") + k("F"), ToggleFastForward, fastForward ? Ui.Accent : Ui.Raised, 15), flexW: 1);
+            }
+            var row = Ui.Row(col.transform, 8);
+            Ui.Layout(row, prefH: 48);
+            if (f.IsOver) Ui.Layout(Ui.Btn(row.transform, "Replay again", StartReplay, Ui.Raised, 16, sound: null), flexW: 1);
+            var back = Ui.Btn(row.transform, f.IsOver ? "Done" : "Stop replay", StopReplay, Ui.Accent, 16, sound: "close");
+            back.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+            Ui.Layout(back, flexW: 1);
+            if (f.IsOver) ResultBannerFor(area, f, false);
         }
 
         /// <summary>A short title card as a fight begins: the round, the two factions and the battlefield.</summary>
@@ -2777,7 +3204,7 @@ namespace Hommage.UnityUI
             banner.Ready = () => fightView == null || !fightView.Busy;
             banner.Stay = gameOver;
             banner.Strip = sr;
-            banner.For = gameOver ? (object)session.Game : f;
+            banner.For = gameOver ? (object)session.Game : session.Fight ?? f;   // a replay's result is quiet (no second jingle)
             banner.Sound = gameOver ? (w == 0 ? "wingame" : w == 1 ? "losegame" : "draw") : (w == 0 ? "winfight" : w == 1 ? "losefight" : "draw");
         }
 
@@ -2835,6 +3262,8 @@ namespace Hommage.UnityUI
             opponentChoice = fi >= 0 && fi + 2 < demoArgs.Length ? demoArgs[fi + 2] : "Orcs";
             int ai = Array.IndexOf(demoArgs, "-hommageDemoAI");   // optional: Easy / Medium / Hard
             if (ai >= 0 && ai + 1 < demoArgs.Length) aiChoice = demoArgs[ai + 1];
+            bool demoNew = Array.IndexOf(demoArgs, "-hommageDemoNew") >= 0;   // the 26 Dec evening screens
+            if (demoNew) heroIntro = true;
             if (Array.IndexOf(demoArgs, "-hommageDemoTutorial") >= 0) StartTutorial();
             else session.StartGame(yourFaction, opponentChoice, 7, opponent: MakeOpponent(), yourHero: fi >= 0 && fi + 3 < demoArgs.Length && !demoArgs[fi + 3].StartsWith("-") ? demoArgs[fi + 3] : null);
             if (session.Game.ActiveModifier != null) { modifierSeenRound = session.Round; Render(); }
@@ -2855,6 +3284,62 @@ namespace Hommage.UnityUI
                 }
                 var tileHover = FindObjectsByType<UnitCardHover>(FindObjectsSortMode.None).FirstOrDefault();
                 if (tileHover != null) { tileHover.OnPointerEnter(null); yield return Shot(dir, "fight-late-tile-hold"); Tooltip.Hide(); }
+                Application.Quit();
+                yield break;
+            }
+            if (demoNew)
+            {
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot(dir, "new-hero-intro");
+                heroIntro = false; modifierSeenRound = session.Round; Render();
+                yield return Shot(dir, "new-build");
+                tierWindow = 1; Render();
+                yield return new WaitForSeconds(0.35f);
+                yield return Shot(dir, "new-tier-window");
+                session.Apply(TurnAction.Build(1)); Render();
+                yield return new WaitForSeconds(0.2f);
+                yield return Shot(dir, "new-tier-window-built");
+                tierWindow = 0;
+                var me = session.Player(session.Me);
+                OpenBuilding(() => (FactionBuildings.Name(me.Faction, 1), "Faction building: " + FactionBuildings.Describe(me.Faction, 1),
+                    me.HasFactionBuilding(1) ? null : TurnAction.BuildFaction(1), "Build", "Built", BuildingArt(me.Faction.Name, "Pairing I")));
+                yield return new WaitForSeconds(0.35f);
+                yield return Shot(dir, "new-building-window");
+                buildingInfo = null;
+                foreach (var tab in new[] { "Humans", "Mages", "Mercenaries", "Keywords" })
+                {
+                    almanac = true; almanacTab = tab; almanacScroll = 1; Render();
+                    yield return new WaitForSeconds(0.35f);
+                    yield return Shot(dir, "new-almanac-" + tab.ToLowerInvariant());
+                }
+                almanac = false; Render();
+                PlayOn(4);
+                if (session.Phase == SessionPhase.Buying) { session.AutoBuy(); session.EndTurn(); }
+                for (int i = 0; i < 4 && session.Phase == SessionPhase.Fighting; i++)
+                {
+                    session.StepFight();
+                    while (fightView != null && fightView.Busy) yield return null;
+                }
+                var cardHover = FindObjectsByType<UnitCardHover>(FindObjectsSortMode.None).FirstOrDefault(h => h.GetComponentInParent<FightView>() != null);
+                if (cardHover != null) { cardHover.OnPointerEnter(null); yield return Shot(dir, "new-fight-card-hold"); Tooltip.Hide(); }
+                SkipFight();
+                while (fightView != null && fightView.Busy) yield return null;
+                yield return new WaitForSeconds(1.5f);
+                yield return Shot(dir, "new-fight-over");
+                StartReplay();
+                autoPlay = false;
+                for (int i = 0; i < 3 && Replaying; i++)
+                {
+                    StepShown();
+                    while (fightView != null && fightView.Busy) yield return null;
+                }
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot(dir, "new-replay");
+                while (Replaying) replay.Step();
+                Render();
+                while (fightView != null && fightView.Busy) yield return null;
+                yield return new WaitForSeconds(1.5f);
+                yield return Shot(dir, "new-replay-over");
                 Application.Quit();
                 yield break;
             }

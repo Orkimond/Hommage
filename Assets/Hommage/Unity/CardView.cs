@@ -62,13 +62,39 @@ namespace Hommage.UnityUI
             .Replace("Advanced Magical Attack", "Adv. Magic").Replace("Magical Attack", "Magic").Replace("Strengthen Ally", "Str. ally").Replace("Toughen Ally", "Tough ally").Replace("Random Buff", "Buffs")
             .Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng").Replace("Heavy Armor", "Hvy Armor");
 
-        /// <summary>The rules text with this card's own keyword (e.g. "First Strike 1") in bold in place of the generic "First Strike x".</summary>
+        /// <summary>
+        /// The rules text with this card's own keyword (e.g. "First Strike 1") in bold in place of the generic "First Strike x",
+        /// and its number in the text ("+1 attack on its first attack"). Applies Weak / Vulnerable / Burn explain just that debuff.
+        /// </summary>
         public static string ExplainBold(string keyword)
         {
             string t = Explain(keyword);
             int colon = t.IndexOf(':');
-            return colon > 0 ? $"<b>{keyword}</b>{t.Substring(colon)}" : $"<b>{keyword}</b>";
+            if (colon <= 0) return $"<b>{keyword}</b>";
+            var applies = System.Text.RegularExpressions.Regex.Match(keyword, @"^Applies (Weak|Vulnerable|Burn) (\d+)$");
+            if (applies.Success)
+            {
+                string rule = StatusRule(applies.Groups[1].Value, applies.Groups[2].Value);
+                return $"<b>{keyword}</b>: each hit gives the target {applies.Groups[1].Value} {applies.Groups[2].Value} ({rule.Substring(rule.IndexOf(':') + 2).TrimEnd('.')}).";
+            }
+            string body = t.Substring(colon);
+            var n = System.Text.RegularExpressions.Regex.Match(keyword, @"(\d+)$");
+            if (n.Success) body = System.Text.RegularExpressions.Regex.Replace(body, @"\b[xXN]\b", n.Groups[1].Value);
+            return $"<b>{keyword}</b>{body}";
         }
+
+        /// <summary>A rules text with its name (before the colon) in bold, e.g. "<b>Armor x</b>: takes x less...".</summary>
+        public static string BoldHead(string text)
+        {
+            int colon = text.IndexOf(':');
+            return colon > 0 ? $"<b>{text.Substring(0, colon)}</b>{text.Substring(colon)}" : $"<b>{text}</b>";
+        }
+
+        /// <summary>A unit's keywords, each in bold (user, 26 Dec), e.g. "<b>Ranged</b>, <b>Pierce</b>".</summary>
+        public static string KeywordList(IEnumerable<string> keywords) => string.Join(", ", keywords.Select(k => $"<b>{k}</b>"));
+
+        /// <summary>The statuses, in the order the almanac lists them.</summary>
+        public static readonly string[] StatusKinds = { "Weak", "Vulnerable", "Burn", "Blind", "Slow", "Strengthen", "Toughen", "Haste" };
 
         public static string Explain(string keyword)
         {
@@ -115,7 +141,10 @@ namespace Hommage.UnityUI
         }
 
         /// <summary>What a status does, for its icon's tooltip.</summary>
-        public static string StatusRule(string kind, int n)
+        public static string StatusRule(string kind, int n) => StatusRule(kind, n.ToString());
+
+        /// <summary>What a status does, with any number (the almanac uses "X").</summary>
+        public static string StatusRule(string kind, string n)
         {
             switch (kind)
             {
@@ -426,8 +455,12 @@ namespace Hommage.UnityUI
     public sealed class UnitCardHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         public UnitDef Def;
-        public int Hp, Max;
+        /// <summary>Health now and in full (a fight); null and 0 out of a fight.</summary>
+        public int? Hp;
+        public int Max;
         public string Badge;
+        /// <summary>A line under the name (e.g. "T2.5 · 9 gold").</summary>
+        public string Note;
         public IReadOnlyList<(string kind, int amount)> Statuses;
 
         public void OnPointerEnter(PointerEventData e)
@@ -436,11 +469,12 @@ namespace Hommage.UnityUI
             Tooltip.ShowCustom(root =>
             {
                 const float pad = 12, cardW = 150, cardH = 210, colW = 230, gap = 14;
-                var card = CardView.Build(root, Def, Hp, cardW, cardH, Ui.Border, Badge, Max, null, Statuses);
+                var card = CardView.Build(root, Def, Hp, cardW, cardH, Ui.Border, Badge, Max > 0 ? Max : (int?)null, null, Statuses);
                 Place(card, pad, pad, cardW, cardH);
                 var text = new System.Text.StringBuilder($"<b>{Def.Name}</b>");
+                if (!string.IsNullOrEmpty(Note)) text.Append($"  <color={Ui.MutedHex}>{Note}</color>");
                 foreach (var k in Def.Keywords) text.Append("\n" + CardView.ExplainBold(k));
-                if (Statuses != null) foreach (var (kind, n) in Statuses) text.Append("\n" + CardView.StatusRule(kind, n));
+                if (Statuses != null) foreach (var (kind, n) in Statuses) text.Append("\n" + CardView.BoldHead(CardView.StatusRule(kind, n)));
                 var label = Ui.Label(root, text.ToString(), 12, Ui.Ink, TextAnchor.UpperLeft);
                 Place(label.rectTransform, pad + cardW + gap, pad, colW, 10);
                 float textH = label.preferredHeight + 4;
