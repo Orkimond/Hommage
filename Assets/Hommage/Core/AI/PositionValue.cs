@@ -37,8 +37,9 @@ namespace Hommage.Core.AI
             perSide = factionIndex.Count + heroIndex.Count + unitIndex.Count + 10 + FactionBuildings.Count + 5 + 1 + itemIndex.Count + 2;
             // Variety mechanics (23 Dec), appended at the very end so judges trained before them still read their own inputs:
             // per side the extra buildings, corpses and mercenaries; then the battlefield and the rounds it has left.
-            varietyPerSide = Extras.All.Count + 3;
-            Count = 2 * perSide + 4 + 3 + 2 * varietyPerSide + Battlefields.All.Count + 1;
+            varietyPerSide = Extras.JudgeOrder.Count + 3;
+            // Economy buildings (26 Dec), appended after that: per side the building and the gold on its way.
+            Count = 2 * perSide + 4 + 3 + 2 * varietyPerSide + Battlefields.All.Count + 1 + 2 * (Extras.EconomyBuildings.Count + 1);
         }
 
         /// <summary>Features from <paramref name="me"/>'s point of view, between rounds or in a buy phase.</summary>
@@ -74,6 +75,12 @@ namespace Hommage.Core.AI
             for (int k = 0; k < Battlefields.All.Count; k++) x[o + k] = bf == Battlefields.All[k] ? 1 : 0;
             o += Battlefields.All.Count;
             x[o++] = me.BattlefieldRoundsLeft / 3.0;
+            foreach (var p in new[] { me, opp })
+            {
+                for (int k = 0; k < Extras.EconomyBuildings.Count; k++) x[o + k] = p.HasExtra(Extras.EconomyBuildings[k].Name) ? 1 : 0;
+                o += Extras.EconomyBuildings.Count;
+                x[o++] = p.PendingGold / 20.0;   // deposits and crystals on their way, less a loan due
+            }
             return x;
         }
 
@@ -82,8 +89,8 @@ namespace Hommage.Core.AI
 
         void VarietySide(PlayerState p, double[] x, ref int o)
         {
-            for (int k = 0; k < Extras.All.Count; k++) x[o + k] = p.HasExtra(Extras.All[k].Name) ? 1 : 0;
-            o += Extras.All.Count;
+            for (int k = 0; k < Extras.JudgeOrder.Count; k++) x[o + k] = p.HasExtra(Extras.JudgeOrder[k].Name) ? 1 : 0;
+            o += Extras.JudgeOrder.Count;
             x[o++] = p.Corpses / 30.0;
             int mercs = 0, mercValue = 0;
             foreach (var u in p.Army) if (u.IsMercenary) { mercs++; mercValue += u.Cost; }

@@ -102,7 +102,45 @@ namespace Hommage.Core.Economy
         public ItemDef[] PendingOffer { get; internal set; }
         /// <summary>Smaug: Dragons bought after the first, each +1 attack / +2 health on the one Dragon.</summary>
         public int SingleUnitBuffs { get; private set; }
-        public int IncomeBonus => items.Sum(i => i.IncomeBonus) + (HasExtra(Extras.Market) ? rules.MarketIncome : 0);
+        public int IncomeBonus => items.Sum(i => i.IncomeBonus) + (HasExtra(Extras.Market) ? rules.MarketIncome : 0) + rules.EconomyIncome * EconomyBuildingsBuilt;
+
+        // ---------- faction economy buildings (user, 26 Dec night) ----------
+        /// <summary>Economy buildings owned (each +1 gold per turn).</summary>
+        public int EconomyBuildingsBuilt => Extras.EconomyBuildings.Count(e => extras.Contains(e.Name));
+        /// <summary>This round's shared income (set by the game): the Money Lender lends this much.</summary>
+        public int RoundIncome { get; internal set; }
+        /// <summary>Money Lender: gold taken off at the start of next round (0: no loan).</summary>
+        public int LoanDue { get; private set; }
+        int loanRound;
+        /// <summary>Money Lender: what a loan gives now (this round's income); it costs that + LoanInterest next round.</summary>
+        public int LoanAmount => RoundIncome;
+        /// <summary>A Bank deposit: Payout comes back at the start of round Due.</summary>
+        public readonly struct BankDeposit
+        {
+            public readonly int Amount, Payout, Due;
+            public BankDeposit(int amount, int payout, int due) { Amount = amount; Payout = payout; Due = due; }
+        }
+        readonly List<BankDeposit> deposits = new List<BankDeposit>();
+        public IReadOnlyList<BankDeposit> Deposits => deposits;
+        /// <summary>A Crystal Cavern crystal bought for Paid in round Bought. When it sells (Due) and for how much (Payout) are drawn
+        /// at the start of the next round (0 until then).</summary>
+        public sealed class Crystal
+        {
+            public int Paid, Bought, Due, Payout;
+            public Crystal Copy() => (Crystal)MemberwiseClone();
+        }
+        readonly List<Crystal> crystals = new List<Crystal>();
+        public IReadOnlyList<Crystal> Crystals => crystals;
+        /// <summary>Organ Harvester: enemy deaths counted toward the next gold.</summary>
+        public int HarvestDeaths { get; private set; }
+        /// <summary>Gold on its way (deposits; crystals, at their average until drawn) less the loan due.</summary>
+        public double PendingGold => deposits.Sum(d => d.Payout)
+            + crystals.Sum(c => c.Due > 0 ? c.Payout : c.Paid * (rules.CrystalMinMultiplier + rules.CrystalMaxMultiplier) / 2) - LoanDue;
+        /// <summary>The most a Bank deposit can be now (0: no deposit possible).</summary>
+        public int MaxDeposit => HasExtra(Extras.Bank) && deposits.Count < rules.BankDepositsAtOnce ? Math.Min(rules.BankMaxDeposit, Gold) : 0;
+        /// <summary>The most a crystal can cost now (0: none possible).</summary>
+        public int MaxCrystal => HasExtra(Extras.CrystalCavern) && crystals.Count < rules.CrystalsAtOnce ? Gold : 0;
+        public bool CanLoan => HasExtra(Extras.MoneyLender) && loanRound != Round && LoanAmount > 0;
         public GameRules Rules => rules;
 
         // ---------- variety mechanics (23 Dec) ----------
@@ -143,6 +181,7 @@ namespace Hommage.Core.Economy
             if (e == null) return 0;
             int c = Extras.Cost(rules, e);
             if (Hero != null && Hero.ExtraCostDelta.TryGetValue(name, out int d)) c += d;   // e.g. Archmagus: Guild levels cheaper
+            if (!e.Potion && HasExtra(Extras.Mine)) c -= rules.MineDiscount;   // Mine: buildings 1 less
             return Math.Max(1, c);
         }
         /// <summary>Mages Guild level (0-5).</summary>
@@ -176,8 +215,11 @@ namespace Hommage.Core.Economy
         {
             var c = new PlayerState(Index, Faction, withRules) { Gold = Gold, Points = Points, Hero = Hero, PendingOffer = PendingOffer, SingleUnitBuffs = SingleUnitBuffs,
                 Round = Round, Corpses = Corpses, CampOffer = CampOffer, MerchantOffer = MerchantOffer, Battlefield = Battlefield, BattlefieldLastRound = BattlefieldLastRound,
-                Selling = Selling, SellsLeft = SellsLeft };
+                Selling = Selling, SellsLeft = SellsLeft, RoundIncome = RoundIncome, LoanDue = LoanDue, HarvestDeaths = HarvestDeaths };
             c.hallNext = hallNext;
+            c.loanRound = loanRound;
+            c.deposits.AddRange(deposits);
+            foreach (var x in crystals) c.crystals.Add(x.Copy());
             foreach (var e in extras) c.extras.Add(e);
             foreach (var kv in extraBuiltRound) c.extraBuiltRound[kv.Key] = kv.Value;
             foreach (var e in potions) c.potions.Add(e);
@@ -291,6 +333,7 @@ namespace Hommage.Core.Economy
                 if (Hero?.UpgradeDiscount ?? false) cost -= Hero.UpgradeDiscountPerBuilding * Tiers.Count(t => t < tier && upgradeBuilding[t]);
                 if (HasItem(i => i.Compass)) cost -= Enumerable.Range(1, FactionBuildings.Count).Count(k => factionBuilding[k]);
             }
+            if (HasExtra(Extras.Mine)) cost -= rules.MineDiscount;
             return Math.Max(1, cost);
         }
 
@@ -300,6 +343,7 @@ namespace Hommage.Core.Economy
             if (HasItem(i => i.Compass)) cost -= k == 1 ? 3 : k == 2 ? 4 : 5;
             if (Hero?.UpgradeDiscount ?? false) cost -= Tiers.Count(t => upgradeBuilding[t]);   // Bob: pairing and unique buildings
             if (Hero != null && Hero.FactionBuildingCostDelta.TryGetValue(k, out int fd)) cost += fd;   // Witch King
+            if (HasExtra(Extras.Mine)) cost -= rules.MineDiscount;
             return Math.Max(1, cost);
         }
 
@@ -350,6 +394,33 @@ namespace Hommage.Core.Economy
         internal void AddCorpses(int n)
         {
             if (HasExtra(Extras.Graveyard)) Corpses = Math.Min(rules.GraveyardCap, Corpses + Math.Max(0, n));
+        }
+
+        /// <summary>Start of round, after income: the loan is paid back, and deposits and crystals that are due pay out.</summary>
+        internal void EconomyAtRoundStart(int round, Sim.SeededRng rng)
+        {
+            if (LoanDue > 0) { Gold = Math.Max(0, Gold - LoanDue); LoanDue = 0; }
+            for (int i = deposits.Count - 1; i >= 0; i--)
+                if (deposits[i].Due <= round) { Gold += deposits[i].Payout; deposits.RemoveAt(i); }
+            foreach (var c in crystals)
+                if (c.Due == 0)
+                {
+                    c.Due = c.Bought + rng.Range(Math.Max(1, rules.CrystalMinDelay), Math.Max(1, Math.Max(rules.CrystalMinDelay, rules.CrystalMaxDelay)));
+                    int lo = (int)Math.Ceiling(c.Paid * rules.CrystalMinMultiplier), hi = Math.Max(lo, (int)Math.Floor(c.Paid * rules.CrystalMaxMultiplier));
+                    c.Payout = rng.Range(lo, hi);
+                }
+            for (int i = crystals.Count - 1; i >= 0; i--)
+                if (crystals[i].Due <= round) { Gold += crystals[i].Payout; crystals.RemoveAt(i); }
+        }
+
+        /// <summary>Organ Harvester: count enemy deaths from a fight; +1 gold for each HarvestPer.</summary>
+        internal void AddHarvest(int enemyDeaths)
+        {
+            if (!HasExtra(Extras.OrganHarvester) || enemyDeaths <= 0) return;
+            int per = Math.Max(1, rules.HarvestPer);
+            HarvestDeaths += enemyDeaths;
+            Gold += HarvestDeaths / per;
+            HarvestDeaths %= per;
         }
 
         /// <summary>After the fight: the Treasury pays interest and potions are used up.</summary>
@@ -415,6 +486,9 @@ namespace Hommage.Core.Economy
                     yield return TurnAction.CorpseBuy(line.Upgrade);
                     yield return TurnAction.CorpseUpgrade(line.Base);
                 }
+            if (HasExtra(Extras.MoneyLender)) yield return TurnAction.Loan();
+            if (HasExtra(Extras.Bank)) for (int x = 1; x <= rules.BankMaxDeposit; x++) yield return TurnAction.Deposit(x);
+            if (HasExtra(Extras.CrystalCavern)) foreach (int x in new[] { 1, 2, 3, 5, 8, 12, 20 }) yield return TurnAction.Invest(x);
         }
 
         /// <summary>Gold this action costs (whether or not it is currently legal).</summary>
@@ -426,7 +500,8 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.Hire: return a.Unit.Cost;
                 case TurnActionKind.BuyItem: return MerchantOffer?.FirstOrDefault(o => o.Item == a.Item)?.Price ?? Merchant.BasePrice(rules, a.Item.Tier);
                 case TurnActionKind.BuildExtra: return ExtraCost(a.Extra);
-                case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: case TurnActionKind.Sell: return 0;
+                case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: case TurnActionKind.Sell: case TurnActionKind.Loan: return 0;
+                case TurnActionKind.Deposit: case TurnActionKind.Invest: return a.Tier;
             }
             var line = Line(a.Tier);
             switch (a.Kind)
@@ -529,6 +604,21 @@ namespace Hommage.Core.Economy
                     if (!ignoreGold && cc > Corpses) { reason = $"{a} needs {cc} corpses, only {Corpses}"; return false; }
                     return true;
                 }
+                case TurnActionKind.Loan:
+                    if (!HasExtra(Extras.MoneyLender)) { reason = "needs the Money Lender"; return false; }
+                    if (loanRound == Round) { reason = "you have already taken a loan this round"; return false; }
+                    if (LoanAmount <= 0) { reason = "there is no income to borrow this round"; return false; }
+                    return true;
+                case TurnActionKind.Deposit:
+                    if (!HasExtra(Extras.Bank)) { reason = "needs the Bank"; return false; }
+                    if (deposits.Count >= rules.BankDepositsAtOnce) { reason = "you already have a deposit in the Bank"; return false; }
+                    if (a.Tier < 1 || a.Tier > rules.BankMaxDeposit) { reason = $"deposit 1 to {rules.BankMaxDeposit} gold"; return false; }
+                    break;
+                case TurnActionKind.Invest:
+                    if (!HasExtra(Extras.CrystalCavern)) { reason = "needs the Crystal Cavern"; return false; }
+                    if (crystals.Count >= rules.CrystalsAtOnce) { reason = "you already have a crystal on its way"; return false; }
+                    if (a.Tier < 1) { reason = "spend at least 1 gold"; return false; }
+                    break;
                 case TurnActionKind.Sell:
                     if (Selling == SellEvent.None) { reason = "you can only sell on a selling day"; return false; }
                     if (SellsLeft <= 0) { reason = "you have already sold a unit this round"; return false; }
@@ -571,6 +661,17 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.CorpseUpgrade:
                     Corpses -= CorpseCostOf(a);
                     army[army.IndexOf(a.Unit)] = a.Unit.Line.Upgrade;
+                    return;
+                case TurnActionKind.Loan:
+                    Gold += LoanAmount;
+                    LoanDue += LoanAmount + rules.LoanInterest;
+                    loanRound = round;
+                    return;
+                case TurnActionKind.Deposit:
+                    deposits.Add(new BankDeposit(a.Tier, a.Tier * rules.BankMultiplier, round + rules.BankDelay));
+                    return;
+                case TurnActionKind.Invest:
+                    crystals.Add(new Crystal { Paid = a.Tier, Bought = round });
                     return;
                 case TurnActionKind.Sell:
                     Gold += SellPrice(a.Unit);

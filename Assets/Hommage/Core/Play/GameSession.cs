@@ -234,6 +234,9 @@ namespace Hommage.Core.Play
                 foreach (var t in p.Tiers) sb.Append(p.HasBuilding(t) ? 1 : 0).Append(p.HasUpgradeBuilding(t) ? 1 : 0).Append(p.Pool(t)).Append(',');
                 foreach (var i in p.Items) sb.Append(i.Name).Append(',');
                 foreach (var e in p.ExtrasBuilt.OrderBy(x => x)) sb.Append(e).Append(',');
+                sb.Append(p.LoanDue).Append(',').Append(p.HarvestDeaths).Append(',');
+                foreach (var d in p.Deposits) sb.Append('d').Append(d.Payout).Append('@').Append(d.Due).Append(',');
+                foreach (var c in p.Crystals) sb.Append('c').Append(c.Paid).Append('/').Append(c.Payout).Append('@').Append(c.Due).Append(',');
                 sb.Append('|');
             }
             sb.Append(Game.Round);
@@ -414,6 +417,9 @@ namespace Hommage.Core.Play
                 case TurnActionKind.BuildExtra: return Extras.Named(a.Extra)?.Potion ?? false ? $"brew a {a.Extra}" : $"build the {a.Extra}";
                 case TurnActionKind.CorpseBuy: return $"raise a {a.Unit.Name}";
                 case TurnActionKind.Sell: return $"sell a {a.Unit.Name}";
+                case TurnActionKind.Loan: return "take a loan";
+                case TurnActionKind.Deposit: return $"deposit {a.Tier} gold in the Bank";
+                case TurnActionKind.Invest: return $"buy a crystal for {a.Tier} gold";
                 case TurnActionKind.CorpseUpgrade: return $"upgrade a {a.Unit.Name} to {a.Unit.Line.Upgrade.Name} with corpses";
                 default: return $"upgrade a {a.Unit.Name} to {a.Unit.Line.Upgrade.Name}";
             }

@@ -30,12 +30,21 @@ namespace Hommage.Core.AI
                 case TurnActionKind.CorpseBuy: return "C:" + a.Unit.Name;
                 case TurnActionKind.CorpseUpgrade: return "D:" + a.Unit.Name;
                 case TurnActionKind.Sell: return "S:" + a.Unit.Name;
+                case TurnActionKind.Loan: return "L:loan";
+                case TurnActionKind.Deposit: return "K:" + a.Tier.ToString(CultureInfo.InvariantCulture);
+                case TurnActionKind.Invest: return "V:" + a.Tier.ToString(CultureInfo.InvariantCulture);
                 default: return "P:" + a.Unit.Name;
             }
         }
 
         public static TurnAction Decode(FactionDef f, string s)
         {
+            if (s.Length > 2 && s[1] == ':' && "LKV".IndexOf(s[0]) >= 0)   // economy buildings (26 Dec)
+            {
+                if (s[0] == 'L') return TurnAction.Loan();
+                if (!int.TryParse(s.Substring(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) || n < 1) return null;
+                return s[0] == 'K' ? TurnAction.Deposit(n) : TurnAction.Invest(n);
+            }
             if (s.Length > 2 && s[1] == ':' && "HIXCDS".IndexOf(s[0]) >= 0)
             {
                 string name = s.Substring(2);
@@ -67,6 +76,7 @@ namespace Hommage.Core.AI
             opening.Count == 0 ? "save all gold" : string.Join(", ", opening.Select(s =>
                 s.StartsWith("Y:") ? "buy " + s.Substring(2) : s.StartsWith("P:") ? "upgrade " + s.Substring(2)
                 : s.StartsWith("H:") ? "hire " + s.Substring(2) : s.StartsWith("I:") ? "buy item " + s.Substring(2) : s.StartsWith("X:") ? "build " + s.Substring(2)
+                : s.StartsWith("L:") ? "take a loan" : s.StartsWith("K:") ? "deposit " + s.Substring(2) + " gold" : s.StartsWith("V:") ? "buy a crystal for " + s.Substring(2) + " gold"
                 : s.StartsWith("C:") ? "raise " + s.Substring(2) + " with corpses" : s.StartsWith("D:") ? "upgrade " + s.Substring(2) + " with corpses"
                 : s[0] == 'B' ? "build T" + s.Substring(1) : s[0] == 'U' ? "build T" + s.Substring(1) + ".5" : "faction building " + s.Substring(1)));
 

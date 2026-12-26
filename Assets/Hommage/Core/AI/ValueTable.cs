@@ -179,6 +179,10 @@ namespace Hommage.Core.AI
         //               (they strengthen every fight); the others are a flat gold-equivalent value
         //   "X:corpse"  value of keeping one Graveyard corpse
         public const string ItemPrefix = "I:", ExtraPrefix = "X:", CorpseKey = "X:corpse";
+        //   "X:deposit" Bank, "X:crystal" Crystal Cavern: what a gold put in is worth, as a multiple of a gold's value when it
+        //               comes back (default: the payout multiple, falling to 0 as the game nears its end)
+        //   "X:loan"    Money Lender: weight of the gold paid back next round (default 1)
+        public const string DepositKey = "deposit", CrystalKey = "crystal", LoanKey = "loan";
 
         public static bool IsShareExtra(string name) =>
             name == Extras.Ballista || name == Extras.FirstAidTent || name == Extras.Catapult || name == Extras.TreeOfLife
@@ -201,6 +205,15 @@ namespace Hommage.Core.AI
                 case Extras.RecruitingHall: return new Ramp(8, 2, 2, 14);
                 case Extras.Market: return new Ramp(16, 3, 2, 15);
                 case Extras.Treasury: return new Ramp(9, 3, 2, 15);
+                // economy buildings (26 Dec): +1 gold per turn for the rest of the game, plus their effect
+                case Extras.MoneyLender: return new Ramp(9, 1, 2, 15);
+                case Extras.Bank: return new Ramp(10, 1, 2, 15);
+                case Extras.OrganHarvester: return new Ramp(11, 1, 2, 15);
+                case Extras.Mine: return new Ramp(13, 2, 2, 15);
+                case Extras.CrystalCavern: return new Ramp(11, 1, 2, 15);
+                case DepositKey: return new Ramp(2.0, 0, 8, 17);
+                case CrystalKey: return new Ramp(2.25, 0, 7, 16);
+                case LoanKey: return Ramp.Flat(1.0);
                 default: return Ramp.Flat(0);   // Workshop, Potion Tent: worth what they unlock
             }
         }
@@ -221,6 +234,9 @@ namespace Hommage.Core.AI
             foreach (var i in Items.All)
                 if (i.ExcludedFaction != f.Name && !Buildings.ContainsKey(ItemPrefix + i.Name)) Buildings[ItemPrefix + i.Name] = Ramp.Flat(Merchant.BasePrice(new GameRules(), i.Tier));
             if (!Buildings.ContainsKey(CorpseKey) && f.Name == "Undead") Buildings[CorpseKey] = Ramp.Flat(0.15);
+            var econ = Extras.EconomyFor(f.Name)?.Name;
+            string use = econ == Extras.Bank ? DepositKey : econ == Extras.CrystalCavern ? CrystalKey : econ == Extras.MoneyLender ? LoanKey : null;
+            if (use != null && !Buildings.ContainsKey(ExtraPrefix + use)) Buildings[ExtraPrefix + use] = DefaultExtra(use);
         }
 
         /// <summary>Value range (23 Dec): a unit is worth 0.2x-5x what its cost in gold is worth at that round; buildings 0.1x-5x.</summary>

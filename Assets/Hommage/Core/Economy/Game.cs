@@ -245,8 +245,10 @@ namespace Hommage.Core.Economy
             foreach (var p in players)
             {
                 p.Round = Round;
+                p.RoundIncome = current.Income;
                 p.OpenSelling(SellEvent.None);
                 p.Gold += current.Income + p.IncomeBonus;
+                p.EconomyAtRoundStart(Round, Rng);   // loan repaid, deposits and crystals due (26 Dec)
                 p.GrowPools(Round);
             }
             int interval = Math.Max(1, Rules.ItemInterval);
@@ -296,7 +298,7 @@ namespace Hommage.Core.Economy
                 // Item round: each player is offered two items of this tier, instead of the usual modifier.
                 foreach (var p in players)
                 {
-                    var pool = Items.Offerable(itemTier, p.Faction.Name).ToList();
+                    var pool = Items.Offerable(itemTier, p.Faction.Name).Where(i => !p.Items.Contains(i)).ToList();   // never one you own (user, 26 Dec)
                     var offer = new List<ItemDef>();
                     while (offer.Count < 2 && pool.Count > 0) { int k = Rng.Next(pool.Count); offer.Add(pool[k]); pool.RemoveAt(k); }
                     p.PendingOffer = offer.ToArray();
@@ -403,7 +405,12 @@ namespace Hommage.Core.Economy
             rec.FightResult = fight.Result;
             if (Rules.KeepFights) rec.Fight = fight;
             int deaths = fight.Deaths[0] + fight.Deaths[1];
-            for (int i = 0; i < players.Length; i++) { players[i].AddCorpses(Rules.Corpses == CorpseSource.Enemy ? fight.Deaths[1 - i] : Rules.Corpses == CorpseSource.All ? deaths : fight.Deaths[i]); players[i].EndOfRound(); }
+            for (int i = 0; i < players.Length; i++)
+            {
+                players[i].AddCorpses(Rules.Corpses == CorpseSource.Enemy ? fight.Deaths[1 - i] : Rules.Corpses == CorpseSource.All ? deaths : fight.Deaths[i]);
+                players[i].AddHarvest(fight.Deaths[1 - i]);   // Organ Harvester (26 Dec)
+                players[i].EndOfRound();
+            }
             players[0].Points += rec.FightResult.PointsA;
             players[1].Points += rec.FightResult.PointsB;
             rec.PointsAfter[0] = players[0].Points;

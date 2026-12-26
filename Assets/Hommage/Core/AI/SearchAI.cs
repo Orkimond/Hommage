@@ -165,6 +165,24 @@ namespace Hommage.Core.AI
                 tech.Add(plan);
             }
             foreach (var plan in tech) list.Add(("tech", plan));
+            // Economy buildings (26 Dec): build this faction's, and use it (a loan, the biggest deposit, a crystal for half the
+            // gold), each as its own candidate, so the play-outs try them while their learned values are new.
+            var econ = Extras.EconomyFor(p.Faction.Name);
+            if (econ != null && Extras.For(p.Faction.Name, turn.Rules).Contains(econ))
+            {
+                void With(string style, params TurnAction[] first)
+                {
+                    var after = p.Clone(turn.Rules);
+                    var plan = new List<TurnAction>();
+                    foreach (var a in first) { if (!after.CanApply(a, out _)) return; after.Apply(a, turn.Round); plan.Add(a); }
+                    plan.AddRange(ValueAI.PlanTurn(after, turn.Round, turn.Rules, net).Actions);
+                    list.Add((style, plan));
+                }
+                if (p.CanApply(TurnAction.BuildExtra(econ.Name), out _)) With("economy", TurnAction.BuildExtra(econ.Name));
+                if (p.CanLoan) With("loan", TurnAction.Loan());
+                if (p.MaxDeposit > 0) With("deposit", TurnAction.Deposit(p.MaxDeposit));
+                if (p.MaxCrystal > 1) With("crystal", TurnAction.Invest(p.MaxCrystal / 2));
+            }
             return list.GroupBy(c => string.Join(",", c.Item2.Select(Openings.Encode))).Select(g => g.First()).ToList();
         }
     }

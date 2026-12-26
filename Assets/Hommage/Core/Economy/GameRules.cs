@@ -103,6 +103,30 @@ namespace Hommage.Core.Economy
         public CorpseSource Corpses { get; set; } = DefaultCorpses;
         public static CorpseSource DefaultCorpses = CorpseSource.Enemy;
         public int MarketIncome { get; set; } = 2;
+
+        // ---------- Faction economy buildings (user, 26 Dec night): +1 gold per turn each, and a unique effect ----------
+        /// <summary>Money Lender, Bank, Organ Harvester, Mine and Crystal Cavern (with the extra buildings). Sim: --no-faction-economy.</summary>
+        public bool UseFactionEconomy { get; set; } = DefaultUseFactionEconomy;
+        public static bool DefaultUseFactionEconomy = true;
+        /// <summary>Gold per turn from each economy building.</summary>
+        public int EconomyIncome { get; set; } = 1;
+        /// <summary>Money Lender: a loan of this round's income costs this much more next round.</summary>
+        public int LoanInterest { get; set; } = 2;
+        /// <summary>Bank: the most one deposit can be, the rounds until it comes back, what it is multiplied by, deposits at once.</summary>
+        public int BankMaxDeposit { get; set; } = 5;
+        public int BankDelay { get; set; } = 3;
+        public int BankMultiplier { get; set; } = 2;
+        public int BankDepositsAtOnce { get; set; } = 1;
+        /// <summary>Organ Harvester: +1 gold for this many enemy deaths in your fights.</summary>
+        public int HarvestPer { get; set; } = 5;
+        /// <summary>Mine: buildings cost this much less.</summary>
+        public int MineDiscount { get; set; } = 1;
+        /// <summary>Crystal Cavern: a crystal sells within these rounds, for this multiple of its price (drawn evenly), so many at once.</summary>
+        public int CrystalMinDelay { get; set; } = 1;
+        public int CrystalMaxDelay { get; set; } = 5;
+        public double CrystalMinMultiplier { get; set; } = 1.5;
+        public double CrystalMaxMultiplier { get; set; } = 3;
+        public int CrystalsAtOnce { get; set; } = 1;
         /// <summary>Treasury: +1 per this much unspent gold at the end of the round, at most TreasuryMax.</summary>
         public int TreasuryPer { get; set; } = 5;
         public int TreasuryMax { get; set; } = 3;

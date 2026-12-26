@@ -174,7 +174,21 @@ namespace Hommage.Core.AI
         public static TurnPlan PlanTurn(IPlanState p, int round, GameRules rules, FactionValues v, bool selling)
         {
             var plan = PlanTurn(p, round, rules, v, null, null);
-            return selling && p is PlayerState ps && ps.SellsLeft > 0 && ps.Army.Count > 0 ? WithSelling(ps, round, rules, v, plan) : plan;
+            if (selling && p is PlayerState ps && ps.SellsLeft > 0 && ps.Army.Count > 0) plan = WithSelling(ps, round, rules, v, plan);
+            return p is PlayerState lp && lp.CanLoan ? WithLoan(lp, round, rules, v, plan) : plan;
+        }
+
+        /// <summary>
+        /// Money Lender (26 Dec): take the loan when what the extra gold buys now is worth more than paying it back with interest
+        /// next round (that repayment weighted by the learned "X:loan").
+        /// </summary>
+        static TurnPlan WithLoan(PlayerState p, int round, GameRules rules, FactionValues v, TurnPlan plan)
+        {
+            int l = p.LoanAmount;
+            var with = PlanTurn(p, round, rules, v, null, null, l);
+            double gain = with.Gain + v.Gold.At(round) * l - v.ExtraRamp(FactionValues.LoanKey, round) * v.Gold.At(round + 1) * (l + rules.LoanInterest);
+            if (gain <= plan.Gain + 1e-9) return plan;
+            return new TurnPlan { Gain = gain, Spent = with.Spent, Actions = new[] { TurnAction.Loan() }.Concat(with.Actions).ToList() };
         }
 
         /// <summary>Most units one plan sells, and how many kinds it considers each time (the ones worth least per gold back).</summary>
@@ -217,10 +231,12 @@ namespace Hommage.Core.AI
 
         /// <param name="budgetCap">Spend at most this much (look-ahead keeps the rest).</param>
         /// <param name="goldValue">Override the value of unspent gold (look-ahead values gold through next turn instead).</param>
-        static TurnPlan PlanTurn(IPlanState p, int round, GameRules rules, FactionValues v, int? budgetCap, double? goldValue)
+        /// <param name="extraGold">Gold on top of the player's own (a Money Lender loan being considered).</param>
+        static TurnPlan PlanTurn(IPlanState p, int round, GameRules rules, FactionValues v, int? budgetCap, double? goldValue, int extraGold = 0)
         {
             double g = goldValue ?? v.Gold.At(round);
-            int gold = Math.Min(p.Gold, budgetCap ?? p.Gold);
+            int avail = p.Gold + extraGold;
+            int gold = Math.Min(avail, budgetCap ?? avail);
             var lines = p.Faction.Lines.OrderBy(l => l.Tier).ToList();
             var best = new TurnPlan();
             bool found = false;
@@ -244,7 +260,7 @@ namespace Hommage.Core.AI
                     if (!p.HasFactionBuilding(k)) factionOptions.Add(k);
             var factionPick = new bool[factionOptions.Count];
             // Variety mechanics (23 Dec): camp hire, merchant item, extra buildings and potions, as extra knapsack groups.
-            var varietyGroups = VarietyGroups(p, round, rules, v, g);
+            var varietyGroups = VarietyGroups(p, round, rules, v, g, gold);
 
             void Recurse(int i, int buildingCost, double buildingGain)
             {
@@ -319,7 +335,7 @@ namespace Hommage.Core.AI
         /// A Workshop or Potion Tent not yet owned is one group with every subset of what it unlocks.
         /// Only real players have offers and extras (the look-ahead's imagined next turn has none).
         /// </summary>
-        static List<List<VarietyOption>> VarietyGroups(IPlanState ip, int round, GameRules rules, FactionValues v, double g)
+        static List<List<VarietyOption>> VarietyGroups(IPlanState ip, int round, GameRules rules, FactionValues v, double g, int gold)
         {
             var groups = new List<List<VarietyOption>>();
             if (!(ip is PlayerState p)) return groups;
@@ -340,6 +356,19 @@ namespace Hommage.Core.AI
                 AddGroup(p.MerchantOffer.Where(o => !p.Items.Contains(o.Item)).Select(o =>
                     new VarietyOption { Cost = o.Price, Gain = v.ItemValue(o.Item, round) - g * o.Price, Actions = { TurnAction.BuyItem(o.Item) } }));
 
+            // Economy buildings (26 Dec): a Bank deposit or a crystal, worth the gold that comes back later (learned multiples).
+            if (p.MaxDeposit > 0)
+            {
+                double per = v.ExtraRamp(FactionValues.DepositKey, round) * v.Gold.At(round + rules.BankDelay) - g;
+                AddGroup(Enumerable.Range(1, Math.Min(p.MaxDeposit, gold)).Select(x => new VarietyOption { Cost = x, Gain = x * per, Actions = { TurnAction.Deposit(x) } }));
+            }
+            if (p.MaxCrystal > 0)
+            {
+                double per = v.ExtraRamp(FactionValues.CrystalKey, round) * v.Gold.At(round + (rules.CrystalMinDelay + rules.CrystalMaxDelay) / 2) - g;
+                AddGroup(new[] { 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50 }.Where(x => x <= Math.Min(p.MaxCrystal + (gold - p.Gold), gold))
+                    .Select(x => new VarietyOption { Cost = x, Gain = x * per, Actions = { TurnAction.Invest(x) } }));
+            }
+
             var extras = Extras.For(p.Faction.Name, rules).ToList();
             if (extras.Count == 0) return groups;
             double army = p.Army.Sum(u => v.Unit(u, round));
@@ -349,7 +378,7 @@ namespace Hommage.Core.AI
                 var o = new VarietyOption();
                 foreach (var e in es)
                 {
-                    int c = Extras.Cost(rules, e);
+                    int c = p.ExtraCost(e.Name);   // after hero and Mine discounts (26 Dec)
                     o.Cost += c;
                     o.Gain += Value(e) - g * c;
                     o.Actions.Add(TurnAction.BuildExtra(e.Name));

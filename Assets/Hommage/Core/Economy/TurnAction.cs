@@ -17,6 +17,12 @@ namespace Hommage.Core.Economy
         CorpseUpgrade,
         /// <summary>Selling events (user, 26 Dec): sell an owned unit; it goes back to its bank.</summary>
         Sell,
+        /// <summary>Money Lender (Humans, user 26 Dec): gain this round's income again now; next round's is that much + 2 less.</summary>
+        Loan,
+        /// <summary>Bank (Elves): deposit Tier gold (1-5); it comes back doubled 3 rounds later.</summary>
+        Deposit,
+        /// <summary>Crystal Cavern (Mages): buy a crystal for Tier gold; it sells for 1.5-3x that within 1-5 rounds.</summary>
+        Invest,
     }
 
     /// <summary>
@@ -55,6 +61,11 @@ namespace Hommage.Core.Economy
         public static TurnAction CorpseBuy(UnitDef unit) => new TurnAction(TurnActionKind.CorpseBuy, unit.Tier, unit);
         public static TurnAction CorpseUpgrade(UnitDef baseUnit) => new TurnAction(TurnActionKind.CorpseUpgrade, baseUnit.Tier, baseUnit);
         public static TurnAction Sell(UnitDef unit) => new TurnAction(TurnActionKind.Sell, unit.Tier, unit);
+        public static TurnAction Loan() => new TurnAction(TurnActionKind.Loan, 0, null);
+        /// <summary>Bank deposit of <paramref name="gold"/> (Tier holds the amount).</summary>
+        public static TurnAction Deposit(int gold) => new TurnAction(TurnActionKind.Deposit, gold, null);
+        /// <summary>Crystal Cavern: a crystal bought for <paramref name="gold"/> (Tier holds the amount).</summary>
+        public static TurnAction Invest(int gold) => new TurnAction(TurnActionKind.Invest, gold, null);
 
         /// <summary>True for the kinds that buy a unit line's unit or building (the ones that existed before 23 Dec).</summary>
         public bool IsLineAction => Kind <= TurnActionKind.Upgrade;
@@ -73,6 +84,9 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.CorpseBuy: return $"raise {Unit.Name} with corpses";
                 case TurnActionKind.CorpseUpgrade: return $"upgrade {Unit.Name} with corpses";
                 case TurnActionKind.Sell: return $"sell {Unit.Name}";
+                case TurnActionKind.Loan: return "take a loan";
+                case TurnActionKind.Deposit: return $"deposit {Tier} gold";
+                case TurnActionKind.Invest: return $"buy a crystal for {Tier} gold";
                 default: return $"upgrade {Unit.Name} -> {Unit.Line?.Upgrade.Name}";
             }
         }

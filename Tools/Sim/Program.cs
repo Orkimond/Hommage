@@ -89,6 +89,7 @@ namespace Hommage.Tools
                     // Variety mechanics (user's round 5-6 answers, 23 Dec): calendar events, battlefields, extra buildings.
                     case "--events": GameRules.SimulateVariety = true; Hommage.Core.AI.ValueTable.IncludeVarietyKeys = true; break;
                     case "--economy-buildings": GameRules.SimulateEconomyBuildings = true; Hommage.Core.AI.ValueTable.IncludeVarietyKeys = true; break;
+                    case "--no-faction-economy": GameRules.DefaultUseFactionEconomy = false; break;   // without the 26 Dec economy buildings
                     case "--merc": foreach (var s in Next().Split(',')) Mercenaries.Set(s); break;   // e.g. "Hill Giant.cost=19"
                     // Mages faction (24 Dec): hero set, Guild price progression, batch pairings with Mages only.
                     case "--mage-heroes": Heroes.UseMagesHeroes(Next()); break;   // trivial | concepts

@@ -288,6 +288,9 @@ namespace Hommage.Core.Sim
                             case TurnActionKind.BuildExtra: k = (Extras.Named(a.Extra).Potion ? "potion" : "extra", a.Extra); break;
                             case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: k = ("corpses", a.Unit.Name); break;
                             case TurnActionKind.Sell: k = ("sold", a.Unit.Name); break;
+                            case TurnActionKind.Loan: k = ("economy", "loan"); break;
+                            case TurnActionKind.Deposit: k = ("economy", "deposit"); break;
+                            case TurnActionKind.Invest: k = ("economy", "crystal"); break;
                             default: continue;
                         }
                         foreach (var f in fs) V(k.kind, f, k.name).Taken++;

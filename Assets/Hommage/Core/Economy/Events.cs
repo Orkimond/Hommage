@@ -211,6 +211,11 @@ namespace Hommage.Core.Economy
         public bool Potion;
         /// <summary>Economy buildings on test (Market, Treasury): only with GameRules.UseEconomyBuildings.</summary>
         public bool EconomyTest;
+        /// <summary>
+        /// A faction's economy building (user, 26 Dec): +1 gold per turn and a unique effect (Money Lender, Bank, Organ Harvester,
+        /// Mine, Crystal Cavern). With the extra buildings, unless GameRules.UseFactionEconomy is off.
+        /// </summary>
+        public bool FactionEconomy;
         public override string ToString() => Name;
     }
 
@@ -223,7 +228,8 @@ namespace Hommage.Core.Economy
         public const string Workshop = "Workshop", Ballista = "Ballista", FirstAidTent = "First Aid Tent", Catapult = "Catapult",
             TreeOfLife = "Tree of Life", PotionTent = "Potion Tent", Bloodlust = "Potion of Bloodlust", Bigness = "Potion of Bigness",
             Bravery = "Potion of Bravery", Graveyard = "Graveyard", RecruitingHall = "Recruiting Hall", Market = "Market", Treasury = "Treasury",
-            MagesGuild = "Mages Guild";
+            MagesGuild = "Mages Guild",
+            MoneyLender = "Money Lender", Bank = "Bank", OrganHarvester = "Organ Harvester", Mine = "Mine", CrystalCavern = "Crystal Cavern";
 
         /// <summary>The Mages Guild's levels in order (each needs the one before).</summary>
         public static readonly string[] GuildLevels = { MagesGuild, MagesGuild + " II", MagesGuild + " III", MagesGuild + " IV", MagesGuild + " V" };
@@ -239,10 +245,11 @@ namespace Hommage.Core.Economy
 
         public static readonly IReadOnlyList<ExtraDef> All = new List<ExtraDef>
         {
-            new ExtraDef { Name = Workshop, Faction = "Humans", DefaultCost = 9, Description = "Lets you buy the Ballista, First Aid Tent and Catapult (one of each)." },
-            new ExtraDef { Name = Ballista, Faction = "Humans", Requires = Workshop, DefaultCost = 7, Description = "The first enemy each fight left on 1 health after being attacked is shot and killed." },
-            new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, DefaultCost = 4, Description = "The first of your units each fight injured but not killed by an attack is healed 1." },
-            new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, DefaultCost = 4, Description = "When your deck runs out, a 1-attack hit with Sweep on the enemy's front unit." },
+            // Workshop and machines (user, 26 Dec night): building 9 -> 7, each machine 1 cheaper.
+            new ExtraDef { Name = Workshop, Faction = "Humans", DefaultCost = 7, Description = "Lets you buy the Ballista, First Aid Tent and Catapult (one of each)." },
+            new ExtraDef { Name = Ballista, Faction = "Humans", Requires = Workshop, DefaultCost = 6, Description = "The first enemy each fight left on 1 health after being attacked is shot and killed." },
+            new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "The first of your units each fight injured but not killed by an attack is healed 1." },
+            new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "When your deck runs out, a 1-attack hit with Sweep on the enemy's front unit." },
             new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 7, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3." },
             new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 11, Description = "Lets you buy potions for each fight." },
             new ExtraDef { Name = Bloodlust, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 5, Description = "This fight: all your units +1 attack against injured enemies." },
@@ -257,13 +264,32 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = RecruitingHall, DefaultCost = 8, Description = "Each round, the next tier's pool gains 1: T1, T2 ... T5, then T1 again (unbuilt tiers skipped)." },
             new ExtraDef { Name = Market, EconomyTest = true, DefaultCost = 10, Description = "+2 income per round." },
             new ExtraDef { Name = Treasury, EconomyTest = true, DefaultCost = 8, Description = "At the end of each round, +1 gold per 5 unspent gold (max +3)." },
+            // Faction economy buildings (user, 26 Dec night): +1 gold per turn each, and a unique effect. Prices are the user's.
+            new ExtraDef { Name = MoneyLender, Faction = "Humans", FactionEconomy = true, DefaultCost = 8,
+                Description = "+1 gold per turn. Once a round you may take a loan of this round's income: next round you get that much + 2 less." },
+            new ExtraDef { Name = Bank, Faction = "Elves", FactionEconomy = true, DefaultCost = 9,
+                Description = "+1 gold per turn. Deposit up to 5 gold (one deposit at a time): 3 rounds later you get it back doubled." },
+            new ExtraDef { Name = OrganHarvester, Faction = "Undead", FactionEconomy = true, DefaultCost = 10,
+                Description = "+1 gold per turn, and +1 gold for every 5 enemy units that die in your fights." },
+            new ExtraDef { Name = Mine, Faction = "Orcs", FactionEconomy = true, DefaultCost = 12,
+                Description = "+1 gold per turn. Your buildings cost 1 less." },
+            new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 11,
+                Description = "+1 gold per turn. Spend any gold on a crystal (one at a time): within 1-5 rounds it sells for 1.5-3x what you paid." },
         };
+
+        /// <summary>The extras the Hard AI's judge reads in its original inputs block (all but the economy buildings, which come last).</summary>
+        public static readonly IReadOnlyList<ExtraDef> JudgeOrder = All.Where(e => !e.FactionEconomy).ToList();
+        /// <summary>The faction economy buildings, in order.</summary>
+        public static readonly IReadOnlyList<ExtraDef> EconomyBuildings = All.Where(e => e.FactionEconomy).ToList();
+        /// <summary>This faction's economy building (null if none).</summary>
+        public static ExtraDef EconomyFor(string faction) => EconomyBuildings.FirstOrDefault(e => e.Faction == faction);
 
         public static ExtraDef Named(string name) => All.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>The extras this faction can ever buy under these rules.</summary>
         public static IEnumerable<ExtraDef> For(string faction, GameRules rules) =>
-            All.Where(e => (e.Faction == null || e.Faction == faction) && (e.EconomyTest ? rules.UseEconomyBuildings : rules.UseExtraBuildings));
+            All.Where(e => (e.Faction == null || e.Faction == faction)
+                && (e.EconomyTest ? rules.UseEconomyBuildings : e.FactionEconomy ? rules.UseExtraBuildings && rules.UseFactionEconomy : rules.UseExtraBuildings));
 
         public static int Cost(GameRules rules, ExtraDef e) => rules.ExtraCosts.TryGetValue(e.Name, out int c) ? c : e.DefaultCost;
 

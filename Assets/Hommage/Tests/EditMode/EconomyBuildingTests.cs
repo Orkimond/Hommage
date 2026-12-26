@@ -1,0 +1,357 @@
+using System.Collections.Generic;
+using System.Linq;
+using Hommage.Core.AI;
+using Hommage.Core.Economy;
+using Hommage.Core.Play;
+using Hommage.Core.Sim;
+using NUnit.Framework;
+
+namespace Hommage.Core.Tests
+{
+    /// <summary>
+    /// The faction economy buildings (user, 26 Dec night): +1 gold per turn each, and Money Lender loans, Bank deposits,
+    /// the Organ Harvester, the Mine's discount and Crystal Cavern crystals. Also the cheaper Workshop and item rounds that
+    /// never offer an item you own.
+    /// </summary>
+    public class EconomyBuildingTests
+    {
+        static GameRules Rules(int gold = 100)
+        {
+            return new GameRules { StartingGold = gold, UseExtraBuildings = true, UseFactionBuildings = true, KeepFights = false };
+        }
+
+        static Game NewGame(string a, string b = "Orcs", GameRules rules = null, ulong seed = 7) =>
+            new Game(T.Data.Faction(a), T.Data.Faction(b), new PassController(), new PassController(), rules ?? Rules(), new SeededRng(seed));
+
+        static void FinishRound(Game g)
+        {
+            g.BeginFight().Run();
+            g.EndRound();
+        }
+
+        [Test]
+        public void EachFactionHasOne_AtTheUsersPrices_AndOnlyWithTheSwitchOn()
+        {
+            var prices = new Dictionary<string, (string name, int cost)>
+            {
+                ["Humans"] = (Extras.MoneyLender, 8), ["Elves"] = (Extras.Bank, 9), ["Undead"] = (Extras.OrganHarvester, 10),
+                ["Orcs"] = (Extras.Mine, 12), ["Mages"] = (Extras.CrystalCavern, 11),
+            };
+            foreach (var kv in prices)
+            {
+                var e = Extras.EconomyFor(kv.Key);
+                Assert.That(e.Name, Is.EqualTo(kv.Value.name));
+                Assert.That(Extras.Cost(new GameRules(), e), Is.EqualTo(kv.Value.cost), e.Name);
+                Assert.That(Extras.For(kv.Key, Rules()), Does.Contain(e));
+                Assert.That(Extras.For(kv.Key, new GameRules { UseExtraBuildings = true, UseFactionEconomy = false }), Does.Not.Contain(e));
+                Assert.That(Extras.For(kv.Key, new GameRules { UseExtraBuildings = false }), Does.Not.Contain(e));
+            }
+        }
+
+        [TestCase("Humans")]
+        [TestCase("Elves")]
+        [TestCase("Orcs")]
+        [TestCase("Undead")]
+        [TestCase("Mages")]
+        public void GivesOneGoldPerTurn(string faction)
+        {
+            var g = NewGame(faction);
+            g.BeginRound();
+            var p = g.Players[0];
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.EconomyFor(faction).Name)));
+            FinishRound(g);
+            int before = p.Gold;
+            g.BeginRound();
+            Assert.That(p.Gold, Is.EqualTo(before + g.CurrentIncome + 1));
+            Assert.That(g.Players[1].Gold, Is.EqualTo(100 + g.CurrentIncome), "the other player has none");
+        }
+
+        [Test]
+        public void MoneyLender_LoanOfTheRoundsIncome_PaidBackWithTwoMoreNextRound()
+        {
+            var g = NewGame("Humans");
+            g.BeginRound();
+            var p = g.Players[0];
+            var t = g.BuyTurn(0);
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.MoneyLender)));
+            Assert.That(t.CanApply(TurnAction.Loan()), Is.False, "round 1 has no income to borrow");
+            FinishRound(g);
+            g.BeginRound();
+            t = g.BuyTurn(0);
+            int income = g.CurrentIncome, gold = p.Gold;
+            Assert.That(income, Is.GreaterThan(0));
+            Assert.That(t.TryApply(TurnAction.Loan()));
+            Assert.That(p.Gold, Is.EqualTo(gold + income));
+            Assert.That(p.LoanDue, Is.EqualTo(income + 2));
+            Assert.That(t.CanApply(TurnAction.Loan()), Is.False, "one loan a round");
+            FinishRound(g);
+            int after = p.Gold;
+            g.BeginRound();
+            Assert.That(p.Gold, Is.EqualTo(after + g.CurrentIncome + 1 - (income + 2)));
+            Assert.That(p.LoanDue, Is.EqualTo(0));
+            Assert.That(g.BuyTurn(0).CanApply(TurnAction.Loan()), "a new round, a new loan");
+        }
+
+        [Test]
+        public void Bank_DepositUpToFive_BackDoubledThreeRoundsLater_OneAtATime()
+        {
+            var g = NewGame("Elves");
+            g.BeginRound();
+            var p = g.Players[0];
+            var t = g.BuyTurn(0);
+            Assert.That(t.CanApply(TurnAction.Deposit(5)), Is.False, "needs the Bank");
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.Bank)));
+            Assert.That(t.CanApply(TurnAction.Deposit(6)), Is.False, "at most 5");
+            int gold = p.Gold;
+            Assert.That(t.TryApply(TurnAction.Deposit(5)));
+            Assert.That(p.Gold, Is.EqualTo(gold - 5));
+            Assert.That(t.CanApply(TurnAction.Deposit(1)), Is.False, "one deposit at a time");
+            Assert.That(p.PendingGold, Is.EqualTo(10));
+            for (int r = 2; r <= 3; r++)
+            {
+                FinishRound(g);
+                int before = p.Gold;
+                g.BeginRound();
+                Assert.That(p.Gold, Is.EqualTo(before + g.CurrentIncome + 1), $"round {r}: not back yet");
+                Assert.That(g.BuyTurn(0).CanApply(TurnAction.Deposit(1)), Is.False);
+            }
+            FinishRound(g);
+            int b4 = p.Gold;
+            g.BeginRound();   // round 4 = deposited in round 1 + 3
+            Assert.That(p.Gold, Is.EqualTo(b4 + g.CurrentIncome + 1 + 10));
+            Assert.That(p.Deposits, Is.Empty);
+            Assert.That(g.BuyTurn(0).CanApply(TurnAction.Deposit(5)), "the Bank is free again");
+        }
+
+        [Test]
+        public void OrganHarvester_OneGoldForEveryFiveEnemyDeaths()
+        {
+            var g = NewGame("Undead");
+            g.BeginRound();
+            var p = g.Players[0];
+            int gold = p.Gold;
+            p.AddHarvest(7);
+            Assert.That(p.Gold, Is.EqualTo(gold), "nothing without the building");
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.OrganHarvester)));
+            gold = p.Gold;
+            p.AddHarvest(7);
+            Assert.That(p.Gold, Is.EqualTo(gold + 1));
+            Assert.That(p.HarvestDeaths, Is.EqualTo(2), "the rest counts toward the next gold");
+            p.AddHarvest(3);
+            Assert.That(p.Gold, Is.EqualTo(gold + 2));
+            p.AddHarvest(10);
+            Assert.That(p.Gold, Is.EqualTo(gold + 4));
+        }
+
+        [Test]
+        public void OrganHarvester_CountsTheEnemysDeathsInTheFight()
+        {
+            var rules = Rules();
+            rules.KeepFights = true;
+            var g = new Game(T.Data.Faction("Undead"), T.Data.Faction("Humans"),
+                new ScriptedController(t => { t.TryApply(TurnAction.BuildExtra(Extras.OrganHarvester)); foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
+                new ScriptedController(t => { foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
+                rules, new SeededRng(3));
+            g.BeginRound();
+            g.RunController(0); g.RunController(1);
+            var p = g.Players[0];
+            int gold = p.Gold;
+            var fight = g.BeginFight();
+            fight.Run();
+            g.EndRound();
+            int deaths = fight.Deaths[1];
+            Assert.That(deaths, Is.GreaterThan(0));
+            Assert.That(p.Gold - gold, Is.EqualTo(deaths / 5));
+            Assert.That(p.HarvestDeaths, Is.EqualTo(deaths % 5));
+        }
+
+        [Test]
+        public void Mine_MakesEveryBuildingOneCheaper_NotPotions()
+        {
+            var g = NewGame("Orcs", "Humans");
+            g.BeginRound();
+            var p = g.Players[0];
+            int b2 = p.BuildCost(2, false), u2 = p.BuildCost(2, true), f1 = p.FactionBuildingCost(1);
+            int tent = p.ExtraCost(Extras.PotionTent), hall = p.ExtraCost(Extras.RecruitingHall), potion = p.ExtraCost(Extras.Bigness);
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.Mine)));
+            Assert.That(p.BuildCost(2, false), Is.EqualTo(b2 - 1));
+            Assert.That(p.BuildCost(2, true), Is.EqualTo(u2 - 1));
+            Assert.That(p.FactionBuildingCost(1), Is.EqualTo(f1 - 1));
+            Assert.That(p.ExtraCost(Extras.PotionTent), Is.EqualTo(tent - 1));
+            Assert.That(p.ExtraCost(Extras.RecruitingHall), Is.EqualTo(hall - 1));
+            Assert.That(p.ExtraCost(Extras.Bigness), Is.EqualTo(potion), "a potion is not a building");
+            Assert.That(p.CostOf(TurnAction.Buy(T.Data.Unit("Grunt"))), Is.EqualTo(T.Data.Unit("Grunt").Cost), "units cost the same");
+        }
+
+        [Test]
+        public void CrystalCavern_SellsWithinOneToFiveRounds_ForOneAndAHalfToThreeTimes()
+        {
+            var delays = new HashSet<int>();
+            var payouts = new HashSet<int>();
+            for (ulong seed = 1; seed <= 60; seed++)
+            {
+                var g = NewGame("Mages", seed: seed);
+                g.BeginRound();
+                var p = g.Players[0];
+                var t = g.BuyTurn(0);
+                Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.CrystalCavern)));
+                int gold = p.Gold;
+                Assert.That(t.TryApply(TurnAction.Invest(10)));
+                Assert.That(p.Gold, Is.EqualTo(gold - 10));
+                Assert.That(t.CanApply(TurnAction.Invest(1)), Is.False, "one crystal at a time");
+                Assert.That(p.PendingGold, Is.EqualTo(22.5).Within(1e-9), "its average until drawn");
+                int arrived = 0;
+                for (int r = 2; r <= 7 && arrived == 0; r++)
+                {
+                    FinishRound(g);
+                    int before = p.Gold;
+                    g.BeginRound();
+                    int extra = p.Gold - before - g.CurrentIncome - 1;
+                    if (extra > 0) { arrived = r; payouts.Add(extra); delays.Add(r - 1); }
+                    else Assert.That(p.Crystals.Count, Is.EqualTo(1));
+                }
+                Assert.That(arrived, Is.InRange(2, 6), $"seed {seed}");
+                Assert.That(p.Crystals, Is.Empty);
+            }
+            Assert.That(delays.Min(), Is.EqualTo(1));
+            Assert.That(delays.Max(), Is.EqualTo(5));
+            Assert.That(payouts.Min(), Is.GreaterThanOrEqualTo(15));
+            Assert.That(payouts.Max(), Is.LessThanOrEqualTo(30));
+            Assert.That(payouts.Count, Is.GreaterThan(5), "the price varies");
+        }
+
+        [Test]
+        public void Workshop_TwoCheaper_MachinesOneCheaper()
+        {
+            var r = new GameRules();
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.Workshop)), Is.EqualTo(7));
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.Ballista)), Is.EqualTo(6));
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.FirstAidTent)), Is.EqualTo(3));
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.Catapult)), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void ItemRound_NeverOffersAnItemYouOwn()
+        {
+            var rules = new GameRules { StartingGold = 10, UseItems = true, KeepFights = false };
+            var t1 = Items.All.Where(i => i.Tier == 1 && i.ExcludedFaction != "Humans").ToList();
+            Assert.That(t1.Count, Is.GreaterThanOrEqualTo(3));
+            for (ulong seed = 1; seed <= 10; seed++)
+            {
+                var g = NewGame("Humans", rules: rules, seed: seed);
+                var p = g.Players[0];
+                foreach (var item in t1.Skip(1)) p.AddItem(item, 1);   // owns all T1 items but one (bought from the merchant)
+                while (g.Round < 3) g.PlayRound();
+                g.BeginRound();   // round 4: the T1 item round
+                Assert.That(p.PendingOffer, Is.Not.Null);
+                Assert.That(p.PendingOffer.Select(i => i.Name), Is.EqualTo(new[] { t1[0].Name }), $"seed {seed}");
+                Assert.That(g.Players[1].PendingOffer.Length, Is.EqualTo(2), "the other player still gets two");
+            }
+        }
+
+        [Test]
+        public void Journal_CodesRoundTrip()
+        {
+            var f = T.Data.Faction("Humans");
+            foreach (var a in new[] { TurnAction.Loan(), TurnAction.Deposit(4), TurnAction.Invest(17) })
+            {
+                var back = Openings.Decode(f, Openings.Encode(a));
+                Assert.That(back.Kind, Is.EqualTo(a.Kind));
+                Assert.That(back.Tier, Is.EqualTo(a.Tier));
+            }
+        }
+
+        [Test]
+        public void Journal_ReplaysLoansDepositsAndCrystals()
+        {
+            var values = ValueTable.Default(T.Data);
+            foreach (var (faction, building, use) in new[] { ("Humans", Extras.MoneyLender, TurnAction.Loan()), ("Elves", Extras.Bank, TurnAction.Deposit(1)), ("Mages", Extras.CrystalCavern, TurnAction.Invest(1)) })
+            {
+                var s = new GameSession(T.Data, new ValueAI(values));
+                s.StartGame(faction, "Orcs", 41);
+                s.EndTurn(); s.SkipFight(); s.NextRound();
+                var you = s.Player(GameSession.You);
+                if (!s.Apply(TurnAction.BuildExtra(building))) { s.EndTurn(); s.SkipFight(); s.NextRound(); Assert.That(s.Apply(TurnAction.BuildExtra(building)), s.Message); }
+                Assert.That(s.Apply(use), faction + ": " + s.Message);
+                s.EndTurn(); s.SkipFight(); s.NextRound();
+                string summary = you.Summary();
+                double pending = you.PendingGold;
+                var again = new GameSession(T.Data, new ValueAI(values));
+                Assert.That(again.Replay(s.Journal.ToList(), new ValueAI(values)), Is.True, faction);
+                Assert.That(again.Player(GameSession.You).Summary(), Is.EqualTo(summary), faction);
+                Assert.That(again.Player(GameSession.You).PendingGold, Is.EqualTo(pending), faction);
+                Assert.That(again.StateHash(), Is.EqualTo(s.StateHash()), faction);
+            }
+        }
+
+        [Test]
+        public void Clone_CopiesLoansDepositsAndCrystals()
+        {
+            var g = NewGame("Mages");
+            g.BeginRound();
+            var p = g.Players[0];
+            g.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.CrystalCavern));
+            g.BuyTurn(0).Apply(TurnAction.Invest(6));
+            var c = p.Clone(p.Rules);
+            Assert.That(c.PendingGold, Is.EqualTo(p.PendingGold));
+            FinishRound(g);
+            g.BeginRound();   // the original's crystal is drawn; the copy's must not change with it
+            Assert.That(c.Crystals[0].Due, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ValueAI_DepositsInvestsAndBorrows()
+        {
+            var values = ValueTable.Default(T.Data);
+            var rules = Rules(30);
+            ValueTable.IncludeVarietyKeys = true;
+            try
+            {
+                var elves = NewGame("Elves", rules: rules);
+                elves.BeginRound();
+                elves.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.Bank));
+                var plan = ValueAI.PlanTurn(elves.Players[0], 3, rules, values.For(T.Data.Faction("Elves")));
+                Assert.That(plan.Actions.Any(a => a.Kind == TurnActionKind.Deposit), string.Join(", ", plan.Actions));
+
+                var mages = NewGame("Mages", rules: rules);
+                mages.BeginRound();
+                mages.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.CrystalCavern));
+                plan = ValueAI.PlanTurn(mages.Players[0], 3, rules, values.For(T.Data.Faction("Mages")));
+                Assert.That(plan.Actions.Any(a => a.Kind == TurnActionKind.Invest), string.Join(", ", plan.Actions));
+
+                // Humans: a loan when the extra gold buys something worth more than paying it back with interest.
+                var poor = Rules(0);
+                var humans = NewGame("Humans", rules: poor);
+                while (humans.Round < 5) humans.PlayRound();
+                humans.BeginRound();
+                var h = humans.Players[0];
+                h.Gold = 8;
+                humans.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.MoneyLender));
+                var hv = values.For(T.Data.Faction("Humans"));
+                hv.Buildings["X:" + FactionValues.LoanKey] = Ramp.Flat(0.01);   // repaying is almost free: always borrow
+                plan = ValueAI.PlanTurn(h, humans.Round, poor, hv);
+                Assert.That(plan.Actions.FirstOrDefault()?.Kind, Is.EqualTo(TurnActionKind.Loan), string.Join(", ", plan.Actions));
+                hv.Buildings["X:" + FactionValues.LoanKey] = Ramp.Flat(100);   // repaying is ruinous: never
+                plan = ValueAI.PlanTurn(h, humans.Round, poor, hv);
+                Assert.That(plan.Actions.Any(a => a.Kind == TurnActionKind.Loan), Is.False);
+            }
+            finally { ValueTable.IncludeVarietyKeys = false; }
+        }
+
+        [Test]
+        public void HardAI_PlaysWholeGamesWithEconomyBuildings()
+        {
+            var values = ValueTable.Default(T.Data);
+            var rules = GameRules.Simulation();
+            rules.UseHeroes = true; rules.UseItems = true; rules.UseFactionBuildings = true; rules.UseEvents = true; rules.UseExtraBuildings = true;
+            rules.RoundLimit = 60;
+            var judge = new ValueNet(new PositionFeatures(T.Data).Count, 8, 3);
+            foreach (var (a, b) in new[] { ("Humans", "Elves"), ("Mages", "Orcs"), ("Undead", "Humans") })
+            {
+                var search = new SearchAI(T.Data, NeuralBrain.Zero(T.Data), values, judge, null) { Rollouts = 1, Variations = 1 };
+                var g = new Game(T.Data.Faction(a), T.Data.Faction(b), search, new ValueAI(values), rules, new SeededRng(21)).Run();
+                Assert.That(g.IsOver, $"{a} v {b}");
+            }
+        }
+    }
+}
