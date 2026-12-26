@@ -250,7 +250,7 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = Ballista, Faction = "Humans", Requires = Workshop, DefaultCost = 6, Description = "The first enemy each fight left on 1 health after being attacked is shot and killed." },
             new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "The first of your units each fight injured but not killed by an attack is healed 1." },
             new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "When your deck runs out, a 1-attack hit with Sweep on the enemy's front unit." },
-            new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 7, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3." },
+            new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 7, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3; 3 rounds after that the Longbowman line too (T1-T4)." },
             new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 11, Description = "Lets you buy potions for each fight." },
             new ExtraDef { Name = Bloodlust, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 5, Description = "This fight: all your units +1 attack against injured enemies." },
             new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 7, Description = "This fight: all your units +1 health." },
@@ -293,7 +293,8 @@ namespace Hommage.Core.Economy
 
         public static int Cost(GameRules rules, ExtraDef e) => rules.ExtraCosts.TryGetValue(e.Name, out int c) ? c : e.DefaultCost;
 
-        /// <summary>Tree of Life level in a round: 1 when built, +1 every 3 rounds, at most 3 (0 if not built).</summary>
-        public static int TreeLevel(int builtRound, int round) => builtRound <= 0 || round < builtRound ? 0 : Math.Min(3, 1 + (round - builtRound) / 3);
+        /// <summary>Tree of Life level in a round: 1 when built, +1 every 3 rounds, at most 4 (0 if not built). Units of tier 1..level
+        /// get +1 health; level 4 (user, 27 Dec) adds tier 4, the Elves' Longbowman line (mercenaries are tiers 1, 3 and 5).</summary>
+        public static int TreeLevel(int builtRound, int round) => builtRound <= 0 || round < builtRound ? 0 : Math.Min(4, 1 + (round - builtRound) / 3);
     }
 }

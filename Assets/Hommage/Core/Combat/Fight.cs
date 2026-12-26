@@ -583,7 +583,8 @@ namespace Hommage.Core.Combat
                 if (u.AttacksMade == 0) attack += u.Def.FirstStrike;
                 attack += u.NextAttackBonus;
                 u.NextAttackBonus = 0;
-                attack = Math.Max(0, attack + u.Strengthen - u.Weak);   // Mages statuses: used up by this attack
+                attack = Math.Max(0, attack + u.Strengthen - u.Weak);   // Mages statuses
+                u.Weak = 0;   // Weak lasts one attack (user, 27 Dec; before: the whole turn)
                 var bonus = Bonus(u.Side);
                 if (bonus != null)
                 {
@@ -631,9 +632,9 @@ namespace Hommage.Core.Combat
                 // Reap: once per activation, a kill earns one more attack, at 1 less attack.
                 if (u.Def.Reap && reapAttack < 0 && target.IsDead) { reapAttack = count; count++; }
                 AfterAttack(u, target, dmg);
-                // Blind, Slow and Haste last one attack; Weak and Strengthen last the whole turn (both of the Djinn's attacks; user, 25 Dec)
+                // Blind, Slow, Haste and Weak last one attack; Strengthen lasts the whole turn (both of the Djinn's attacks; user, 25 Dec)
                 u.Blind = false; u.Slow = false; u.Haste = false;
-                if (i == count - 1) { u.Weak = 0; u.Strengthen = 0; }
+                if (i == count - 1) u.Strengthen = 0;
             }
         }
 

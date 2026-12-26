@@ -134,7 +134,8 @@ namespace Hommage.Core.Tests
             Assert.That(Extras.TreeLevel(5, 5), Is.EqualTo(1));
             Assert.That(Extras.TreeLevel(5, 8), Is.EqualTo(2));
             Assert.That(Extras.TreeLevel(5, 11), Is.EqualTo(3));
-            Assert.That(Extras.TreeLevel(5, 30), Is.EqualTo(3));
+            Assert.That(Extras.TreeLevel(5, 14), Is.EqualTo(4), "user, 27 Dec: a 4th level, the Longbowman line (T4)");
+            Assert.That(Extras.TreeLevel(5, 30), Is.EqualTo(4));
             Assert.That(Extras.TreeLevel(0, 9), Is.EqualTo(0));
         }
     }

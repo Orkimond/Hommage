@@ -149,14 +149,15 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void Weak_LastsAllOfTheUnitsAttacksThatTurn()
+        public void Weak_OnlyTheFirstAttack()
         {
+            // user, 27 Dec: Weak only applies to the first attack (before: all of that turn's attacks)
             var f = F(new[] { U("Gremlin", 1, 9, "Applies Weak 1") }, new[] { U("Djinn", 3, 9, "Attacks 2") });
             LayOut(f, 1);
             f.Step();   // the Gremlin weakens the Djinn
-            f.Step();   // the Djinn hits twice, each for 3 - 1
-            Assert.That(Find(f, "Gremlin").Health, Is.EqualTo(9 - 2 - 2));
-            Assert.That(Find(f, "Djinn").Weak, Is.EqualTo(0), "used up after the turn");
+            f.Step();   // the Djinn hits twice: 3 - 1, then 3
+            Assert.That(Find(f, "Gremlin").Health, Is.EqualTo(9 - 2 - 3));
+            Assert.That(Find(f, "Djinn").Weak, Is.EqualTo(0), "used up by the first attack");
         }
 
         [Test]

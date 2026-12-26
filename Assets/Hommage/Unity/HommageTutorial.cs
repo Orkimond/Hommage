@@ -201,7 +201,7 @@ namespace Hommage.UnityUI
                         new Tip("giant", "Counter: tier 5", "The Orcs brought a Giant (tier 5). Longbowmen and Snipers have Hunter: they target tier 5 enemies first, wherever they stand. Recruit Longbowmen; Dragons and Ironkin hit it hard too.", () => Buying && TheyFielded("Giant", "Giant Warrior")),
                         new Tip("merchant", "Travelling merchant", "Buy 1 of 3 items (optional); one is on sale, one in short supply.", () => Buying && you.MerchantOffer != null),
                         new Tip("bank", "Economy buildings: the Bank", "Every faction has one economy building: +1 gold per turn, and its own twist. The Elves' Bank (9 gold) takes a deposit of up to 5 gold and gives it back doubled 3 rounds later. Built early, it pays for itself many times over; tap it to deposit.", () => Buying && round >= 2),
-                        new Tip("tree", "The Tree of Life", "The Elves' own building: T1 units +1 health, growing to T1-T2 and then T1-T3 over the rounds. Build it early so it grows.", () => Buying && round >= 3),
+                        new Tip("tree", "The Tree of Life", "The Elves' own building: T1 units +1 health, growing to T1-T2, then T1-T3, then the Longbowman line too over the rounds. Build it early so it grows.", () => Buying && round >= 3),
                         new Tip("goal", "Keep going", $"Win the game ({goal}) to finish. That unlocks the Medium and Hard AIs.", () => Buying && round >= 6),
                     };
                 case Tutorials.Undead:
@@ -223,8 +223,8 @@ namespace Hommage.UnityUI
                     return new List<Tip>
                     {
                         new Tip("welcome", "The Mages", $"The Mages fight with spells: buffs on your units, debuffs on theirs. Against Orcs, {goal}.", () => Buying && round == 1),
-                        new Tip("statuses", "Buffs and debuffs", "Buffs: Strengthen (+attack and Sweep), Toughen (+armour against the next hit), Haste (the next attack is mounted). Debuffs: Weak (-attack), Vulnerable (+damage on the next hit, before armour), Burn (damage after its turn, ignoring armour), Blind (not ranged), Slow (not flying or mounted). They show as icons on the cards and are used up.", () => Buying && round == 1),
-                        new Tip("gremlins", "Gremlins", "Cheap, and every hit gives Weak 1: the target's attacks next turn have 1 less attack. Best against hard hitters.", () => Buying && round == 1),
+                        new Tip("statuses", "Buffs and debuffs", "Buffs: Strengthen (+attack and Sweep), Toughen (+armour against the next hit), Haste (the next attack is mounted). Debuffs: Weak (-attack on the next attack), Vulnerable (+damage on the next hit, before armour), Burn (damage after its turn, ignoring armour), Blind (not ranged), Slow (not flying or mounted). They show as icons on the cards and are used up.", () => Buying && round == 1),
+                        new Tip("gremlins", "Gremlins", "Cheap, and every hit gives Weak 1: the target's next attack has 1 less attack. Best against hard hitters.", () => Buying && round == 1),
                         new Tip("guild", "The Mages Guild", "Five levels, each 2 gold cheaper for Archmagus Solenne. At the start of every fight each level casts a random buff on one of your units and a fitting debuff on an enemy.", () => Buying && round >= 2),
                         new Tip("berserkers", "Counter: hard hitters", "The Orcs field Berserkers: 2 attack with Heavy 1. Weak 1 halves that: Gremlins and Master Gremlins blunt them.", () => Buying && TheyFielded("Berserker")),
                         new Tip("golems", "Golems", "Armoured Shield units whose hits give Vulnerable: the next hit on the target deals more damage, added before armour, so even 1-attack units get through.", () => Buying && round >= 3),
