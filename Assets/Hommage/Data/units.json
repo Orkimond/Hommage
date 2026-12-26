@@ -71,7 +71,7 @@
           "upgrade": { "name": "Mountain Troll",    "cost": 12, "building": 14, "attack": 3, "health":  6, "keywords": ["Cleave", "Heavy 1", "Sweep", "Immune"] } },
         { "tier": 5,
           "base":    { "name": "Giant",             "cost": 12, "building": 15, "attack": 3, "health":  6, "keywords": ["Half-Ranged", "Heavy 1"] },
-          "upgrade": { "name": "Giant Warrior",     "cost": 18, "building": 20, "attack": 4, "health":  8, "keywords": ["Half-Ranged", "Heavy 1", "Cleave"] } }
+          "upgrade": { "name": "Giant Warrior",     "cost": 18, "building": 19, "attack": 4, "health":  8, "keywords": ["Half-Ranged", "Heavy 1", "Cleave"] } }
       ]
     },
     {

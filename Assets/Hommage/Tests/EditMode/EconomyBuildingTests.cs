@@ -325,7 +325,7 @@ namespace Hommage.Core.Tests
                 while (humans.Round < 5) humans.PlayRound();
                 humans.BeginRound();
                 var h = humans.Players[0];
-                h.Gold = 8;
+                h.Gold = h.ExtraCost(Extras.MoneyLender);   // just enough to build it (the price is tuned)
                 humans.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.MoneyLender));
                 var hv = values.For(T.Data.Faction("Humans"));
                 hv.Buildings["X:" + FactionValues.LoanKey] = Ramp.Flat(0.01);   // repaying is almost free: always borrow
