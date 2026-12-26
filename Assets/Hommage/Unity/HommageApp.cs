@@ -706,7 +706,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r2612b";
+        const string RulesVersion = "r2712a";
 
         void PollOnline()
         {
@@ -1318,6 +1318,8 @@ namespace Hommage.UnityUI
             if (!portrait)
             {
                 if (you.HasExtra(Extras.Graveyard)) Ui.Label(sc.transform, $"Corpses: <b>{you.Corpses}</b> / {game.Rules.GraveyardCap}  <color={Ui.MutedHex}><size=12>({game.Rules.CorpsesPerGold} = 1 gold)</size></color>", 14);
+                var econLine = EconomyStatus(you);
+                if (econLine != null) Ui.Label(sc.transform, econLine, 14);
                 var taken = session.TakenThisTurn;
                 if (taken.Count > 0)
                 {
@@ -1358,7 +1360,8 @@ namespace Hommage.UnityUI
                 title.font = Ui.LogoFont;
                 title.horizontalOverflow = HorizontalWrapMode.Overflow;
                 Ui.Place(title.rectTransform, 0, 0.38f, 1, 1);
-                var sub = Ui.Label(strip.transform, $"+{session.Game.CurrentIncome} gold" + (game.ActiveBattlefield != null ? $" · {game.ActiveBattlefield.Name}" : ""), 15, Ui.Ink, TextAnchor.MiddleCenter);
+                var news = session.Player(session.Me).EconomyNews;
+                var sub = Ui.Label(strip.transform, $"+{session.Game.CurrentIncome} gold" + (news != null ? $" ({news})" : "") + (game.ActiveBattlefield != null ? $" · {game.ActiveBattlefield.Name}" : ""), 15, Ui.Ink, TextAnchor.MiddleCenter);
                 Ui.Place(sub.rectTransform, 0, 0.05f, 1, 0.42f);
                 var card = host.gameObject.AddComponent<ResultBanner>();
                 card.Ready = () => true;
@@ -1652,7 +1655,10 @@ namespace Hommage.UnityUI
             var you = session.Player(session.Me);
             var sold = buildingInfoSells == null ? new List<ExtraDef>()
                 : Extras.For(you.Faction.Name, session.Game.Rules).Where(x => x.Requires == buildingInfoSells && InRecruit(x)).ToList();
-            var col = Modal("Building", portrait ? 820 : sold.Count > 0 ? 760 : 680, portrait ? (sold.Count > 0 ? 1100 : 640) : sold.Count > 0 ? 760 : 460, Close);
+            var econ = buildingInfoSells == null ? null : Extras.Named(buildingInfoSells);
+            if (econ != null && !(econ.FactionEconomy && you.HasExtra(econ.Name))) econ = null;
+            var col = Modal("Building", portrait ? 820 : sold.Count > 0 ? 760 : 680,
+                portrait ? (sold.Count > 0 ? 1100 : econ != null ? 860 : 640) : sold.Count > 0 ? 760 : econ != null ? 600 : 460, Close);
             col.spacing = 12;
             var head = Ui.Row(col.transform, 10);
             head.childForceExpandWidth = false;
@@ -1683,6 +1689,7 @@ namespace Hommage.UnityUI
             Ui.Layout(brow, prefH: Ui.Mobile ? 40 : 34, flexH: 0);
             if (next != null) ActionButton(brow.transform, label, next);
             else Ui.Label(brow.transform, $"<color={Ui.AccentHex}>✓ {done}</color>", 16);
+            if (econ != null) EconomyPanel(col.transform, you, econ);
             if (sold.Count > 0)
             {
                 body2.GetComponent<LayoutElement>().flexibleHeight = 0;
@@ -1694,6 +1701,96 @@ namespace Hommage.UnityUI
                 foreach (var m in sold) BoughtExtraCell(list.transform, you, m, 64);
             }
             if (!string.IsNullOrEmpty(session.Message)) Ui.Layout(Ui.Label(col.transform, session.Message, 14, Ui.Accent), prefH: 22, flexH: 0);
+        }
+
+        /// <summary>Gold the next crystal is bought for (Crystal Cavern's window).</summary>
+        int crystalAmount = 5;
+
+        /// <summary>A faction economy building's own controls (26 Dec night): the loan, deposits, crystals; harvest and Mine notes.</summary>
+        void EconomyPanel(Transform col, PlayerState you, ExtraDef e)
+        {
+            var rules = session.Game.Rules;
+            var box = Ui.Column(col, 8, 0);
+            box.childForceExpandHeight = false;
+            Ui.Layout(box, flexH: 0);
+            void Line(string s) => Ui.Label(box.transform, s, 16, Ui.Ink);
+            HorizontalLayoutGroup Buttons()
+            {
+                var r = Ui.Row(box.transform, 6);
+                r.childForceExpandWidth = false;
+                r.childForceExpandHeight = false;
+                Ui.Layout(r, prefH: Ui.Mobile ? 40 : 34, flexH: 0);
+                return r;
+            }
+            int Lo(int paid) => (int)Math.Ceiling(paid * rules.CrystalMinMultiplier);
+            int Hi(int paid) => Math.Max(Lo(paid), (int)Math.Floor(paid * rules.CrystalMaxMultiplier));
+            switch (e.Name)
+            {
+                case Extras.MoneyLender:
+                    if (you.LoanDue > 0) Line($"Loan taken: next round you get <b>{you.LoanDue}</b> gold less.");
+                    else if (you.CanLoan) Line($"A loan gives you <b>{you.LoanAmount}</b> gold now (this round's income); next round you get <b>{you.LoanAmount + rules.LoanInterest}</b> less.");
+                    else Line($"<color={Ui.MutedHex}>No loan this round (there is no income to borrow).</color>");
+                    if (you.CanLoan) ActionButton(Buttons().transform, $"Take a loan  +{you.LoanAmount}", TurnAction.Loan());
+                    break;
+                case Extras.Bank:
+                    if (you.Deposits.Count > 0)
+                        foreach (var d in you.Deposits) Line($"In the Bank: <b>{d.Amount}</b> gold. It comes back as <b>{d.Payout}</b> at the start of round {d.Due}.");
+                    else
+                    {
+                        Line($"Deposit up to {rules.BankMaxDeposit} gold: {rules.BankDelay} rounds later it comes back {(rules.BankMultiplier == 2 ? "doubled" : "x" + rules.BankMultiplier)}.");
+                        var row = Buttons();
+                        for (int x = 1; x <= rules.BankMaxDeposit; x++) ActionButton(row.transform, "Deposit", TurnAction.Deposit(x));
+                    }
+                    break;
+                case Extras.CrystalCavern:
+                    if (you.Crystals.Count > 0)
+                        foreach (var c in you.Crystals)
+                            Line(c.Due > 0 ? $"Your crystal (bought for {c.Paid}) sells in round <b>{c.Due}</b> for <b>{c.Payout}</b> gold."
+                                : $"Your crystal (bought for {c.Paid}) sells within {rules.CrystalMinDelay}-{rules.CrystalMaxDelay} rounds for {Lo(c.Paid)}-{Hi(c.Paid)} gold. When, and for how much, is drawn at the start of next round.");
+                    else
+                    {
+                        crystalAmount = Math.Max(1, Math.Min(crystalAmount, Math.Max(1, you.Gold)));
+                        Line($"Buy a crystal for any gold: within {rules.CrystalMinDelay}-{rules.CrystalMaxDelay} rounds it sells for {rules.CrystalMinMultiplier:0.#}-{rules.CrystalMaxMultiplier:0.#}x what you paid. A crystal for <b>{crystalAmount}</b> sells for {Lo(crystalAmount)}-{Hi(crystalAmount)}.");
+                        var row = Buttons();
+                        foreach (var (t, f) in new (string, Func<int>)[] { ("-", () => crystalAmount - 1), ("+", () => crystalAmount + 1), ("All", () => you.Gold) })
+                        {
+                            var b = Ui.Btn(row.transform, t, () => { crystalAmount = Math.Max(1, Math.Min(Math.Max(1, you.Gold), f())); Render(); }, Ui.Raised, 16);
+                            Ui.Layout(b, prefW: t == "All" ? 64 : 44, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
+                        }
+                        ActionButton(row.transform, "Buy a crystal", TurnAction.Invest(crystalAmount));
+                    }
+                    break;
+                case Extras.OrganHarvester:
+                    Line($"Enemy deaths toward the next gold: <b>{you.HarvestDeaths}</b> / {rules.HarvestPer}.");
+                    break;
+                case Extras.Mine:
+                    Line($"Your buildings cost {rules.MineDiscount} less (the prices you see include it).");
+                    break;
+            }
+        }
+
+        /// <summary>The Build tile's line for a built economy building.</summary>
+        string EconomyDone(PlayerState you, ExtraDef e)
+        {
+            switch (e.Name)
+            {
+                case Extras.MoneyLender: return you.LoanDue > 0 ? $"Loan: {you.LoanDue} due" : you.CanLoan ? "Loan ready" : "Built";
+                case Extras.Bank: return you.Deposits.Count > 0 ? $"{you.Deposits[0].Payout} back in round {you.Deposits[0].Due}" : "Deposit ready";
+                case Extras.CrystalCavern: return you.Crystals.Count == 0 ? "Crystal ready" : you.Crystals[0].Due > 0 ? $"{you.Crystals[0].Payout} in round {you.Crystals[0].Due}" : "Crystal on its way";
+                case Extras.OrganHarvester: return $"{you.HarvestDeaths} / {session.Game.Rules.HarvestPer} deaths";
+                default: return "Built";
+            }
+        }
+
+        /// <summary>The shop's side panel line on gold on its way (null if none).</summary>
+        string EconomyStatus(PlayerState you)
+        {
+            var parts = new List<string>();
+            if (you.LoanDue > 0) parts.Add($"Loan: {you.LoanDue} off next round");
+            foreach (var d in you.Deposits) parts.Add($"Bank: {d.Payout} back in round {d.Due}");
+            foreach (var c in you.Crystals) parts.Add(c.Due > 0 ? $"Crystal: {c.Payout} in round {c.Due}" : $"Crystal bought for {c.Paid}");
+            if (you.HasExtra(Extras.OrganHarvester)) parts.Add($"Harvest: {you.HarvestDeaths} / {session.Game.Rules.HarvestPer} deaths");
+            return parts.Count == 0 ? null : string.Join("\n", parts);
         }
 
         /// <summary>After a random hero (or faction): who you are playing, at the start (user, 26 Dec).</summary>
@@ -2164,6 +2261,7 @@ namespace Hommage.UnityUI
             string done = e.Potion ? "Ready for this fight"
                 : e.Name == Extras.TreeOfLife ? $"Level {you.TreeLevel}"
                 : e.Name == Extras.Graveyard ? $"{you.Corpses} / {session.Game.Rules.GraveyardCap} corpses"
+                : e.FactionEconomy ? EconomyDone(you, e)
                 : "Built";
             BuildingTile(parent, $"<b>{e.Name}</b>", status, BuildingArt(you.Faction.Name, e.Name), false, Mono(e.Name), have,
                 have ? null : TurnAction.BuildExtra(e.Name), e.Potion ? "Buy" : "Build", done, $"<b>{e.Name}</b>: {e.Description}", open: () => OpenBuilding(() =>
@@ -2885,10 +2983,13 @@ namespace Hommage.UnityUI
             var name = Ui.Label(row.transform, label, 14, ink, TextAnchor.MiddleLeft);
             name.horizontalOverflow = HorizontalWrapMode.Overflow;
             Ui.Layout(name, prefW: name.preferredWidth); w += name.preferredWidth + 4;
-            Ui.Layout(Ui.Icon(row.transform, Ui.IconKind.Coin, icon), prefW: icon, prefH: icon); w += icon + 4;
-            var price = Ui.Label(row.transform, $"<b>{cost}</b>", 14, allowed && !ok ? Ui.Bad : ink, TextAnchor.MiddleLeft);
-            price.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Ui.Layout(price, prefW: price.preferredWidth); w += price.preferredWidth;
+            if (action.Kind != TurnActionKind.Loan)   // a loan gives gold: no price
+            {
+                Ui.Layout(Ui.Icon(row.transform, Ui.IconKind.Coin, icon), prefW: icon, prefH: icon); w += icon + 4;
+                var price = Ui.Label(row.transform, $"<b>{cost}</b>", 14, allowed && !ok ? Ui.Bad : ink, TextAnchor.MiddleLeft);
+                price.horizontalOverflow = HorizontalWrapMode.Overflow;
+                Ui.Layout(price, prefW: price.preferredWidth); w += price.preferredWidth;
+            }
 
             Ui.Layout(b, prefW: w, flexW: 0, prefH: Ui.Mobile ? 38 : 32);
         }
@@ -3308,6 +3409,41 @@ namespace Hommage.UnityUI
                 }
                 var tileHover = FindObjectsByType<UnitCardHover>(FindObjectsSortMode.None).FirstOrDefault();
                 if (tileHover != null) { tileHover.OnPointerEnter(null); yield return Shot(dir, "fight-late-tile-hold"); Tooltip.Hide(); }
+                Application.Quit();
+                yield break;
+            }
+            if (Array.IndexOf(demoArgs, "-hommageDemoEconomy") >= 0)
+            {
+                heroIntro = false;
+                foreach (var faction in new[] { "Humans", "Elves", "Undead", "Orcs", "Mages" })
+                {
+                    session.StartGame(faction, faction == "Orcs" ? "Elves" : "Orcs", 11, opponent: MakeOpponent());
+                    PlayOn(5);
+                    var me = session.Player(session.Me);
+                    var e = Extras.EconomyFor(faction);
+                    for (int k = 0; k < 6 && !me.HasExtra(e.Name); k++)
+                    {
+                        if (session.CanApply(TurnAction.BuildExtra(e.Name))) session.Apply(TurnAction.BuildExtra(e.Name));
+                        else PlayOn(session.Round);
+                    }
+                    modifierSeenRound = campSeenRound = merchantSeenRound = sellSeenRound = session.Round;
+                    OpenBuilding(() => (e.Name, e.Description, me.HasExtra(e.Name) ? null : TurnAction.BuildExtra(e.Name), "Build", "Built", BuildingArt(me.Faction.Name, e.Name)), e.Name);
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Shot(dir, "economy-window-" + faction.ToLowerInvariant());
+                    var use = faction == "Humans" ? TurnAction.Loan() : faction == "Elves" ? TurnAction.Deposit(System.Math.Min(5, System.Math.Max(1, me.Gold)))
+                        : faction == "Mages" ? TurnAction.Invest(System.Math.Max(1, me.Gold / 2)) : null;
+                    if (use != null && session.CanApply(use))
+                    {
+                        session.Apply(use);
+                        Render();
+                        yield return new WaitForSeconds(0.4f);
+                        yield return Shot(dir, "economy-used-" + faction.ToLowerInvariant());
+                    }
+                    buildingInfo = null;
+                    Render();
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Shot(dir, "economy-build-" + faction.ToLowerInvariant());
+                }
                 Application.Quit();
                 yield break;
             }

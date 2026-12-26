@@ -133,6 +133,8 @@ namespace Hommage.Core.Economy
         public IReadOnlyList<Crystal> Crystals => crystals;
         /// <summary>Organ Harvester: enemy deaths counted toward the next gold.</summary>
         public int HarvestDeaths { get; private set; }
+        /// <summary>What the economy building did at the start of this round (for the round banner), or null.</summary>
+        public string EconomyNews { get; private set; }
         /// <summary>Gold on its way (deposits; crystals, at their average until drawn) less the loan due.</summary>
         public double PendingGold => deposits.Sum(d => d.Payout)
             + crystals.Sum(c => c.Due > 0 ? c.Payout : c.Paid * (rules.CrystalMinMultiplier + rules.CrystalMaxMultiplier) / 2) - LoanDue;
@@ -215,7 +217,7 @@ namespace Hommage.Core.Economy
         {
             var c = new PlayerState(Index, Faction, withRules) { Gold = Gold, Points = Points, Hero = Hero, PendingOffer = PendingOffer, SingleUnitBuffs = SingleUnitBuffs,
                 Round = Round, Corpses = Corpses, CampOffer = CampOffer, MerchantOffer = MerchantOffer, Battlefield = Battlefield, BattlefieldLastRound = BattlefieldLastRound,
-                Selling = Selling, SellsLeft = SellsLeft, RoundIncome = RoundIncome, LoanDue = LoanDue, HarvestDeaths = HarvestDeaths };
+                Selling = Selling, SellsLeft = SellsLeft, RoundIncome = RoundIncome, LoanDue = LoanDue, HarvestDeaths = HarvestDeaths, EconomyNews = EconomyNews };
             c.hallNext = hallNext;
             c.loanRound = loanRound;
             c.deposits.AddRange(deposits);
@@ -399,9 +401,10 @@ namespace Hommage.Core.Economy
         /// <summary>Start of round, after income: the loan is paid back, and deposits and crystals that are due pay out.</summary>
         internal void EconomyAtRoundStart(int round, Sim.SeededRng rng)
         {
-            if (LoanDue > 0) { Gold = Math.Max(0, Gold - LoanDue); LoanDue = 0; }
+            var news = new List<string>();
+            if (LoanDue > 0) { news.Add($"loan repaid -{LoanDue}"); Gold = Math.Max(0, Gold - LoanDue); LoanDue = 0; }
             for (int i = deposits.Count - 1; i >= 0; i--)
-                if (deposits[i].Due <= round) { Gold += deposits[i].Payout; deposits.RemoveAt(i); }
+                if (deposits[i].Due <= round) { news.Add($"Bank +{deposits[i].Payout}"); Gold += deposits[i].Payout; deposits.RemoveAt(i); }
             foreach (var c in crystals)
                 if (c.Due == 0)
                 {
@@ -410,7 +413,8 @@ namespace Hommage.Core.Economy
                     c.Payout = rng.Range(lo, hi);
                 }
             for (int i = crystals.Count - 1; i >= 0; i--)
-                if (crystals[i].Due <= round) { Gold += crystals[i].Payout; crystals.RemoveAt(i); }
+                if (crystals[i].Due <= round) { news.Add($"crystal sold +{crystals[i].Payout}"); Gold += crystals[i].Payout; crystals.RemoveAt(i); }
+            EconomyNews = news.Count > 0 ? string.Join(", ", news) : null;
         }
 
         /// <summary>Organ Harvester: count enemy deaths from a fight; +1 gold for each HarvestPer.</summary>
