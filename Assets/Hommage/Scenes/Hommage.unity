@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &142309059
+--- !u!1 &955297285
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,60 +127,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 142309061}
-  - component: {fileID: 142309060}
-  m_Layer: 0
-  m_Name: Hommage
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &142309060
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 142309059}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 148502fa8fd457e4abfb10c2bf6970f5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hommage.Unity::Hommage.UnityUI.HommageApp
-  unitsJson: {fileID: 4900000, guid: 7cb339dc9427c81419a350a7670017af, type: 3}
-  aiValues: {fileID: 4900000, guid: edb33bb5d516bc34ebc94e0728263136, type: 3}
-  annWeights: {fileID: 4900000, guid: 63d4912da9064b247bf7f70fb2a47fec, type: 3}
-  annBaseValues: {fileID: 4900000, guid: ad8302b526aa9e34aac0013023baab59, type: 3}
-  openingBook: {fileID: 4900000, guid: b618df2925b28364e8cc912740861841, type: 3}
-  valueNet: {fileID: 4900000, guid: d20f7a8f0aa104d4bb026468a0e5d09e, type: 3}
-  hardStyles: {fileID: 4900000, guid: a0b64385c721467418b121ae54e415c6, type: 3}
-  autoPlayDelay: 0.2
---- !u!4 &142309061
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 142309059}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &574751453
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 574751455}
-  - component: {fileID: 574751454}
+  - component: {fileID: 955297287}
+  - component: {fileID: 955297286}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -188,13 +136,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!20 &574751454
+--- !u!20 &955297286
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 574751453}
+  m_GameObject: {fileID: 955297285}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
@@ -239,13 +187,65 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &574751455
+--- !u!4 &955297287
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 574751453}
+  m_GameObject: {fileID: 955297285}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1953233249
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1953233251}
+  - component: {fileID: 1953233250}
+  m_Layer: 0
+  m_Name: Hommage
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1953233250
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1953233249}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 148502fa8fd457e4abfb10c2bf6970f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hommage.Unity::Hommage.UnityUI.HommageApp
+  unitsJson: {fileID: 4900000, guid: 7cb339dc9427c81419a350a7670017af, type: 3}
+  aiValues: {fileID: 4900000, guid: edb33bb5d516bc34ebc94e0728263136, type: 3}
+  annWeights: {fileID: 4900000, guid: 63d4912da9064b247bf7f70fb2a47fec, type: 3}
+  annBaseValues: {fileID: 4900000, guid: ad8302b526aa9e34aac0013023baab59, type: 3}
+  openingBook: {fileID: 4900000, guid: b618df2925b28364e8cc912740861841, type: 3}
+  valueNet: {fileID: 4900000, guid: d20f7a8f0aa104d4bb026468a0e5d09e, type: 3}
+  hardStyles: {fileID: 4900000, guid: a0b64385c721467418b121ae54e415c6, type: 3}
+  autoPlayDelay: 0.2
+--- !u!4 &1953233251
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1953233249}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -258,5 +258,5 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 574751455}
-  - {fileID: 142309061}
+  - {fileID: 955297287}
+  - {fileID: 1953233251}
