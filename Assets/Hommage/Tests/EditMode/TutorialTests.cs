@@ -137,10 +137,34 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void Difficulties_MediumIsCarelessLessOftenThanEasy()
+        public void Difficulties_MediumKnowsMoreThanEasy()
         {
-            Assert.That(Hommage.Core.AI.EasyAI.MediumShare, Is.GreaterThan(Hommage.Core.AI.EasyAI.EasyShare));
-            Assert.That(Hommage.Core.AI.EasyAI.MediumShare, Is.LessThan(1.0));
+            Assert.That(Hommage.Core.AI.Difficulty.EasyKnowledge, Is.GreaterThanOrEqualTo(0.0));
+            Assert.That(Hommage.Core.AI.Difficulty.MediumKnowledge, Is.GreaterThan(Hommage.Core.AI.Difficulty.EasyKnowledge));
+            Assert.That(Hommage.Core.AI.Difficulty.MediumKnowledge, Is.LessThan(1.0));
+            Assert.That(Hommage.Core.AI.Difficulty.Knowledge("Hard"), Is.EqualTo(1.0));
+        }
+
+        [Test]
+        public void Blend_GoesFromPricesToTheTrainedValues()
+        {
+            // user, 27 Dec: Easy and Medium decide on values part of the way from plain prices to Hard's trained values
+            var data = T.Data;
+            var f = data.Factions.First(x => x.Name == "Humans");
+            var trained = Hommage.Core.AI.ValueTable.Default(data);
+            var tv = trained.For(f);
+            var unit = f.Lines[1].Base;
+            tv.Units[unit.Name] = Hommage.Core.AI.Ramp.Flat(3 * unit.Cost);        // learned: worth more than its price
+            tv.Counters[unit.Name] = new System.Collections.Generic.Dictionary<string, double> { ["Flying"] = 0.8 };
+            tv.Context["hero:Test"] = new System.Collections.Generic.Dictionary<string, double> { [unit.Name] = 1.5 };
+            double price = Hommage.Core.AI.ValueTable.DefaultFor(f).Unit(unit, 5);
+            double Value(double k) => Hommage.Core.AI.ValueTable.Blend(trained, data, k).For(f).Unit(unit, 5);
+            Assert.That(Value(1), Is.EqualTo(3 * unit.Cost).Within(1e-9), "1 = the trained table (Hard)");
+            Assert.That(Value(0), Is.EqualTo(price).Within(1e-9), "0 = prices only");
+            Assert.That(Value(0.5), Is.EqualTo((3 * unit.Cost + price) / 2).Within(1e-9));
+            var half = Hommage.Core.AI.ValueTable.Blend(trained, data, 0.5).For(f);
+            Assert.That(half.Counters[unit.Name]["Flying"], Is.EqualTo(0.4).Within(1e-9), "counters scale with what it knows");
+            Assert.That(half.Context["hero:Test"][unit.Name], Is.EqualTo(1.25).Within(1e-9), "synergies move toward no effect");
         }
     }
 }

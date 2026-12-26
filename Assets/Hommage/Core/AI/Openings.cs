@@ -184,27 +184,32 @@ namespace Hommage.Core.AI
 
     /// <summary>
     /// The difficulties offered against the computer (user, 27 Dec): the old Medium (the value AI) became Hard, the old Hard
-    /// (Hard v2, search + position judge) became Expert, and a new Medium sits halfway between Easy and the old Medium.
+    /// (Hard v2, search + position judge) became Expert. Easy and Medium play like Hard (the value AI) but know less: their
+    /// values lie part of the way from plain prices to the trained values (<see cref="ValueTable.Blend"/>), so they judge
+    /// units and buildings more by what they cost and react less to counters and synergies. Medium sits halfway (in strength)
+    /// between Easy and Hard; the knowledge levels are calibrated in the simulator.
     /// </summary>
     public static class Difficulty
     {
         public const string Easy = "Easy", Medium = "Medium", Hard = "Hard", Expert = "Expert";
         public static readonly string[] All = { Easy, Medium, Hard, Expert };
 
+        /// <summary>How far each difficulty's values are from plain prices toward the trained values (0 = prices only, 1 = Hard).</summary>
+        public const double EasyKnowledge = 0.25, MediumKnowledge = 0.6;
+
+        public static double Knowledge(string id) => id == Easy ? EasyKnowledge : id == Medium ? MediumKnowledge : 1;
+
         /// <summary>A difficulty saved before 27 Dec ("ai|" line) under its new name: Medium (or "Value AI") is now Hard, Hard is now Expert.</summary>
         public static string FromOldSave(string id) => id == "Value AI" || id == Medium ? Hard : id == Hard ? Expert : id;
     }
 
     /// <summary>
-    /// Easy AI: halfway between the Trivial AI and the Value AI. Each turn it plays the value AI's plan with probability
-    /// <see cref="ValueShare"/>, otherwise the Trivial AI's simple rules; items are chosen at random.
-    /// The Medium AI (27 Dec) is the same with a larger share: careless less often.
+    /// The Easy AI before 27 Dec: each turn it plays the value AI's plan with probability <see cref="ValueShare"/>,
+    /// otherwise the Trivial AI's simple rules; items are chosen at random. Kept for the simulator's ladder and training pools.
     /// </summary>
     public sealed class EasyAI : IPlayerController
     {
-        /// <summary>The value AI's share of turns: Easy, and the new Medium (calibrated in the simulator to sit halfway
-        /// between Easy and the value AI, now Hard).</summary>
-        public const double EasyShare = 0.8, MediumShare = 0.9;
+        public const double EasyShare = 0.8;
 
         readonly ValueAI value;
         readonly TrivialAI trivial = new TrivialAI();

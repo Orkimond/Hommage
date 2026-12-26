@@ -72,7 +72,8 @@ namespace Hommage.Tools
                     case "--train-value": hardMode = "value"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--variety": hardMode = "variety"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--easy-share": EasyShare = double.Parse(Next(), CultureInfo.InvariantCulture); break;
-                    case "--medium-share": MediumShare = double.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--easy-knowledge": EasyKnowledge = double.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--medium-knowledge": MediumKnowledge = double.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--seat-b": SeatB = Next().ToLowerInvariant(); break;
                     case "--ann-dir": AnnDir = Next(); break;
                     case "--train-factions": TrainFactions = Next().Split(','); break;
@@ -198,21 +199,30 @@ namespace Hommage.Tools
                 config.ControllerB = () => new Hommage.Core.AI.ValueAI(values);
                 BalanceTuner.Controller = () => new Hommage.Core.AI.ValueAI(values);
             }
-            // Difficulty calibration (27 Dec): --ai KIND sets seat A, --seat-b KIND seat B. Kinds: trivial, easy, medium (the new
-            // Medium), value (the value AI, now called Hard). Seat A wins = wins_a summed over matchups.csv (run both orders).
+            // Difficulty calibration (27 Dec): --ai KIND sets seat A, --seat-b KIND seat B. Kinds: trivial, oldeasy (the Easy AI
+            // before 27 Dec), easy and medium (the value AI on values blended toward prices, --easy-knowledge / --medium-knowledge),
+            // value (the value AI, now called Hard). Seat A's score = wins_a summed over matchups.csv (run both orders).
+            Hommage.Core.AI.ValueTable easyTable = null, mediumTable = null;
+            if (aiKind == "easy" || aiKind == "medium" || SeatB == "easy" || SeatB == "medium")
+            {
+                var blendData = GameData.FromJson(File.ReadAllText(UnitsFile ?? Path.Combine(projectRoot, "Assets/Hommage/Data/units.json")));
+                easyTable = Hommage.Core.AI.ValueTable.Blend(values, blendData, EasyKnowledge);
+                mediumTable = Hommage.Core.AI.ValueTable.Blend(values, blendData, MediumKnowledge);
+            }
             Func<string, Func<IPlayerController>> difficulty = kind => kind switch
             {
                 "trivial" => () => new Hommage.Core.AI.TrivialAI(),
-                "easy" => () => new Hommage.Core.AI.EasyAI(values, EasyShare),
-                "medium" => () => new Hommage.Core.AI.EasyAI(values, MediumShare, "Medium AI"),
+                "oldeasy" => () => new Hommage.Core.AI.EasyAI(values, EasyShare),
+                "easy" => () => new Hommage.Core.AI.ValueAI(easyTable, "Easy AI"),
+                "medium" => () => new Hommage.Core.AI.ValueAI(mediumTable, "Medium AI"),
                 "value" => () => new Hommage.Core.AI.ValueAI(values),
                 _ => null,
             };
-            if (aiKind == "easy" || aiKind == "medium") config.ControllerA = config.ControllerB = difficulty(aiKind);
+            if (aiKind == "easy" || aiKind == "medium" || aiKind == "oldeasy") config.ControllerA = config.ControllerB = difficulty(aiKind);
             if (SeatB != null)
             {
                 var b = difficulty(SeatB);
-                if (b == null) { Console.Error.WriteLine("--seat-b takes trivial, easy, medium or value"); return 2; }
+                if (b == null) { Console.Error.WriteLine("--seat-b takes trivial, oldeasy, easy, medium or value"); return 2; }
                 config.ControllerB = b;
             }
             BalanceTuner.IncomeMin = config.IncomeMin;
@@ -626,8 +636,8 @@ namespace Hommage.Tools
         static string hardMode;
         static int hardN;
         static double EasyShare = Hommage.Core.AI.EasyAI.EasyShare;
-        /// <summary>The new Medium's value-AI share (27 Dec), for calibrating it with --ai medium / --seat-b medium.</summary>
-        static double MediumShare = Hommage.Core.AI.EasyAI.MediumShare;
+        /// <summary>Easy's and Medium's knowledge (27 Dec: values part of the way from prices to the trained ones), for calibration.</summary>
+        static double EasyKnowledge = Hommage.Core.AI.Difficulty.EasyKnowledge, MediumKnowledge = Hommage.Core.AI.Difficulty.MediumKnowledge;
         /// <summary>--seat-b KIND: seat B's AI when it differs from seat A's (difficulty calibration).</summary>
         static string SeatB;
         static string AnnDir;

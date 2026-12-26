@@ -181,13 +181,23 @@ namespace Hommage.UnityUI
         {
             switch (aiChoice)
             {
-                // 27 Dec (user): the old Medium (value AI) is Hard, the old Hard is Expert, and a new Medium sits between Easy and Hard
-                case Difficulty.Easy: return new EasyAI(valueTable);
+                // 27 Dec (user): the old Medium (value AI) is Hard, the old Hard is Expert; Easy and Medium are the value AI with
+                // values part of the way from plain prices to the trained ones (they know less, rather than blunder)
+                case Difficulty.Easy: return new ValueAI(Blended(Difficulty.EasyKnowledge), "Easy AI");
                 case Difficulty.Hard: return new ValueAI(valueTable, "Hard AI");
                 case Difficulty.Expert: return MakeExpert() ?? new ValueAI(valueTable, "Hard AI");
                 case "Trivial AI": return new TrivialAI();
-                default: return new EasyAI(valueTable, EasyAI.MediumShare, "Medium AI");
+                default: return new ValueAI(Blended(Difficulty.MediumKnowledge), "Medium AI");
             }
+        }
+
+        readonly Dictionary<double, ValueTable> blended = new Dictionary<double, ValueTable>();
+
+        /// <summary>The trained values blended toward plain prices (Easy, Medium), made once per session.</summary>
+        ValueTable Blended(double knowledge)
+        {
+            if (!blended.TryGetValue(knowledge, out var t)) blended[knowledge] = t = ValueTable.Blend(valueTable, gameData, knowledge);
+            return t;
         }
 
         NeuralBrain hardBrain;
@@ -987,9 +997,9 @@ namespace Hommage.UnityUI
 
         static readonly (string id, string blurb)[] Difficulties =
         {
-            (Difficulty.Easy, "often buys carelessly"),
-            (Difficulty.Medium, "now and then buys carelessly"),
-            (Difficulty.Hard, "weighs every purchase"),
+            (Difficulty.Easy, "judges units and buildings mostly by price"),
+            (Difficulty.Medium, "knows some combos and counters"),
+            (Difficulty.Hard, "weighs every purchase with everything it learned"),
             (Difficulty.Expert, "plans ahead, adapts its strategy"),
         };
         static readonly Color DifficultyTint = Ui.Hex("#7a8aa8");

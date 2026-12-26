@@ -339,6 +339,42 @@ namespace Hommage.Core.AI
             return t;
         }
 
+        /// <summary>
+        /// A table that knows part of what training learned (Easy and Medium, user, 27 Dec): every value lies
+        /// <paramref name="knowledge"/> of the way from the starting table (<see cref="Default"/>: a unit worth its gold cost,
+        /// buildings worth their cost early, no counters or synergies) to <paramref name="trained"/>. 1 = the trained table
+        /// (Hard), 0 = prices only. Counter weights and item preferences scale by it; hero and item synergy multipliers move
+        /// toward 1 (no effect). Only the trained table's keys are kept, so the AI's random draws match the trained table's.
+        /// </summary>
+        public static ValueTable Blend(ValueTable trained, GameData data, double knowledge)
+        {
+            double k = Math.Max(0, Math.Min(1, knowledge));
+            var t = new ValueTable();
+            foreach (var f in data.Factions)
+            {
+                var a = trained.For(f);   // the trained values, with their variety keys, in range
+                var b = DefaultFor(f);
+                b.EnsureVarietyKeys(f);   // starting values for mercenaries, items and extras (used only where the trained table has them)
+                var c = new FactionValues { Faction = f.Name, Explore = a.Explore, Gold = Mix(a.Gold, b.Gold, k), HasVarietyKeys = a.HasVarietyKeys };
+                foreach (var kv in a.Units) c.Units[kv.Key] = b.Units.TryGetValue(kv.Key, out var r) ? Mix(kv.Value, r, k) : kv.Value;
+                foreach (var kv in a.Buildings) c.Buildings[kv.Key] = b.Buildings.TryGetValue(kv.Key, out var r) ? Mix(kv.Value, r, k) : kv.Value;
+                foreach (var kv in a.Counters)
+                    c.Counters[kv.Key] = kv.Value.ToDictionary(x => x.Key, x => x.Value * k, StringComparer.OrdinalIgnoreCase);
+                foreach (var kv in a.Context)
+                    c.Context[kv.Key] = kv.Value.ToDictionary(x => x.Key, x => 1 + (x.Value - 1) * k, StringComparer.OrdinalIgnoreCase);
+                foreach (var kv in a.ItemPrefs) c.ItemPrefs[kv.Key] = kv.Value * k;
+                t.Factions[f.Name] = c;
+            }
+            return t;
+        }
+
+        /// <summary>k of the way from <paramref name="start"/> to <paramref name="learned"/>: exact at both ends of the two ramps' span.</summary>
+        static Ramp Mix(Ramp learned, Ramp start, double k)
+        {
+            int from = Math.Min(learned.From, start.From), to = Math.Max(learned.To, start.To);
+            return new Ramp(k * learned.At(from) + (1 - k) * start.At(from), k * learned.At(to) + (1 - k) * start.At(to), from, to);
+        }
+
         public static FactionValues DefaultFor(FactionDef f)
         {
             {
