@@ -49,6 +49,8 @@ namespace Hommage.UnityUI
             ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight.",
             ["Immune"] = "Immune: it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex).",
             ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
+            ["Long"] = "Long Reach: Flying enemies don't protect against it: it attacks a Flying unit instead of attacking past it (Ranged units still protect).",
+            ["Headshot"] = "Headshot: if a hit with +1 attack that ignores armor would kill the target, the hit does that; otherwise it hits normally. It counts headshots when looking for an enemy it can kill.",
             ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its attacks next turn have X less attack. Vulnerable X: the next hit on it deals X more damage, added before armor. Burn X: it takes X damage after its next turn, ignoring armor; a heal or revive on it puts the burn out instead of healing.",
             ["Strengthen"] = "Strengthen Ally X: when it activates, a random other ally gets Strengthen X: its attacks next turn have X more attack and Sweep X (+X damage per other unit in the target's pair or triple).",
             ["Toughen"] = "Toughen Ally X: when it activates, a random other ally gets Toughen X (X more armor against the next hit).",

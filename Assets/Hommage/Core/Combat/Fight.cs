@@ -44,6 +44,7 @@ namespace Hommage.Core.Combat
 
         readonly FightSide[] sides = { new FightSide(0), new FightSide(1) };
         readonly List<FightEvent> events = new List<FightEvent>();
+        bool headshot;   // the attack being dealt is a Headshot (marks its event)
         readonly HashSet<string> seenStates = new HashSet<string>();
         int nextUid = 1;
 
@@ -604,12 +605,17 @@ namespace Hommage.Core.Combat
                     attack += sweep * Math.Min(2, Math.Max(0, members - 1));
                 }
                 u.AttacksMade++;
-                int dmg = CombatMath.Damage(u.Def, target.Def, attack + TakeVulnerable(target), target.ArmorLoss - target.Toughen);
+                int raw = attack + TakeVulnerable(target);
+                int dmg = CombatMath.Damage(u.Def, target.Def, raw, target.ArmorLoss - target.Toughen);
                 target.Toughen = 0;
                 // Tower Shield: the target side's T1-T4 units take 1 less from T5 attackers.
                 var guard = Bonus(target.Side);
                 if (guard != null && guard.T5DamageReduction > 0 && u.Def.Tier == 5 && target.Def.Tier <= 4) dmg = Math.Max(0, dmg - guard.T5DamageReduction);
+                // Headshot (user, 27 Dec): +1 damage that ignores armor, when that kills.
+                headshot = CombatMath.IsHeadshot(u.Def, raw, dmg, target.Health);
+                if (headshot) dmg = raw + 1;
                 DealDamage(u, target, dmg, FightEventType.Attack);
+                headshot = false;
                 if (u.Def.Breaker && target.ArmorLoss < target.Def.Armor) target.ArmorLoss++;
                 if (target.IsAlive) ApplyOnHit(u, target);
                 if (target.IsDead) u.Kills++;
@@ -661,7 +667,7 @@ namespace Hommage.Core.Combat
                 {
                     if (e.Def.Tier != 5) continue;
                     first ??= e;
-                    int waste = CombatMath.Damage(a, e.Def, a.Attack + a.GiantSlayer, e.ArmorLoss) - e.Health;
+                    int waste = CombatMath.Hit(a, e.Def, a.Attack + a.GiantSlayer, e.ArmorLoss, e.Health) - e.Health;
                     if (waste >= 0 && waste < bestWaste) { kill = e; bestWaste = waste; }
                 }
                 if (kill != null || first != null) return kill ?? first;
@@ -675,7 +681,7 @@ namespace Hommage.Core.Combat
                 int bestWaste = int.MaxValue;
                 foreach (var e in reach)
                 {
-                    int waste = CombatMath.Damage(a, e.Def, a.Attack + (e.Def.Flying ? a.Skyhunter : 0), e.ArmorLoss) - e.Health;
+                    int waste = CombatMath.Hit(a, e.Def, a.Attack + (e.Def.Flying ? a.Skyhunter : 0), e.ArmorLoss, e.Health) - e.Health;
                     if (waste >= 0 && waste < bestWaste) { best = e; bestWaste = waste; }
                 }
                 return best ?? enemies[0];
@@ -692,11 +698,11 @@ namespace Hommage.Core.Combat
             }
 
             var front = enemies[0];
-            if (flying || mounted || !front.Def.GrantsProtection) return front;
+            if (flying || mounted || !front.Def.ProtectsAgainst(a)) return front;
 
-            // Protection: hit the next unit that is neither Ranged nor Flying, if there is one.
+            // Protection: hit the next unit that is neither Ranged nor Flying, if there is one (Long Reach: Flying ones count).
             for (int i = 1; i < enemies.Count; i++)
-                if (!enemies[i].Def.GrantsProtection) return enemies[i];
+                if (!enemies[i].Def.ProtectsAgainst(a)) return enemies[i];
             return front;
         }
 
@@ -706,7 +712,8 @@ namespace Hommage.Core.Combat
             int before = target.Health;
             target.Health -= dmg;
             Emit(kind, source, target, dmg, target.Health);
-            if (kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = target.Def.HeavyArmor + Math.Max(0, Math.Max(0, target.Def.Armor - target.ArmorLoss) - source.Def.Heavy);
+            if (kind == FightEventType.Attack && headshot) events[events.Count - 1].Headshot = true;   // armor ignored: nothing blocked
+            else if (kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = target.Def.HeavyArmor + Math.Max(0, Math.Max(0, target.Def.Armor - target.ArmorLoss) - source.Def.Heavy);
             if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
             if (target.Health > 0) return;
 
@@ -822,6 +829,17 @@ namespace Hommage.Core.Combat
             int effectiveArmor = target.HeavyArmor + Math.Max(0, Math.Max(0, target.Armor - armorLoss) - attacker.Heavy);
             int dmg = Math.Max(0, raw - effectiveArmor);
             return attacker.Pierce && raw > 0 ? Math.Max(1, dmg) : dmg;
+        }
+
+        /// <summary>Headshot (user, 27 Dec): the hit would not kill a unit with <paramref name="health"/> left,
+        /// but raw + 1 ignoring armor would.</summary>
+        public static bool IsHeadshot(UnitDef attacker, int raw, int dmg, int health) => attacker.Headshot && raw > 0 && dmg < health && raw + 1 >= health;
+
+        /// <summary>One hit's damage on a unit with <paramref name="health"/> left, Headshot included (for choosing targets).</summary>
+        public static int Hit(UnitDef attacker, UnitDef target, int raw, int armorLoss, int health)
+        {
+            int dmg = Damage(attacker, target, raw, armorLoss);
+            return IsHeadshot(attacker, raw, dmg, health) ? raw + 1 : dmg;
         }
     }
 }

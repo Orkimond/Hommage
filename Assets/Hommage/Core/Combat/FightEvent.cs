@@ -43,6 +43,8 @@ namespace Hommage.Core.Combat
         public string Note { get; }
         /// <summary>Damage events: how much the target's armor blocked (for display).</summary>
         public int Blocked { get; internal set; }
+        /// <summary>Attack events: a Headshot (+1 damage that ignored armor to kill).</summary>
+        public bool Headshot { get; internal set; }
 
         internal FightEvent(FightEventType type, int turn, FightUnit actor, FightUnit target = null,
             int amount = 0, int healthAfter = 0, string note = null)
@@ -67,7 +69,7 @@ namespace Hommage.Core.Combat
                 case FightEventType.ShieldPlaced: return $"{a} (Shield) is placed at the back";
                 case FightEventType.Rotated: return $"{a} rotates from the back to the front";
                 case FightEventType.Heal: return $"{a} heals {t} +{Amount} -> {hp}";
-                case FightEventType.Attack: return $"{a} hits {t} for {Amount} -> {hp}";
+                case FightEventType.Attack: return $"{a} {(Headshot ? "headshots" : "hits")} {t} for {Amount} -> {hp}";
                 case FightEventType.Cleave: return $"{a} cleaves into {t} for {Amount} -> {hp}";
                 case FightEventType.SpearStrike: return $"{a}'s Spear strikes {t} for {Amount} -> {hp}";
                 case FightEventType.Death: return $"{a} dies";

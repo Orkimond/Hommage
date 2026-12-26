@@ -574,6 +574,7 @@ namespace Hommage.UnityUI
                         if (e.Amount > 0) StartCoroutine(Flash(t, Ui.Bad));
                         Float(t, e.Amount > 0 ? $"-{e.Amount}" : "0", e.Amount > 0 ? Ui.Bad : Ui.Muted, 0);
                         if (e.Blocked > 0) Shield(t, e.Blocked);
+                        if (e.Headshot) Float(t, "Headshot!", Ui.Accent, -70);
                         StartCoroutine(Shake(t));
                     }
                     if (lunge)

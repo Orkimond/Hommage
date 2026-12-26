@@ -178,6 +178,67 @@ namespace Hommage.Core.Tests
         }
     }
 
+    public class LongReachAndHeadshotTests
+    {
+        static FightUnit Target(UnitDef attacker, params UnitDef[] enemyQueueFrontToBack)
+        {
+            var f = F(new[] { attacker }, enemyQueueFrontToBack);
+            LayOut(f, 0);
+            LayOut(f, 1);
+            return f.ChooseTarget(f.A.Queue[0]);
+        }
+
+        static Fight Shoot(UnitDef attacker, params UnitDef[] enemies)
+        {
+            var f = F(new[] { attacker }, enemies);
+            LayOut(f, 0);
+            LayOut(f, 1);
+            f.Activate(f.A.Queue[0], false);
+            return f;
+        }
+
+        [Test]
+        public void LongReach_HitsTheFlyerInFront()
+        {
+            // user, 27 Dec: Spearmen and Pikemen ignore flying protection
+            Assert.That(Target(U("Pike", 1, 5), U("Bird", 1, 1, "Flying"), U("Foot", 1, 1)).Def.Name, Is.EqualTo("Foot"));
+            Assert.That(Target(U("Pike", 1, 5, "Long Reach"), U("Bird", 1, 1, "Flying"), U("Foot", 1, 1)).Def.Name, Is.EqualTo("Bird"));
+        }
+
+        [Test]
+        public void LongReach_RangedStillProtects()
+        {
+            Assert.That(Target(U("Pike", 1, 5, "Long Reach"), U("Bow", 1, 1, "Ranged"), U("Bird", 1, 1, "Flying"), U("Foot", 1, 1)).Def.Name, Is.EqualTo("Bird"));
+            Assert.That(Target(U("Pike", 1, 5, "Long Reach"), U("Bow", 1, 1, "Ranged"), U("Foot", 1, 1)).Def.Name, Is.EqualTo("Foot"));
+        }
+
+        [TestCase(3, 3, true)]    // 2 attack into Armor 2 does 0; 2 + 1 ignoring armor kills 3 health
+        [TestCase(4, 1, false)]   // 3 would not kill 4: a normal hit, 2 - 1 armor
+        public void Headshot_KillsThroughArmorOrHitsNormally(int health, int expectedDamage, bool isHeadshot)
+        {
+            var f = Shoot(U("Sn", 2, 5, "Headshot"), U("Plated", 1, health, "Armor " + (isHeadshot ? 2 : 1)));
+            var hit = f.Events.First(e => e.Type == FightEventType.Attack);
+            Assert.That(hit.Amount, Is.EqualTo(expectedDamage));
+            Assert.That(hit.Headshot, Is.EqualTo(isHeadshot));
+            if (isHeadshot) Assert.That(hit.Blocked, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Headshot_AddsOneEvenWithoutArmor()
+        {
+            var f = Shoot(U("Sn", 2, 5, "Headshot"), U("Bare", 1, 3));
+            Assert.That(f.Events.First(e => e.Type == FightEventType.Attack).Amount, Is.EqualTo(3));
+            Assert.That(f.Events.Any(e => e.Type == FightEventType.Death && e.Actor.Def.Name == "Bare"), Is.True);
+        }
+
+        [Test]
+        public void Headshot_CountsWhenARangedUnitLooksForAKill()
+        {
+            Assert.That(Target(U("Archer", 2, 5, "Ranged"), U("Tough", 1, 9), U("Plated", 1, 3, "Armor 2")).Def.Name, Is.EqualTo("Tough"));
+            Assert.That(Target(U("Archer", 2, 5, "Ranged", "Headshot"), U("Tough", 1, 9), U("Plated", 1, 3, "Armor 2")).Def.Name, Is.EqualTo("Plated"));
+        }
+    }
+
     public class SpearTests
     {
         [Test]

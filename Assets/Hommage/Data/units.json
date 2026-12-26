@@ -18,8 +18,8 @@
       "name": "Humans",
       "lines": [
         { "tier": 1,
-          "base":    { "name": "Spearman",          "cost":  3,                 "attack": 1, "health":  1, "keywords": ["Spear", "Shield", "Giant Slayer 1"] },
-          "upgrade": { "name": "Pikeman",           "cost":  7, "building":  5, "attack": 2, "health":  2, "keywords": ["Spear", "Shield", "Giant Slayer 1"] } },
+          "base":    { "name": "Spearman",          "cost":  3,                 "attack": 1, "health":  1, "keywords": ["Spear", "Shield", "Giant Slayer 1", "Long Reach"] },
+          "upgrade": { "name": "Pikeman",           "cost":  7, "building":  5, "attack": 2, "health":  2, "keywords": ["Spear", "Shield", "Giant Slayer 1", "Long Reach"] } },
         { "tier": 2,
           "base":    { "name": "Crossbowman",       "cost":  4, "building":  6, "attack": 1, "health":  3, "keywords": ["Ranged"] },
           "upgrade": { "name": "Arbelist",          "cost":  7, "building":  6, "attack": 1, "health":  3, "keywords": ["Ranged", "Attacks 2", "Pierce"] } },
@@ -48,7 +48,7 @@
           "upgrade": { "name": "Unicorn",           "cost":  8, "building": 10, "attack": 2, "health":  4, "keywords": ["Flying", "Heavy 1", "Spear"] } },
         { "tier": 4,
           "base":    { "name": "Longbowman",        "cost":  6, "building":  7, "attack": 3, "health":  3, "keywords": ["Ranged", "Hunter"] },
-          "upgrade": { "name": "Sniper",            "cost": 11, "building": 12, "attack": 2, "health":  3, "keywords": ["Ranged", "Attacks 2", "Pierce", "Hunter"] } },
+          "upgrade": { "name": "Sniper",            "cost": 12, "building": 12, "attack": 2, "health":  3, "keywords": ["Ranged", "Attacks 2", "Pierce", "Hunter", "Headshot"] } },
         { "tier": 5,
           "base":    { "name": "Dragon",            "cost": 14, "building": 16, "attack": 4, "health":  5, "keywords": ["Armor 1", "Flying", "Heavy 1", "Immune"] },
           "upgrade": { "name": "Elder Dragon",      "cost": 20, "building": 17, "attack": 5, "health":  7, "keywords": ["Armor 1", "Flying", "Heavy", "Immune"] } }

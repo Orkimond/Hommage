@@ -68,6 +68,10 @@ namespace Hommage.Core.Data
         public bool Breaker { get; private set; }
         /// <summary>Harass: each attack after the first in an activation goes to a different enemy than the one just hit, if there is one.</summary>
         public bool Harass { get; private set; }
+        /// <summary>Long Reach (user, 27 Dec): Flying enemies don't protect against its attacks (Ranged ones still do).</summary>
+        public bool LongReach { get; private set; }
+        /// <summary>Headshot (user, 27 Dec): if a hit with +1 attack that ignores armor would kill the target, the hit does that.</summary>
+        public bool Headshot { get; private set; }
         // ---- Mages (24 Dec, the user's Tower-inspired design): debuffs on hit, buffs for allies ----
         /// <summary>Applies Weak X / Vulnerable X / Burn X: each hit gives the target that debuff.</summary>
         public int AppliesWeak { get; private set; }
@@ -104,6 +108,9 @@ namespace Hommage.Core.Data
 
         /// <summary>True if attacks aimed at this unit are redirected (Ranged and Flying units).</summary>
         public bool GrantsProtection => Ranged || Flying;
+
+        /// <summary>True if this unit protects against <paramref name="attacker"/>: Ranged always, Flying unless the attacker has Long Reach.</summary>
+        public bool ProtectsAgainst(UnitDef attacker) => Ranged || (Flying && !attacker.LongReach);
 
         /// <summary>True if this unit's normal attacks ignore enemy protection (Flying and Mounted).</summary>
         public bool IgnoresProtection => Flying || Mounted;
@@ -202,6 +209,8 @@ namespace Hommage.Core.Data
                 case "skyhunter": Skyhunter = Require(number, text); break;
                 case "breaker": Breaker = true; break;
                 case "harass": Harass = true; break;
+                case "longreach": LongReach = true; break;
+                case "headshot": Headshot = true; break;
                 case "appliesweak": AppliesWeak = Require(number, text); break;
                 case "appliesvulnerable": AppliesVulnerable = Require(number, text); break;
                 case "appliesburn": AppliesBurn = Require(number, text); break;
