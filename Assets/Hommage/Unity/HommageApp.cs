@@ -1488,56 +1488,31 @@ namespace Hommage.UnityUI
                 }
                 if (units.Count == 1 && !portrait) Ui.Layout(Ui.Node("Empty", row.transform), flexW: 1);
             }
-            // The Workshop's machines (user, 24 Dec): one of each, bought here once the Workshop is built.
-            var machines = Extras.For(you.Faction.Name, session.Game.Rules).Where(IsMachine)
+            // The Workshop's machines (user, 24 Dec) and the Potion Tent's potions (user, 26 Dec): bought here once their
+            // building is built (a machine once, a potion for each fight).
+            var bought = Extras.For(you.Faction.Name, session.Game.Rules).Where(InRecruit)
                 .Where(m => !recruitAllBuyableOnly || you.CanApply(TurnAction.BuildExtra(m.Name), out _)).ToList();
-            if (machines.Count > 0)
+            foreach (var group in bought.GroupBy(m => m.Requires))
             {
-                bool workshop = you.HasExtra(Extras.Workshop);
+                var items = group.ToList();
+                bool built = you.HasExtra(group.Key);
+                bool potions = items[0].Potion;
+                string tag = group.Key == Extras.Workshop ? "Work-\nshop" : group.Key.Replace(" ", "\n");
                 HorizontalLayoutGroup mrow = null;
-                for (int i = 0; i < machines.Count; i++)
+                for (int i = 0; i < items.Count; i++)
                 {
                     if (mrow == null || portrait || (i % 2 == 0))
                     {
-                        var rowBg = Ui.Round(Ui.Box(list.transform, new Color(Ui.Panel2.r, Ui.Panel2.g, Ui.Panel2.b, 0.9f), "Machines"), 10, Ui.Shape.Panel);
+                        var rowBg = Ui.Round(Ui.Box(list.transform, new Color(Ui.Panel2.r, Ui.Panel2.g, Ui.Panel2.b, 0.9f), group.Key), 10, Ui.Shape.Panel);
                         Ui.Layout(rowBg, prefH: tile + 16);
                         mrow = Ui.Row(rowBg.transform, 10, 8);
                         Ui.Stretch((RectTransform)mrow.transform);
-                        Ui.Layout(Ui.Label(mrow.transform, $"<size=15><b>Work-\nshop</b></size>\n<color={Ui.MutedHex}><size=11>{(workshop ? "machines" : "not built")}</size></color>", 15, Ui.Ink, TextAnchor.MiddleCenter), prefW: 70 * Ui.TextScale, flexW: 0);
+                        Ui.Layout(Ui.Label(mrow.transform, $"<size=15><b>{tag}</b></size>\n<color={Ui.MutedHex}><size=11>{(built ? potions ? "potions" : "machines" : "not built")}</size></color>", 15, Ui.Ink, TextAnchor.MiddleCenter), prefW: 70 * Ui.TextScale, flexW: 0);
                     }
-                    var m = machines[i];
                     shown++;
-                    bool have = you.HasExtra(m.Name);
-                    var cell = Ui.Round(Ui.Box(mrow.transform, have ? Ui.CardColor(you.Faction.Name, 0.3f) : Ui.Panel, m.Name), 8, Ui.Shape.Flat);
-                    Ui.Layout(cell, flexW: 1);
-                    var inner = Ui.Row(cell.transform, 8, 4);
-                    inner.childForceExpandHeight = false;
-                    inner.childAlignment = TextAnchor.MiddleLeft;
-                    Ui.Stretch((RectTransform)inner.transform);
-                    var frame = Ui.Round(Ui.Box(inner.transform, Ui.Border, "Picture"), 8, Ui.Shape.Flat, shadow: true);
-                    Ui.Layout(frame, prefW: tile, minW: tile, prefH: tile, minH: tile, flexW: 0);
-                    var art = BuildingArt(you.Faction.Name, m.Name);
-                    if (art != null)
-                    {
-                        var raw = Ui.Node("Art", frame.transform).gameObject.AddComponent<RawImage>();
-                        raw.texture = art; raw.raycastTarget = false;
-                        Ui.Stretch(raw.rectTransform, 3, 3, 3, 3);
-                        var fit = raw.gameObject.AddComponent<AspectRatioFitter>();
-                        fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-                        fit.aspectRatio = art.width / (float)art.height;
-                    }
-                    if (!workshop) LockOverlay((RectTransform)frame.transform);
-                    var info = Ui.Column(inner.transform, 3, 0);
-                    info.childForceExpandWidth = false;
-                    Ui.Layout(info, flexW: 1, minW: portrait ? 0 : 200);
-                    Ui.Label(info.transform, $"<b>{m.Name}</b>  <color={Ui.MutedHex}><size=12>machine</size></color>\n<color={Ui.MutedHex}><size=12>{m.Description}</size></color>", 14);
-                    var buttons = Ui.Row(info.transform, 6);
-                    buttons.childForceExpandWidth = false;
-                    Ui.Layout(buttons, prefH: Ui.Mobile ? 38 : 32, flexH: 0);
-                    if (have) Ui.Label(buttons.transform, $"<color={Ui.AccentHex}>✓ Bought</color>", 14);
-                    else ActionButton(buttons.transform, "Buy", TurnAction.BuildExtra(m.Name));
+                    BoughtExtraCell(mrow.transform, you, items[i], tile);
                 }
-                if (!portrait && machines.Count % 2 == 1) Ui.Layout(Ui.Node("Empty", mrow.transform), flexW: 1);
+                if (!portrait && items.Count % 2 == 1) Ui.Layout(Ui.Node("Empty", mrow.transform), flexW: 1);
             }
             if (shown == 0)
                 Ui.Layout(Ui.Label(list.transform, recruitAllBuyableOnly
@@ -1660,9 +1635,13 @@ namespace Hommage.UnityUI
         /// <summary>A non-unit building's window (faction buildings, extras, the Guild): what it does, and its Build button.</summary>
         Func<(string title, string text, TurnAction next, string label, string done, Texture art)> buildingInfo;
 
-        void OpenBuilding(Func<(string title, string text, TurnAction next, string label, string done, Texture art)> info)
+        /// <summary>The building whose machines or potions the window lists (null: none).</summary>
+        string buildingInfoSells;
+
+        void OpenBuilding(Func<(string title, string text, TurnAction next, string label, string done, Texture art)> info, string sells = null)
         {
             buildingInfo = info;
+            buildingInfoSells = sells;
             Render();
         }
 
@@ -1670,7 +1649,10 @@ namespace Hommage.UnityUI
         {
             var (title, text, next, label, done, art) = buildingInfo();
             void Close() { buildingInfo = null; Render(); }
-            var col = Modal("Building", portrait ? 820 : 680, portrait ? 640 : 460, Close);
+            var you = session.Player(session.Me);
+            var sold = buildingInfoSells == null ? new List<ExtraDef>()
+                : Extras.For(you.Faction.Name, session.Game.Rules).Where(x => x.Requires == buildingInfoSells && InRecruit(x)).ToList();
+            var col = Modal("Building", portrait ? 820 : sold.Count > 0 ? 760 : 680, portrait ? (sold.Count > 0 ? 1100 : 640) : sold.Count > 0 ? 760 : 460, Close);
             col.spacing = 12;
             var head = Ui.Row(col.transform, 10);
             head.childForceExpandWidth = false;
@@ -1701,6 +1683,16 @@ namespace Hommage.UnityUI
             Ui.Layout(brow, prefH: Ui.Mobile ? 40 : 34, flexH: 0);
             if (next != null) ActionButton(brow.transform, label, next);
             else Ui.Label(brow.transform, $"<color={Ui.AccentHex}>✓ {done}</color>", 16);
+            if (sold.Count > 0)
+            {
+                body2.GetComponent<LayoutElement>().flexibleHeight = 0;
+                Ui.Label(col.transform, $"<b>{(sold[0].Potion ? "Potions" : "Machines")}</b>  <color={Ui.MutedHex}><size=13>{(sold[0].Potion ? "each lasts one fight; buy it again for the next" : "one of each")}</size></color>", 17, Ui.Ink);
+                var area = Ui.Node("Sold", col.transform);
+                Ui.Layout(area, flexH: 1, flexW: 1);
+                float scroll = 1;
+                var list = ScrollColumn(area, 8, ref scroll);
+                foreach (var m in sold) BoughtExtraCell(list.transform, you, m, 64);
+            }
             if (!string.IsNullOrEmpty(session.Message)) Ui.Layout(Ui.Label(col.transform, session.Message, 14, Ui.Accent), prefH: 22, flexH: 0);
         }
 
@@ -1902,13 +1894,55 @@ namespace Hommage.UnityUI
                 if (chain.Count > 1) { var c = chain; list.Add(p => ChainTile(p, you, c)); continue; }
                 var r = root;
                 list.Add(p => ExtraTile(p, you, r));
-                foreach (var d in all.Where(x => x.Requires == root.Name && !IsMachine(x))) { var dd = d; list.Add(p => ExtraTile(p, you, dd)); }
+                foreach (var d in all.Where(x => x.Requires == root.Name && !InRecruit(x))) { var dd = d; list.Add(p => ExtraTile(p, you, dd)); }
             }
             return list;
         }
 
         /// <summary>The Workshop's machines (Ballista, First Aid Tent, Catapult): bought in the Recruit window (user, 24 Dec).</summary>
         static bool IsMachine(ExtraDef e) => e.Requires == Extras.Workshop;
+
+        /// <summary>Bought from the unit list and their building's window, not the Build screen: machines and potions.</summary>
+        static bool InRecruit(ExtraDef e) => IsMachine(e) || e.Potion;
+
+        /// <summary>
+        /// A machine or a potion as a row cell (Recruit, and its building's window): picture, what it does, and Buy (a
+        /// machine once; a potion for each fight).
+        /// </summary>
+        void BoughtExtraCell(Transform parent, PlayerState you, ExtraDef m, float size)
+        {
+            bool have = m.Potion ? you.HasPotion(m.Name) : you.HasExtra(m.Name);
+            bool built = you.HasExtra(m.Requires);
+            var cell = Ui.Round(Ui.Box(parent, have ? Ui.CardColor(you.Faction.Name, 0.3f) : Ui.Panel, m.Name), 8, Ui.Shape.Flat);
+            Ui.Layout(cell, flexW: 1, prefH: size + 16);
+            var inner = Ui.Row(cell.transform, 8, 4);
+            inner.childForceExpandHeight = false;
+            inner.childAlignment = TextAnchor.MiddleLeft;
+            Ui.Stretch((RectTransform)inner.transform);
+            var frame = Ui.Round(Ui.Box(inner.transform, Ui.Border, "Picture"), 8, Ui.Shape.Flat, shadow: true);
+            Ui.Layout(frame, prefW: size, minW: size, prefH: size, minH: size, flexW: 0);
+            var art = BuildingArt(you.Faction.Name, m.Name);
+            if (art != null)
+            {
+                var raw = Ui.Node("Art", frame.transform).gameObject.AddComponent<RawImage>();
+                raw.texture = art; raw.raycastTarget = false;
+                Ui.Stretch(raw.rectTransform, 3, 3, 3, 3);
+                var fit = raw.gameObject.AddComponent<AspectRatioFitter>();
+                fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                fit.aspectRatio = art.width / (float)art.height;
+            }
+            else Ui.Stretch(Ui.Title(frame.transform, Mono(m.Name), 26, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter).rectTransform);
+            if (!built) LockOverlay((RectTransform)frame.transform);
+            var info = Ui.Column(inner.transform, 3, 0);
+            info.childForceExpandWidth = false;
+            Ui.Layout(info, flexW: 1, minW: portrait ? 0 : 200);
+            Ui.Label(info.transform, $"<b>{m.Name}</b>  <color={Ui.MutedHex}><size=12>{(m.Potion ? "potion · this fight only" : "machine")}</size></color>\n<color={Ui.MutedHex}><size=12>{m.Description}</size></color>", 14);
+            var buttons = Ui.Row(info.transform, 6);
+            buttons.childForceExpandWidth = false;
+            Ui.Layout(buttons, prefH: Ui.Mobile ? 38 : 32, flexH: 0);
+            if (have) Ui.Label(buttons.transform, $"<color={Ui.AccentHex}>✓ {(m.Potion ? "Ready for this fight" : "Bought")}</color>", 14);
+            else ActionButton(buttons.transform, "Buy", TurnAction.BuildExtra(m.Name));
+        }
 
         static readonly Dictionary<string, Texture2D> buildingArt = new Dictionary<string, Texture2D>();
         static readonly Dictionary<string, Texture2D> heroArt = new Dictionary<string, Texture2D>();
@@ -2137,7 +2171,7 @@ namespace Hommage.UnityUI
                     bool h = e.Potion ? you.HasPotion(e.Name) : you.HasExtra(e.Name);
                     string text = (e.Requires != null && !you.HasExtra(e.Requires) ? $"Needs the {e.Requires}. " : "") + e.Description;
                     return (e.Name, text, h ? null : TurnAction.BuildExtra(e.Name), e.Potion ? "Buy" : "Build", done, BuildingArt(you.Faction.Name, e.Name));
-                }));
+                }, e.Name));
         }
 
         /// <summary>A building with levels, each needing the one before (the Mages Guild): one button for the next level.</summary>
@@ -3274,6 +3308,35 @@ namespace Hommage.UnityUI
                 }
                 var tileHover = FindObjectsByType<UnitCardHover>(FindObjectsSortMode.None).FirstOrDefault();
                 if (tileHover != null) { tileHover.OnPointerEnter(null); yield return Shot(dir, "fight-late-tile-hold"); Tooltip.Hide(); }
+                Application.Quit();
+                yield break;
+            }
+            if (Array.IndexOf(demoArgs, "-hommageDemoExtras") >= 0)
+            {
+                heroIntro = false;
+                foreach (var (faction, building) in new[] { ("Orcs", Extras.PotionTent), ("Humans", Extras.Workshop) })
+                {
+                    session.StartGame(faction, "Elves", 11, opponent: MakeOpponent());
+                    PlayOn(4);
+                    var me = session.Player(session.Me);
+                    for (int k = 0; k < 6 && !me.HasExtra(building); k++)
+                    {
+                        if (session.CanApply(TurnAction.BuildExtra(building))) session.Apply(TurnAction.BuildExtra(building));
+                        else PlayOn(session.Round);
+                    }
+                    modifierSeenRound = campSeenRound = merchantSeenRound = sellSeenRound = session.Round;
+                    var e = Extras.Named(building);
+                    OpenBuilding(() => (e.Name, e.Description, me.HasExtra(e.Name) ? null : TurnAction.BuildExtra(e.Name), "Build", "Built", BuildingArt(me.Faction.Name, e.Name)), e.Name);
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Shot(dir, "extras-window-" + faction.ToLowerInvariant());
+                    buildingInfo = null;
+                    recruitAll = true; recruitAllBuyableOnly = false; recruitAllScroll = 0; Render();
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Shot(dir, "extras-recruit-" + faction.ToLowerInvariant());
+                    recruitAll = false;
+                    yield return Shot(dir, "extras-build-" + faction.ToLowerInvariant());
+                    Render();
+                }
                 Application.Quit();
                 yield break;
             }
