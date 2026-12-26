@@ -42,9 +42,9 @@ namespace Hommage.Core.Tests
                 var e = Extras.EconomyFor(kv.Key);
                 Assert.That(e.Name, Is.EqualTo(kv.Value.name));
                 Assert.That(Extras.Cost(new GameRules(), e), Is.InRange(kv.Value.cost - 2, kv.Value.cost + 2), e.Name + ": the user's price, tuned by at most 2");
-                Assert.That(Extras.For(kv.Key, Rules()), Does.Contain(e));
-                Assert.That(Extras.For(kv.Key, new GameRules { UseExtraBuildings = true, UseFactionEconomy = false }), Does.Not.Contain(e));
-                Assert.That(Extras.For(kv.Key, new GameRules { UseExtraBuildings = false }), Does.Not.Contain(e));
+                Assert.That(Extras.For(kv.Key, Rules()).Contains(e), Is.True);
+                Assert.That(Extras.For(kv.Key, new GameRules { UseExtraBuildings = true, UseFactionEconomy = false }).Contains(e), Is.False);
+                Assert.That(Extras.For(kv.Key, new GameRules { UseExtraBuildings = false }).Contains(e), Is.False);
             }
         }
 
