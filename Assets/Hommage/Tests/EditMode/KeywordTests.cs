@@ -190,6 +190,17 @@ namespace Hommage.Core.Tests
             Assert.That(f.Events.Count(e => e.Type == FightEventType.SpearStrike), Is.EqualTo(1));
         }
 
+        [TestCase(true, 2)]
+        [TestCase(false, 1)]
+        public void HeavyCountsInTheSpearStrike(bool heavy, int expected)
+        {
+            // user, 26 Dec: the Unicorn (Spear, Heavy 1) strikes its armoured killer through the armour
+            var uni = heavy ? U("Uni", 2, 1, "Spear", "Heavy 1") : U("Uni", 2, 1, "Spear");
+            var f = F(new[] { uni }, new[] { U("Knight", 3, 20, "Armor 1") });
+            f.Run();
+            Assert.That(f.Events.First(e => e.Type == FightEventType.SpearStrike).Amount, Is.EqualTo(expected));
+        }
+
         [TestCase("Ranged")]
         [TestCase("Half-Ranged")]
         public void NoSpearStrikeAgainstRangedKillers(string keyword)

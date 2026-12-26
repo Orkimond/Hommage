@@ -108,7 +108,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Smaug", Faction = "Elves", GoldDelta = -1, SingleUnit = "Dragon", SingleUnitBuildingExtra = -3,   // user, 26 Dec: 1 dearer (was -4)
+                Name = "Smaug", Faction = "Elves", GoldDelta = -1, SingleUnit = "Dragon", SingleUnitBuildingExtra = -2,   // user, 26 Dec: 1 dearer (was -4), then 1 more that night
                 UnitMods = { new UnitMod { Unit = "Dragon", Add = new[] { "Super Cleave" } } },
                 Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building}. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack and +{hp} health instead.",
             },

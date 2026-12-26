@@ -50,8 +50,8 @@
           "base":    { "name": "Longbowman",        "cost":  6, "building":  7, "attack": 3, "health":  3, "keywords": ["Ranged", "Hunter"] },
           "upgrade": { "name": "Sniper",            "cost": 11, "building": 12, "attack": 2, "health":  3, "keywords": ["Ranged", "Attacks 2", "Pierce", "Hunter"] } },
         { "tier": 5,
-          "base":    { "name": "Dragon",            "cost": 14, "building": 15, "attack": 4, "health":  5, "keywords": ["Armor 1", "Flying", "Heavy 1", "Immune"] },
-          "upgrade": { "name": "Elder Dragon",      "cost": 20, "building": 17, "attack": 5, "health":  7, "keywords": ["Armor 1", "Flying", "Heavy 1", "Immune"] } }
+          "base":    { "name": "Dragon",            "cost": 14, "building": 16, "attack": 4, "health":  5, "keywords": ["Armor 1", "Flying", "Heavy 1", "Immune"] },
+          "upgrade": { "name": "Elder Dragon",      "cost": 20, "building": 17, "attack": 5, "health":  7, "keywords": ["Armor 1", "Flying", "Heavy", "Immune"] } }
       ]
     },
     {
