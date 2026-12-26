@@ -71,7 +71,7 @@ namespace Hommage.Core.Economy
         /// <summary>Rules text with the current tunable numbers filled in.</summary>
         public string Text => Description
             .Replace("{gold}", GoldDelta >= 0 ? "+" + GoldDelta : GoldDelta.ToString())
-            .Replace("{building}", SingleUnitBuildingExtra.ToString()).Replace("{t5}", SurchargeBase.ToString()).Replace("{t55}", SurchargeUpgrade.ToString()).Replace("{atk}", SingleUnitAttack.ToString()).Replace("{hp}", SingleUnitHealth.ToString());
+            .Replace("{building}", SingleUnitBuildingExtra < 0 ? $"{-SingleUnitBuildingExtra} less" : $"{SingleUnitBuildingExtra} more").Replace("{t5}", SurchargeBase.ToString()).Replace("{t55}", SurchargeUpgrade.ToString()).Replace("{atk}", SingleUnitAttack.ToString()).Replace("{hp}", SingleUnitHealth.ToString());
 
         public override string ToString() => Name;
     }
@@ -108,9 +108,9 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Smaug", Faction = "Elves", GoldDelta = -1, SingleUnit = "Dragon", SingleUnitBuildingExtra = -4,
+                Name = "Smaug", Faction = "Elves", GoldDelta = -1, SingleUnit = "Dragon", SingleUnitBuildingExtra = -3,   // user, 26 Dec: 1 dearer (was -4)
                 UnitMods = { new UnitMod { Unit = "Dragon", Add = new[] { "Super Cleave" } } },
-                Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building} more. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack and +{hp} health instead.",
+                Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building}. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack and +{hp} health instead.",
             },
             new HeroDef
             {
