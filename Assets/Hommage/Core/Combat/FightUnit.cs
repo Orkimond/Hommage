@@ -30,7 +30,7 @@ namespace Hommage.Core.Combat
         /// <summary>Weak X: its next attack has X less attack. Strengthen X: its next attack has X more, and Sweep X (user, 24 Dec).</summary>
         public int Weak { get; internal set; }
         public int Strengthen { get; internal set; }
-        /// <summary>Vulnerable X: it takes X extra damage the next time it is damaged.</summary>
+        /// <summary>Vulnerable X: the next hit on it has X more damage, added before armor (user, 26 Dec).</summary>
         public int Vulnerable { get; internal set; }
         /// <summary>Burn X: it takes X damage (ignoring armor) after its next activation. A heal or revive on it puts the burn out instead of healing (user, 24 Dec).</summary>
         public int Burn { get; internal set; }

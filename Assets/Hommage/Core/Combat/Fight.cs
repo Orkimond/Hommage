@@ -213,6 +213,9 @@ namespace Hommage.Core.Combat
                 {
                     // Simultaneous exchange: the waiting unit hits the new card first,
                     // then the new card makes its own activation even if that hit killed it.
+                    // A pair or triple acts as a whole (user, 26 Dec: killing its top used to split it, so the units
+                    // underneath never attacked).
+                    var played = u.Stack();
                     var w = o.Waiting;
                     int n = o.WaitingAttacks;
                     o.Waiting = null;
@@ -224,7 +227,7 @@ namespace Hommage.Core.Combat
                         ResolveAttacks(w, n, u);
                         foreach (var member in waitingStack.Skip(1)) if (member.IsAlive) ResolveAttacks(member, member.Def.AttackCount, u);
                     }
-                    Activate(u, allowDead: true);
+                    Activate(u, allowDead: true, played);
                 }
                 else
                 {
@@ -253,10 +256,12 @@ namespace Hommage.Core.Combat
         }
 
         /// <summary>Heal, then attack (AttackCount times).</summary>
-        internal void Activate(FightUnit u, bool allowDead)
+        /// <param name="played">The stack as it was played, for the simultaneous exchange with a waiting unit: all of its
+        /// members act, even those the waiting unit just killed.</param>
+        internal void Activate(FightUnit u, bool allowDead, List<FightUnit> played = null)
         {
             if (u.IsDead && !allowDead) return;
-            var stack = u.Stack();
+            var stack = played ?? u.Stack();
             Support(u);
             if (u.Def.Heal > 0) Heal(u);
             if (u.Def.Revive > 0) ReviveHeal(u);
@@ -265,7 +270,7 @@ namespace Hommage.Core.Combat
             var side = sides[u.Side];
             foreach (var member in stack.Skip(1))
             {
-                if (!member.IsAlive) continue;
+                if (!member.IsAlive && played == null) continue;
                 Support(member);
                 if (member.Def.Heal > 0) Heal(member);
                 if (member.Def.Revive > 0) ReviveHeal(member);
@@ -519,7 +524,7 @@ namespace Hommage.Core.Combat
                 var t = enemies[0];
                 int members = t.Stack().Count(m => m.IsAlive);
                 int raw = 1 + (members >= 3 ? 2 : members == 2 ? 1 : 0);   // Sweep
-                DealDamage(Machine(CatapultDef, p.Index), t, CombatMath.Damage(CatapultDef, t.Def, raw, t.ArmorLoss), FightEventType.Machine);
+                DealDamage(Machine(CatapultDef, p.Index), t, CombatMath.Damage(CatapultDef, t.Def, raw + TakeVulnerable(t), t.ArmorLoss), FightEventType.Machine);
             }
         }
 
@@ -599,7 +604,7 @@ namespace Hommage.Core.Combat
                     attack += sweep * Math.Min(2, Math.Max(0, members - 1));
                 }
                 u.AttacksMade++;
-                int dmg = CombatMath.Damage(u.Def, target.Def, attack, target.ArmorLoss - target.Toughen);
+                int dmg = CombatMath.Damage(u.Def, target.Def, attack + TakeVulnerable(target), target.ArmorLoss - target.Toughen);
                 target.Toughen = 0;
                 // Tower Shield: the target side's T1-T4 units take 1 less from T5 attackers.
                 var guard = Bonus(target.Side);
@@ -697,7 +702,7 @@ namespace Hommage.Core.Combat
 
         void DealDamage(FightUnit source, FightUnit target, int dmg, FightEventType kind)
         {
-            if (dmg > 0 && target.Vulnerable > 0) { dmg += target.Vulnerable; target.Vulnerable = 0; }   // Mages: Vulnerable X
+            if (dmg > 0 && target.Vulnerable > 0) { dmg += target.Vulnerable; target.Vulnerable = 0; }   // Vulnerable on damage that ignores armor (hits add it before armor)
             int before = target.Health;
             target.Health -= dmg;
             Emit(kind, source, target, dmg, target.Health);
@@ -722,7 +727,7 @@ namespace Hommage.Core.Combat
                 Emit(FightEventType.Death, target, under);   // Target = the stack member that takes its place
                 if (dmg - before > 0) DealDamage(source, under, dmg - before, FightEventType.PairSpill);
                 if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive && !((source.Def.Ranged || source.Def.HalfRanged) && !source.Blind))
-                    DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack), FightEventType.SpearStrike);
+                    DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack + TakeVulnerable(source)), FightEventType.SpearStrike);
                 return;
             }
             if (index >= 0) queue.RemoveAt(index);
@@ -736,15 +741,26 @@ namespace Hommage.Core.Combat
             if (cleaves && overflow > 0 && index >= 0 && index < queue.Count)
             {
                 var next = queue[index];
-                DealDamage(source, next, CombatMath.Damage(source.Def, next.Def, overflow), FightEventType.Cleave);
+                DealDamage(source, next, CombatMath.Damage(source.Def, next.Def, overflow + TakeVulnerable(next)), FightEventType.Cleave);
             }
 
             // Spear: only when killed by a normal attack from a non-ranged unit. Never chains.
             if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive
                 && !((source.Def.Ranged || source.Def.HalfRanged) && !source.Blind))
             {
-                DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack), FightEventType.SpearStrike);
+                DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack + TakeVulnerable(source)), FightEventType.SpearStrike);
             }
+        }
+
+        /// <summary>
+        /// Vulnerable X (user, 26 Dec): the next hit on the unit gets X more damage before armor, so it gets through armor,
+        /// and any hit uses it up. Damage that ignores armor (Burn, a spill into a pair, the Ballista) adds it in DealDamage.
+        /// </summary>
+        static int TakeVulnerable(FightUnit target)
+        {
+            int v = target.Vulnerable;
+            target.Vulnerable = 0;
+            return v;
         }
 
         void CheckForEnd()

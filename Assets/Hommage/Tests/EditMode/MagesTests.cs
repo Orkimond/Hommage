@@ -41,6 +41,21 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void Vulnerable_IsAddedBeforeArmor()
+        {
+            // user, 26 Dec: a 1-attack unit gets through 1 armor on a Vulnerable target, and uses the Vulnerable up
+            var f = F(new[] { U("Golem", 1, 9, "Applies Vulnerable 2", "Heavy 1"), U("Hitter", 1, 9) }, new[] { U("Target", 0, 20, "Armor 1") });
+            LayOut(f, 1);
+            f.Step();   // Golem: Heavy gets through the armor for 1, then Vulnerable 2
+            Assert.That(Find(f, "Target").Health, Is.EqualTo(19));
+            Assert.That(Find(f, "Target").Vulnerable, Is.EqualTo(2));
+            f.Step();
+            f.Step();   // Hitter: 1 + 2 - 1 armor
+            Assert.That(Find(f, "Target").Health, Is.EqualTo(17));
+            Assert.That(Find(f, "Target").Vulnerable, Is.EqualTo(0));
+        }
+
+        [Test]
         public void Burn_DamagesAfterTheUnitsNextActivation_IgnoringArmor()
         {
             var f = F(new[] { U("Djinn", 1, 9, "Applies Burn 1") }, new[] { U("Knight", 0, 5, "Armor 3") });

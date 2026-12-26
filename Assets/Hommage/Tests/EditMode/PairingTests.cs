@@ -34,6 +34,19 @@ namespace Hommage.Core.Tests
             Assert.That(Find(f, "Brute").Health, Is.EqualTo(7));
         }
 
+        [Test]
+        public void APairWhoseTopIsKilledByAWaitingUnit_StillAttacksWithBoth()
+        {
+            // user, 26 Dec (bug): the waiting unit's strike killed the top, which split the pair, so the one underneath never attacked
+            var pike = U("Pikeman", 1, 1);
+            var f = new Fight(new[] { U("Waiter", 1, 20) }, new[] { pike, pike }, 0, null, stackSize: d => d.Name == "Pikeman" ? 2 : 1);
+            f.Step();   // A plays the Waiter: no target, it waits
+            Assert.That(f.A.Waiting?.Def.Name, Is.EqualTo("Waiter"));
+            f.Step();   // B plays the pair: the Waiter kills the top (no spill), then both Pikemen strike
+            Assert.That(f.Events.Count(e => e.Type == FightEventType.Attack && e.Actor.Def.Name == "Pikeman"), Is.EqualTo(2));
+            Assert.That(Find(f, "Waiter").Health, Is.EqualTo(18));
+        }
+
         static Game NewGame(string a, string b, int gold = 200)
         {
             var rules = GameRules.Simulation();
