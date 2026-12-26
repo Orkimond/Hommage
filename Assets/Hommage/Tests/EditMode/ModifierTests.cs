@@ -66,6 +66,27 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void CalendarSlots_MatchWhatTheRoundsHold()
+        {
+            var rules = Hommage.Core.Play.GameSession.DefaultRules();
+            var expected = "N C B I D M B I D C B I D M B I D C D I D D";   // rounds 1-22
+            var slots = string.Join(" ", Enumerable.Range(1, 22).Select(r => Calendar.Slot(r, rules).ToString().Substring(0, 1)));
+            Assert.That(slots, Is.EqualTo(expected));
+            Assert.That(Calendar.ItemTier(12, rules), Is.EqualTo(3));
+            // and the game agrees: every daily round has a daily modifier, every camp round a camp
+            var g = new Game(T.RulesData.Faction("Humans"), T.RulesData.Faction("Orcs"), new PassController(), new PassController(), rules, new SeededRng(5)).Run();
+            foreach (var r in g.History.Take(22))
+            {
+                var s = Calendar.Slot(r.Round, rules);
+                if (s == CalendarSlot.Camp) Assert.That(r.Event, Is.EqualTo(RoundEvent.Camp));
+                if (s == CalendarSlot.Merchant) Assert.That(r.Event, Is.EqualTo(RoundEvent.Merchant));
+                if (s == CalendarSlot.Items) Assert.That(r.Event, Is.EqualTo(RoundEvent.Item));
+                if (s == CalendarSlot.Daily) Assert.That(r.Modifier, Is.Not.Null, $"round {r.Round}");
+                if (s == CalendarSlot.Battlefield) Assert.That(r.Battlefield, Is.Not.Null, $"round {r.Round}");
+            }
+        }
+
+        [Test]
         public void TheAISellsOnSomeSellingDays()
         {
             int sold = 0, days = 0;

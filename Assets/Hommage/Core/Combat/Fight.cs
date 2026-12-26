@@ -383,6 +383,19 @@ namespace Hommage.Core.Combat
             return suits.Count > 0 ? suits[R(suits.Count)] : R(3);
         }
 
+        /// <summary>Simulator test switch (--guild-old-debuffs): the Guild's debuff choice from before 26 Dec.</summary>
+        public static bool GuildOldDebuffs;
+
+        /// <summary>Before 26 Dec: Weak, Vulnerable or Burn at random; Blind only to ranged, Slow only to flying or mounted.</summary>
+        int OldGuildChoice(FightUnit t)
+        {
+            var d = t.Def;
+            var kinds = new List<int>(5) { 0, 1, 2 };
+            if (d.Ranged || d.HalfRanged) kinds.Add(3);
+            if (d.Flying || d.Mounted) kinds.Add(4);
+            return kinds[R(kinds.Count)];
+        }
+
         /// <summary>Mages Guild (random buffs on allies, debuffs on enemies, one each per level) and the Hexblade's hex, before the first card.</summary>
         void StartOfFightCasts()
         {
@@ -402,7 +415,7 @@ namespace Hommage.Core.Combat
                 {
                     if (mine.Count > 0) GiveBuff(null, mine[R(mine.Count)], R(RandomBuffKinds), 1);
                     var open = theirs.Where(t => !t.Def.Immune).ToList();   // the Guild's debuffs go to enemies they can affect
-                    if (open.Count > 0) { var t = open[R(open.Count)]; GiveDebuff(null, t, MagicChoice(t), 1); }   // user, 26 Dec: as Magical Attack
+                    if (open.Count > 0) { var t = open[R(open.Count)]; GiveDebuff(null, t, GuildOldDebuffs ? OldGuildChoice(t) : MagicChoice(t), 1); }   // user, 26 Dec: as Magical Attack
                 }
                 for (int i = 0; i < b.HexStart && i < sides[1 - s].Deck.Count; i++)
                 {

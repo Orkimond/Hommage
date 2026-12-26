@@ -10,6 +10,9 @@ namespace Hommage.Core.Economy
     /// <summary>What happens at the start of a round besides income (user's round 5-6 answers, 23 Dec 2026).</summary>
     public enum RoundEvent { None, Item, Merchant, Camp }
 
+    /// <summary>What a round of the calendar holds (the in-game calendar, user 26 Dec). One per round, in Game.BeginRound's order.</summary>
+    public enum CalendarSlot { Nothing, Camp, Merchant, Battlefield, Items, Daily }
+
     /// <summary>
     /// The event calendar (user, 23 Dec): mercenary camps in rounds 2, 10 and 18 (T1.5, T3.5 and T5.5 strength),
     /// the Travelling Merchant in rounds 6 and 14, items every 4th round as before. An event replaces the daily modifier.
@@ -31,6 +34,27 @@ namespace Hommage.Core.Economy
 
         /// <summary>Tier of the mercenaries at a camp round (1, 3 or 5: shown as T1.5, T3.5, T5.5), or 0.</summary>
         public static int CampTier(int round) => CampRounds.TryGetValue(round, out int t) ? t : 0;
+
+        /// <summary>
+        /// What round <paramref name="round"/> holds, as Game.BeginRound decides it: a camp or the merchant, else a new
+        /// battlefield (which replaces the daily event), else an item offer, else a random daily event (none in round 1).
+        /// </summary>
+        public static CalendarSlot Slot(int round, GameRules rules)
+        {
+            var e = EventAt(round, rules);
+            if (e == RoundEvent.Camp) return CalendarSlot.Camp;
+            if (e == RoundEvent.Merchant) return CalendarSlot.Merchant;
+            if (rules.UseBattlefields && Battlefields.StartRounds.Contains(round)) return CalendarSlot.Battlefield;
+            if (e == RoundEvent.Item) return CalendarSlot.Items;
+            return rules.UseModifiers && round >= 2 ? CalendarSlot.Daily : CalendarSlot.Nothing;
+        }
+
+        /// <summary>Item tier offered in an item round (1-5), or 0.</summary>
+        public static int ItemTier(int round, GameRules rules)
+        {
+            int interval = Math.Max(1, rules.ItemInterval);
+            return round % interval == 0 && round / interval >= 1 && round / interval <= 5 ? round / interval : 0;
+        }
     }
 
     /// <summary>A fight modifier that lasts several rounds (user, 23 Dec).</summary>

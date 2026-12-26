@@ -1314,6 +1314,8 @@ namespace Hommage.UnityUI
             if (portrait) Ui.Layout((Component)armies, prefH: 40 * Ui.TextScale);
             ArmyButton(armies, portrait ? $"Army · {you.Army.Count}" : $"Your army · {you.Army.Count} ›", 1);
             ArmyButton(armies, portrait ? $"<color={Ui.FactionHex(opp.Faction.Name)}>{opp.Faction.Name}</color> · {opp.Army.Count}" : $"<color={Ui.FactionHex(opp.Faction.Name)}>{opp.Faction.Name}</color> army · {opp.Army.Count} ›", 2);
+            var cal = Ui.Btn(armies, portrait ? "Calendar" : "Calendar ›", () => { calendarPopup = true; Render(); }, Ui.Raised, 15);
+            Ui.Layout(cal, prefH: 40 * Ui.TextScale, flexW: 1);
             if (you.CampOffer != null) EventButton(armies, portrait ? "Camp" : "Mercenary camp ›", () => { campSeenRound = 0; Render(); });
             if (you.MerchantOffer != null) EventButton(armies, portrait ? "Merchant" : "Merchant ›", () => { merchantSeenRound = 0; Render(); });
             if (you.Selling != SellEvent.None && you.SellsLeft > 0) EventButton(armies, portrait ? "Sell" : "Sell units ›", () => { sellSeenRound = 0; Render(); });
@@ -1387,6 +1389,7 @@ namespace Hommage.UnityUI
                     newBattlefield ? $"Battlefield for {Battlefields.Duration} rounds: {game.ActiveBattlefield.Name}. {game.ActiveBattlefield.Description}." : null,
                 }.Where(t => t != null)));
             else if (recruitAll) RecruitAllWindow(you);
+            else if (calendarPopup) CalendarPopup();
             else if (armyPopup != 0) ArmyPopup(armyPopup == 1 ? you : opp, armyPopup == 1);
         }
 
@@ -2010,6 +2013,135 @@ namespace Hommage.UnityUI
         }
 
         int sellSeenRound;
+        bool calendarPopup;
+
+        static readonly Color CalCamp = Ui.Hex("#8a5a2b"), CalMerchant = Ui.Hex("#7d6b26"), CalBattlefield = Ui.Hex("#2f6b55"),
+            CalItems = Ui.Hex("#5d4b8e"), CalDaily = Ui.Hex("#3b4f6b");
+
+        /// <summary>
+        /// The calendar (user, 26 Dec): rounds 1-20 and what each holds. Past rounds show what was drawn (the daily event,
+        /// the battlefield), this round is outlined, later rounds show their kind. Hover or hold a round for the details.
+        /// </summary>
+        void CalendarPopup()
+        {
+            void Close() { calendarPopup = false; Render(); }
+            var col = Modal("Calendar", portrait ? 860 : 1180, portrait ? 940 : 540, Close);
+            col.spacing = 10;
+            Ui.Title(col.transform, "Calendar", 28, Ui.Accent);
+            Ui.Label(col.transform, "What each round brings. A battlefield lasts 3 rounds. Daily events are drawn at random; from round 21 every round has one. Hover a round for details.", 15, Ui.Muted);
+            int cols = portrait ? 4 : 10;
+            for (int r0 = 1; r0 <= 20; r0 += cols)
+            {
+                var row = Ui.Row(col.transform, 6);
+                row.childForceExpandHeight = true;
+                Ui.Layout(row, prefH: portrait ? 132 : 128, flexH: 0);
+                for (int r = r0; r < r0 + cols; r++) CalendarCell(row.transform, r);
+            }
+            var key = Ui.Row(col.transform, 14);
+            key.childForceExpandWidth = false;
+            key.childAlignment = TextAnchor.MiddleLeft;
+            Ui.Layout(key, prefH: portrait ? 64 : 30, flexH: 0);
+            foreach (var (c, name) in new[] { (CalCamp, "Mercenary camp"), (CalMerchant, "Merchant"), (CalBattlefield, "Battlefield"), (CalItems, "Item"), (CalDaily, "Daily event") })
+            {
+                var sw = Ui.Round(Ui.Box(key.transform, c, "Key"), 4, Ui.Shape.Panel);
+                Ui.Layout(sw, prefW: 16, prefH: 16, flexW: 0);
+                Ui.Layout(Ui.Label(key.transform, name, 14, Ui.Muted), flexW: 0);
+            }
+            Ui.Spacer(col.transform, flexH: 1);
+            var ok = Ui.Btn(col.transform, "Close", Close, Ui.Raised, 16, sound: "close");
+            Ui.Layout(ok, prefH: 44);
+        }
+
+        /// <summary>One round of the calendar: its kind, what was drawn (if it has happened) and the battlefield in effect.</summary>
+        void CalendarCell(Transform parent, int r)
+        {
+            var game = session.Game;
+            var rules = game.Rules;
+            var slot = Calendar.Slot(r, rules);
+            bool past = r < session.Round, now = r == session.Round;
+            var rec = game.History.FirstOrDefault(h => h.Round == r);
+            string drawn = past ? rec?.Modifier : now ? game.CurrentModifier : null;
+            string field = past ? rec?.Battlefield : now ? game.ActiveBattlefield?.Name : null;
+            bool fieldRound = rules.UseBattlefields && Battlefields.StartRounds.Any(s => r >= s && r < s + Battlefields.Duration);
+            string title, sub, tip;
+            Color c;
+            switch (slot)
+            {
+                case CalendarSlot.Camp:
+                    int ct = Calendar.CampTier(r);
+                    (title, sub, c) = ("Camp", $"T{ct}.5 mercenaries", CalCamp);
+                    tip = $"Mercenary camp: hire 1 of 2 T{ct}.5 mercenaries (optional).";
+                    break;
+                case CalendarSlot.Merchant:
+                    (title, sub, c) = ("Merchant", $"items to T{Merchant.MaxTier(r, rules)}", CalMerchant);
+                    tip = "Travelling Merchant: buy 1 of 3 items (optional); one is on sale, one in short supply.";
+                    break;
+                case CalendarSlot.Battlefield:
+                    (title, sub, c) = ("Battlefield", field ?? "new, random", CalBattlefield);
+                    tip = field != null ? $"Battlefield for {Battlefields.Duration} rounds: {field}. {Battlefields.Named(field)?.Description}." : $"A new battlefield starts and lasts {Battlefields.Duration} rounds (drawn at random, no repeats).";
+                    break;
+                case CalendarSlot.Items:
+                    int it = Calendar.ItemTier(r, rules);
+                    (title, sub, c) = ("Item", $"choose a T{it} item", CalItems);
+                    tip = $"Item round: choose 1 of 2 T{it} items, free.";
+                    break;
+                case CalendarSlot.Daily:
+                    (title, sub, c) = ("Daily event", drawn != null ? ShortEvent(drawn) : "random", CalDaily);
+                    tip = drawn ?? "A random daily event: gold equal to the round, every bank's timer ticks, a tier's bank -1 or grows sooner, half of the T1 units lost (from round 4), or a selling day: Market day or Clearance (from round 4).";
+                    break;
+                default:
+                    (title, sub, c) = ("Start", "", Ui.Panel2);
+                    tip = "Round 1: 10 gold plus your hero's, and nothing else.";
+                    break;
+            }
+            if (past) c = Color.Lerp(c, Ui.Panel, 0.6f);
+            var cell = Ui.Round(Ui.Box(parent, c, $"Round {r}"), 8, Ui.Shape.Panel);
+            cell.raycastTarget = true;
+            if (fieldRound && slot != CalendarSlot.Battlefield)
+                tip += $"\nBattlefield in effect: {field ?? "this one's"}" + (field != null ? $" ({Battlefields.Named(field)?.Description})." : " (drawn in its first round).");
+            cell.gameObject.AddComponent<KeywordHover>().Text = $"<b>Round {r}</b>: {tip}";
+            Ui.Layout(cell, flexW: 1);
+            if (now)
+            {
+                var o = cell.gameObject.AddComponent<Outline>();
+                o.effectColor = Ui.Accent;
+                o.effectDistance = new Vector2(3, 3);
+            }
+            var inner = Ui.Column(cell.transform, 2, 6);
+            inner.childForceExpandHeight = false;
+            inner.childAlignment = TextAnchor.UpperCenter;
+            Ui.Stretch((RectTransform)inner.transform);
+            Color ink = past ? Ui.Muted : Ui.Ink;
+            Ui.Layout(Ui.Label(inner.transform, now ? $"<color={Ui.AccentHex}><b>Round {r}</b></color>" : $"Round {r}", 12, Ui.Muted, TextAnchor.MiddleCenter), prefH: 16);
+            var t = Ui.Label(inner.transform, $"<b>{title}</b>", 15, ink, TextAnchor.MiddleCenter);
+            Ui.Layout(t, prefH: 20);
+            var st = Ui.Label(inner.transform, sub, 12, ink, TextAnchor.UpperCenter);
+            st.verticalOverflow = VerticalWrapMode.Truncate;
+            Ui.Layout(st, prefH: 32, flexH: 1);
+            if (fieldRound)
+            {
+                var band = Ui.Round(Ui.Box(inner.transform, Color.Lerp(CalBattlefield, Ui.Page, past ? 0.5f : 0.15f), "Battlefield"), 4, Ui.Shape.Panel);
+                Ui.Layout(band, prefH: 22, flexH: 0);
+                var bl = Ui.Label(band.transform, field ?? "battlefield", 11, ink, TextAnchor.MiddleCenter);
+                bl.verticalOverflow = VerticalWrapMode.Truncate;
+                Ui.Stretch(bl.rectTransform, 2, 0, 2, 0);
+            }
+        }
+
+        /// <summary>A daily event's name, short enough for a calendar square.</summary>
+        static string ShortEvent(string m)
+        {
+            var tier = System.Text.RegularExpressions.Regex.Match(m, @"^Remove 1 from the T(\d)");
+            if (tier.Success) return $"T{tier.Groups[1].Value} bank -1";
+            tier = System.Text.RegularExpressions.Regex.Match(m, @"^T(\d) pool's next");
+            if (tier.Success) return $"T{tier.Groups[1].Value} bank grows sooner";
+            if (m.StartsWith("Each player gains gold")) return "gold = the round";
+            if (m.StartsWith("All pool timers")) return "every bank ticks";
+            if (m.StartsWith("Destroy half")) return "half of T1 lost";
+            int colon = m.IndexOf(':');
+            var s = colon > 0 ? m.Substring(0, colon) : m;
+            return s.Length > 24 ? s.Substring(0, 23) + "…" : s;
+        }
 
         /// <summary>
         /// Selling days (user, 26 Dec; S111): your army, cheapest first, with a Sell button on each kind of unit. Market day sells
@@ -2739,6 +2871,9 @@ namespace Hommage.UnityUI
                 yield return Shot(dir, "sell-popup");
                 var cheapest = session.Player(session.Me).Army.OrderBy(u => u.TierRank).FirstOrDefault();
                 if (cheapest != null && session.Apply(TurnAction.Sell(cheapest))) { sellSeenRound = modifierSeenRound = session.Round; Render(); yield return new WaitForSeconds(0.35f); yield return Shot(dir, "sell-after"); }
+                sellSeenRound = modifierSeenRound = session.Round; calendarPopup = true; Render();
+                yield return new WaitForSeconds(0.35f);
+                yield return Shot(dir, "calendar");
                 Application.Quit();
                 yield break;
             }

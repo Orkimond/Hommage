@@ -95,6 +95,7 @@ namespace Hommage.Tools
                     case "--guild": { var g = Next().Split(','); Extras.SetGuildCosts(int.Parse(g[0], CultureInfo.InvariantCulture), int.Parse(g[1], CultureInfo.InvariantCulture)); } break;
                     case "--only-faction": BatchConfig.OnlyFaction = Next(); break;   // "Mages", or "Mages+Undead" for that one matchup
                     case "--corpses-own": GameRules.DefaultCorpses = CorpseSource.Own; break;
+                    case "--guild-old-debuffs": Hommage.Core.Combat.Fight.GuildOldDebuffs = true; break;   // test: the Guild's debuffs as before 26 Dec
                     case "--corpses-all": GameRules.DefaultCorpses = CorpseSource.All; break;
                     case "--extra-cost":   // e.g. "Workshop=6,Ballista=4"
                         foreach (var kv in Next().Split(',')) { var parts = kv.Split('='); GameRules.DefaultExtraCosts[parts[0].Trim()] = int.Parse(parts[1], CultureInfo.InvariantCulture); }
