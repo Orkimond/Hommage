@@ -64,7 +64,8 @@ namespace Hommage.Core.Play
         void Record(string entry) { if (!replaying) Journal.Add(entry); }
 
         /// <summary>Rebuilds a game from <see cref="Journal"/> lines. False if the journal is empty or does not match.</summary>
-        public bool Replay(IReadOnlyList<string> journal, IPlayerController opponent)
+        /// <param name="rules">The game's rules if they weren't the default ones (a tutorial's).</param>
+        public bool Replay(IReadOnlyList<string> journal, IPlayerController opponent, GameRules rules = null)
         {
             if (journal == null || journal.Count == 0 || !journal[0].StartsWith("start|")) return false;
             try
@@ -75,7 +76,7 @@ namespace Hommage.Core.Play
                     var p = line.Split('|');
                     switch (p[0])
                     {
-                        case "start": StartGame(p[1], p[2], ulong.Parse(p[3]), opponent: opponent, yourHero: p[4].Length == 0 ? null : p[4]); break;
+                        case "start": StartGame(p[1], p[2], ulong.Parse(p[3]), rules, opponent, p[4].Length == 0 ? null : p[4], p.Length > 5 && p[5].Length > 0 ? p[5] : null); break;
                         case "apply":
                             var kind = (TurnActionKind)Enum.Parse(typeof(TurnActionKind), p[1]);
                             int tier = int.Parse(p[2]);
@@ -118,7 +119,9 @@ namespace Hommage.Core.Play
             UseEvents = true, UseBattlefields = true, UseExtraBuildings = true };   // variety mechanics (Plan Advanced rounds 5-6)
 
         /// <param name="yourHero">Hero name, or null / "Random" for a random one. The opponent's hero is always random.</param>
-        public void StartGame(string yourFaction, string opponentFaction, ulong seed, GameRules rules = null, IPlayerController opponent = null, string yourHero = null)
+        /// <param name="opponentHero">The opponent's hero (a tutorial's); null for a random one.</param>
+        public void StartGame(string yourFaction, string opponentFaction, ulong seed, GameRules rules = null, IPlayerController opponent = null, string yourHero = null,
+            string opponentHero = null)
         {
             Seed = seed;
             Me = 0;
@@ -127,9 +130,9 @@ namespace Hommage.Core.Play
             ClearOnline();
             if (opponent != null) OpponentController = opponent;
             if (!replaying) Journal.Clear();
-            Record($"start|{yourFaction}|{opponentFaction}|{seed}|{yourHero ?? ""}");
+            Record($"start|{yourFaction}|{opponentFaction}|{seed}|{yourHero ?? ""}" + (opponentHero != null ? "|" + opponentHero : ""));
             Game = new Game(Data.Faction(yourFaction), Data.Faction(opponentFaction), new HumanSeat(), OpponentController,
-                rules ?? DefaultRules(), new SeededRng(seed), Heroes.Named(yourHero ?? ""));
+                rules ?? DefaultRules(), new SeededRng(seed), Heroes.Named(yourHero ?? ""), opponentHero != null ? Heroes.Named(opponentHero) : null);
             Fight = null;
             Message = $"Round 1: you start with {Game.Players[You].Gold} gold and your Tier 1 building.";
             Game.BeginRound();

@@ -23,7 +23,7 @@ namespace Hommage.UnityUI
     /// Keys: Space = step the fight, P = auto-play, S = skip the fight, Enter = end turn / next round.
     /// Command line: -hommageDemo &lt;folder&gt; plays a scripted game and saves screenshots there, then quits.
     /// </summary>
-    public sealed class HommageApp : MonoBehaviour
+    public sealed partial class HommageApp : MonoBehaviour
     {
         [Tooltip("Assets/Hommage/Data/units.json")]
         public TextAsset unitsJson;
@@ -78,6 +78,7 @@ namespace Hommage.UnityUI
             gameData = data;
             valueTable = LoadValues(data);
             session = new GameSession(data);
+            if (!DifficultyOpen(aiChoice)) aiChoice = "Easy";   // Medium and Hard wait for the Strategy tutorial
             session.Changed += Render;
             session.Changed += SaveGame;
             Render();
@@ -136,11 +137,12 @@ namespace Hommage.UnityUI
 
         void SaveGame()
         {
-            if (session.Online) return;
+            if (session.Online || DemoFolder() != null) return;   // the screenshot demo never touches the player's saved game
             try
             {
                 bool live = session.Phase != SessionPhase.Setup && session.Phase != SessionPhase.GameOver && session.Journal.Count > 0;
-                if (live) System.IO.File.WriteAllText(SavePath, "ai|" + aiChoice + "\n" + string.Join("\n", session.Journal));
+                string tut = tutorialOn ? $"tutorial|{tutorialId}|{string.Join(",", tutorialSeen)}|{(tipsHidden ? 1 : 0)}\n" : "";
+                if (live) System.IO.File.WriteAllText(SavePath, "ai|" + aiChoice + "\n" + tut + string.Join("\n", session.Journal));
                 else if (System.IO.File.Exists(SavePath)) System.IO.File.Delete(SavePath);
             }
             catch (Exception e) { Debug.LogWarning("[Hommage] Could not save: " + e.Message); }
@@ -156,7 +158,18 @@ namespace Hommage.UnityUI
         {
             autoPlay = false;
             if (lines[0].StartsWith("ai|")) aiChoice = lines[0].Substring(3) == "Value AI" ? "Medium" : lines[0].Substring(3);
-            if (!session.Replay(lines.Skip(1).ToList(), MakeOpponent()))
+            var tut = lines.FirstOrDefault(l => l.StartsWith("tutorial|"))?.Split('|');
+            var def = tut != null ? Tutorials.Named(tut[1]) : null;
+            tutorialOn = def != null;
+            tutorialSeen.Clear();
+            if (def != null)
+            {
+                tutorialId = def.Id;
+                if (tut.Length > 2) foreach (var id in tut[2].Split(',')) if (id.Length > 0) tutorialSeen.Add(id);
+                tipsHidden = tut.Length > 3 && tut[3] == "1";
+            }
+            var journal = lines.SkipWhile(l => !l.StartsWith("start|")).ToList();
+            if (!session.Replay(journal, def != null ? def.NewOpponent() : MakeOpponent(), def?.Rules()))
             {
                 System.IO.File.Delete(SavePath);
                 Render();
@@ -415,7 +428,8 @@ namespace Hommage.UnityUI
         void StartGame()
         {
             string opponent = opponentChoice == "Random" ? Factions[UnityEngine.Random.Range(0, Factions.Length)] : opponentChoice;
-            string mine = yourFaction == "Random" ? Factions[UnityEngine.Random.Range(0, Factions.Length)] : yourFaction;
+            var open = Factions.Where(FactionOpen).ToArray();
+            string mine = yourFaction == "Random" ? open[UnityEngine.Random.Range(0, open.Length)] : yourFaction;
             autoPlay = false;
             heroIntro = heroChoice == "Random" || yourFaction == "Random";
             session.StartGame(mine, opponent, (ulong)DateTime.Now.Ticks, opponent: MakeOpponent(), yourHero: heroChoice == "Random" || yourFaction == "Random" ? null : heroChoice);
@@ -480,101 +494,6 @@ namespace Hommage.UnityUI
         }
 
         // ------------------------------------------------------------ tutorial
-
-        bool tutorialOn;
-        readonly HashSet<string> tutorialSeen = new HashSet<string>();
-        GameObject tutorialPanel;
-
-        /// <summary>The guided first game: Humans (Gwendalyn) against the Easy AI's Orcs, with tips as each idea comes up.</summary>
-        void StartTutorial()
-        {
-            tutorialOn = true;
-            tutorialSeen.Clear();
-            aiChoice = "Easy";
-            autoPlay = false;
-            session.StartGame("Humans", "Orcs", (ulong)DateTime.Now.Ticks, opponent: MakeOpponent(), yourHero: "Gwendalyn");
-        }
-
-        static readonly (string id, string title, string text)[] TutorialSteps =
-        {
-            ("welcome", "Welcome to Hommage", "You and the AI each build an army. Every round you both buy, then the two armies fight on their own. Win the fight to score a point. First to 10 points, and ahead, wins the game."),
-            ("gold", "Gold", "Your gold is the coin in the top bar. You start with 10, and from round 2 both players get the same random income each round (1.6 to 2 times the round number). Gold you don't spend carries over."),
-            ("cards", "Unit cards", "Each card is a unit: the coin is its cost, the sword its attack, the heart its health and the shield its armour. Keywords sit under the stats: press and hold one (or hover with a mouse) to read its rules."),
-            ("tiers", "Tiers, buildings and banks", "Units come in five tiers, one building button each. Your Tier 1 building is free. Tap a tier's button to build it and unlock its unit, then again for the upgrade building (T1.5, T2.5 ...) and the stronger unit. A tier's two units share one bank, shown on its button: buying takes a unit from it, and the bar shows when it next grows. Buy units in Recruit."),
-            ("locks", "Padlocks and red prices", "A padlock means a rule is in the way: the building isn't built, the bank is empty, or your hero forbids it. A red price only means you're short of gold."),
-            ("buy", "Your first turn", "Try it: open Recruit and buy a Spearman, or tap the T2 building and then recruit a Crossbowman. Auto-buy shows what the AI would do. Press End turn when you're done."),
-            ("fight", "The fight", "Both armies line up and units attack in turn, front first. Ranged and Flying units hit past the front line. Step through it, auto-play it or fast forward (keys: Space, P, F)."),
-            ("points", "Scoring", "The side with units left standing wins the round and scores a point; a draw scores for neither. Every unit you own fights again next round, so your army keeps growing."),
-            ("upgrade", "Upgrading", "Once a tier's upgrade building is built, Upgrade (in Recruit) turns one of your base units into the upgraded unit, for the difference in price. Both come from the same bank."),
-            ("modifier", "Round modifiers", "Most rounds have a modifier that changes the rules for that round only. It's shown when the round starts."),
-            ("items", "Items", "Every 4th round you choose one of two items. Items last for the rest of the game."),
-            ("faction", "Faction buildings", "After the tiers come your faction buildings. Pairing buildings make a tier's units fight in pairs (Horde units in threes); the unique building gives your faction a special bonus. They're expensive, so plan for them."),
-            ("hero", "Your hero", "Your hero changes your rules for the whole game (see Your army)."),
-            ("end", "That's the basics", "Tutorial complete. Keep playing this game, or start a new one from the top bar. You can turn tips back on with the Tutorial button on the start screen."),
-        };
-
-        bool TutorialApplies(string id)
-        {
-            if (session.Game == null) return false;
-            var ph = session.Phase;
-            int round = session.Round;
-            bool buying = ph == SessionPhase.Buying;
-            var you = session.Player(session.Me);
-            switch (id)
-            {
-                case "welcome": case "gold": case "cards": case "tiers": case "locks": case "buy": return buying && round == 1;
-                case "fight": return ph == SessionPhase.Fighting;
-                case "points": return ph == SessionPhase.FightOver;
-                case "upgrade": return buying && round >= 2;
-                case "modifier": return buying && session.Game.ActiveModifier != null;
-                case "items": return buying && you.PendingOffer != null;
-                case "faction": case "hero": return buying && round >= 3;
-                case "end": return buying && round >= 5;
-                default: return false;
-            }
-        }
-
-        void TutorialTip()
-        {
-            if (!tutorialOn || session.Phase == SessionPhase.Setup || session.Phase == SessionPhase.GameOver) return;
-            foreach (var step in TutorialSteps)
-            {
-                if (tutorialSeen.Contains(step.id) || !TutorialApplies(step.id)) continue;
-                if (step.id == "end" && TutorialSteps.Any(s => s.id != "end" && !tutorialSeen.Contains(s.id))) continue;
-                var hero = session.Player(session.Me).Hero;
-                ShowTip(step.id, step.title, step.id == "hero" && hero != null
-                    ? $"Your hero changes your rules for the whole game (see Your army). {hero.Name}: {hero.Text}" : step.text);
-                return;
-            }
-        }
-
-        void ShowTip(string id, string title, string text)
-        {
-            var panel = Ui.Box(body, new Color(0.13f, 0.15f, 0.2f, 0.97f), "Tutorial");
-            panel.raycastTarget = true;
-            tutorialPanel = panel.gameObject;
-            var outline = panel.gameObject.AddComponent<Outline>();
-            outline.effectColor = Ui.Accent;
-            outline.effectDistance = new Vector2(2, 2);
-            var r = panel.rectTransform;
-            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 1);
-            float w = Mathf.Min(portrait ? 680 : 640, body.rect.width - 24);
-            r.sizeDelta = new Vector2(w, (portrait ? 250 : 200) * Ui.TextScale);
-            r.anchoredPosition = new Vector2(0, -10);
-            var col = Ui.Column(panel.transform, 10, 20);
-            Ui.Stretch((RectTransform)col.transform);
-            int index = Array.FindIndex(TutorialSteps, s => s.id == id) + 1;
-            Ui.Label(col.transform, $"<b>{title}</b>  <size=13><color={Ui.MutedHex}>tip {index} of {TutorialSteps.Length}</color></size>", 20, Ui.Accent);
-            Ui.Layout(Ui.Label(col.transform, text, 15), flexH: 1);
-            var row = Ui.Row(col.transform, 10);
-            Ui.Layout(row, prefH: 40 * Ui.TextScale);
-            var skip = Ui.Btn(row.transform, "Skip tutorial", () => { tutorialOn = false; Render(); }, Ui.Raised, 14);
-            Ui.Layout(skip, flexW: 1, prefH: 40 * Ui.TextScale);
-            var next = Ui.Btn(row.transform, id == "end" ? "Finish" : "Got it", () => { tutorialSeen.Add(id); if (id == "end") tutorialOn = false; Render(); }, Ui.Accent, 16);
-            next.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
-            Ui.Layout(next, flexW: 2, prefH: 40 * Ui.TextScale);
-            row.childForceExpandHeight = false;
-        }
 
         static string Stat(string label, string value) =>
             $"<size=12><color={Ui.MutedHex}>{label}</color></size>\n<b>{value}</b>";
@@ -730,6 +649,11 @@ namespace Hommage.UnityUI
             Ui.Layout(a, prefH: 56);
             var alm = Ui.Btn(col.transform, "Almanac: units and keywords", () => { gameMenu = false; almanac = true; Render(); }, Ui.Raised, 18, sound: "open");
             Ui.Layout(alm, prefH: 56);
+            if (tutorialOn && tipsHidden)
+            {
+                var tips = Ui.Btn(col.transform, "Show the tutorial tips", () => { gameMenu = false; tipsHidden = false; Render(); }, Ui.Raised, 18);
+                Ui.Layout(tips, prefH: 56);
+            }
             var ng = Ui.Btn(col.transform, session.Online ? "Leave the online game…" : "New game…", () => { gameMenuConfirm = true; Render(); }, Ui.Raised, 18);
             Ui.Layout(ng, prefH: 56);
             Ui.Spacer(col.transform, flexH: 1);
@@ -817,7 +741,7 @@ namespace Hommage.UnityUI
 
         void BeginMatch(IMessageLink link, bool host)
         {
-            match = new OnlineMatch(session, link, host, VersionTag(), PlayerName, yourFaction, heroChoice, Factions);
+            match = new OnlineMatch(session, link, host, VersionTag(), PlayerName, yourFaction, heroChoice, Factions.Where(FactionOpen).ToArray());
             onlineView = "connecting";
             onlineError = null;
         }
@@ -1104,7 +1028,7 @@ namespace Hommage.UnityUI
                 return row.transform;
             }
             var top = Pair();
-            anchors["faction"] = SetupChoice(top, "faction", "Your faction", yourFaction, FactionBlurb(yourFaction), FactionTint(yourFaction), FactionArt(yourFaction), choiceH);
+            anchors["faction"] = SetupChoice(top, "faction", "Your faction", yourFaction, LockNote(faction: yourFaction) ?? FactionBlurb(yourFaction), FactionTint(yourFaction), FactionArt(yourFaction), choiceH);
             var hero = yourFaction == "Random" ? null : Heroes.Named(heroChoice);
             anchors["hero"] = SetupChoice(top, "hero", "Your hero", hero?.Name ?? "Random",
                 hero != null ? hero.Text : yourFaction == "Random" ? "a random hero of the random faction" : "one of your heroes, chosen at the start",
@@ -1114,7 +1038,7 @@ namespace Hommage.UnityUI
                 FactionTint(opponentChoice), FactionArt(opponentChoice), choiceH);
             var diff = Difficulties.FirstOrDefault(d => d.id == aiChoice);
             if (diff.id == null) diff = Difficulties[1];
-            anchors["difficulty"] = SetupChoice(bottom, "difficulty", "Difficulty", diff.id, diff.blurb, DifficultyTint, null, choiceH);
+            anchors["difficulty"] = SetupChoice(bottom, "difficulty", "Difficulty", diff.id, LockNote(difficulty: diff.id) ?? diff.blurb, DifficultyTint, null, choiceH);
 
             Ui.Label(col.transform,
                 $"First to 10 points wins. You start with 10 gold and your Tier 1 building. From round 2 both players get the same random income, {new GameRules().RandomIncomeMin:0.##}–{new GameRules().RandomIncomeMax:0.##} × the round number.\n" +
@@ -1128,22 +1052,29 @@ namespace Hommage.UnityUI
             {
                 var head = saved.FirstOrDefault(l => l.StartsWith("start|"))?.Split('|');
                 int rounds = saved.Count(l => l == "next") + 1;
-                var resume = Ui.Btn(col.transform, head == null ? "Resume game" : $"Resume your game: {head[1]} vs {head[2]}, round {rounds}", () => ResumeGame(saved), Ui.Good, 20);
+                var savedTut = Tutorials.Named(saved.FirstOrDefault(l => l.StartsWith("tutorial|"))?.Split('|')[1] ?? "");
+                var resume = Ui.Btn(col.transform, savedTut != null ? $"Resume the {Plain(savedTut)} tutorial, round {rounds}"
+                    : head == null ? "Resume game" : $"Resume your game: {head[1]} vs {head[2]}, round {rounds}", () => ResumeGame(saved), Ui.Good, 20);
                 resume.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
                 Ui.Layout(resume, prefH: 50);
             }
             var buttons = Ui.Row(col.transform, 16);
             Ui.Layout(buttons, prefH: 58, flexH: 0);
-            var tut = Ui.Btn(buttons.transform, portrait ? "<b>Tutorial</b>" : "<b>Tutorial</b>  <size=13>a guided first game</size>", StartTutorial, Ui.Raised, 18);
+            bool newPlayer = !Cleared(Tutorials.Basics);
+            var tut = Ui.Btn(buttons.transform, portrait ? "<b>Tutorials</b>" : newPlayer ? "<b>Tutorials</b>  <size=13>start here</size>" : "<b>Tutorials</b>  <size=13>guided games</size>",
+                () => { tutorialsWindow = true; Render(); }, newPlayer ? Color.Lerp(Ui.Raised, Ui.Accent, 0.45f) : Ui.Raised, 18, sound: "open");
             Ui.Layout(tut, flexW: 1, flexH: 1);
-            var online = Ui.Btn(buttons.transform, portrait ? "<b>Online</b>" : "<b>Play online</b>  <size=13>against a person</size>", () => { onlineView = "menu"; onlineError = null; Render(); }, Color.Lerp(Ui.Raised, Ui.Good, 0.35f), 18, sound: "open");
+            var online = Ui.Btn(buttons.transform, portrait ? "<b>Online</b>" : "<b>Play online</b>  <size=13>against a person</size>",
+                () => TryPlay(true, () => { onlineView = "menu"; onlineError = null; Render(); }), Color.Lerp(Ui.Raised, Ui.Good, 0.35f), 18, sound: "open");
             Ui.Layout(online, flexW: 1, flexH: 1);
-            var start = Ui.Btn(buttons.transform, "Start game", () => { tutorialOn = false; StartGame(); }, Ui.Accent, 22, sound: "confirm");
+            var start = Ui.Btn(buttons.transform, "Start game", () => TryPlay(false, () => { tutorialOn = false; StartGame(); }), Ui.Accent, 22, sound: "confirm");
             Ui.Layout(start, flexW: 2, flexH: 1);
             start.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
 
             if (setupMenu != null && anchors.TryGetValue(setupMenu, out var anchor)) SetupMenu(r, anchor, setupMenu);
             if (onlineView != null) OnlineWindow();
+            if (tutorialsWindow) TutorialsWindow();
+            if (gate != null) GateWindow();
         }
 
         /// <summary>A square picture (or a letter) at the left of a setup button or menu row.</summary>
@@ -1205,7 +1136,7 @@ namespace Hommage.UnityUI
                     foreach (var f in Factions.Concat(new[] { "Random" }))
                     {
                         string v = f;
-                        options.Add((v, FactionBlurb(v), FactionTint(v), FactionArt(v), () => { if (yourFaction != v) heroChoice = "Random"; yourFaction = v; }));
+                        options.Add((v, LockNote(faction: v) ?? FactionBlurb(v), FactionTint(v), FactionArt(v), () => { if (yourFaction != v) heroChoice = "Random"; yourFaction = v; }));
                     }
                     break;
                 case "hero":
@@ -1228,7 +1159,7 @@ namespace Hommage.UnityUI
                     foreach (var d in Difficulties)
                     {
                         string v = d.id;
-                        options.Add((v, d.blurb, DifficultyTint, null, () => aiChoice = v));
+                        options.Add((v, LockNote(difficulty: v) ?? d.blurb, DifficultyTint, null, () => aiChoice = v));
                     }
                     break;
             }
@@ -1503,7 +1434,7 @@ namespace Hommage.UnityUI
                 var units = new[] { line.Base, line.Upgrade }.Where(u => !recruitAllBuyableOnly || Buyable(line, u)).ToList();
                 if (units.Count == 0) continue;
                 int t = line.Tier;
-                string bank = you.HasBuilding(t) ? $"bank {you.Pool(t)}" : $"bank {you.BankOnceBuilt(t)}\n<size=10>once built</size>";
+                string bank = you.HasBuilding(t) ? $"pool {you.Pool(t)}" : $"pool {you.BankOnceBuilt(t)}\n<size=10>once built</size>";
                 // A row per tier (both units side by side); on a phone, a row per unit so each has the full width.
                 HorizontalLayoutGroup NewRow(string tag)
                 {
@@ -1610,7 +1541,7 @@ namespace Hommage.UnityUI
             }
             if (shown == 0)
                 Ui.Layout(Ui.Label(list.transform, recruitAllBuyableOnly
-                    ? "Nothing you can buy right now: build a tier's building, wait for its bank, or save gold. Tap \"Showing: buyable now\" to see every unit."
+                    ? "Nothing you can buy right now: build a tier's building, wait for its pool, or save gold. Tap \"Showing: buyable now\" to see every unit."
                     : "No units.", 16, Ui.Muted, TextAnchor.MiddleCenter), prefH: 80);
             if (!string.IsNullOrEmpty(session.Message)) Ui.Layout(Ui.Label(col.transform, session.Message, 14, Ui.Accent), prefH: 22, flexH: 0);
         }
@@ -2248,7 +2179,7 @@ namespace Hommage.UnityUI
             row.childAlignment = TextAnchor.MiddleCenter;
             row.childForceExpandHeight = false;
             Ui.Layout(row, prefH: 20 * Ui.TextScale, flexH: 0);
-            var lbl = Ui.Label(row.transform, built ? $"Bank <b>{bank}</b>" : $"<color={Ui.MutedHex}>Bank</color> <b>{bank}</b> <color={Ui.MutedHex}><size=11>once built</size></color>", 14, Ui.Ink, TextAnchor.MiddleCenter);
+            var lbl = Ui.Label(row.transform, built ? $"Pool <b>{bank}</b>" : $"<color={Ui.MutedHex}>Pool</color> <b>{bank}</b> <color={Ui.MutedHex}><size=11>once built</size></color>", 14, Ui.Ink, TextAnchor.MiddleCenter);
             lbl.horizontalOverflow = HorizontalWrapMode.Overflow;
             Ui.Layout(lbl, prefW: lbl.preferredWidth, prefH: 18 * Ui.TextScale);
             if (gained > 0)
@@ -2258,7 +2189,7 @@ namespace Hommage.UnityUI
                 Ui.Layout(chip, prefW: 30 * Ui.TextScale, prefH: 18 * Ui.TextScale);
                 if (bankBumped.Add((session.Round, t))) chip.gameObject.AddComponent<Bump>().Peak = 1.4f;
             }
-            if (!built && !early) return;   // an unbuilt bank: "Bank 1 once built" says it all
+            if (!built && !early) return;   // an unbuilt bank: "Pool 1 once built" says it all
             var grow = Ui.Row(parent, 4);
             grow.childAlignment = TextAnchor.MiddleCenter;
             grow.childForceExpandHeight = false;
@@ -2266,7 +2197,7 @@ namespace Hommage.UnityUI
             int cycle = you.Cycle(t), into = Math.Max(0, session.Round - you.GrowthStart(t)) % cycle, left = cycle - into;
             var faster = you.CycleItems(t).Select(i => i.Name).ToList();
             Color fill = early ? Ui.Good : faster.Count > 0 ? Ui.Hex("#7cc4ff") : Ui.Accent;
-            var bar = Ui.Box(grow.transform, Ui.Page, "Bank bar");
+            var bar = Ui.Box(grow.transform, Ui.Page, "Pool bar");
             Ui.Layout(bar, prefW: 56, prefH: 8);
             for (int i = 0; i < cycle; i++)
             {
@@ -2285,9 +2216,9 @@ namespace Hommage.UnityUI
             int cycle = you.Cycle(t);
             string every = $"+1 every {cycle} round{(cycle == 1 ? "" : "s")}";
             var sb = new StringBuilder();
-            if (you.HasBuilding(t)) sb.Append($"<b>Bank {you.Pool(t)}</b>: tier {t} units left to buy, {every}");
-            else if (you.GrowsBeforeBuilt(t)) sb.Append($"<b>Bank {you.BankOnceBuilt(t)} once built</b>: {you.Hero.Name} makes it grow before the building, {every}");
-            else sb.Append($"<b>Bank {you.BankOnceBuilt(t)} once built</b>: it starts growing ({every}) when you build it");
+            if (you.HasBuilding(t)) sb.Append($"<b>Pool {you.Pool(t)}</b>: tier {t} units left to buy, {every}");
+            else if (you.GrowsBeforeBuilt(t)) sb.Append($"<b>Pool {you.BankOnceBuilt(t)} once built</b>: {you.Hero.Name} makes it grow before the building, {every}");
+            else sb.Append($"<b>Pool {you.BankOnceBuilt(t)} once built</b>: it starts growing ({every}) when you build it");
             var faster = you.CycleItems(t).Select(i => i.Name).ToList();
             if (faster.Count > 0) sb.Append($" (faster with {string.Join(", ", faster)})");
             sb.Append('.');
@@ -2336,7 +2267,7 @@ namespace Hommage.UnityUI
             var offer = you.CampOffer;
             var col = Modal("Mercenary camp", 940, portrait ? 980 : 720);
             Ui.Title(col.transform, $"Round {session.Round}: Mercenary Camp", 28, Ui.Accent);
-            Ui.Label(col.transform, "Hire one mercenary (optional). Mercenaries join your army for good: no building, no bank, never paired or upgraded.", 15, Ui.Muted);
+            Ui.Label(col.transform, "Hire one mercenary (optional). Mercenaries join your army for good: no building, no pool, never paired or upgraded.", 15, Ui.Muted);
             HorizontalOrVerticalLayoutGroup row = portrait ? (HorizontalOrVerticalLayoutGroup)Ui.Column(col.transform, 12) : Ui.Row(col.transform, 18);
             Ui.Layout(row, flexH: 1);
             float cardH = portrait ? Mathf.Min(220, body.rect.height * 0.25f) : Mathf.Min(250, body.rect.height * 0.3f), cardW = Mathf.Round(cardH * 0.86f);
@@ -2478,7 +2409,7 @@ namespace Hommage.UnityUI
                     break;
                 case CalendarSlot.Daily:
                     (title, sub, c) = ("Daily event", drawn != null ? ShortEvent(drawn) : "random", CalDaily);
-                    tip = drawn ?? "A random daily event: gold equal to the round, every bank's timer ticks, a tier's bank -1 or grows sooner, half of the T1 units lost (from round 4), or a selling day: Market day or Clearance (from round 4).";
+                    tip = drawn ?? "A random daily event: gold equal to the round, every pool's timer ticks, a tier's pool -1 or grows sooner, half of the T1 units lost (from round 4), or a selling day: Market day or Clearance (from round 4).";
                     break;
                 default:
                     (title, sub, c) = ("Start", "", Ui.Panel2);
@@ -2523,11 +2454,11 @@ namespace Hommage.UnityUI
         static string ShortEvent(string m)
         {
             var tier = System.Text.RegularExpressions.Regex.Match(m, @"^Remove 1 from the T(\d)");
-            if (tier.Success) return $"T{tier.Groups[1].Value} bank -1";
+            if (tier.Success) return $"T{tier.Groups[1].Value} pool -1";
             tier = System.Text.RegularExpressions.Regex.Match(m, @"^T(\d) pool's next");
-            if (tier.Success) return $"T{tier.Groups[1].Value} bank grows sooner";
+            if (tier.Success) return $"T{tier.Groups[1].Value} pool grows sooner";
             if (m.StartsWith("Each player gains gold")) return "gold = the round";
-            if (m.StartsWith("All pool timers")) return "every bank ticks";
+            if (m.StartsWith("All pool timers")) return "every pool ticks";
             if (m.StartsWith("Destroy half")) return "half of T1 lost";
             int colon = m.IndexOf(':');
             var s = colon > 0 ? m.Substring(0, colon) : m;
@@ -2550,8 +2481,8 @@ namespace Hommage.UnityUI
             col.spacing = 10;
             Ui.Title(col.transform, $"Round {session.Round}: {(full ? "Market day" : "Clearance")}", 28, Ui.Accent);
             Ui.Label(col.transform, full
-                ? "You may sell 1 unit for its full price (optional). It goes back to its bank, so it can be bought again."
-                : "You may sell any number of units for half their price, rounded down (optional). They go back to their banks; mercenaries just leave.", 15, Ui.Muted);
+                ? "You may sell 1 unit for its full price (optional). It goes back to its pool, so it can be bought again."
+                : "You may sell any number of units for half their price, rounded down (optional). They go back to their pools; mercenaries just leave.", 15, Ui.Muted);
             var area = Ui.Node("Army", col.transform);
             Ui.Layout(area, flexH: 1, flexW: 1);
             float scroll = 1;
@@ -2877,7 +2808,7 @@ namespace Hommage.UnityUI
         static string ShortReason(string why, UnitDef u, int t, bool upgrade, PlayerState you)
         {
             if (!(upgrade ? you.HasUpgradeBuilding(t) : you.HasBuilding(t))) return $"Needs the T{t}{(upgrade ? ".5" : "")} building";
-            if (you.Pool(t) <= 0) return "Bank empty";
+            if (you.Pool(t) <= 0) return "Pool empty";
             return why ?? "";
         }
 
@@ -3273,7 +3204,57 @@ namespace Hommage.UnityUI
             if (ai >= 0 && ai + 1 < demoArgs.Length) aiChoice = demoArgs[ai + 1];
             bool demoNew = Array.IndexOf(demoArgs, "-hommageDemoNew") >= 0;   // the 26 Dec evening screens
             if (demoNew) heroIntro = true;
-            if (Array.IndexOf(demoArgs, "-hommageDemoTutorial") >= 0) StartTutorial();
+            if (Array.IndexOf(demoArgs, "-hommageDemoTutorials") >= 0)
+            {
+                progressPrefix = "hommage.demo.tutorial.";   // never the player's own progress
+                foreach (var t in Tutorials.All) PlayerPrefs.DeleteKey(progressPrefix + t.Id);
+                aiChoice = "Easy"; yourFaction = "Humans";
+                Render();
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot(dir, "tut-setup-new");
+                tutorialsWindow = true; Render();
+                yield return new WaitForSeconds(0.35f);
+                yield return Shot(dir, "tut-window");
+                tutorialsWindow = false;
+                TryPlay(false, () => { });
+                yield return new WaitForSeconds(0.35f);
+                yield return Shot(dir, "tut-gate-basics");
+                StartTutorial(Tutorials.Basics);
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot(dir, "tut-basics-tip1");
+                var basicTips = TipsFor(Tutorials.Basics).Select(x => x.Id).ToList();
+                foreach (var id in basicTips.Take(5)) tutorialSeen.Add(id);
+                Render();
+                yield return Shot(dir, "tut-basics-tip6");
+                // strategy: on to the Ogres, the counter tip; a keyword tip; then the end
+                SetProgress(Tutorials.Basics, 1);
+                StartTutorial(Tutorials.Strategy);
+                var stratTips = TipsFor(Tutorials.Strategy).Select(x => x.Id).ToList();
+                for (int r = 0; r < 12 && !TheyFielded("Ogre"); r++) PlayOn(session.Round);
+                foreach (var id in stratTips.Where(x => x != "armor")) tutorialSeen.Add(id);
+                Render();
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot(dir, "tut-strategy-counter");
+                tutorialSeen.Add("armor");
+                Render();
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot(dir, "tut-strategy-keyword");
+                PlayOn(40);
+                while (session.Phase == SessionPhase.Buying) { session.AutoBuy(); session.EndTurn(); if (session.Phase == SessionPhase.Fighting) SkipFight(); if (session.Phase == SessionPhase.FightOver) session.NextRound(); }
+                Render();
+                yield return new WaitForSeconds(1.5f);
+                yield return Shot(dir, "tut-strategy-result");
+                NewGameClicked();
+                yourFaction = "Mages"; aiChoice = "Medium"; Render();
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot(dir, "tut-setup-locks");
+                TryPlay(false, () => { });
+                yield return new WaitForSeconds(0.35f);
+                yield return Shot(dir, "tut-gate-mages");
+                Application.Quit();
+                yield break;
+            }
+            if (Array.IndexOf(demoArgs, "-hommageDemoTutorial") >= 0) StartTutorial(Tutorials.Basics);
             else session.StartGame(yourFaction, opponentChoice, 7, opponent: MakeOpponent(), yourHero: fi >= 0 && fi + 3 < demoArgs.Length && !demoArgs[fi + 3].StartsWith("-") ? demoArgs[fi + 3] : null);
             if (session.Game.ActiveModifier != null) { modifierSeenRound = session.Round; Render(); }
             int late = Array.IndexOf(demoArgs, "-hommageDemoLate");   // optional: jump to a late fight (round N) and stop there

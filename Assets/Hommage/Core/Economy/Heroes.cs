@@ -84,12 +84,12 @@ namespace Hommage.Core.Economy
             {
                 Name = "Gwendalyn", Faction = "Humans", GoldDelta = -2, StartUnits = new[] { "Spearman", "Crossbowman" },
                 EarlyGrowthUnits = new[] { "Priest" },
-                Description = "Start with a Spearman and a Crossbowman (not the building) and {gold} gold. Priests' bank grows from the start of the game.",
+                Description = "Start with a Spearman and a Crossbowman (not the building) and {gold} gold. Priests' pool grows from the start of the game.",
             },
             new HeroDef
             {
                 Name = "Arthur", Faction = "Humans", GoldDelta = 8, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
-                Description = "Start with {gold} gold. Knights' and Swordsmen's banks grow from the start of the game. Buildings must be bought in tier order.",
+                Description = "Start with {gold} gold. Knights' and Swordsmen's pools grow from the start of the game. Buildings must be bought in tier order.",
             },
             new HeroDef
             {
@@ -99,12 +99,12 @@ namespace Hommage.Core.Economy
             new HeroDef
             {
                 Name = "Thalia the Warden", Faction = "Elves", GoldDelta = 2, WaystoneTiers = new[] { 3, 4 },
-                Description = "Waystones: each round you buy a T3 or T4 unit, that bank ticks a round sooner (once per tier per round). Start with {gold} gold.",
+                Description = "Waystones: each round you buy a T3 or T4 unit, that pool ticks a round sooner (once per tier per round). Start with {gold} gold.",
             },
             new HeroDef
             {
                 Name = "Galadriel", Faction = "Elves", GoldDelta = 1, UpgradeBuildingAddsUnit = true,
-                Description = "Buying an upgraded building adds 1 unit to that tier's bank.",
+                Description = "Buying an upgraded building adds 1 unit to that tier's pool.",
             },
             new HeroDef
             {
@@ -116,13 +116,13 @@ namespace Hommage.Core.Economy
             {
                 Name = "Grog", Faction = "Orcs", GoldDelta = 2, EarlyGrowthUnits = new[] { "Ogre", "Cave Troll" },
                 UnitMods = { new UnitMod { Unit = "Ogre Rockthrower", Health = 1 }, new UnitMod { Unit = "Mountain Troll", Health = 1 } },
-                Description = "Ogres' and Trolls' banks grow from the start of the game. Ogre Rockthrowers and Mountain Trolls +1 health.",
+                Description = "Ogres' and Trolls' pools grow from the start of the game. Ogre Rockthrowers and Mountain Trolls +1 health.",
             },
             new HeroDef
             {
                 Name = "Bob", Faction = "Orcs", GoldDelta = -1, UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },
                 UnitMods = { new UnitMod { Unit = "Warg Rider", Health = 1 } },
-                Description = "Warg Riders +1 health, and their bank grows from the start of the game. Upgraded buildings cost 2 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
+                Description = "Warg Riders +1 health, and their pool grows from the start of the game. Upgraded buildings cost 2 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
             },
             new HeroDef
             {
@@ -150,7 +150,7 @@ namespace Hommage.Core.Economy
                 {
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 1" }, Remove = new[] { "Revive" } },
                 },
-                Description = "Grims gain Leech 1 (heal themselves 1 after each attack) but lose Revive. Reapers' bank grows from the start of the game. The T5 and T5.5 buildings cost {t5} and {t55} more.",
+                Description = "Grims gain Leech 1 (heal themselves 1 after each attack) but lose Revive. Reapers' pool grows from the start of the game. The T5 and T5.5 buildings cost {t5} and {t55} more.",
             },
             // ---- Mages (24 Dec). Placeholders for tuning the faction first (no ability), then five concepts for the user to pick 3. ----
             new HeroDef { Name = "Apprentice Aldo", Faction = "Mages", Description = "Placeholder hero: no ability." },
@@ -252,20 +252,20 @@ namespace Hommage.Core.Economy
             // T1 (round 4)
             new ItemDef { Name = "Golden Goose", Tier = 1, IncomeBonus = 1, Description = "+1 gold per turn." },
             new ItemDef { Name = "Whetstone", Tier = 1, UnitMods = { T(1, 0, 0, "Pierce", "Rally 1") }, Description = "Your T1 units gain Pierce, and +1 attack on their next attack once your deck runs out." },
-            new ItemDef { Name = "Tree of Plenty", Tier = 1, Cycle = { [2] = 2 }, PoolNow = { [2] = 1 }, Description = "Your T2 bank grows every 2 rounds instead of 3, and gains 1 now." },
+            new ItemDef { Name = "Tree of Plenty", Tier = 1, Cycle = { [2] = 2 }, PoolNow = { [2] = 1 }, Description = "Your T2 pool grows every 2 rounds instead of 3, and gains 1 now." },
             new ItemDef { Name = "Golden Compass", Tier = 1, Compass = true, Description = "Pairing I, Pairing II and the unique building cost 3, 4 and 5 less. Upgrade buildings cost 1 less for each Pairing or unique building you own." },
             // T2 (round 8)
-            new ItemDef { Name = "Elven Bread", Tier = 2, Cycle = { [3] = 3 }, PoolNow = { [3] = 2 }, Description = "Your T3 bank grows every 3 rounds instead of 4, and gains 2 now." },
-            new ItemDef { Name = "Mystic Watch", Tier = 2, MysticWatch = true, Description = "Tick all your banks by 1, by 1 more where the upgraded building is built; otherwise tick 1 when you build it." },
+            new ItemDef { Name = "Elven Bread", Tier = 2, Cycle = { [3] = 3 }, PoolNow = { [3] = 2 }, Description = "Your T3 pool grows every 3 rounds instead of 4, and gains 2 now." },
+            new ItemDef { Name = "Mystic Watch", Tier = 2, MysticWatch = true, Description = "Tick all your pools by 1, by 1 more where the upgraded building is built; otherwise tick 1 when you build it." },
             new ItemDef { Name = "Scroll of Attack", Tier = 2, ScrollOfAttack = true, Description = "When your deck runs out, all your units gain +1 attack for their next attack." },
             new ItemDef { Name = "Gold Pile", Tier = 2, GoldNow = 8, Description = "Gain 8 gold." },
             new ItemDef { Name = "Dragonbane", Tier = 2, UnitMods = { T(2, 0, 0, "Giant Slayer 1"), T(3, 0, 0, "Giant Slayer 1") }, Description = "Your T2 and T3 units gain Giant Slayer 1 (+1 attack against tier 5 units)." },
             // T3 (round 12)
-            new ItemDef { Name = "Cornucopia", Tier = 3, Cycle = { [4] = 4, [5] = 5 }, Description = "Your T4 and T5 banks grow every 4 and 5 rounds instead of 5 and 6." },
+            new ItemDef { Name = "Cornucopia", Tier = 3, Cycle = { [4] = 4, [5] = 5 }, Description = "Your T4 and T5 pools grow every 4 and 5 rounds instead of 5 and 6." },
             new ItemDef { Name = "Holy Water", Tier = 3, HolyWater = true, Description = "When you play the last card of your deck, heal all your units 1." },
             new ItemDef { Name = "Golden Fleece", Tier = 3, UnitMods = { T(2, 0, 1) }, Description = "Your T2 units gain +1 health." },
             new ItemDef { Name = "Gold Pouch", Tier = 3, IncomeBonus = 3, Description = "+3 gold per turn." },
-            new ItemDef { Name = "Watchtower", Tier = 3, Cycle = { [3] = 3, [4] = 4 }, PoolNow = { [3] = 1, [4] = 1 }, Description = "Your T3 and T4 banks gain 1 now and grow a round sooner (every 3 and 4 rounds)." },
+            new ItemDef { Name = "Watchtower", Tier = 3, Cycle = { [3] = 3, [4] = 4 }, PoolNow = { [3] = 1, [4] = 1 }, Description = "Your T3 and T4 pools gain 1 now and grow a round sooner (every 3 and 4 rounds)." },
             // T4 (round 16)
             new ItemDef { Name = "Getafixian Potion", Tier = 4, UnitMods = { T(1, 0, 1, "First Strike 1") }, Description = "Your T1 units gain +1 health and +1 attack on their first attack of each fight." },
             new ItemDef { Name = "Golden Helm", Tier = 4, ExcludedFaction = "Humans", UnitMods = { T(5, 0, 0, "Spear") }, Description = "Your T5 units gain Spear." },
@@ -274,7 +274,7 @@ namespace Hommage.Core.Economy
             new ItemDef { Name = "Tower Shield", Tier = 4, TowerShield = true, Description = "Your T1-T4 units take 1 less damage from tier 5 attackers." },
             new ItemDef { Name = "Ironshield", Tier = 4, ExcludedFaction = "Elves", UnitMods = { T(2, 0, 2) }, Description = "Your T2 units gain +2 health." },
             // T5 (round 20)
-            new ItemDef { Name = "Terracotta Army", Tier = 5, PoolNow = { [1] = 4, [2] = 3, [3] = 2, [4] = 1 }, Description = "Your banks gain T1 +4, T2 +3, T3 +2, T4 +1." },
+            new ItemDef { Name = "Terracotta Army", Tier = 5, PoolNow = { [1] = 4, [2] = 3, [3] = 2, [4] = 1 }, Description = "Your pools gain T1 +4, T2 +3, T3 +2, T4 +1." },
             new ItemDef { Name = "Gold Mountain", Tier = 5, GoldNow = 25, Description = "Gain 25 gold." },
             new ItemDef { Name = "Shroud of Turin", Tier = 5, Shroud = true, Description = "When you play the last card of your deck, Revive 2 all your units." },
             new ItemDef { Name = "Spear of Damocles", Tier = 5, UnitMods = { T(2, 0, 0, "Spear"), T(3, 0, 0, "Spear") }, Description = "Your T2 and T3 units gain Spear." },

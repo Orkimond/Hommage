@@ -33,8 +33,8 @@ namespace Hommage.Core.Economy
 
         static readonly int[] TierFrom = { 0, 2, 4, 7, 11, 16 };
 
-        public const string SellOneName = "Market day: you may sell 1 unit for its full price (it goes back to its bank)",
-            SellAnyName = "Clearance: you may sell any number of units for half price, rounded down (they go back to their banks)";
+        public const string SellOneName = "Market day: you may sell 1 unit for its full price (it goes back to its pool)",
+            SellAnyName = "Clearance: you may sell any number of units for half price, rounded down (they go back to their pools)";
 
         /// <summary>The bank. Assumptions where the notes left values open: +x gold = +round gold; "destroy half T1" from round 4.</summary>
         public static List<RoundModifier> Bank()
