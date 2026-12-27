@@ -84,6 +84,9 @@ namespace Hommage.Tools
                     case "--hard2-depth": Hard2Depth = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--hard2-margin": Hard2Margin = double.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--hard2-variations": Hard2Variations = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--judge-hidden": JudgeHidden = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--judge-expert-weight": JudgeExpertWeight = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--judge-epochs": JudgeEpochs = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--b-dir": BDir = Next(); break;   // seat B = hard2 from this folder (value-net, styles, book, ann)
                     case "--b-rollouts": BRollouts = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--b-depth": BDepth = int.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -679,6 +682,8 @@ namespace Hommage.Tools
         static int Hard2Depth = 2, Hard2Variations = 3, BRollouts = 8, BDepth = 2, BVariations = 3;
         static double Hard2Margin = 0.015, BMargin = 0.015;
         static string BDir;
+        /// <summary>Judge training (--train-value): hidden units, copies of the Expert in the pool of AIs that make the games, epochs.</summary>
+        static int JudgeHidden = 64, JudgeExpertWeight = 3, JudgeEpochs = 12;
         static double EasyValueShare = Hommage.Core.AI.Difficulty.EasyValueShare, MediumValueShare = Hommage.Core.AI.Difficulty.MediumValueShare;
 
         /// <summary>An Expert (SearchAI) from the AI files in <paramref name="dir"/>.</summary>
@@ -793,13 +798,13 @@ namespace Hommage.Tools
                     pool.Add(() => new Hommage.Core.AI.ValueAI(tb));
                 }
                 var v2 = HardV2();
-                if (v2 != null) { pool.Add(v2); pool.Add(v2); pool.Add(v2); }   // later rounds: positions from the Hard AI v2's own games too
+                if (v2 != null) for (int w = 0; w < JudgeExpertWeight; w++) pool.Add(v2);   // later rounds: positions from the Hard AI v2's own games too
                 Console.WriteLine($"Generating positions from {n} games ({pool.Count} AIs in the pool) [{T()}]");
                 var (xs, ys) = HardTraining.ValueData(data, pool, n, seed);
                 int cut = xs.Count * 9 / 10;   // later games held out (whole games, so no leakage within a game)
                 Console.WriteLine($"{xs.Count} positions; training on {cut}, checking on {xs.Count - cut} [{T()}]");
-                var net = new Hommage.Core.AI.ValueNet(xs[0].Length, 64, seed);
-                net.Train(xs.Take(cut).ToList(), ys.Take(cut).ToList(), 12, 0.002, seed, s => Console.WriteLine(s + " [" + T() + "]"), xs.Skip(cut).ToList(), ys.Skip(cut).ToList());
+                var net = new Hommage.Core.AI.ValueNet(xs[0].Length, JudgeHidden, seed);
+                net.Train(xs.Take(cut).ToList(), ys.Take(cut).ToList(), JudgeEpochs, 0.002, seed, s => Console.WriteLine(s + " [" + T() + "]"), xs.Skip(cut).ToList(), ys.Skip(cut).ToList());
                 // Baseline for comparison: the score alone (leader wins).
                 var vx = xs.Skip(cut).ToList(); var vy = ys.Skip(cut).ToList();
                 int pi = xs[0].Length - 4;   // points difference feature
