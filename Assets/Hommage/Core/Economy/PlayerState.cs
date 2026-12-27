@@ -211,8 +211,16 @@ namespace Hommage.Core.Economy
             int c = Extras.Cost(rules, e);
             if (Hero != null && Hero.ExtraCostDelta.TryGetValue(name, out int d)) c += d;   // e.g. Archmagus: Guild levels cheaper
             if (!e.Potion && HasExtra(Extras.Mine)) c -= rules.MineDiscount;   // Mine: buildings 1 less
+            if (CompassBuilding(e) && HasItem(i => i.Compass)) c -= 1;   // Golden Compass
             return Math.Max(1, c);
         }
+
+        /// <summary>Golden Compass (user, 28 Dec): the buildings it makes 1 cheaper and counts for upgrade buildings: the faction
+        /// buildings and the extra buildings, but not the economy buildings, potions or the Workshop's machines.</summary>
+        public static bool CompassBuilding(ExtraDef e) => e != null && !e.Potion && !e.FactionEconomy && !e.EconomyTest && e.Requires != Extras.Workshop;
+        /// <summary>Golden Compass: non-unit, non-economy buildings owned (Pairing I/II, the unique building, extras; the Guild once).</summary>
+        public int CompassCount => Enumerable.Range(1, FactionBuildings.Count).Count(k => factionBuilding[k])
+            + extras.Count(n => !Extras.GuildLevels.Contains(n) && CompassBuilding(Extras.Named(n))) + (GuildLevel > 0 ? 1 : 0);
         /// <summary>Mages Guild level (0-5).</summary>
         public int GuildLevel => Extras.GuildLevels.Count(HasExtra);
 
@@ -361,7 +369,7 @@ namespace Hommage.Core.Economy
             if (upgrade)
             {
                 if (Hero?.UpgradeDiscount ?? false) cost -= Hero.UpgradeDiscountPerBuilding * Tiers.Count(t => t < tier && upgradeBuilding[t]);
-                if (HasItem(i => i.Compass)) cost -= Enumerable.Range(1, FactionBuildings.Count).Count(k => factionBuilding[k]);
+                if (HasItem(i => i.Compass)) cost -= CompassCount;   // Golden Compass (user, 28 Dec)
             }
             if (HasExtra(Extras.Mine)) cost -= rules.MineDiscount;
             return Math.Max(1, cost);
@@ -370,7 +378,7 @@ namespace Hommage.Core.Economy
         public int FactionBuildingCost(int k)
         {
             int cost = FactionBuildings.Cost(rules, Faction, k);
-            if (HasItem(i => i.Compass)) cost -= k == 1 ? 3 : k == 2 ? 4 : 5;
+            if (HasItem(i => i.Compass)) cost -= 1;   // Golden Compass (user, 28 Dec): every non-unit, non-economy building 1 less
             if (Hero?.UpgradeDiscount ?? false) cost -= Tiers.Count(t => upgradeBuilding[t]);   // Bob: pairing and unique buildings
             if (Hero != null && Hero.FactionBuildingCostDelta.TryGetValue(k, out int fd)) cost += fd;   // Witch King
             if (HasExtra(Extras.Mine)) cost -= rules.MineDiscount;

@@ -244,6 +244,7 @@ namespace Hommage.UnityUI
             if (u.Toughen > 0) l.Add(("Toughen", u.Toughen));
             if (u.Haste) l.Add(("Haste", 0));
             if (u.Enraged > 0) l.Add(("Enrage", u.Enraged));
+            if (u.Bloodthirst > 0) l.Add(("Bloodthirst", u.Bloodthirst));
             if (u.GrantedImmune) l.Add(("Immune", 0));
             if (u.Weak > 0) l.Add(("Weak", u.Weak));
             if (u.Vulnerable > 0) l.Add(("Vulnerable", u.Vulnerable));
@@ -626,7 +627,7 @@ namespace Hommage.UnityUI
                     w.Key = null;
                     Refresh(w);
                     bool buff = e.Note != null && (e.Note.StartsWith("Strengthen") || e.Note.StartsWith("Toughen") || e.Note.StartsWith("Haste") || e.Note.StartsWith("Burn put out")
-                        || e.Note.StartsWith("Enrage") || e.Note.EndsWith(" -1"));
+                        || e.Note.StartsWith("Enrage") || e.Note.StartsWith("Bloodthirst") || e.Note.EndsWith(" -1"));
                     Float(w, e.Note ?? "", buff ? Ui.Good : Ui.Hex("#c78cff"), 0);
                     Sound("potion", 0.35f);
                     yield return Wait(0.12f);

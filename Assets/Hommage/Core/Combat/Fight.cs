@@ -654,7 +654,12 @@ namespace Hommage.Core.Combat
                 headshot = false;
                 if (u.Def.Breaker && target.ArmorLoss < target.Def.Armor) target.ArmorLoss++;
                 if (target.IsAlive) ApplyOnHit(u, target);
-                if (target.IsDead) u.Kills++;
+                if (target.IsDead)
+                {
+                    u.Kills++;
+                    // Trophy Hall (Bloodthirst): the kill's +1 attack, shown on the card (user, 28 Dec: it was invisible)
+                    if (bonus != null && u.Bloodthirst < bonus.KillAttackBonusCap) { u.Bloodthirst++; Emit2(u, u, "Bloodthirst +1"); }
+                }
                 lastHit = target;
                 // Leech: heals itself after each attack.
                 if (u.Def.Leech > 0 && u.IsAlive && !u.Wounded && PutOutBurn(u, u)) { }   // the leech puts its own burn out instead of healing

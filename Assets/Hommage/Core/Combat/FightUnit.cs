@@ -42,6 +42,8 @@ namespace Hommage.Core.Combat
         public bool Haste { get; internal set; }
         /// <summary>Enrage (user, 27 Dec): +1 attack for the rest of the fight each time it took damage and lived.</summary>
         public int Enraged { get; internal set; }
+        /// <summary>Trophy Hall (Bloodthirst): attack gained from kills this fight (at most the building's cap), for the card.</summary>
+        public int Bloodthirst { get; internal set; }
         /// <summary>Immune for this fight only (Talisman of Resolve: the first card played).</summary>
         public bool GrantedImmune { get; internal set; }
         public bool IsImmune => Def.Immune || GrantedImmune;
@@ -63,6 +65,7 @@ namespace Hommage.Core.Combat
                 if (Toughen > 0) parts.Add("Tough " + Toughen);
                 if (Haste) parts.Add("Haste");
                 if (Enraged > 0) parts.Add("Rage " + Enraged);
+                if (Bloodthirst > 0) parts.Add("Thirst " + Bloodthirst);
                 return string.Join(" · ", parts);
             }
         }

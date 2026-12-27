@@ -259,7 +259,7 @@ namespace Hommage.Core.Economy
             new ItemDef { Name = "Hexing Charm", Tier = 1, UnitMods = { T(1, 0, 0, "Applies Weak 1") }, Description = "Your T1 units gain Applies Weak 1." },
             new ItemDef { Name = "Smoke Bombs", Tier = 1, FightEffect = b => b.Cast(3, 1, 3, RangedCard), Description = "At the start of each fight, the enemy's first 3 Ranged or Half-Ranged cards are Blind." },
             new ItemDef { Name = "Talisman of Resolve", Tier = 1, FightEffect = b => b.FirstCardImmune = true, Description = "The first card you play each fight is Immune." },
-            new ItemDef { Name = "Golden Compass", Tier = 1, Compass = true, Description = "Pairing I, Pairing II and the unique building cost 3, 4 and 5 less. Upgrade buildings cost 1 less for each Pairing or unique building you own." },
+            new ItemDef { Name = "Golden Compass", Tier = 1, Compass = true, Description = "Buildings other than unit and economy buildings cost 1 less. Upgrade buildings cost 1 less for each of those you own (the Mages Guild counts once)." },   // user, 28 Dec
             // T2 (round 8)
             new ItemDef { Name = "Elven Bread", Tier = 2, Cycle = { [3] = 3 }, PoolNow = { [3] = 2 }, Description = "Your T3 pool grows every 3 rounds instead of 4, and gains 2 now." },
             new ItemDef { Name = "Mystic Watch", Tier = 2, MysticWatch = true, Description = "Tick all your pools by 1, by 1 more where the upgraded building is built; otherwise tick 1 when you build it." },
@@ -272,7 +272,7 @@ namespace Hommage.Core.Economy
             new ItemDef { Name = "Holy Water", Tier = 3, HolyWater = true, Description = "When you play the last card of your deck, heal all your units 1." },
             new ItemDef { Name = "Golden Fleece", Tier = 3, FightEffect = b => b.Buff(1, 1, 99, d => d.Tier == 2), Description = "Your T2 units start each fight with Toughen 1 (1 more armor against the next hit)." },   // S259: was +1 health
             new ItemDef { Name = "Gold Pouch", Tier = 3, IncomeBonus = 3, Description = "+3 gold per turn." },
-            new ItemDef { Name = "Amulet of Warding", Tier = 3, UnitMods = { T(4, 0, 0, "Immune") }, Description = "Your T4 units gain Immune." },   // S218
+            new ItemDef { Name = "Amulet of Warding", Tier = 3, ExcludedFaction = "Orcs", UnitMods = { T(4, 0, 0, "Immune") }, Description = "Your T4 units gain Immune." },   // S218
             new ItemDef { Name = "Sun Banner", Tier = 3, UnitMods = { T(5, 0, 0, "Immune") }, Description = "Your T5 units gain Immune." },   // S245
             new ItemDef { Name = "Watchtower", Tier = 3, Cycle = { [3] = 3, [4] = 4 }, PoolNow = { [3] = 1, [4] = 1 }, Description = "Your T3 and T4 pools gain 1 now and grow a round sooner (every 3 and 4 rounds)." },
             // T4 (round 16)

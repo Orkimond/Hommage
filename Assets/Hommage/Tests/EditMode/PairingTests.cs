@@ -123,6 +123,8 @@ namespace Hommage.Core.Tests
             var fb = new Fight(new[] { U("Orc", 2, 30) }, new[] { U("V1", 0, 2), U("V2", 0, 9) }, 0, null, bonuses: new[] { new FightBonus { KillAttackBonusCap = 2 }, null });
             LayOut(fb, 0); LayOut(fb, 1);
             fb.Activate(fb.A.Queue[0], false);   // kills V1 (2 damage)
+            Assert.That(fb.A.Queue[0].Bloodthirst, Is.EqualTo(1), "shown on the card");
+            Assert.That(fb.Events.Any(e => e.Type == FightEventType.Status && e.Note == "Bloodthirst +1"));
             fb.Activate(fb.A.Queue[0], false);   // now 3 attack
             Assert.That(fb.B.Queue[0].Health, Is.EqualTo(9 - 3));
 

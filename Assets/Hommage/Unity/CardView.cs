@@ -167,6 +167,7 @@ namespace Hommage.UnityUI
                 case "Haste": return "Haste: its next attack is mounted (ignores protection).";
                 case "Enrage": return $"Enrage: +{n} attack for the rest of the fight (it has taken damage {n} time(s)).";
                 case "Immune": return "Immune this fight (Talisman of Resolve): debuffs have no effect on it.";
+                case "Bloodthirst": return $"Bloodthirst (Trophy Hall): +{n} attack for the rest of the fight, +1 for each unit it has killed.";
                 default: return kind;
             }
         }
@@ -279,7 +280,7 @@ namespace Hommage.UnityUI
                 row.childForceExpandWidth = row.childForceExpandHeight = false;
                 foreach (var (kind, n) in statuses)
                 {
-                    bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste" || kind == "Enrage" || kind == "Immune";
+                    bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste" || kind == "Enrage" || kind == "Immune" || kind == "Bloodthirst";
                     var frame = Ui.Box(strip, buff ? new Color(0.3f, 0.75f, 0.35f, 0.95f) : new Color(0.75f, 0.35f, 0.85f, 0.95f), kind);
                     frame.rectTransform.sizeDelta = new Vector2(icon, icon);
                     frame.raycastTarget = true;
@@ -380,7 +381,7 @@ namespace Hommage.UnityUI
                 if (statuses != null)
                     foreach (var (kind, n) in statuses.Take(armor > 0 ? 2 : 3))
                     {
-                        bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste" || kind == "Enrage" || kind == "Immune";
+                        bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste" || kind == "Enrage" || kind == "Immune" || kind == "Bloodthirst";
                         var frame = Ui.Box(card, buff ? new Color(0.3f, 0.75f, 0.35f, 0.95f) : new Color(0.75f, 0.35f, 0.85f, 0.95f), kind);
                         TopLeft(frame.rectTransform, 6, y, 40, 40);
                         var spell = StatusIcon(kind);

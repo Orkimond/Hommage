@@ -164,6 +164,36 @@ namespace Hommage.Core.Tests
             Assert.That(Items.Offerable(4, "Orcs").Select(i => i.Name), Has.No.Member("Big Axe"));
             Assert.That(Items.All.Count(i => i.Tier == 4), Is.EqualTo(7));   // + Tower Shield; + Arcane Focus (27 Dec)
             Assert.That(Items.Offerable(4, "Mages").Select(i => i.Name), Has.No.Member("Arcane Focus"));
+            Assert.That(Items.Offerable(3, "Orcs").Select(i => i.Name), Has.No.Member("Amulet of Warding"), "the Orcs' T4 is Immune already");
+            Assert.That(Items.Offerable(3, "Humans").Select(i => i.Name), Has.Member("Amulet of Warding"));
+        }
+
+        [Test]
+        public void GoldenCompass_BuildingsOneLess_UpgradeBuildingsOneLessForEachOwned()
+        {
+            // user, 28 Dec: non-unit buildings but the economy building cost 1 less; upgraded unit buildings 1 less for each
+            // non-unit, non-economy building owned (the Mages Guild counts once)
+            var rules = GameRules.Simulation();
+            rules.UseHeroes = true; rules.UseItems = true; rules.UseFactionBuildings = true; rules.UseExtraBuildings = true; rules.StartingGold = 300;
+            var g = new Game(Fac("Mages"), Fac("Orcs"), new PassController(), new PassController(), rules, new SeededRng(5), Heroes.Named("Hexblade Mirena"));
+            g.BeginRound();
+            var p = g.Players[0];
+            int top = p.Faction.Lines.Last().Tier;
+            int pairing = p.FactionBuildingCost(1), guild = p.ExtraCost(Extras.MagesGuild), hall = p.ExtraCost(Extras.RecruitingHall),
+                cavern = p.ExtraCost(Extras.CrystalCavern), up = p.BuildCost(top, true);
+            p.AddItem(Items.Named("Golden Compass"), 1);
+            Assert.That(p.FactionBuildingCost(1), Is.EqualTo(pairing - 1));
+            Assert.That(p.ExtraCost(Extras.MagesGuild), Is.EqualTo(guild - 1));
+            Assert.That(p.ExtraCost(Extras.RecruitingHall), Is.EqualTo(hall - 1));
+            Assert.That(p.ExtraCost(Extras.CrystalCavern), Is.EqualTo(cavern), "not the economy building");
+            Assert.That(p.BuildCost(top, true), Is.EqualTo(up), "nothing owned yet");
+            var t = g.BuyTurn(0);
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.MagesGuild)));
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.GuildLevels[1])));
+            Assert.That(t.TryApply(TurnAction.BuildFaction(1)));
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.CrystalCavern)));
+            Assert.That(p.CompassCount, Is.EqualTo(2));
+            Assert.That(p.BuildCost(top, true), Is.EqualTo(System.Math.Max(1, up - 2)), "the Guild (two levels, counted once) and Pairing I; not the Cavern");
         }
 
         [Test]
@@ -182,7 +212,7 @@ namespace Hommage.Core.Tests
             p.AddItem(Items.Named("Terracotta Army"), 1);
             Assert.That(p.Pool(1), Is.EqualTo(t1 + 4));
             p.AddItem(Items.Named("Golden Compass"), 1);
-            Assert.That(p.FactionBuildingCost(1), Is.EqualTo(FactionBuildings.Cost(p.Rules, p.Faction, 1) - 3));
+            Assert.That(p.FactionBuildingCost(1), Is.EqualTo(FactionBuildings.Cost(p.Rules, p.Faction, 1) - 1));
         }
 
         [Test]
