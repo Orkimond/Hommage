@@ -81,6 +81,16 @@ namespace Hommage.Tools
                     case "--lookahead": LookaheadList = Next().Split(',').Select(s => s.Split(':').Select(t => int.Parse(t, CultureInfo.InvariantCulture)).ToArray()).ToArray(); break;   // depth[:variations[:rollouts]]
                     case "--rollouts": Rollouts = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--hard2-rollouts": Hard2Rollouts = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--hard2-depth": Hard2Depth = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--hard2-margin": Hard2Margin = double.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--hard2-variations": Hard2Variations = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--b-dir": BDir = Next(); break;   // seat B = hard2 from this folder (value-net, styles, book, ann)
+                    case "--b-rollouts": BRollouts = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--b-depth": BDepth = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--b-margin": BMargin = double.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--b-variations": BVariations = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--easy-value-share": EasyValueShare = double.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--medium-value-share": MediumValueShare = double.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--es": { var e = Next().Split(','); EsSigma = double.Parse(e[0], CultureInfo.InvariantCulture); EsAlpha = double.Parse(e[1], CultureInfo.InvariantCulture); EsGames = int.Parse(e[2], CultureInfo.InvariantCulture); } break;
                     case "--values-file": ValuesFile = Next(); break;
                     case "--skip-penalty": GameRules.DefaultTierSkipPenalty = int.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -200,7 +210,8 @@ namespace Hommage.Tools
                 if (judge.Inputs != featureCount)
                     throw new InvalidOperationException($"value-net.json has {judge.Inputs} inputs but the game now has {featureCount} judge features (items, battlefields or units changed): run --train-value first.");
                 var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(Path.Combine(dir, "hard-styles.json")));
-                Func<IPlayerController> make = () => new Hommage.Core.AI.SearchAI(gameData, brain, annBase, judge, styles) { Book = book, OpponentModel = values, Rollouts = Hard2Rollouts };
+                Func<IPlayerController> make = () => new Hommage.Core.AI.SearchAI(gameData, brain, annBase, judge, styles)
+                    { Book = book, OpponentModel = values, Rollouts = Hard2Rollouts, Depth = Hard2Depth, Margin = Hard2Margin, Variations = Hard2Variations };
                 config.ControllerA = make;
                 config.ControllerB = make;
                 BalanceTuner.Controller = make;
@@ -225,8 +236,10 @@ namespace Hommage.Tools
             {
                 "trivial" => () => new Hommage.Core.AI.TrivialAI(),
                 "oldeasy" => () => new Hommage.Core.AI.EasyAI(values, EasyShare),
-                "easy" => () => new Hommage.Core.AI.ValueAI(easyTable, "Easy AI"),
-                "medium" => () => new Hommage.Core.AI.ValueAI(mediumTable, "Medium AI"),
+                "easy" => EasyValueShare < 1 ? () => new Hommage.Core.AI.EasyAI(easyTable, EasyValueShare, "Easy AI") : () => new Hommage.Core.AI.ValueAI(easyTable, "Easy AI"),
+                "medium" => MediumValueShare < 1 ? () => new Hommage.Core.AI.EasyAI(mediumTable, MediumValueShare, "Medium AI") : () => new Hommage.Core.AI.ValueAI(mediumTable, "Medium AI"),
+                "hard2" => MakeSearch(BDir ?? AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data"),
+                    GameData.FromJson(File.ReadAllText(UnitsFile ?? Path.Combine(projectRoot, "Assets/Hommage/Data/units.json"))), values, BRollouts, BDepth, BMargin, BVariations),
                 "value" => () => new Hommage.Core.AI.ValueAI(values),
                 _ => null,
             };
@@ -234,7 +247,7 @@ namespace Hommage.Tools
             if (SeatB != null)
             {
                 var b = difficulty(SeatB);
-                if (b == null) { Console.Error.WriteLine("--seat-b takes trivial, oldeasy, easy, medium or value"); return 2; }
+                if (b == null) { Console.Error.WriteLine("--seat-b takes trivial, oldeasy, easy, medium, value or hard2"); return 2; }
                 config.ControllerB = b;
             }
             BalanceTuner.IncomeMin = config.IncomeMin;
@@ -662,6 +675,30 @@ namespace Hommage.Tools
         static string AnnDir;
         /// <summary>Play-outs per candidate plan for --ai hard2 (the app uses 8).</summary>
         static int Hard2Rollouts = 8;
+        /// <summary>28 Dec: the other SearchAI settings (A side) and seat B's own Expert (--seat-b hard2) for head-to-heads.</summary>
+        static int Hard2Depth = 2, Hard2Variations = 3, BRollouts = 8, BDepth = 2, BVariations = 3;
+        static double Hard2Margin = 0.015, BMargin = 0.015;
+        static string BDir;
+        static double EasyValueShare = Hommage.Core.AI.Difficulty.EasyValueShare, MediumValueShare = Hommage.Core.AI.Difficulty.MediumValueShare;
+
+        /// <summary>An Expert (SearchAI) from the AI files in <paramref name="dir"/>.</summary>
+        static Func<IPlayerController> MakeSearch(string dir, GameData gameData, Hommage.Core.AI.ValueTable values, int rollouts, int depth, double margin, int variations)
+        {
+            var brain = Hommage.Core.AI.NeuralBrain.FromJson(File.ReadAllText(Path.Combine(dir, "ann-weights.json")));
+            var basePath = Path.Combine(dir, "ann-base-values.json");
+            var annBase = File.Exists(basePath) ? Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(basePath)) : values;
+            var bookPath = Path.Combine(dir, "opening-book.json");
+            var book = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
+            var judge = Hommage.Core.AI.ValueNet.FromJson(File.ReadAllText(Path.Combine(dir, "value-net.json")));
+            int featureCount = new Hommage.Core.AI.PositionFeatures(gameData).Count;
+            if (judge.Inputs != featureCount)
+                throw new InvalidOperationException($"{dir}: value-net.json has {judge.Inputs} inputs but the game now has {featureCount} judge features: run --train-value first.");
+            var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(Path.Combine(dir, "hard-styles.json")));
+            var vPath = Path.Combine(dir, "ai-values.json");
+            var model = File.Exists(vPath) ? Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(vPath)) : values;
+            return () => new Hommage.Core.AI.SearchAI(gameData, brain, annBase, judge, styles)
+                { Book = book, OpponentModel = model, Rollouts = rollouts, Depth = depth, Margin = margin, Variations = variations };
+        }
         static string[] TrainFactions;
         static string FocusOpponent;
         static int[][] LookaheadList;

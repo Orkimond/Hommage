@@ -200,6 +200,8 @@ namespace Hommage.Core.AI
         /// as the old Easy (Hard with careless turns) did (22.1%); Medium 0.3 beats Easy 62.5% and Hard beats it 63.8%, halfway.
         /// </summary>
         public const double EasyKnowledge = 0.1, MediumKnowledge = 0.3;
+        /// <summary>Share of turns played with the value plan; the rest are the Trivial AI's (1 = never careless).</summary>
+        public const double EasyValueShare = 1.0, MediumValueShare = 1.0;
 
         public static double Knowledge(string id) => id == Easy ? EasyKnowledge : id == Medium ? MediumKnowledge : 1;
 

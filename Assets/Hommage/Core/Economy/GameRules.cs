@@ -50,6 +50,9 @@ namespace Hommage.Core.Economy
         public const double DefaultRandomIncomeMin = 1.6, DefaultRandomIncomeMax = 2.0;
         public double RandomIncomeMin { get; set; } = DefaultRandomIncomeMin;
         public double RandomIncomeMax { get; set; } = DefaultRandomIncomeMax;
+        /// <summary>User, 28 Dec: +1 gold every round from round 3 (round 2 already pays for the first camp). Random income only.</summary>
+        public int LateIncomeBonus { get; set; } = 1;
+        public int LateIncomeFrom { get; set; } = 3;
         public int Tier1StartingPool { get; set; } = 2;
         public int NewBuildingPool { get; set; } = 1;
         /// <summary>Safety net: a game still going after this many rounds ends as a draw.</summary>
@@ -163,6 +166,7 @@ namespace Hommage.Core.Economy
                 foreach (var m in Mercenaries.ForTier(campTier)) dearest = Math.Max(dearest, m.Cost);
                 return (Math.Max(lo, dearest), Math.Max(hi, dearest));
             }
+            if (Income == IncomeMode.RandomShared && round >= LateIncomeFrom) return (lo + LateIncomeBonus, hi + LateIncomeBonus);
             return (lo, hi);
         }
 

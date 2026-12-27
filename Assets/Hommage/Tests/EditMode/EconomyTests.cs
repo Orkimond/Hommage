@@ -52,7 +52,7 @@ namespace Hommage.Core.Tests
                 g.PlayRound();
                 var r = g.History.Last();
                 if (r.Round == 1) Assert.That(r.Income, Is.EqualTo(0));
-                else Assert.That(r.Income, Is.InRange((int)Math.Ceiling(1.5 * r.Round), 2 * r.Round), "round " + r.Round);
+                else Assert.That(r.Income, Is.InRange((int)Math.Ceiling(1.5 * r.Round), 2 * r.Round + (r.Round >= 3 ? 1 : 0)), "round " + r.Round);   // +1 from round 3 (28 Dec)
                 Assert.That(g.Players[0].Gold, Is.EqualTo(g.Players[1].Gold));
             }
             var incomes = g.History.Select(r => r.Income).ToArray();
@@ -66,8 +66,18 @@ namespace Hommage.Core.Tests
         [TestCase(1.5, 2.0, 5, 8, 10)]
         public void IncomeRangeIsNeverEmpty(double a, double b, int round, int min, int max)
         {
-            var rules = new GameRules { Income = IncomeMode.RandomShared, RandomIncomeMin = a, RandomIncomeMax = b };
+            var rules = new GameRules { Income = IncomeMode.RandomShared, RandomIncomeMin = a, RandomIncomeMax = b, LateIncomeBonus = 0 };
             Assert.That(rules.IncomeRange(round), Is.EqualTo((min, max)));
+        }
+
+        [Test]
+        public void IncomeGainsOneFromRoundThree()
+        {
+            var rules = new GameRules { Income = IncomeMode.RandomShared, RandomIncomeMin = 1.5, RandomIncomeMax = 2.0 };
+            Assert.That(rules.IncomeRange(5), Is.EqualTo((9, 11)), "user, 28 Dec: +1 every round from round 3");
+            Assert.That(rules.IncomeRange(3), Is.EqualTo((6, 7)));
+            Assert.That(rules.IncomeRange(1), Is.EqualTo((0, 0)));
+            Assert.That(new GameRules().IncomeRange(5), Is.EqualTo((10, 10)), "fixed income (tests) unchanged");
         }
 
         [Test]

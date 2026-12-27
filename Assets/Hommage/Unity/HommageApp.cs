@@ -183,13 +183,17 @@ namespace Hommage.UnityUI
             {
                 // 27 Dec (user): the old Medium (value AI) is Hard, the old Hard is Expert; Easy and Medium are the value AI with
                 // values part of the way from plain prices to the trained ones (they know less, rather than blunder)
-                case Difficulty.Easy: return new ValueAI(Blended(Difficulty.EasyKnowledge), "Easy AI");
+                case Difficulty.Easy: return Level(Difficulty.EasyKnowledge, Difficulty.EasyValueShare, "Easy AI");
                 case Difficulty.Hard: return new ValueAI(valueTable, "Hard AI");
                 case Difficulty.Expert: return MakeExpert() ?? new ValueAI(valueTable, "Hard AI");
                 case "Trivial AI": return new TrivialAI();
-                default: return new ValueAI(Blended(Difficulty.MediumKnowledge), "Medium AI");
+                default: return Level(Difficulty.MediumKnowledge, Difficulty.MediumValueShare, "Medium AI");
             }
         }
+
+        /// <summary>Easy and Medium: the value AI on blended values, with some careless (Trivial AI) turns when the share is below 1.</summary>
+        IPlayerController Level(double knowledge, double valueShare, string name) =>
+            valueShare < 1 ? new EasyAI(Blended(knowledge), valueShare, name) : (IPlayerController)new ValueAI(Blended(knowledge), name);
 
         readonly Dictionary<double, ValueTable> blended = new Dictionary<double, ValueTable>();
 
@@ -720,7 +724,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r2712e";
+        const string RulesVersion = "r2812a";
 
         void PollOnline()
         {
