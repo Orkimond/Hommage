@@ -110,7 +110,8 @@ namespace Hommage.Core.Combat
                 var fu = new FightUnit(nextUid++, army[i], side.Index, i + 1);
                 if (!(Bonus(side.Index)?.ExtraHealthHordeOnly ?? false) || army[i].Horde) fu.MaxHealth += extra;
                 var sb = Bonus(side.Index);
-                if (sb != null && army[i].Tier >= sb.TierHealthMin && army[i].Tier <= sb.TierHealthMax) fu.MaxHealth += sb.TierHealth;   // Drill
+                if (sb != null && army[i].Tier >= (DrillFromT3 ? Math.Max(3, sb.TierHealthMin) : sb.TierHealthMin) && army[i].Tier <= sb.TierHealthMax) fu.MaxHealth += sb.TierHealth;   // Drill
+                if (sb != null && sb.WarDrums && WarDrumsHealth && army.Count(x => x.Original == army[i].Original) > 1) fu.MaxHealth += 1;   // test: War Drums as +1 health
                 if (sb?.FreshCounts != null && sb.FreshCounts.TryGetValue(army[i], out int fresh) && fresh > 0)   // Fresh Recruits
                 { fu.MaxHealth += 1; sb.FreshCounts[army[i]] = fresh - 1; }
                 if (sb != null)
@@ -392,6 +393,9 @@ namespace Hommage.Core.Combat
             return suits.Count > 0 ? suits[R(suits.Count)] : R(3);
         }
 
+        /// <summary>Simulator test switches (27 Dec): War Drums gives +1 health to units with a copy in the army (not +1 attack); Drill only T3-T4.</summary>
+        public static bool WarDrumsHealth, DrillFromT3;
+
         /// <summary>Simulator test switch (--immune-wound, 27 Dec): Immune units can't be Wounded either.</summary>
         public static bool ImmuneBlocksWound;
 
@@ -607,7 +611,7 @@ namespace Hommage.Core.Combat
                     if (u.Def.Ranged || u.Def.HalfRanged) attack += bonus.RangedAttackBonus;
                     attack += Math.Min(u.Kills, bonus.KillAttackBonusCap);
                     if (target.IsDamaged) attack += bonus.InjuredTargetBonus;   // Oluk
-                    if (bonus.WarDrums && sides[u.Side].Queue.SelectMany(s => s.Stack()).Any(m => m != u && m.IsAlive && m.Def.Original == u.Def.Original)) attack += 1;
+                    if (bonus.WarDrums && !WarDrumsHealth && sides[u.Side].Queue.SelectMany(s => s.Stack()).Any(m => m != u && m.IsAlive && m.Def.Original == u.Def.Original)) attack += 1;
                     if (bonus.OpenPlains && u.AttacksMade == 0 && (u.Def.Mounted || u.Def.Flying)) attack += 1;
                     if (bonus.Marsh && u.Def.Mounted) attack = Math.Max(0, attack - 1);
                 }

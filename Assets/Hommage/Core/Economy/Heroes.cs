@@ -285,6 +285,20 @@ namespace Hommage.Core.Economy
         public static IEnumerable<ItemDef> Offerable(int tier, string faction) => Pool.Where(i => i.Tier == tier && i.ExcludedFaction != faction);
         public static ItemDef Named(string name) => Pool.FirstOrDefault(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
 
+        /// <summary>
+        /// Simulator test --item-tune (27 Dec): the suggested fixes for items that are too strong or too weak. Getafixian Potion
+        /// without +1 health; Golden Helm on T4 too; Cornucopia +1 T4 and T5 now; Elven Bread +3 now; Watchtower +2 and +2 now; Gold Mountain 35.
+        /// </summary>
+        public static void ApplyTuningTest()
+        {
+            var g = Named("Getafixian Potion"); g.UnitMods.Clear(); g.UnitMods.Add(T(1, 0, 0, "First Strike 1"));
+            Named("Golden Helm").UnitMods.Add(T(4, 0, 0, "Spear"));
+            var c = Named("Cornucopia"); c.PoolNow[4] = 1; c.PoolNow[5] = 1;
+            Named("Elven Bread").PoolNow[3] = 3;
+            var w = Named("Watchtower"); w.PoolNow[3] = 2; w.PoolNow[4] = 2;
+            Named("Gold Mountain").GoldNow = 35;
+        }
+
         /// <summary>Simulator switch --proto-items (27 Dec): the prototype items offered too ("all" or a list of names).</summary>
         public static HashSet<string> PrototypesOn;
         /// <summary>Every item that can be offered: All, plus the prototypes switched on.</summary>

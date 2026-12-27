@@ -106,6 +106,9 @@ namespace Hommage.Tools
                     case "--proto-items": Items.PrototypesOn = new HashSet<string>(Next().Split(','), StringComparer.OrdinalIgnoreCase); break;
                     case "--proto-mercs": Mercenaries.PrototypesOn = new HashSet<string>(Next().Split(','), StringComparer.OrdinalIgnoreCase); break;
                     case "--proto-fields": Battlefields.PrototypesOn = new HashSet<string>(Next().Split(','), StringComparer.OrdinalIgnoreCase); break;
+                    case "--item-tune": Items.ApplyTuningTest(); break;
+                    case "--war-drums-health": Hommage.Core.Combat.Fight.WarDrumsHealth = true; break;
+                    case "--drill-t3": Hommage.Core.Combat.Fight.DrillFromT3 = true; break;
                     case "--immune-wound": Hommage.Core.Combat.Fight.ImmuneBlocksWound = true; break;
                     case "--force-modifier":   // e.g. "5=Destroy half,13=Destroy half"
                         Game.ForcedModifiers = Next().Split(',').Select(x => x.Split('=')).ToDictionary(x => int.Parse(x[0], CultureInfo.InvariantCulture), x => x[1]); break;
