@@ -82,7 +82,7 @@ namespace Hommage.Core.Economy
         {
             new HeroDef
             {
-                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -2, StartUnits = new[] { "Spearman", "Crossbowman" },
+                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -3, StartUnits = new[] { "Spearman", "Crossbowman" },
                 EarlyGrowthUnits = new[] { "Priest" },
                 Description = "Start with a Spearman and a Crossbowman (not the building) and {gold} gold. Priests' pool grows from the start of the game.",
             },
@@ -98,7 +98,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Thalia the Warden", Faction = "Elves", GoldDelta = 2, WaystoneTiers = new[] { 3, 4 },
+                Name = "Thalia the Warden", Faction = "Elves", GoldDelta = 3, WaystoneTiers = new[] { 3, 4 },
                 Description = "Waystones: each round you buy a T3 or T4 unit, that pool ticks a round sooner (once per tier per round). Start with {gold} gold.",
             },
             new HeroDef

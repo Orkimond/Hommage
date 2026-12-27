@@ -31,7 +31,7 @@
           "upgrade": { "name": "Heavy Swordsman",   "cost": 12, "building":  9, "attack": 3, "health":  6, "keywords": ["Heavy Armor 1", "Shield", "Heavy 1", "Sweep", "Giant Slayer 1"] } },
         { "tier": 5,
           "base":    { "name": "Knight",            "cost": 14, "building": 14, "attack": 3, "health":  5, "keywords": ["Armor 1", "Mounted", "Spear", "Giant Slayer 1"] },
-          "upgrade": { "name": "Paladin",           "cost": 21, "building": 15, "attack": 4, "health":  6, "keywords": ["Armor 2", "Mounted", "Spear", "Giant Slayer 1"] } }
+          "upgrade": { "name": "Paladin",           "cost": 21, "building": 14, "attack": 4, "health":  6, "keywords": ["Armor 2", "Mounted", "Spear", "Giant Slayer 1"] } }
       ]
     },
     {
@@ -59,9 +59,9 @@
       "lines": [
         { "tier": 1,
           "base":    { "name": "Grunt",             "cost":  3,                 "attack": 1, "health":  2, "keywords": ["Heavy 1"] },
-          "upgrade": { "name": "Berserker",         "cost":  7, "building":  8, "attack": 2, "health":  4, "keywords": ["Heavy 1"] } },
+          "upgrade": { "name": "Berserker",         "cost":  7, "building":  9, "attack": 2, "health":  4, "keywords": ["Heavy 1"] } },
         { "tier": 2,
-          "base":    { "name": "Wolf Rider",        "cost":  5, "building":  5, "attack": 2, "health":  2, "keywords": ["Mounted"] },
+          "base":    { "name": "Wolf Rider",        "cost":  5, "building":  6, "attack": 2, "health":  2, "keywords": ["Mounted"] },
           "upgrade": { "name": "Warg Rider",        "cost":  8, "building":  8, "attack": 3, "health":  4, "keywords": ["Mounted", "Wound"] } },
         { "tier": 3,
           "base":    { "name": "Ogre",              "cost":  6, "building":  6, "attack": 2, "health":  3, "keywords": ["Armor 1", "Ranged", "Hunter"] },
@@ -81,7 +81,7 @@
           "base":    { "name": "Skeleton",          "cost":  2,                 "attack": 1, "health":  1, "keywords": ["Horde"] },
           "upgrade": { "name": "Skeleton Warrior",  "cost":  5, "building":  7, "attack": 2, "health":  2, "keywords": ["Horde", "Shield"] } },
         { "tier": 2,
-          "base":    { "name": "Zombie",            "cost":  3, "building":  4, "attack": 2, "health":  2, "keywords": ["Horde"] },
+          "base":    { "name": "Zombie",            "cost":  3, "building":  5, "attack": 2, "health":  2, "keywords": ["Horde"] },
           "upgrade": { "name": "Abomination",       "cost":  7, "building":  8, "attack": 2, "health":  3, "keywords": ["Horde", "Heavy 1", "Wound"] } },
         { "tier": 3,
           "base":    { "name": "Wight",             "cost":  4, "building":  5, "attack": 3, "health":  2, "keywords": ["Flying", "Immune"] },
@@ -91,7 +91,7 @@
           "upgrade": { "name": "Demilich",          "cost": 14, "building": 14, "attack": 3, "health":  5, "keywords": ["Ranged", "Revive 2", "Heavy", "Giant Slayer 1"] } },
         { "tier": 5,
           "base":    { "name": "Reaper",            "cost": 10, "building": 16, "attack": 3, "health":  6, "keywords": ["Heavy", "Reap"] },
-          "upgrade": { "name": "Grim",              "cost": 21, "building": 18, "attack": 4, "health":  7, "keywords": ["Heavy", "Reap", "Revive 2"] } }
+          "upgrade": { "name": "Grim",              "cost": 21, "building": 17, "attack": 4, "health":  7, "keywords": ["Heavy", "Reap", "Revive 2"] } }
       ]
     },
     {
@@ -108,7 +108,7 @@
           "upgrade": { "name": "Iron Golem",        "cost":  9, "building": 10, "attack": 2, "health":  5, "keywords": ["Heavy Armor 1", "Shield", "Applies Vulnerable 2"] } },
         { "tier": 4,
           "base":    { "name": "Mage",              "cost":  6, "building":  8, "attack": 2, "health":  3, "keywords": ["Ranged", "Magical Attack", "Sweep"] },
-          "upgrade": { "name": "Archmage",          "cost": 10, "building":  8, "attack": 3, "health":  5, "keywords": ["Ranged", "Advanced Magical Attack", "Sweep"] } },
+          "upgrade": { "name": "Archmage",          "cost": 10, "building":  7, "attack": 3, "health":  5, "keywords": ["Ranged", "Advanced Magical Attack", "Sweep"] } },
         { "tier": 5,
           "base":    { "name": "Genie",             "cost":  9, "building": 11, "attack": 3, "health":  5, "keywords": ["Flying", "Random Buff 1"] },
           "upgrade": { "name": "Djinn",             "cost": 15, "building": 17, "attack": 2, "health":  7, "keywords": ["Flying", "Attacks 2", "Harass", "Applies Burn 1", "Random Buff 2"] } }

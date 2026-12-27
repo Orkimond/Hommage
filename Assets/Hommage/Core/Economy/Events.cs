@@ -271,9 +271,9 @@ namespace Hommage.Core.Economy
                 Description = "+1 gold per turn. Deposit up to 5 gold (one deposit at a time): 3 rounds later you get it back doubled." },
             new ExtraDef { Name = OrganHarvester, Faction = "Undead", FactionEconomy = true, DefaultCost = 11,
                 Description = "+1 gold per turn, and +1 gold for every 5 enemy units that die in your fights." },
-            new ExtraDef { Name = Mine, Faction = "Orcs", FactionEconomy = true, DefaultCost = 12,
+            new ExtraDef { Name = Mine, Faction = "Orcs", FactionEconomy = true, DefaultCost = 11,
                 Description = "+1 gold per turn. Your buildings cost 1 less." },
-            new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 11,
+            new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 12,
                 Description = "+1 gold per turn. Spend any gold on a crystal (one at a time): within 1-5 rounds it sells for 1.5-3x what you paid." },
         };
 
