@@ -102,6 +102,18 @@ namespace Hommage.Tools
                     case "--guild": { var g = Next().Split(','); Extras.SetGuildCosts(int.Parse(g[0], CultureInfo.InvariantCulture), int.Parse(g[1], CultureInfo.InvariantCulture)); } break;
                     case "--only-faction": BatchConfig.OnlyFaction = Next(); break;   // "Mages", or "Mages+Undead" for that one matchup
                     case "--corpses-own": GameRules.DefaultCorpses = CorpseSource.Own; break;
+                    // Prototypes (27 Dec): debuffs, Wound and Immune outside the Mages; "all" or comma-separated names
+                    case "--proto-items": Items.PrototypesOn = new HashSet<string>(Next().Split(','), StringComparer.OrdinalIgnoreCase); break;
+                    case "--proto-mercs": Mercenaries.PrototypesOn = new HashSet<string>(Next().Split(','), StringComparer.OrdinalIgnoreCase); break;
+                    case "--proto-fields": Battlefields.PrototypesOn = new HashSet<string>(Next().Split(','), StringComparer.OrdinalIgnoreCase); break;
+                    case "--no-modifier": Game.RemovedModifiers = Next().Split(',').ToList(); break;   // e.g. "Destroy half"
+                    case "--item-tune": Items.ApplyTuningTest(); break;
+                    case "--war-drums-health": Hommage.Core.Combat.Fight.WarDrumsHealth = true; break;
+                    case "--drill-t3": Hommage.Core.Combat.Fight.DrillFromT3 = true; break;
+                    case "--immune-wound": Hommage.Core.Combat.Fight.ImmuneBlocksWound = true; break;
+                    case "--force-modifier":   // e.g. "5=Destroy half,13=Destroy half"
+                        Game.ForcedModifiers = Next().Split(',').Select(x => x.Split('=')).ToDictionary(x => int.Parse(x[0], CultureInfo.InvariantCulture), x => x[1]); break;
+                    case "--half-t1": { var h = Next(); if (h == "base") RoundModifier.HalfT1Mode = 3; else RoundModifier.HalfT1Refund = int.Parse(h, CultureInfo.InvariantCulture); } break;   // 1 | 2 | base
                     case "--guild-old-debuffs": Hommage.Core.Combat.Fight.GuildOldDebuffs = true; break;   // test: the Guild's debuffs as before 26 Dec
                     case "--corpses-all": GameRules.DefaultCorpses = CorpseSource.All; break;
                     case "--extra-cost":   // e.g. "Workshop=6,Ballista=4"

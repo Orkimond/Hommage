@@ -164,6 +164,11 @@ namespace Hommage.Core.Economy
             return b;
         }
 
+        /// <summary>Simulator switch --force-modifier (27 Dec): round -> start of the daily modifier's name, used in that round when it is a daily one.</summary>
+        public static Dictionary<int, string> ForcedModifiers;
+        /// <summary>Simulator switch --no-modifier (27 Dec): daily modifiers left out of the bank (by the start of their name).</summary>
+        public static List<string> RemovedModifiers;
+
         /// <summary>The round modifier in effect this round (null if none).</summary>
         public RoundModifier ActiveModifier { get; private set; }
 
@@ -202,6 +207,7 @@ namespace Hommage.Core.Economy
                 BuffBonus = p.Hero?.BuffBonus ?? 0,
                 HexStart = p.Hero?.HexStart ?? 0,
             };
+            foreach (var it in p.Items) it.FightEffect?.Invoke(b);   // prototype items (27 Dec)
             if (p.HasFactionBuilding(3))
                 switch (FactionBuildings.Unique(p.Faction))
                 {
@@ -261,7 +267,7 @@ namespace Hommage.Core.Economy
                 if (ActiveBattlefield != null && Round > BattlefieldLastRound) ActiveBattlefield = null;
                 if (ActiveBattlefield == null && Battlefields.StartRounds.Contains(Round))
                 {
-                    var left = Battlefields.All.Where(b => !usedBattlefields.Contains(b.Name)).ToList();
+                    var left = Battlefields.Pool.Where(b => !usedBattlefields.Contains(b.Name)).ToList();
                     if (left.Count > 0)
                     {
                         ActiveBattlefield = left[Rng.Next(left.Count)];
@@ -308,10 +314,13 @@ namespace Hommage.Core.Economy
             else if (Rules.UseModifiers)
             {
                 // With battlefields the fight modifiers live there, so the daily bank is economy-only.
-                var available = modifierBank.Where(m => m.AvailableFrom <= Round && !(Rules.UseBattlefields && m.FightEffect != null)).ToList();
+                var available = modifierBank.Where(m => m.AvailableFrom <= Round && !(Rules.UseBattlefields && m.FightEffect != null)
+                    && (RemovedModifiers == null || !RemovedModifiers.Any(r => m.Name.StartsWith(r, StringComparison.OrdinalIgnoreCase)))).ToList();
                 if (available.Count > 0)
                 {
                     var m = available[Rng.Next(available.Count)];
+                    if (ForcedModifiers != null && ForcedModifiers.TryGetValue(Round, out var forced))   // simulator test (27 Dec)
+                        m = available.FirstOrDefault(x => x.Name.StartsWith(forced, StringComparison.OrdinalIgnoreCase)) ?? m;
                     m.Apply(this);
                     current.Modifier = m.Name;
                     ActiveModifier = m;

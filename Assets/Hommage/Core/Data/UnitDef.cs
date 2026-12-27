@@ -77,6 +77,9 @@ namespace Hommage.Core.Data
         public int AppliesWeak { get; private set; }
         public int AppliesVulnerable { get; private set; }
         public int AppliesBurn { get; private set; }
+        /// <summary>Prototypes (27 Dec): Applies Blind / Applies Slow, each hit Blinds / Slows the target.</summary>
+        public bool AppliesBlind { get; private set; }
+        public bool AppliesSlow { get; private set; }
         /// <summary>Strengthen Ally X / Toughen Ally X: when it activates, a random other ally gets Strengthen X / Toughen X.</summary>
         public int StrengthenAlly { get; private set; }
         public int ToughenAlly { get; private set; }
@@ -87,7 +90,7 @@ namespace Hommage.Core.Data
         /// <summary>Advanced Magical Attack: each hit applies the debuff that suits the target's stats.</summary>
         public bool AdvancedMagicalAttack { get; private set; }
         /// <summary>True if the unit gives buffs or debuffs (the University strengthens these).</summary>
-        public bool UsesStatuses => AppliesWeak + AppliesVulnerable + AppliesBurn + StrengthenAlly + ToughenAlly + RandomBuffs > 0 || MagicalAttack || AdvancedMagicalAttack;
+        public bool UsesStatuses => AppliesWeak + AppliesVulnerable + AppliesBurn + StrengthenAlly + ToughenAlly + RandomBuffs > 0 || MagicalAttack || AdvancedMagicalAttack || AppliesBlind || AppliesSlow;
 
         /// <summary>A neutral mercenary (no line, bank or building; never paired or upgraded).</summary>
         public bool IsMercenary => Faction == MercenaryFaction;
@@ -214,6 +217,8 @@ namespace Hommage.Core.Data
                 case "appliesweak": AppliesWeak = Require(number, text); break;
                 case "appliesvulnerable": AppliesVulnerable = Require(number, text); break;
                 case "appliesburn": AppliesBurn = Require(number, text); break;
+                case "appliesblind": AppliesBlind = true; break;
+                case "appliesslow": AppliesSlow = true; break;
                 case "strengthenally": StrengthenAlly = Require(number, text); break;
                 case "toughenally": ToughenAlly = Require(number, text); break;
                 case "randombuff": case "randombuffs": RandomBuffs = Require(number, text); break;
