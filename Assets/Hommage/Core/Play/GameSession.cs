@@ -237,6 +237,8 @@ namespace Hommage.Core.Play
                 sb.Append(p.LoanDue).Append(',').Append(p.HarvestDeaths).Append(',');
                 foreach (var d in p.Deposits) sb.Append('d').Append(d.Payout).Append('@').Append(d.Due).Append(',');
                 foreach (var c in p.Crystals) sb.Append('c').Append(c.Paid).Append('/').Append(c.Payout).Append('@').Append(c.Due).Append(',');
+                if (p.FrozenCamp != null) { sb.Append('f').Append(p.FrozenCampRound); foreach (var m in p.FrozenCamp) sb.Append(m.Name).Append(','); }
+                if (p.FrozenMerchant != null) { sb.Append('g').Append(p.FrozenMerchantRound); foreach (var o in p.FrozenMerchant) sb.Append(o.Item.Name).Append(o.Price).Append(','); }
                 sb.Append('|');
             }
             sb.Append(Game.Round);

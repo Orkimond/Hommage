@@ -205,6 +205,60 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void CrystalCavern_FreezesASkippedCamp_OneGoldCheaperEachRound()
+        {
+            // user, 28 Dec: skip a camp or the merchant with the Cavern built and its offer waits there, 1 gold cheaper per round
+            var g = NewGame("Mages", "Orcs", Rules());
+            ToBuyPhase(g, 2);
+            var p = g.Players[0];
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.CrystalCavern)));
+            var offer = p.CampOffer;
+            Assert.That(offer, Is.Not.Null);
+            FinishRound(g);   // the camp leaves; skipped, it is frozen in the Cavern
+            Assert.That(p.CampOffer, Is.Null);
+            Assert.That(p.FrozenCamp, Is.EqualTo(offer));
+            Assert.That(g.Players[1].FrozenCamp, Is.Null, "no Cavern, nothing frozen");
+            var m = offer.OrderByDescending(x => x.Cost).First();
+            g.BeginRound();   // round 3
+            Assert.That(p.CostOf(TurnAction.Hire(m)), Is.EqualTo(System.Math.Max(1, m.Cost - 1)));
+            Assert.That(p.LegalActions().Count(a => a.Kind == TurnActionKind.Hire), Is.EqualTo(2));
+            FinishRound(g);
+            g.BeginRound();   // round 4
+            Assert.That(p.CostOf(TurnAction.Hire(m)), Is.EqualTo(System.Math.Max(1, m.Cost - 2)));
+            int gold = p.Gold;
+            var turn = g.BuyTurn(0);
+            Assert.That(turn.TryApply(TurnAction.Hire(m)));
+            Assert.That(p.Gold, Is.EqualTo(gold - System.Math.Max(1, m.Cost - 2)));
+            Assert.That(p.Army, Does.Contain(m));
+            Assert.That(p.FrozenCamp, Is.Null, "one hire from a frozen camp");
+            Assert.That(turn.CanApply(TurnAction.Hire(offer.First(x => x != m))), Is.False);
+        }
+
+        [Test]
+        public void CrystalCavern_FreezesASkippedMerchant()
+        {
+            var g = NewGame("Mages", "Orcs", Rules());
+            ToBuyPhase(g, 2);
+            var p = g.Players[0];
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.CrystalCavern)));
+            FinishRound(g);
+            ToBuyPhase(g, 6);
+            var offer = p.MerchantOffer;
+            Assert.That(offer, Is.Not.Null);
+            FinishRound(g);
+            Assert.That(p.FrozenMerchant, Is.EqualTo(offer));
+            Assert.That(p.FrozenMerchantRound, Is.EqualTo(6));
+            g.BeginRound();   // round 7
+            var o = offer.First(x => !p.Items.Contains(x.Item));
+            Assert.That(p.CostOf(TurnAction.BuyItem(o.Item)), Is.EqualTo(System.Math.Max(1, o.Price - 1)));
+            var turn = g.BuyTurn(0);
+            Assert.That(turn.TryApply(TurnAction.BuyItem(o.Item)));
+            Assert.That(p.Items, Does.Contain(o.Item));
+            Assert.That(p.FrozenMerchant, Is.Null, "one item from a frozen merchant");
+            Assert.That(p.FrozenCamp, Is.Not.Null, "the round-2 camp still waits");
+        }
+
+        [Test]
         public void Round2_EveryoneCanAffordAMercenary_EvenAfterSpendingEverything()
         {
             foreach (var faction in T.Data.Factions)
@@ -289,15 +343,20 @@ namespace Hommage.Core.Tests
             Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.RecruitingHall)));
             int t1 = p.Pool(1), t2 = p.Pool(2);
             FinishRound(g);
-            g.BeginRound();   // round 2: T1 (+ normal T1 growth: cycle 2, built round 1 -> +1 in round 3, 5...)
+            // 28 Dec (user): the hall ticks timers, it does not add units. T1: cycle 2 from round 1 (due in rounds 3, 5 ...).
+            g.BeginRound();   // round 2: the hall ticks T1: due in round 2 instead of 3, so +1 now
             Assert.That(p.Pool(1), Is.EqualTo(t1 + 1));
             Assert.That(p.Pool(2), Is.EqualTo(t2));
             FinishRound(g);
-            g.BeginRound();   // round 3: T2 by the hall, T1 by its own cycle
+            g.BeginRound();   // round 3: the hall ticks T2 (cycle 3, due in round 4): +1 now; T1's growth came early, so nothing
             Assert.That(p.Pool(2), Is.EqualTo(t2 + 1));
+            Assert.That(p.Pool(1), Is.EqualTo(t1 + 1));
             FinishRound(g);
-            g.BeginRound();   // round 4: T3-T5 unbuilt, so back to T1
-            Assert.That(p.Pool(1), Is.EqualTo(t1 + 1 + 1 + 1));
+            g.BeginRound();   // round 4: T1 grows on its own; T3-T5 unbuilt, so the hall ticks T1 (next due in round 5, not 6)
+            Assert.That(p.Pool(1), Is.EqualTo(t1 + 2));
+            FinishRound(g);
+            g.BeginRound();   // round 5: T1's ticked growth
+            Assert.That(p.Pool(1), Is.EqualTo(t1 + 3), "two units from the hall's ticks in four rounds, not four");
         }
 
         [Test]

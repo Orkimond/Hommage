@@ -139,6 +139,9 @@ namespace Hommage.Core.AI
             var forced = new List<TurnAction>();
             if (turn.Player.CampOffer != null) forced.AddRange(turn.Player.CampOffer.Select(TurnAction.Hire));
             if (turn.Player.MerchantOffer != null) forced.AddRange(turn.Player.MerchantOffer.Select(o => TurnAction.BuyItem(o.Item)));
+            if (turn.Player.FrozenCamp != null) forced.AddRange(turn.Player.FrozenCamp.Select(TurnAction.Hire));   // Crystal Cavern (28 Dec)
+            if (turn.Player.FrozenMerchant != null) forced.AddRange(turn.Player.FrozenMerchant.Select(o => TurnAction.BuyItem(o.Item)));
+            forced = forced.GroupBy(Openings.Encode).Select(x => x.First()).ToList();
             foreach (var take in forced)
             {
                 if (!turn.Player.CanApply(take, out _)) continue;

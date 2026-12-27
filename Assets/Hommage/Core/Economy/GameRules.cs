@@ -136,12 +136,17 @@ namespace Hommage.Core.Economy
         public int HarvestPer { get; set; } = 5;
         /// <summary>Mine: buildings cost this much less.</summary>
         public int MineDiscount { get; set; } = 1;
-        /// <summary>Crystal Cavern: a crystal sells within these rounds, for this multiple of its price (drawn evenly), so many at once.</summary>
+        /// <summary>The old Crystal Cavern (26-28 Dec): a crystal sells within these rounds, for this multiple of its price (drawn
+        /// evenly), so many at once. Off since 28 Dec (user: the Cavern freezes skipped offers instead); sim: --rule CrystalsAtOnce=1.</summary>
         public int CrystalMinDelay { get; set; } = 1;
         public int CrystalMaxDelay { get; set; } = 5;
         public double CrystalMinMultiplier { get; set; } = 1.5;
         public double CrystalMaxMultiplier { get; set; } = 3;
-        public int CrystalsAtOnce { get; set; } = 1;
+        public int CrystalsAtOnce { get; set; } = 0;
+        /// <summary>Crystal Cavern (user, 28 Dec): a skipped camp or merchant offer is frozen there, this much cheaper per round
+        /// frozen, never below FrozenMinPrice.</summary>
+        public int FrozenDiscount { get; set; } = 1;
+        public int FrozenMinPrice { get; set; } = 1;
         /// <summary>Treasury: +1 per this much unspent gold at the end of the round, at most TreasuryMax.</summary>
         public int TreasuryPer { get; set; } = 5;
         public int TreasuryMax { get; set; } = 3;

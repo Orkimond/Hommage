@@ -34,8 +34,8 @@ namespace Hommage.Core.Tests
         {
             var prices = new Dictionary<string, (string name, int cost)>
             {
-                ["Humans"] = (Extras.MoneyLender, 8), ["Elves"] = (Extras.Bank, 9), ["Undead"] = (Extras.OrganHarvester, 10),
-                ["Orcs"] = (Extras.Mine, 12), ["Mages"] = (Extras.CrystalCavern, 11),
+                ["Humans"] = (Extras.MoneyLender, 8), ["Elves"] = (Extras.Bank, 10), ["Undead"] = (Extras.OrganHarvester, 10),
+                ["Orcs"] = (Extras.Mine, 12), ["Mages"] = (Extras.CrystalCavern, 9),
             };
             foreach (var kv in prices)
             {
@@ -184,7 +184,14 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void CrystalCavern_SellsWithinOneToFiveRounds_ForOneAndAHalfToThreeTimes()
+        public void OldCrystals_SellWithinOneToFiveRounds_ForOneAndAHalfToThreeTimes()
+        {
+            GameRules.Overrides["CrystalsAtOnce"] = "1";   // the old crystals, off since 28 Dec (sim: --rule CrystalsAtOnce=1)
+            try { OldCrystals_SellWithinOneToFiveRounds_ForOneAndAHalfToThreeTimesBody(); }
+            finally { GameRules.Overrides.Clear(); }
+        }
+
+        static void OldCrystals_SellWithinOneToFiveRounds_ForOneAndAHalfToThreeTimesBody()
         {
             var delays = new HashSet<int>();
             var payouts = new HashSet<int>();
@@ -262,7 +269,14 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void Journal_ReplaysLoansDepositsAndCrystals()
+        public void Journal_ReplaysLoansDepositsAndOldCrystals()
+        {
+            GameRules.Overrides["CrystalsAtOnce"] = "1";   // the old crystals, off since 28 Dec (sim: --rule CrystalsAtOnce=1)
+            try { Journal_ReplaysLoansDepositsAndOldCrystalsBody(); }
+            finally { GameRules.Overrides.Clear(); }
+        }
+
+        static void Journal_ReplaysLoansDepositsAndOldCrystalsBody()
         {
             var values = ValueTable.Default(T.Data);
             foreach (var (faction, building, use) in new[] { ("Humans", Extras.MoneyLender, TurnAction.Loan()), ("Elves", Extras.Bank, TurnAction.Deposit(1)), ("Mages", Extras.CrystalCavern, TurnAction.Invest(1)) })
@@ -285,7 +299,14 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void Clone_CopiesLoansDepositsAndCrystals()
+        public void Clone_CopiesLoansDepositsAndOldCrystals()
+        {
+            GameRules.Overrides["CrystalsAtOnce"] = "1";   // the old crystals, off since 28 Dec (sim: --rule CrystalsAtOnce=1)
+            try { Clone_CopiesLoansDepositsAndOldCrystalsBody(); }
+            finally { GameRules.Overrides.Clear(); }
+        }
+
+        static void Clone_CopiesLoansDepositsAndOldCrystalsBody()
         {
             var g = NewGame("Mages");
             g.BeginRound();
@@ -300,7 +321,14 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void ValueAI_DepositsInvestsAndBorrows()
+        public void ValueAI_DepositsInvestsAndBorrows_OldCrystals()
+        {
+            GameRules.Overrides["CrystalsAtOnce"] = "1";   // the old crystals, off since 28 Dec (sim: --rule CrystalsAtOnce=1)
+            try { ValueAI_DepositsInvestsAndBorrows_OldCrystalsBody(); }
+            finally { GameRules.Overrides.Clear(); }
+        }
+
+        static void ValueAI_DepositsInvestsAndBorrows_OldCrystalsBody()
         {
             var values = ValueTable.Default(T.Data);
             var rules = Rules(30);
@@ -341,17 +369,17 @@ namespace Hommage.Core.Tests
         [Test]
         public void RuleOverrides_SetEveryNewGameRules()
         {
-            GameRules.Overrides["CrystalsAtOnce"] = "0";
+            GameRules.Overrides["CrystalsAtOnce"] = "2";
             GameRules.Overrides["CrystalMaxMultiplier"] = "2.5";
             try
             {
                 var r = new GameRules { StartingGold = 3 };
-                Assert.That(r.CrystalsAtOnce, Is.EqualTo(0));
+                Assert.That(r.CrystalsAtOnce, Is.EqualTo(2));
                 Assert.That(r.CrystalMaxMultiplier, Is.EqualTo(2.5));
                 Assert.That(r.StartingGold, Is.EqualTo(3), "an initializer still wins");
             }
             finally { GameRules.Overrides.Clear(); }
-            Assert.That(new GameRules().CrystalsAtOnce, Is.EqualTo(1));
+            Assert.That(new GameRules().CrystalsAtOnce, Is.EqualTo(0), "no crystals since 28 Dec");
         }
 
         [Test]
@@ -364,7 +392,7 @@ namespace Hommage.Core.Tests
             {
                 var elves = NewGame("Elves", rules: rules);
                 elves.BeginRound();
-                var fv = values.For(T.Data.Faction("Elves"));
+                var fv = values.For(T.Data.Faction("Elves")); fv.Buildings["X:" + Extras.Bank] = Ramp.Flat(40);   // worth building at any tuned price
                 Assert.That(ValueAI.PlanTurn(elves.Players[0], 3, rules, fv).Actions.Any(ValueAI.IsEconomy), "with: builds the Bank");
                 Assert.That(ValueAI.PlanTurnWithoutEconomy(elves.Players[0], 3, rules, fv).Actions.Any(ValueAI.IsEconomy), Is.False);
                 elves.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.Bank));

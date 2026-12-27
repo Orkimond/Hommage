@@ -388,6 +388,7 @@ namespace Hommage.Core.Economy
             for (int i = 0; i < 2; i++)
             {
                 if (players[i].PendingOffer != null) ChooseItem(i, Rng.Next(players[i].PendingOffer.Length));   // no choice made: random
+                players[i].FreezeSkipped(Round);   // Crystal Cavern (user, 28 Dec): an untaken camp or merchant is frozen there
                 players[i].CampOffer = null;       // the camp and the merchant leave at the end of the buy phase
                 players[i].MerchantOffer = null;
                 players[i].OpenSelling(SellEvent.None);

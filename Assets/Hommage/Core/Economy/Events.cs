@@ -290,20 +290,22 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = MagesGuild + " III", Faction = "Mages", Requires = MagesGuild + " II", DefaultCost = 7, Description = "Level 3: three buffs and three debuffs at the start of each fight." },
             new ExtraDef { Name = MagesGuild + " IV", Faction = "Mages", Requires = MagesGuild + " III", DefaultCost = 8, Description = "Level 4: four buffs and four debuffs at the start of each fight." },
             new ExtraDef { Name = MagesGuild + " V", Faction = "Mages", Requires = MagesGuild + " IV", DefaultCost = 9, Description = "Level 5: five buffs and five debuffs at the start of each fight." },
-            new ExtraDef { Name = RecruitingHall, DefaultCost = 8, Description = "Each round, the next tier's pool gains 1: T1, T2 ... T5, then T1 again (unbuilt tiers skipped)." },
+            // Recruiting Hall (user, 28 Dec): ticks pool timers rather than adding units (T5 + Hall was too strong), 8 -> 6 gold.
+            new ExtraDef { Name = RecruitingHall, DefaultCost = 6, Description = "Each round, the next tier's pool timer ticks a round sooner: T1, T2 ... T5, then T1 again (unbuilt tiers skipped)." },
             new ExtraDef { Name = Market, EconomyTest = true, DefaultCost = 10, Description = "+2 income per round." },
             new ExtraDef { Name = Treasury, EconomyTest = true, DefaultCost = 8, Description = "At the end of each round, +1 gold per 5 unspent gold (max +3)." },
             // Faction economy buildings (user, 26 Dec night): +1 gold per turn each, and a unique effect. Prices are the user's.
             new ExtraDef { Name = MoneyLender, Faction = "Humans", FactionEconomy = true, DefaultCost = 10,
                 Description = "+1 gold per turn. Once a round you may take a loan of this round's income: next round you get that much + 2 less." },
-            new ExtraDef { Name = Bank, Faction = "Elves", FactionEconomy = true, DefaultCost = 9,
+            new ExtraDef { Name = Bank, Faction = "Elves", FactionEconomy = true, DefaultCost = 10,   // user, 28 Dec: 10
                 Description = "+1 gold per turn. Deposit up to 5 gold (one deposit at a time): 3 rounds later you get it back doubled." },
             new ExtraDef { Name = OrganHarvester, Faction = "Undead", FactionEconomy = true, DefaultCost = 11,
                 Description = "+1 gold per turn, and +1 gold for every 5 enemy units that die in your fights." },
             new ExtraDef { Name = Mine, Faction = "Orcs", FactionEconomy = true, DefaultCost = 11,
                 Description = "+1 gold per turn. Your buildings cost 1 less." },
-            new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 12,
-                Description = "+1 gold per turn. Spend any gold on a crystal (one at a time): within 1-5 rounds it sells for 1.5-3x what you paid." },
+            // Crystal Cavern (user, 28 Dec): no more crystals; skipped camps and merchants are frozen here. 9 gold.
+            new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 9,
+                Description = "+1 gold per turn. Skip a mercenary camp or the merchant and its offer is frozen here: choose from it later, 1 gold cheaper for each round it has been frozen." },
         };
 
         /// <summary>The extras the Hard AI's judge reads in its original inputs block (all but the economy buildings, which come last).</summary>

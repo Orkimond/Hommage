@@ -163,6 +163,33 @@ namespace Hommage.Core.Economy
         public UnitDef[] CampOffer { get; internal set; }
         /// <summary>This round's Travelling Merchant offer (null outside merchant rounds or once an item is bought).</summary>
         public MerchantOffer[] MerchantOffer { get; internal set; }
+        /// <summary>Crystal Cavern (user, 28 Dec): the last camp and merchant offers skipped with the Cavern built, and the rounds
+        /// they were frozen in. Choose from one later (at most one from each), 1 gold cheaper per round frozen.</summary>
+        public UnitDef[] FrozenCamp { get; internal set; }
+        public int FrozenCampRound { get; internal set; }
+        public MerchantOffer[] FrozenMerchant { get; internal set; }
+        public int FrozenMerchantRound { get; internal set; }
+        /// <summary>What a frozen offer costs now: its price less FrozenDiscount per round since it was frozen.</summary>
+        public int FrozenPrice(int price, int frozenRound) => Math.Max(Math.Min(price, rules.FrozenMinPrice), price - rules.FrozenDiscount * Math.Max(0, Round - frozenRound));
+        /// <summary>Is this hire taken from the frozen camp (cheaper than or not in this round's camp)?</summary>
+        bool HireFromFrozen(UnitDef u) => FrozenCamp != null && FrozenCamp.Contains(u);
+        MerchantOffer FrozenItem(ItemDef i) => FrozenMerchant?.FirstOrDefault(o => o.Item == i);
+        /// <summary>Is this item bought from the frozen merchant offer (cheaper than or not in this round's)?</summary>
+        bool BuyFromFrozen(ItemDef i)
+        {
+            var f = FrozenItem(i);
+            if (f == null) return false;
+            var now = MerchantOffer?.FirstOrDefault(o => o.Item == i);
+            return now == null || FrozenPrice(f.Price, FrozenMerchantRound) <= now.Price;
+        }
+
+        /// <summary>End of the buy phase: with the Crystal Cavern, a camp or merchant offer left untaken is frozen there.</summary>
+        internal void FreezeSkipped(int round)
+        {
+            if (!HasExtra(Extras.CrystalCavern)) return;
+            if (CampOffer != null) { FrozenCamp = CampOffer; FrozenCampRound = round; }
+            if (MerchantOffer != null) { FrozenMerchant = MerchantOffer; FrozenMerchantRound = round; }
+        }
         /// <summary>Selling events (user, 26 Dec): what this round lets you sell, and how many sales are left.</summary>
         public SellEvent Selling { get; internal set; }
         public int SellsLeft { get; internal set; }
@@ -217,7 +244,8 @@ namespace Hommage.Core.Economy
         {
             var c = new PlayerState(Index, Faction, withRules) { Gold = Gold, Points = Points, Hero = Hero, PendingOffer = PendingOffer, SingleUnitBuffs = SingleUnitBuffs,
                 Round = Round, Corpses = Corpses, CampOffer = CampOffer, MerchantOffer = MerchantOffer, Battlefield = Battlefield, BattlefieldLastRound = BattlefieldLastRound,
-                Selling = Selling, SellsLeft = SellsLeft, RoundIncome = RoundIncome, LoanDue = LoanDue, HarvestDeaths = HarvestDeaths, EconomyNews = EconomyNews };
+                Selling = Selling, SellsLeft = SellsLeft, RoundIncome = RoundIncome, LoanDue = LoanDue, HarvestDeaths = HarvestDeaths, EconomyNews = EconomyNews,
+                FrozenCamp = FrozenCamp, FrozenCampRound = FrozenCampRound, FrozenMerchant = FrozenMerchant, FrozenMerchantRound = FrozenMerchantRound };
             c.hallNext = hallNext;
             c.loanRound = loanRound;
             c.deposits.AddRange(deposits);
@@ -376,7 +404,8 @@ namespace Hommage.Core.Economy
                 int since = round - growthStart[tier];
                 if (since > 0 && since % Cycle(tier) == 0) { pool[tier]++; Gained(tier, 1, GrowthReason(tier)); }
             }
-            // Recruiting Hall (user design, 23 Dec): from the round after it is built, the next built tier's bank gains 1 each round.
+            // Recruiting Hall (user design, 23 Dec; 28 Dec: it ticks, as the user meant, rather than adding 1): from the round
+            // after it is built, the next built tier's pool timer moves a round sooner each round (a unit comes when one falls due).
             if (HasExtra(Extras.RecruitingHall) && ExtraBuiltRound(Extras.RecruitingHall) < round)
             {
                 var lines = Faction.Lines;
@@ -384,8 +413,7 @@ namespace Hommage.Core.Economy
                 {
                     int i = (hallNext + k) % lines.Count;
                     if (!building[lines[i].Tier]) continue;
-                    pool[lines[i].Tier]++;
-                    Gained(lines[i].Tier, 1, Extras.RecruitingHall);
+                    ShiftPoolTimer(lines[i].Tier, 1, round, Extras.RecruitingHall);
                     hallNext = (i + 1) % lines.Count;
                     break;
                 }
@@ -482,6 +510,8 @@ namespace Hommage.Core.Economy
         {
             if (CampOffer != null) foreach (var m in CampOffer) yield return TurnAction.Hire(m);
             if (MerchantOffer != null) foreach (var o in MerchantOffer) yield return TurnAction.BuyItem(o.Item);
+            if (FrozenCamp != null) foreach (var m in FrozenCamp) if (CampOffer == null || !CampOffer.Contains(m)) yield return TurnAction.Hire(m);
+            if (FrozenMerchant != null) foreach (var o in FrozenMerchant) if (MerchantOffer == null || MerchantOffer.All(x => x.Item != o.Item)) yield return TurnAction.BuyItem(o.Item);
             foreach (var e in Extras.For(Faction.Name, rules)) yield return TurnAction.BuildExtra(e.Name);
             if (HasExtra(Extras.Graveyard))
                 foreach (var line in Faction.Lines.Where(l => l.Tier <= 2))
@@ -492,7 +522,7 @@ namespace Hommage.Core.Economy
                 }
             if (HasExtra(Extras.MoneyLender)) yield return TurnAction.Loan();
             if (HasExtra(Extras.Bank)) for (int x = 1; x <= rules.BankMaxDeposit; x++) yield return TurnAction.Deposit(x);
-            if (HasExtra(Extras.CrystalCavern)) foreach (int x in new[] { 1, 2, 3, 5, 8, 12, 20 }) yield return TurnAction.Invest(x);
+            if (HasExtra(Extras.CrystalCavern) && rules.CrystalsAtOnce > 0) foreach (int x in new[] { 1, 2, 3, 5, 8, 12, 20 }) yield return TurnAction.Invest(x);
         }
 
         /// <summary>Gold this action costs (whether or not it is currently legal).</summary>
@@ -501,8 +531,10 @@ namespace Hommage.Core.Economy
             if (a.Kind == TurnActionKind.BuildFaction) return FactionBuildingCost(a.Tier);
             switch (a.Kind)
             {
-                case TurnActionKind.Hire: return a.Unit.Cost;
-                case TurnActionKind.BuyItem: return MerchantOffer?.FirstOrDefault(o => o.Item == a.Item)?.Price ?? Merchant.BasePrice(rules, a.Item.Tier);
+                case TurnActionKind.Hire: return HireFromFrozen(a.Unit) ? FrozenPrice(a.Unit.Cost, FrozenCampRound) : a.Unit.Cost;
+                case TurnActionKind.BuyItem:
+                    if (BuyFromFrozen(a.Item)) return FrozenPrice(FrozenItem(a.Item).Price, FrozenMerchantRound);
+                    return MerchantOffer?.FirstOrDefault(o => o.Item == a.Item)?.Price ?? Merchant.BasePrice(rules, a.Item.Tier);
                 case TurnActionKind.BuildExtra: return ExtraCost(a.Extra);
                 case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: case TurnActionKind.Sell: case TurnActionKind.Loan: return 0;
                 case TurnActionKind.Deposit: case TurnActionKind.Invest: return a.Tier;
@@ -577,10 +609,10 @@ namespace Hommage.Core.Economy
             switch (a.Kind)
             {
                 case TurnActionKind.Hire:
-                    if (CampOffer == null || !CampOffer.Contains(a.Unit)) { reason = $"{a.Unit?.Name} is not offered"; return false; }
+                    if ((CampOffer == null || !CampOffer.Contains(a.Unit)) && !HireFromFrozen(a.Unit)) { reason = $"{a.Unit?.Name} is not offered"; return false; }
                     break;
                 case TurnActionKind.BuyItem:
-                    if (MerchantOffer == null || MerchantOffer.All(o => o.Item != a.Item)) { reason = $"{a.Item?.Name} is not for sale"; return false; }
+                    if ((MerchantOffer == null || MerchantOffer.All(o => o.Item != a.Item)) && FrozenItem(a.Item) == null) { reason = $"{a.Item?.Name} is not for sale"; return false; }
                     if (items.Contains(a.Item)) { reason = $"you already have {a.Item.Name}"; return false; }
                     break;
                 case TurnActionKind.BuildExtra:
@@ -643,11 +675,14 @@ namespace Hommage.Core.Economy
             {
                 case TurnActionKind.Hire:
                     army.Add(a.Unit);
-                    CampOffer = null;   // hire at most one; the other leaves
+                    if (HireFromFrozen(a.Unit)) FrozenCamp = null;   // at most one from the frozen camp
+                    else CampOffer = null;   // hire at most one; the other leaves
                     return;
                 case TurnActionKind.BuyItem:
+                    bool frozen = BuyFromFrozen(a.Item);
                     AddItem(a.Item, round);
-                    MerchantOffer = null;   // buy at most one
+                    if (frozen) FrozenMerchant = null;
+                    else MerchantOffer = null;   // buy at most one
                     return;
                 case TurnActionKind.BuildExtra:
                     if (Extras.Named(a.Extra).Potion) potions.Add(a.Extra);

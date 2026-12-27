@@ -724,7 +724,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r2812a";
+        const string RulesVersion = "r2812b";
 
         void PollOnline()
         {
@@ -1766,6 +1766,36 @@ namespace Hommage.UnityUI
                         for (int x = 1; x <= rules.BankMaxDeposit; x++) ActionButton(row.transform, "Deposit", TurnAction.Deposit(x));
                     }
                     break;
+                case Extras.CrystalCavern when rules.CrystalsAtOnce <= 0:
+                {
+                    // user, 28 Dec: a skipped camp or merchant is frozen here, 1 gold cheaper per round frozen
+                    string Ago(int r) { int n = session.Round - r; return n <= 0 ? "this round" : n == 1 ? "1 round ago" : $"{n} rounds ago"; }
+                    if (you.FrozenCamp == null && you.FrozenMerchant == null)
+                        Line($"Skip a mercenary camp or the merchant and its offer is frozen here: choose from it later, {rules.FrozenDiscount} gold cheaper for each round it has been frozen.");
+                    if (you.FrozenCamp != null)
+                    {
+                        Line($"<b>Frozen mercenary camp</b> (round {you.FrozenCampRound}, {Ago(you.FrozenCampRound)}): hire one.");
+                        foreach (var m in you.FrozenCamp)
+                        {
+                            var row = Buttons();
+                            Ui.Layout(Ui.Label(row.transform, $"<b>{m.Name}</b>  <color={Ui.MutedHex}>T{m.TierLabel} · {m.Attack}/{m.Health}{(m.Keywords.Count > 0 ? " · " + string.Join(", ", m.Keywords) : "")}</color>", 14, Ui.Ink), flexW: 1);
+                            ActionButton(row.transform, "Hire", TurnAction.Hire(m));
+                        }
+                    }
+                    if (you.FrozenMerchant != null)
+                    {
+                        Line($"<b>Frozen merchant</b> (round {you.FrozenMerchantRound}, {Ago(you.FrozenMerchantRound)}): buy one.");
+                        foreach (var o in you.FrozenMerchant)
+                        {
+                            var row = Buttons();
+                            ItemIcon(row.transform, o.Item, Ui.Mobile ? 36 : 30);
+                            Ui.Layout(Ui.Label(row.transform, $"<b>{o.Item.Name}</b>  <color={Ui.MutedHex}>{o.Item.Description}</color>", 13, Ui.Ink), flexW: 1);
+                            if (you.Items.Contains(o.Item)) Ui.Label(row.transform, "Owned", 14, Ui.Muted);
+                            else ActionButton(row.transform, "Buy", TurnAction.BuyItem(o.Item));
+                        }
+                    }
+                    break;
+                }
                 case Extras.CrystalCavern:
                     if (you.Crystals.Count > 0)
                         foreach (var c in you.Crystals)
@@ -1800,6 +1830,9 @@ namespace Hommage.UnityUI
             {
                 case Extras.MoneyLender: return you.LoanDue > 0 ? $"Loan: {you.LoanDue} due" : you.CanLoan ? "Loan ready" : "Built";
                 case Extras.Bank: return you.Deposits.Count > 0 ? $"{you.Deposits[0].Payout} back in round {you.Deposits[0].Due}" : "Deposit ready";
+                case Extras.CrystalCavern when session.Game.Rules.CrystalsAtOnce <= 0:
+                    return you.FrozenCamp != null && you.FrozenMerchant != null ? "Camp + merchant frozen" : you.FrozenCamp != null ? "Camp frozen"
+                        : you.FrozenMerchant != null ? "Merchant frozen" : "Nothing frozen";
                 case Extras.CrystalCavern: return you.Crystals.Count == 0 ? "Crystal ready" : you.Crystals[0].Due > 0 ? $"{you.Crystals[0].Payout} in round {you.Crystals[0].Due}" : "Crystal on its way";
                 case Extras.OrganHarvester: return $"{you.HarvestDeaths} / {session.Game.Rules.HarvestPer} deaths";
                 default: return "Built";
@@ -1813,6 +1846,8 @@ namespace Hommage.UnityUI
             if (you.LoanDue > 0) parts.Add($"Loan: {you.LoanDue} off next round");
             foreach (var d in you.Deposits) parts.Add($"Bank: {d.Payout} back in round {d.Due}");
             foreach (var c in you.Crystals) parts.Add(c.Due > 0 ? $"Crystal: {c.Payout} in round {c.Due}" : $"Crystal bought for {c.Paid}");
+            if (you.FrozenCamp != null) parts.Add($"Cavern: camp frozen since round {you.FrozenCampRound}");
+            if (you.FrozenMerchant != null) parts.Add($"Cavern: merchant frozen since round {you.FrozenMerchantRound}");
             if (you.HasExtra(Extras.OrganHarvester)) parts.Add($"Harvest: {you.HarvestDeaths} / {session.Game.Rules.HarvestPer} deaths");
             return parts.Count == 0 ? null : string.Join("\n", parts);
         }
@@ -2423,7 +2458,8 @@ namespace Hommage.UnityUI
             var offer = you.CampOffer;
             var col = Modal("Mercenary camp", 940, portrait ? 980 : 720);
             Ui.Title(col.transform, $"Round {session.Round}: Mercenary Camp", 28, Ui.Accent);
-            Ui.Label(col.transform, "Hire one mercenary (optional). Mercenaries join your army for good: no building, no pool, never paired or upgraded.", 15, Ui.Muted);
+            Ui.Label(col.transform, "Hire one mercenary (optional). Mercenaries join your army for good: no building, no pool, never paired or upgraded."
+                + (you.HasExtra(Extras.CrystalCavern) ? " Skip them and they wait, frozen, in your Crystal Cavern." : ""), 15, Ui.Muted);
             HorizontalOrVerticalLayoutGroup row = portrait ? (HorizontalOrVerticalLayoutGroup)Ui.Column(col.transform, 12) : Ui.Row(col.transform, 18);
             Ui.Layout(row, flexH: 1);
             float cardH = portrait ? Mathf.Min(220, body.rect.height * 0.25f) : Mathf.Min(250, body.rect.height * 0.3f), cardW = Mathf.Round(cardH * 0.86f);
@@ -2466,7 +2502,8 @@ namespace Hommage.UnityUI
             var offer = you.MerchantOffer;
             var col = Modal("Merchant", 980, portrait ? 900 : 520);
             Ui.Title(col.transform, $"Round {session.Round}: Travelling Merchant", 28, Ui.Accent);
-            Ui.Label(col.transform, "Buy one item (optional). Items last for the rest of the game.", 15, Ui.Muted);
+            Ui.Label(col.transform, "Buy one item (optional). Items last for the rest of the game."
+                + (you.HasExtra(Extras.CrystalCavern) ? " Skip them and they wait, frozen, in your Crystal Cavern." : ""), 15, Ui.Muted);
             HorizontalOrVerticalLayoutGroup row = portrait ? (HorizontalOrVerticalLayoutGroup)Ui.Column(col.transform, 10) : Ui.Row(col.transform, 14);
             Ui.Layout(row, flexH: 1);
             foreach (var o in offer)

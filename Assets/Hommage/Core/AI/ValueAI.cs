@@ -373,6 +373,21 @@ namespace Hommage.Core.AI
             if (p.MerchantOffer != null)
                 AddGroup(p.MerchantOffer.Where(o => !p.Items.Contains(o.Item)).Select(o =>
                     new VarietyOption { Cost = o.Price, Gain = v.ItemValue(o.Item, round) - g * o.Price, Actions = { TurnAction.BuyItem(o.Item) } }));
+            // Crystal Cavern (28 Dec): the frozen camp and merchant offers, each a group of its own (one from each), at their prices now.
+            if (p.FrozenCamp != null)
+                AddGroup(p.FrozenCamp.Where(m => p.CampOffer == null || !p.CampOffer.Contains(m)).Select(m =>
+                {
+                    var a = TurnAction.Hire(m);
+                    int c = p.CostOf(a);
+                    return new VarietyOption { Cost = c, Gain = v.Unit(m, round) - g * c, Actions = { a } };
+                }));
+            if (p.FrozenMerchant != null)
+                AddGroup(p.FrozenMerchant.Where(o => !p.Items.Contains(o.Item) && (p.MerchantOffer == null || p.MerchantOffer.All(x => x.Item != o.Item))).Select(o =>
+                {
+                    var a = TurnAction.BuyItem(o.Item);
+                    int c = p.CostOf(a);
+                    return new VarietyOption { Cost = c, Gain = v.ItemValue(o.Item, round) - g * c, Actions = { a } };
+                }));
 
             // Economy buildings (26 Dec): a Bank deposit or a crystal, worth the gold that comes back later (learned multiples).
             if (!noEconomy && p.MaxDeposit > 0)
