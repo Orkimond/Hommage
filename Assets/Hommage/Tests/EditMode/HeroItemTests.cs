@@ -166,6 +166,8 @@ namespace Hommage.Core.Tests
             Assert.That(Items.Offerable(4, "Mages").Select(i => i.Name), Has.No.Member("Arcane Focus"));
             Assert.That(Items.Offerable(3, "Orcs").Select(i => i.Name), Has.No.Member("Amulet of Warding"), "the Orcs' T4 is Immune already");
             Assert.That(Items.Offerable(3, "Humans").Select(i => i.Name), Has.Member("Amulet of Warding"));
+            Assert.That(Items.Offerable(3, "Elves").Select(i => i.Name), Has.No.Member("Sun Banner"), "the Elves' Dragons are Immune already");
+            Assert.That(Items.Offerable(3, "Humans").Select(i => i.Name), Has.Member("Sun Banner"));
         }
 
         [Test]

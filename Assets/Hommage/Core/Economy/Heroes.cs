@@ -273,7 +273,7 @@ namespace Hommage.Core.Economy
             new ItemDef { Name = "Golden Fleece", Tier = 3, FightEffect = b => b.Buff(1, 1, 99, d => d.Tier == 2), Description = "Your T2 units start each fight with Toughen 1 (1 more armor against the next hit)." },   // S259: was +1 health
             new ItemDef { Name = "Gold Pouch", Tier = 3, IncomeBonus = 3, Description = "+3 gold per turn." },
             new ItemDef { Name = "Amulet of Warding", Tier = 3, ExcludedFaction = "Orcs", UnitMods = { T(4, 0, 0, "Immune") }, Description = "Your T4 units gain Immune." },   // S218
-            new ItemDef { Name = "Sun Banner", Tier = 3, UnitMods = { T(5, 0, 0, "Immune") }, Description = "Your T5 units gain Immune." },   // S245
+            new ItemDef { Name = "Sun Banner", Tier = 3, ExcludedFaction = "Elves", UnitMods = { T(5, 0, 0, "Immune") }, Description = "Your T5 units gain Immune." },   // S245
             new ItemDef { Name = "Watchtower", Tier = 3, Cycle = { [3] = 3, [4] = 4 }, PoolNow = { [3] = 1, [4] = 1 }, Description = "Your T3 and T4 pools gain 1 now and grow a round sooner (every 3 and 4 rounds)." },
             // T4 (round 16)
             new ItemDef { Name = "Getafixian Potion", Tier = 4, UnitMods = { T(1, 1, 0) }, Description = "Your T1 units gain +1 attack." },   // S256: was +1 health and First Strike 1
