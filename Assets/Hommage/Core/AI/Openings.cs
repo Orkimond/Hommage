@@ -196,12 +196,13 @@ namespace Hommage.Core.AI
 
         /// <summary>
         /// How far each difficulty's values are from plain prices toward the trained values (0 = prices only, 1 = Hard).
-        /// Calibrated 27 Dec (TestResults/q41-difficulty.txt, 4,000 full games per point): Easy 0.1 scores 22.9% against Hard,
-        /// as the old Easy (Hard with careless turns) did (22.1%); Medium 0.3 beats Easy 62.5% and Hard beats it 63.8%, halfway.
+        /// Recalibrated 28 Dec for even steps (user: Trivial -> Easy -> Medium -> Hard; TestResults/q48-ladder.txt, 4,000 full
+        /// games per step): Easy beats Trivial 72.5%, Medium beats Easy 73.4%, Hard beats Medium 74.2%. Luck caps the span (Hard
+        /// beats Trivial 95%, Expert beats it 95%), so 75% per step is out of reach with Trivial and Hard as they are.
         /// </summary>
-        public const double EasyKnowledge = 0.1, MediumKnowledge = 0.3;
+        public const double EasyKnowledge = 0.02, MediumKnowledge = 0.1;
         /// <summary>Share of turns played with the value plan; the rest are the Trivial AI's (1 = never careless).</summary>
-        public const double EasyValueShare = 1.0, MediumValueShare = 1.0;
+        public const double EasyValueShare = 0.85, MediumValueShare = 1.0;
 
         public static double Knowledge(string id) => id == Easy ? EasyKnowledge : id == Medium ? MediumKnowledge : 1;
 

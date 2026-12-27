@@ -244,13 +244,15 @@ namespace Hommage.Tools
                 "hard2" => MakeSearch(BDir ?? AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data"),
                     GameData.FromJson(File.ReadAllText(UnitsFile ?? Path.Combine(projectRoot, "Assets/Hommage/Data/units.json"))), values, BRollouts, BDepth, BMargin, BVariations),
                 "value" => () => new Hommage.Core.AI.ValueAI(values),
+                "hard" => MakeNeural(BDir ?? AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data"), values, false),
+                "hard1la" => MakeNeural(BDir ?? AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data"), values, true),
                 _ => null,
             };
-            if (aiKind == "easy" || aiKind == "medium" || aiKind == "oldeasy") config.ControllerA = config.ControllerB = difficulty(aiKind);
+            if (aiKind == "easy" || aiKind == "medium" || aiKind == "oldeasy" || aiKind == "hard1la") config.ControllerA = config.ControllerB = difficulty(aiKind);
             if (SeatB != null)
             {
                 var b = difficulty(SeatB);
-                if (b == null) { Console.Error.WriteLine("--seat-b takes trivial, oldeasy, easy, medium, value or hard2"); return 2; }
+                if (b == null) { Console.Error.WriteLine("--seat-b takes trivial, oldeasy, easy, medium, value, hard, hard1la or hard2"); return 2; }
                 config.ControllerB = b;
             }
             BalanceTuner.IncomeMin = config.IncomeMin;
@@ -703,6 +705,17 @@ namespace Hommage.Tools
             var model = File.Exists(vPath) ? Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(vPath)) : values;
             return () => new Hommage.Core.AI.SearchAI(gameData, brain, annBase, judge, styles)
                 { Book = book, OpponentModel = model, Rollouts = rollouts, Depth = depth, Margin = margin, Variations = variations };
+        }
+        /// <summary>28 Dec: the network AI (Hard v1) for the ladder; with the old Expert's look-ahead when <paramref name="lookahead"/>.</summary>
+        static Func<IPlayerController> MakeNeural(string dir, Hommage.Core.AI.ValueTable values, bool lookahead)
+        {
+            var brain = Hommage.Core.AI.NeuralBrain.FromJson(File.ReadAllText(Path.Combine(dir, "ann-weights.json")));
+            var basePath = Path.Combine(dir, "ann-base-values.json");
+            var annBase = File.Exists(basePath) ? Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(basePath)) : values;
+            var bookPath = Path.Combine(dir, "opening-book.json");
+            var book = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
+            if (!lookahead) return () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = book };
+            return () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = book, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = values };
         }
         static string[] TrainFactions;
         static string FocusOpponent;

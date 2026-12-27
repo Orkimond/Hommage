@@ -142,6 +142,7 @@ namespace Hommage.Core.Tests
             Assert.That(Hommage.Core.AI.Difficulty.EasyKnowledge, Is.GreaterThanOrEqualTo(0.0));
             Assert.That(Hommage.Core.AI.Difficulty.MediumKnowledge, Is.GreaterThan(Hommage.Core.AI.Difficulty.EasyKnowledge));
             Assert.That(Hommage.Core.AI.Difficulty.MediumKnowledge, Is.LessThan(1.0));
+            Assert.That(Hommage.Core.AI.Difficulty.EasyValueShare, Is.LessThanOrEqualTo(Hommage.Core.AI.Difficulty.MediumValueShare));   // Easy is at least as careless
             Assert.That(Hommage.Core.AI.Difficulty.Knowledge("Hard"), Is.EqualTo(1.0));
         }
 
