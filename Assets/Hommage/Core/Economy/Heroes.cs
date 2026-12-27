@@ -296,7 +296,7 @@ namespace Hommage.Core.Economy
             var c = Named("Cornucopia"); c.PoolNow[4] = 1; c.PoolNow[5] = 1;
             Named("Elven Bread").PoolNow[3] = 3;
             var w = Named("Watchtower"); w.PoolNow[3] = 2; w.PoolNow[4] = 2;
-            Named("Gold Mountain").GoldNow = 35;
+            Named("Gold Mountain").GoldNow = 30;
         }
 
         /// <summary>Simulator switch --proto-items (27 Dec): the prototype items offered too ("all" or a list of names).</summary>
