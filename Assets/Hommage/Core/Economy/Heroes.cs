@@ -255,29 +255,37 @@ namespace Hommage.Core.Economy
             new ItemDef { Name = "Golden Goose", Tier = 1, IncomeBonus = 1, Description = "+1 gold per turn." },
             new ItemDef { Name = "Whetstone", Tier = 1, UnitMods = { T(1, 0, 0, "Pierce", "Rally 1") }, Description = "Your T1 units gain Pierce, and +1 attack on their next attack once your deck runs out." },
             new ItemDef { Name = "Tree of Plenty", Tier = 1, Cycle = { [2] = 2 }, PoolNow = { [2] = 1 }, Description = "Your T2 pool grows every 2 rounds instead of 3, and gains 1 now." },
+            // debuffs and Immune outside the Mages (user, 27 Dec: S211, S212, S248)
+            new ItemDef { Name = "Hexing Charm", Tier = 1, UnitMods = { T(1, 0, 0, "Applies Weak 1") }, Description = "Your T1 units gain Applies Weak 1." },
+            new ItemDef { Name = "Smoke Bombs", Tier = 1, FightEffect = b => b.Cast(3, 1, 3, RangedCard), Description = "At the start of each fight, the enemy's first 3 Ranged or Half-Ranged cards are Blind." },
+            new ItemDef { Name = "Talisman of Resolve", Tier = 1, FightEffect = b => b.FirstCardImmune = true, Description = "The first card you play each fight is Immune." },
             new ItemDef { Name = "Golden Compass", Tier = 1, Compass = true, Description = "Pairing I, Pairing II and the unique building cost 3, 4 and 5 less. Upgrade buildings cost 1 less for each Pairing or unique building you own." },
             // T2 (round 8)
             new ItemDef { Name = "Elven Bread", Tier = 2, Cycle = { [3] = 3 }, PoolNow = { [3] = 2 }, Description = "Your T3 pool grows every 3 rounds instead of 4, and gains 2 now." },
             new ItemDef { Name = "Mystic Watch", Tier = 2, MysticWatch = true, Description = "Tick all your pools by 1, by 1 more where the upgraded building is built; otherwise tick 1 when you build it." },
-            new ItemDef { Name = "Scroll of Attack", Tier = 2, ScrollOfAttack = true, Description = "When your deck runs out, all your units gain +1 attack for their next attack." },
+            new ItemDef { Name = "Scroll of Attack", Tier = 2, ScrollOfAttack = true, Description = "When your deck runs out, your first 3 units gain +1 attack for their next attack." },   // S258: was all units
             new ItemDef { Name = "Gold Pile", Tier = 2, GoldNow = 8, Description = "Gain 8 gold." },
+            new ItemDef { Name = "Caltrops", Tier = 2, FightEffect = b => b.Cast(4, 1, 3, FastCard), Description = "At the start of each fight, the enemy's first 3 Flying or Mounted cards are Slowed." },   // S213
             new ItemDef { Name = "Dragonbane", Tier = 2, UnitMods = { T(2, 0, 0, "Giant Slayer 1"), T(3, 0, 0, "Giant Slayer 1") }, Description = "Your T2 and T3 units gain Giant Slayer 1 (+1 attack against tier 5 units)." },
             // T3 (round 12)
-            new ItemDef { Name = "Cornucopia", Tier = 3, Cycle = { [4] = 4, [5] = 5 }, Description = "Your T4 and T5 pools grow every 4 and 5 rounds instead of 5 and 6." },
+            new ItemDef { Name = "Cornucopia", Tier = 3, Cycle = { [4] = 4, [5] = 5 }, PoolNow = { [4] = 1 }, Description = "Your T4 pool gains 1 now, and your T4 and T5 pools grow every 4 and 5 rounds instead of 5 and 6." },   // S260
             new ItemDef { Name = "Holy Water", Tier = 3, HolyWater = true, Description = "When you play the last card of your deck, heal all your units 1." },
-            new ItemDef { Name = "Golden Fleece", Tier = 3, UnitMods = { T(2, 0, 1) }, Description = "Your T2 units gain +1 health." },
+            new ItemDef { Name = "Golden Fleece", Tier = 3, FightEffect = b => b.Buff(1, 1, 99, d => d.Tier == 2), Description = "Your T2 units start each fight with Toughen 1 (1 more armor against the next hit)." },   // S259: was +1 health
             new ItemDef { Name = "Gold Pouch", Tier = 3, IncomeBonus = 3, Description = "+3 gold per turn." },
+            new ItemDef { Name = "Amulet of Warding", Tier = 3, UnitMods = { T(4, 0, 0, "Immune") }, Description = "Your T4 units gain Immune." },   // S218
+            new ItemDef { Name = "Sun Banner", Tier = 3, UnitMods = { T(5, 0, 0, "Immune") }, Description = "Your T5 units gain Immune." },   // S245
             new ItemDef { Name = "Watchtower", Tier = 3, Cycle = { [3] = 3, [4] = 4 }, PoolNow = { [3] = 1, [4] = 1 }, Description = "Your T3 and T4 pools gain 1 now and grow a round sooner (every 3 and 4 rounds)." },
             // T4 (round 16)
-            new ItemDef { Name = "Getafixian Potion", Tier = 4, UnitMods = { T(1, 0, 1, "First Strike 1") }, Description = "Your T1 units gain +1 health and +1 attack on their first attack of each fight." },
-            new ItemDef { Name = "Golden Helm", Tier = 4, ExcludedFaction = "Humans", UnitMods = { T(5, 0, 0, "Spear") }, Description = "Your T5 units gain Spear." },
+            new ItemDef { Name = "Getafixian Potion", Tier = 4, UnitMods = { T(1, 1, 0) }, Description = "Your T1 units gain +1 attack." },   // S256: was +1 health and First Strike 1
+            new ItemDef { Name = "Golden Helm", Tier = 4, ExcludedFaction = "Humans", UnitMods = { T(4, 0, 0, "Spear"), T(5, 0, 0, "Spear") }, Description = "Your T4 and T5 units gain Spear." },   // S257 option A (B: --golden-helm-b)
+            new ItemDef { Name = "Arcane Focus", Tier = 4, ExcludedFaction = "Mages", UnitMods = { T(4, 0, 0, "Advanced Magical Attack") }, Description = "Your T4 units gain Advanced Magical Attack." },   // S278
             new ItemDef { Name = "Great Attractor", Tier = 4, ExcludedFaction = "Undead", UnitMods = { T(3, 0, 0, "Horde") }, Description = "Your T3 units gain Horde." },
             new ItemDef { Name = "Big Axe", Tier = 4, ExcludedFaction = "Orcs", UnitMods = { T(1, 0, 0, "Heavy 1"), T(2, 0, 0, "Wound"), T(3, 0, 0, "Sweep"), T(4, 0, 0, "Cleave") }, Description = "Your T1 units gain Heavy 1, T2 units Wound, T3 units Sweep, T4 units Cleave." },
             new ItemDef { Name = "Tower Shield", Tier = 4, TowerShield = true, Description = "Your T1-T4 units take 1 less damage from tier 5 attackers." },
             new ItemDef { Name = "Ironshield", Tier = 4, ExcludedFaction = "Elves", UnitMods = { T(2, 0, 2) }, Description = "Your T2 units gain +2 health." },
             // T5 (round 20)
             new ItemDef { Name = "Terracotta Army", Tier = 5, PoolNow = { [1] = 4, [2] = 3, [3] = 2, [4] = 1 }, Description = "Your pools gain T1 +4, T2 +3, T3 +2, T4 +1." },
-            new ItemDef { Name = "Gold Mountain", Tier = 5, GoldNow = 25, Description = "Gain 25 gold." },
+            new ItemDef { Name = "Gold Mountain", Tier = 5, GoldNow = 30, Description = "Gain 30 gold." },   // S263: was 25
             new ItemDef { Name = "Shroud of Turin", Tier = 5, Shroud = true, Description = "When you play the last card of your deck, Revive 2 all your units." },
             new ItemDef { Name = "Spear of Damocles", Tier = 5, UnitMods = { T(2, 0, 0, "Spear"), T(3, 0, 0, "Spear") }, Description = "Your T2 and T3 units gain Spear." },
         };
@@ -285,18 +293,13 @@ namespace Hommage.Core.Economy
         public static IEnumerable<ItemDef> Offerable(int tier, string faction) => Pool.Where(i => i.Tier == tier && i.ExcludedFaction != faction);
         public static ItemDef Named(string name) => Pool.FirstOrDefault(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>
-        /// Simulator test --item-tune (27 Dec): the suggested fixes for items that are too strong or too weak. Getafixian Potion
-        /// without +1 health; Golden Helm on T4 too; Cornucopia +1 T4 and T5 now; Elven Bread +3 now; Watchtower +2 and +2 now; Gold Mountain 35.
-        /// </summary>
-        public static void ApplyTuningTest()
+        /// <summary>Simulator test --golden-helm-b (S257, 27 Dec): option B, your T5 units gain Spear and +1 health (in the game: T4 and T5 Spear).</summary>
+        public static void GoldenHelmOptionB()
         {
-            var g = Named("Getafixian Potion"); g.UnitMods.Clear(); g.UnitMods.Add(T(1, 0, 0, "First Strike 1"));
-            Named("Golden Helm").UnitMods.Add(T(4, 0, 0, "Spear"));
-            var c = Named("Cornucopia"); c.PoolNow[4] = 1; c.PoolNow[5] = 1;
-            Named("Elven Bread").PoolNow[3] = 3;
-            var w = Named("Watchtower"); w.PoolNow[3] = 2; w.PoolNow[4] = 2;
-            Named("Gold Mountain").GoldNow = 30;
+            var g = Named("Golden Helm");
+            g.UnitMods.Clear();
+            g.UnitMods.Add(T(5, 0, 1, "Spear"));
+            g.Description = "Your T5 units gain Spear and +1 health.";
         }
 
         /// <summary>Simulator switch --proto-items (27 Dec): the prototype items offered too ("all" or a list of names).</summary>
@@ -308,27 +311,9 @@ namespace Hommage.Core.Economy
         static bool RangedCard(UnitDef d) => d.Ranged || d.HalfRanged;
         static bool FastCard(UnitDef d) => d.Flying || d.Mounted;
 
-        /// <summary>Prototype items (suggestions, 27 Dec): debuffs and Wound outside the Mages. Not in All, so the Hard AI's judge inputs keep their places.</summary>
+        /// <summary>Prototype items (simulator only, --proto-items): none at the moment. Not in All, so the Hard AI's judge inputs keep their places.</summary>
         public static readonly IReadOnlyList<ItemDef> Prototypes = new List<ItemDef>
         {
-            new ItemDef { Name = "Hexing Charm", Tier = 1, UnitMods = { T(1, 0, 0, "Applies Weak 1") }, Description = "Your T1 units gain Applies Weak 1." },
-            new ItemDef { Name = "Smoke Bombs", Tier = 1, FightEffect = b => b.Cast(3, 1, 2, RangedCard), Description = "At the start of each fight, the enemy's first 2 Ranged or Half-Ranged cards are Blind." },
-            new ItemDef { Name = "Caltrops", Tier = 2, FightEffect = b => b.Cast(4, 1, 2, FastCard), Description = "At the start of each fight, the enemy's first 2 Flying or Mounted cards are Slowed." },
-            new ItemDef { Name = "Serrated Blades", Tier = 2, UnitMods = { T(2, 0, 0, "Wound") }, Description = "Your T2 units gain Wound." },
-            new ItemDef { Name = "Witch-Hunter's Seal", Tier = 2, UnitMods = { T(2, 0, 0, "Immune") }, Description = "Your T2 units gain Immune." },
-            new ItemDef { Name = "Firepots", Tier = 3, UnitMods = { T(3, 0, 0, "Applies Burn 1") }, Description = "Your T3 units gain Applies Burn 1." },
-            new ItemDef { Name = "Cursed Idol", Tier = 3, FightEffect = b => b.Cast(1, 1, 3, null, true), Description = "At the start of each fight, 3 random enemy cards get Vulnerable 1." },
-            new ItemDef { Name = "Amulet of Warding", Tier = 3, UnitMods = { T(4, 0, 0, "Immune") }, Description = "Your T4 units gain Immune." },
-            new ItemDef { Name = "Spellbreaker Rune", Tier = 3, FightEffect = b => b.PierceImmune = true, Description = "Your debuffs and wounds also affect Immune enemies." },
-            new ItemDef { Name = "Arcane Focus", Tier = 4, ExcludedFaction = "Mages", UnitMods = { T(4, 0, 0, "Magical Attack") }, Description = "Your T4 units gain Magical Attack." },
-            new ItemDef { Name = "Dragonfire Brand", Tier = 4, ExcludedFaction = "Mages", UnitMods = { T(5, 0, 0, "Applies Burn 1") }, Description = "Your T5 units gain Applies Burn 1." },
-            new ItemDef { Name = "Plague Censer", Tier = 5, FightEffect = b => b.Cast(0, 1, 99), Description = "At the start of each fight, every enemy card gets Weak 1." },
-            // second versions (27 Dec, after run PI): the weaker ones made stronger
-            new ItemDef { Name = "Smoke Bombs II", Tier = 1, FightEffect = b => b.Cast(3, 1, 99, RangedCard), Description = "At the start of each fight, every enemy Ranged or Half-Ranged card is Blind." },
-            new ItemDef { Name = "Caltrops II", Tier = 2, FightEffect = b => b.Cast(4, 1, 99, FastCard), Description = "At the start of each fight, every enemy Flying or Mounted card is Slowed." },
-            new ItemDef { Name = "Arcane Focus II", Tier = 4, ExcludedFaction = "Mages", UnitMods = { T(4, 0, 0, "Advanced Magical Attack") }, Description = "Your T4 units gain Advanced Magical Attack." },
-            new ItemDef { Name = "Dragonfire Brand II", Tier = 4, ExcludedFaction = "Mages", UnitMods = { T(5, 0, 0, "Applies Burn 2") }, Description = "Your T5 units gain Applies Burn 2." },
-            new ItemDef { Name = "Horn of Dread", Tier = 5, FightEffect = b => b.Cast(1, 2, 3), Description = "At the start of each fight, the enemy's first 3 cards get Vulnerable 2." },
         };
     }
 }

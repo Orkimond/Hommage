@@ -62,6 +62,8 @@ namespace Hommage.Core.Data
         public bool Taunt { get; private set; }
         /// <summary>Immune (user, 24 Dec): it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex).</summary>
         public bool Immune { get; private set; }
+        /// <summary>Enrage (Hydra, user 27 Dec): +1 attack for the rest of the fight each time it takes damage and lives.</summary>
+        public bool Enrage { get; private set; }
         /// <summary>Skyhunter x: +x attack against Flying units.</summary>
         public int Skyhunter { get; private set; }
         /// <summary>Breaker: each hit removes 1 Armor from the target for the rest of the fight.</summary>
@@ -77,7 +79,7 @@ namespace Hommage.Core.Data
         public int AppliesWeak { get; private set; }
         public int AppliesVulnerable { get; private set; }
         public int AppliesBurn { get; private set; }
-        /// <summary>Prototypes (27 Dec): Applies Blind / Applies Slow, each hit Blinds / Slows the target.</summary>
+        /// <summary>Applies Blind / Applies Slow (mercenaries, 27 Dec): each hit Blinds / Slows the target.</summary>
         public bool AppliesBlind { get; private set; }
         public bool AppliesSlow { get; private set; }
         /// <summary>Strengthen Ally X / Toughen Ally X: when it activates, a random other ally gets Strengthen X / Toughen X.</summary>
@@ -209,6 +211,7 @@ namespace Hommage.Core.Data
                 case "firststrike": FirstStrike = Require(number, text); break;
                 case "taunt": Taunt = true; break;
                 case "immune": Immune = true; break;
+                case "enrage": Enrage = true; break;
                 case "skyhunter": Skyhunter = Require(number, text); break;
                 case "breaker": Breaker = true; break;
                 case "harass": Harass = true; break;

@@ -88,6 +88,8 @@ namespace Hommage.Core.Economy
 
         Game(Game from, int me, IPlayerController myController, IPlayerController opponentController, SeededRng rng)
         {
+            lookahead = true;
+            curseLeft = (int[])from.curseLeft.Clone();
             Rules = from.Rules.Clone();
             Rules.KeepFights = false;
             Rng = rng;
@@ -166,6 +168,17 @@ namespace Hommage.Core.Economy
 
         /// <summary>Simulator switch --force-modifier (27 Dec): round -> start of the daily modifier's name, used in that round when it is a daily one.</summary>
         public static Dictionary<int, string> ForcedModifiers;
+        /// <summary>
+        /// Simulator test --witch-hut (S252, 27 Dec; not in the game): in this round, instead of the daily event, each player pays
+        /// WitchHutPrice with a 50% chance (if it can) to curse the opponent: its first 3 cards start the next 3 fights Weak 1.
+        /// </summary>
+        public static int WitchHutRound, WitchHutPrice = 3;
+        /// <summary>What the curses bought in real games (not look-aheads): [0] games with one curser, [1] the curser won, [2] cursed fights, [3] the curser won them, [4] games where both cursed.</summary>
+        public static readonly long[] WitchHutStats = new long[5];
+        readonly int[] curseLeft = new int[2];
+        readonly bool lookahead;
+        int cursers;
+
         /// <summary>Simulator switch --no-modifier (27 Dec): daily modifiers left out of the bank (by the start of their name).</summary>
         public static List<string> RemovedModifiers;
 
@@ -207,7 +220,7 @@ namespace Hommage.Core.Economy
                 BuffBonus = p.Hero?.BuffBonus ?? 0,
                 HexStart = p.Hero?.HexStart ?? 0,
             };
-            foreach (var it in p.Items) it.FightEffect?.Invoke(b);   // prototype items (27 Dec)
+            foreach (var it in p.Items) it.FightEffect?.Invoke(b);   // items that act in fights (27 Dec: Smoke Bombs, Caltrops, Talisman, Golden Fleece)
             if (p.HasFactionBuilding(3))
                 switch (FactionBuildings.Unique(p.Faction))
                 {
@@ -311,6 +324,12 @@ namespace Hommage.Core.Economy
                 }
                 current.Modifier = $"Item round: choose a T{itemTier} item";
             }
+            else if (Rules.UseModifiers && WitchHutRound > 0 && Round == WitchHutRound)
+            {
+                foreach (var p in players)
+                    if (Rng.Next(2) == 0 && p.Gold >= WitchHutPrice) { p.Gold -= WitchHutPrice; curseLeft[p.Index] = 3; cursers |= 1 << p.Index; }
+                current.Modifier = "Witch's Hut (test): pay to curse the opponent";
+            }
             else if (Rules.UseModifiers)
             {
                 // With battlefields the fight modifiers live there, so the daily bank is economy-only.
@@ -381,6 +400,7 @@ namespace Hommage.Core.Economy
             var armyA = players[0].FightArmy();
             var armyB = players[1].FightArmy();
             var bonuses = new[] { WithFresh(0, BonusFor(players[0], ActiveModifier, ActiveBattlefield)), WithFresh(1, BonusFor(players[1], ActiveModifier, ActiveBattlefield)) };
+            for (int i = 0; i < 2; i++) if (curseLeft[i] > 0) bonuses[i].Cast(0, 1, 3);   // Witch's Hut test
             // what a replay needs, taken before the fight uses any of it
             var replayBonuses = bonuses.Select(b => b?.Clone()).ToArray();
             var replayRng = Rng.Copy();
@@ -420,6 +440,15 @@ namespace Hommage.Core.Economy
                 players[i].AddHarvest(fight.Deaths[1 - i]);   // Organ Harvester (26 Dec)
                 players[i].EndOfRound();
             }
+            for (int i = 0; i < 2; i++)
+                if (curseLeft[i] > 0)
+                {
+                    curseLeft[i]--;
+                    if (lookahead || cursers == 3) continue;
+                    System.Threading.Interlocked.Increment(ref WitchHutStats[2]);
+                    if ((i == 0 ? rec.FightResult.PointsA : rec.FightResult.PointsB) > (i == 0 ? rec.FightResult.PointsB : rec.FightResult.PointsA))
+                        System.Threading.Interlocked.Increment(ref WitchHutStats[3]);
+                }
             players[0].Points += rec.FightResult.PointsA;
             players[1].Points += rec.FightResult.PointsB;
             rec.PointsAfter[0] = players[0].Points;
@@ -432,6 +461,12 @@ namespace Hommage.Core.Economy
             {
                 Winner = a > b ? 0 : 1;
                 EndReason = GameEndReason.PointsReached;
+                if (!lookahead && cursers == 3) System.Threading.Interlocked.Increment(ref WitchHutStats[4]);
+                if (!lookahead && (cursers == 1 || cursers == 2))
+                {
+                    System.Threading.Interlocked.Increment(ref WitchHutStats[0]);
+                    if (cursers == 1 << Winner) System.Threading.Interlocked.Increment(ref WitchHutStats[1]);
+                }
             }
             else if (Round >= Rules.RoundLimit)
             {

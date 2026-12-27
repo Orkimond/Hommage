@@ -720,7 +720,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r2712d";
+        const string RulesVersion = "r2712e";
 
         void PollOnline()
         {
@@ -2561,7 +2561,7 @@ namespace Hommage.UnityUI
                     break;
                 case CalendarSlot.Daily:
                     (title, sub, c) = ("Daily event", drawn != null ? ShortEvent(drawn) : "random", CalDaily);
-                    tip = drawn ?? "A random daily event: gold equal to the round, every pool's timer ticks, a tier's pool -1 or grows sooner, half of the T1 units lost (from round 4), or a selling day: Market day or Clearance (from round 4).";
+                    tip = drawn ?? "A random daily event: gold equal to the round (at most 10), every pool's timer ticks, a tier's pool -1 or grows sooner, the Plague (from round 6: each player loses a random non-Immune unit of their lowest tier, half refunded), or a selling day: Market day or Clearance (from round 4).";
                     break;
                 default:
                     (title, sub, c) = ("Start", "", Ui.Panel2);
@@ -2609,9 +2609,8 @@ namespace Hommage.UnityUI
             if (tier.Success) return $"T{tier.Groups[1].Value} pool -1";
             tier = System.Text.RegularExpressions.Regex.Match(m, @"^T(\d) pool's next");
             if (tier.Success) return $"T{tier.Groups[1].Value} pool grows sooner";
-            if (m.StartsWith("Each player gains gold")) return "gold = the round";
+            if (m.StartsWith("Each player gains gold")) return "gold = round (max 10)";
             if (m.StartsWith("All pool timers")) return "every pool ticks";
-            if (m.StartsWith("Destroy half")) return "half of T1 lost";
             int colon = m.IndexOf(':');
             var s = colon > 0 ? m.Substring(0, colon) : m;
             return s.Length > 24 ? s.Substring(0, 23) + "…" : s;
@@ -3063,6 +3062,9 @@ namespace Hommage.UnityUI
                 case "War Drums": return Ui.Hex("#b5453a");
                 case "Fresh Recruits": return Ui.Hex("#7fbf6a");
                 case "Drill": return Ui.Hex("#8f9aa8");
+                case "Cursed Ground": return Ui.Hex("#6b4a8a");
+                case "Fog": return Ui.Hex("#a8b0b8");
+                case "Mire": return Ui.Hex("#5a6a3a");
                 default: return Ui.Hex("#5a6478");
             }
         }

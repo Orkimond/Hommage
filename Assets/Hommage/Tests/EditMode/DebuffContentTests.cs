@@ -1,0 +1,137 @@
+using System.Linq;
+using Hommage.Core.Combat;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Sim;
+using NUnit.Framework;
+using static Hommage.Core.Tests.T;
+
+namespace Hommage.Core.Tests
+{
+    /// <summary>Debuffs, Wound and Immune outside the Mages (user's answers, 27 Dec): items, mercenaries, battlefields, Heal, Enrage, Plague.</summary>
+    public class DebuffContentTests
+    {
+        static Fight WithBonus(UnitDef[] a, UnitDef[] b, FightBonus bonusA = null, FightBonus bonusB = null) =>
+            new Fight(a, b, 0, bonuses: new[] { bonusA, bonusB });
+
+        [Test]
+        public void StartCasts_HitTheFirstMatchingCards_ImmuneResists()
+        {
+            var f = WithBonus(new[] { U("Me", 1, 3) }, new[] { U("Foot", 1, 3), U("Bow", 1, 3, "Ranged"), U("Ward", 1, 3, "Ranged", "Immune"), U("Bow2", 1, 3, "Ranged") },
+                new FightBonus().Cast(3, 1, 2, d => d.Ranged));
+            Assert.That(f.B.Deck[0].Blind, Is.False, "not ranged");
+            Assert.That(f.B.Deck[1].Blind, Is.True);
+            Assert.That(f.B.Deck[2].Blind, Is.False, "Immune resists (and uses up the cast)");
+            Assert.That(f.B.Deck[3].Blind, Is.False, "only the first 2 ranged cards");
+        }
+
+        [Test]
+        public void AppliesSlowAndBlind_AreKeywords()
+        {
+            var d = U("Gorgon", 1, 3, "Applies Slow", "Applies Blind");
+            Assert.That(d.AppliesSlow && d.AppliesBlind && d.UsesStatuses);
+            var f = new Fight(new[] { d }, new[] { U("Rider", 1, 9, "Mounted") }, 0);
+            LayOut(f, 0); LayOut(f, 1);
+            f.Activate(f.A.Queue[0], false);
+            Assert.That(f.B.Queue[0].Slow && f.B.Queue[0].Blind);
+        }
+
+        [Test]
+        public void Talisman_TheFirstCardIsImmune()
+        {
+            var f = WithBonus(new[] { U("First", 1, 3), U("Second", 1, 3) }, new[] { U("E", 1, 3) },
+                new FightBonus { FirstCardImmune = true }, new FightBonus().Cast(0, 1, 9));
+            Assert.That(f.A.Deck[0].IsImmune && f.A.Deck[0].Weak == 0);
+            Assert.That(f.A.Deck[1].IsImmune, Is.False);
+            Assert.That(f.A.Deck[1].Weak, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void GoldenFleece_T2UnitsStartWithToughen1()
+        {
+            var b = new FightBonus();
+            Items.Named("Golden Fleece").FightEffect(b);
+            var f = WithBonus(new[] { UT("Dwarf", 2, false, 1, 4), U("Low", 1, 2) }, new[] { U("E", 1, 3) }, b);
+            Assert.That(f.A.Deck[0].Toughen, Is.EqualTo(1));
+            Assert.That(f.A.Deck[1].Toughen, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Heal_HealsAndRemovesOneDebuffStack()
+        {
+            var f = new Fight(new[] { U("Front", 1, 5), U("Medic", 0, 3, "Heal 1") }, new[] { U("Wall", 0, 30) }, 0);
+            LayOut(f, 0); LayOut(f, 1);
+            var front = f.A.Queue[0];
+            var medic = f.A.Queue[1];
+            front.Health = 4; front.Weak = 2;
+            f.Activate(medic, false);
+            Assert.That(front.Health, Is.EqualTo(5));
+            Assert.That(front.Weak, Is.EqualTo(1), "one stack removed");
+            front.Weak = 0; front.Vulnerable = 1;
+            f.Activate(medic, false);
+            Assert.That(front.Vulnerable, Is.EqualTo(0), "an undamaged but debuffed ally is cleansed too");
+            front.Health = 3; front.Burn = 2;
+            f.Activate(medic, false);
+            Assert.That(front.Burn, Is.EqualTo(0));
+            Assert.That(front.Health, Is.EqualTo(3), "on a burning ally the heal puts the fire out instead");
+        }
+
+        [Test]
+        public void Enrage_PlusOneAttackPerTimeDamaged()
+        {
+            var f = new Fight(new[] { U("Hydra", 1, 9, "Enrage") }, new[] { U("Poker", 1, 20) }, 0);
+            LayOut(f, 0); LayOut(f, 1);
+            f.Activate(f.B.Queue[0], false);
+            Assert.That(f.A.Queue[0].Enraged, Is.EqualTo(1));
+            f.Activate(f.A.Queue[0], false);
+            Assert.That(f.B.Queue[0].Health, Is.EqualTo(20 - 2));
+            Assert.That(Mercenaries.Named("Hydra").Enrage, Is.True);
+        }
+
+        [Test]
+        public void ScrollOfAttack_OnlyTheFirstThreeUnits()
+        {
+            var a = Enumerable.Range(1, 5).Select(i => U("A" + i, 0, 5)).ToArray();
+            var f = new Fight(a, new[] { U("Wall", 0, 30) }, 0, bonuses: new[] { new FightBonus { ScrollOfAttack = true }, null });
+            for (int i = 0; i < 40 && f.A.Deck.Count > 0 && !f.IsOver; i++) f.Step();
+            Assert.That(f.A.Deck.Count, Is.EqualTo(0));
+            Assert.That(f.A.Queue.SelectMany(s => s.Stack()).Count(u => u.NextAttackBonus == 1), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Plague_TakesOneLowestTierUnit_HalfRefunded()
+        {
+            var rules = GameRules.Simulation();
+            rules.StartingGold = 200;
+            var g = new Game(T.Data.Faction("Humans"), T.Data.Faction("Orcs"), new PassController(), new PassController(), rules, new SeededRng(5));
+            g.BeginRound();
+            var p = g.Players[0];
+            var t1 = p.Faction.LineForTier(1).Base;
+            var t2 = p.Faction.LineForTier(2).Base;
+            var turn = g.BuyTurn(0);
+            Assert.That(turn.TryApply(TurnAction.Buy(t1)) && turn.TryApply(TurnAction.Buy(t1)));
+            Assert.That(turn.TryApply(TurnAction.Build(2)) && turn.TryApply(TurnAction.Buy(t2)));
+            int gold = p.Gold;
+            RoundModifier.Bank().Single(m => m.Name == RoundModifier.PlagueName).Apply(g);
+            Assert.That(p.Count(t1), Is.EqualTo(1));
+            Assert.That(p.Count(t2), Is.EqualTo(1), "only the lowest tier");
+            Assert.That(p.Gold, Is.EqualTo(gold + t1.Cost / 2));
+        }
+
+        [Test]
+        public void NewContentIsInTheGame()
+        {
+            Assert.That(Items.Pool.Count(), Is.EqualTo(Items.All.Count), "no prototypes switched on");
+            foreach (var name in new[] { "Hexing Charm", "Smoke Bombs", "Talisman of Resolve", "Caltrops", "Amulet of Warding", "Sun Banner", "Arcane Focus" })
+                Assert.That(Items.All.Any(i => i.Name == name), name);
+            Assert.That(Items.Named("Arcane Focus").ExcludedFaction, Is.EqualTo("Mages"));
+            Assert.That(Battlefields.All.Select(b => b.Name), Has.No.Member("War Drums"));
+            foreach (var name in new[] { "Cursed Ground", "Fog", "Mire" }) Assert.That(Battlefields.All.Any(b => b.Name == name), name);
+            foreach (var name in new[] { "Hedge Witch", "Fire Mephit", "Witch Doctor", "Basilisk", "Inquisitor", "Plague Bearer", "Hydra", "Fire Elemental", "Medusa" })
+                Assert.That(Mercenaries.Named(name), Is.Not.Null, name);
+            Assert.That(T.Data.Unit("Stone Golem").Immune && T.Data.Unit("Iron Golem").Immune);
+            Assert.That(T.Data.Unit("Dwarf").Heavy, Is.EqualTo(1));
+            Assert.That(RoundModifier.Bank().Any(m => m.Name.StartsWith("Destroy half")), Is.False);
+        }
+    }
+}

@@ -40,6 +40,13 @@ namespace Hommage.Core.Combat
         public bool Blind { get; internal set; }
         public bool Slow { get; internal set; }
         public bool Haste { get; internal set; }
+        /// <summary>Enrage (user, 27 Dec): +1 attack for the rest of the fight each time it took damage and lived.</summary>
+        public int Enraged { get; internal set; }
+        /// <summary>Immune for this fight only (Talisman of Resolve: the first card played).</summary>
+        public bool GrantedImmune { get; internal set; }
+        public bool IsImmune => Def.Immune || GrantedImmune;
+        /// <summary>Has a debuff that a heal can remove a stack of (Weak, Vulnerable, Blind, Slow; Burn is put out instead).</summary>
+        public bool IsDebuffed => Weak > 0 || Vulnerable > 0 || Blind || Slow;
 
         /// <summary>Short text of its current statuses (for the fight table), e.g. "Weak 1 · Burn 1".</summary>
         public string StatusText
@@ -55,6 +62,7 @@ namespace Hommage.Core.Combat
                 if (Strengthen > 0) parts.Add("Str " + Strengthen);
                 if (Toughen > 0) parts.Add("Tough " + Toughen);
                 if (Haste) parts.Add("Haste");
+                if (Enraged > 0) parts.Add("Rage " + Enraged);
                 return string.Join(" · ", parts);
             }
         }
@@ -158,17 +166,23 @@ namespace Hommage.Core.Combat
         /// <summary>Hero (Hexblade): at the start of each fight, this many of the enemy's first cards get Weak 1 and Vulnerable 1.</summary>
         public int HexStart;
 
-        // ---- Prototypes (27 Dec, simulator only): debuffs outside the Mages ----
+        // ---- Debuffs outside the Mages (user, 27 Dec) ----
         /// <summary>Debuffs this side casts on enemy cards at the start of each fight (items, battlefields). Immune enemies resist them.</summary>
         public List<StartCast> Casts;
-        /// <summary>Spellbreaker: this side's debuffs and wounds also affect Immune enemies.</summary>
-        public bool PierceImmune;
-        /// <summary>Hallowed Ground: debuffs on this side's units have no effect.</summary>
-        public bool NoDebuffs;
+        /// <summary>Buffs on this side's own cards at the start of each fight (Golden Fleece: T2 units Toughen 1). Kinds as Fight.GiveBuff.</summary>
+        public List<StartCast> StartBuffs;
+        /// <summary>Talisman of Resolve: the first card this side plays is Immune.</summary>
+        public bool FirstCardImmune;
 
         public FightBonus Cast(int kind, int amount, int count, System.Func<UnitDef, bool> filter = null, bool random = false)
         {
             (Casts ??= new List<StartCast>()).Add(new StartCast { Kind = kind, Amount = amount, Count = count, Filter = filter, Random = random });
+            return this;
+        }
+
+        public FightBonus Buff(int kind, int amount, int count, System.Func<UnitDef, bool> filter = null)
+        {
+            (StartBuffs ??= new List<StartCast>()).Add(new StartCast { Kind = kind, Amount = amount, Count = count, Filter = filter });
             return this;
         }
     }

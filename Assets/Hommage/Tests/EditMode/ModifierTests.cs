@@ -13,8 +13,8 @@ namespace Hommage.Core.Tests
         public void BankUnlocksByRound()
         {
             var bank = RoundModifier.Bank();
-            Assert.That(bank.Count, Is.EqualTo(19));   // + Drill, Fresh Recruits, War Drums, Narrow Pass (21 Dec); + the two selling days (26 Dec)
-            Assert.That(bank.Where(m => m.AvailableFrom <= 2).Count(), Is.EqualTo(7));
+            Assert.That(bank.Count, Is.EqualTo(18));   // + Drill, Fresh Recruits, War Drums, Narrow Pass (21 Dec); + the two selling days (26 Dec); - War Drums (27 Dec)
+            Assert.That(bank.Where(m => m.AvailableFrom <= 2).Count(), Is.EqualTo(6));
             Assert.That(bank.Max(m => m.AvailableFrom), Is.EqualTo(16));
         }
 

@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hommage – Plan - Items, Mercenaries and Events</title>
+<style>
+  :root {
+    --bg: #f6f3ec; --panel: #fffdf8; --ink: #2a2620; --muted: #6d665a; --line: #e2dccf;
+    --accent: #8a5a1f; --accent-soft: #f3e6d3; --block: #a8322d; --block-soft: #f7e0de;
+    --ok: #2f6b3a; --ok-soft: #e1efe2; --code: #f1ece2; --chg: #fff1c2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1915; --panel: #24211c; --ink: #ece6da; --muted: #a89f90; --line: #3a352d;
+      --accent: #e0a85a; --accent-soft: #3a2f20; --block: #ec7d75; --block-soft: #3d2422;
+      --ok: #8fcf98; --ok-soft: #22332a; --code: #2d2923; --chg: #4a3d14;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; line-height: 1.25; }
+  h1 { font-size: 2rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.45rem; margin: 2.5rem 0 .75rem; padding-bottom: .35rem; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.1rem; margin: 1.6rem 0 .5rem; }
+  a { color: var(--accent); }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: .88em; background: var(--code); border-radius: 4px; }
+  code { padding: 1px 5px; }
+  pre { padding: 12px 14px; overflow-x: auto; line-height: 1.45; }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; font-size: .9rem; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; }
+  td.id { font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .chg { background: var(--chg); border-radius: 3px; padding: 0 3px; }
+
+  .toolbar { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line);
+    display: flex; gap: 12px; align-items: center; padding: 10px 20px; flex-wrap: wrap; }
+  .toolbar .title { font-family: Georgia, serif; font-weight: bold; margin-right: auto; }
+  .progress { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+  .bar { width: 140px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #1b1915; } }
+  .status { font-size: .85rem; color: var(--muted); min-width: 120px; }
+
+  .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 32px; max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+  nav.toc { position: sticky; top: 70px; align-self: start; font-size: .88rem; max-height: calc(100vh - 90px); overflow: auto; }
+  nav.toc a { display: block; padding: 3px 0; color: var(--muted); text-decoration: none; }
+  nav.toc a:hover { color: var(--accent); }
+  nav.toc .sub { padding-left: 12px; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } nav.toc { display: none; } }
+
+  .lede { color: var(--muted); font-size: 1.02rem; max-width: 72ch; }
+  .callout { background: var(--accent-soft); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; margin: 1rem 0; }
+  .callout.block { background: var(--block-soft); border-color: var(--block); }
+  .callout.ok { background: var(--ok-soft); border-color: var(--ok); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+  .card h4 { margin: 0 0 6px; font-size: .98rem; }
+  .card p, .card ul { margin: 0; font-size: .92rem; }
+  .card ul { padding-left: 18px; }
+  .rules li { margin-bottom: .3rem; }
+  a.qref { font-size: .8rem; font-weight: 600; text-decoration: none; background: var(--block-soft); color: var(--block); padding: 0 6px; border-radius: 999px; white-space: nowrap; }
+
+  .milestone { display: grid; grid-template-columns: 52px 1fr; gap: 12px; margin-bottom: 12px; }
+  .milestone .tag { font-family: Georgia, serif; font-weight: bold; color: var(--accent); font-size: 1.15rem; }
+
+  /* Questions */
+  .q-filter { display: flex; gap: 14px; align-items: center; margin: .5rem 0 1rem; font-size: .9rem; color: var(--muted); flex-wrap: wrap; }
+  .q { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 0 0 14px; }
+  .q.answered { border-left: 4px solid var(--ok); }
+  .q:not(.answered).blocking { border-left: 4px solid var(--block); }
+  .q-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .q-id { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .q-title { font-weight: 600; flex: 1; }
+  .pill { font-size: .72rem; padding: 1px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; }
+  .pill.blocking { background: var(--block-soft); color: var(--block); }
+  .pill.default { background: var(--accent-soft); color: var(--accent); }
+  .pill.done { background: var(--ok-soft); color: var(--ok); }
+  .q-ctx { color: var(--muted); font-size: .92rem; margin: 6px 0 8px; }
+  .q-opts label { display: flex; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; align-items: flex-start; }
+  .q-opts label:hover { background: var(--accent-soft); }
+  .q-opts input { margin-top: 5px; accent-color: var(--accent); }
+  .rec { color: var(--ok); font-size: .8rem; font-weight: 600; margin-left: 4px; }
+  textarea { width: 100%; min-height: 54px; margin-top: 8px; padding: 8px 10px; font: inherit; font-size: .92rem; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .hide-answered .q.answered { display: none; }
+  details > summary { cursor: pointer; color: var(--accent); font-weight: 600; margin: .5rem 0; }
+  .pick-ui { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 6px; font-size: .84rem; color: var(--muted); }
+  .pick-ui label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+  .pick-ui input { accent-color: var(--accent); }
+  .pick-ui textarea { flex-basis: 100%; min-height: 34px; margin-top: 2px; font-size: .85rem; }
+  td.pick-ui { display: table-cell; min-width: 200px; }
+  td.pick-ui label { margin-right: 8px; }
+  [data-pick].picked { box-shadow: inset 3px 0 0 var(--ok); }
+  li[data-pick] { margin-bottom: .45rem; }
+</style>
+
+</head>
+<body>
+<div class="toolbar"><span class="title">Hommage · Items, Mercenaries and Events</span><span class="progress"><span class="bar"><div id="bar" style="width: 100%;"></div></span><span id="progressText">72 / 72 suggestions</span></span><span class="status" id="status"></span><button id="copyBtn" title="Copy all answers as plain text, ready to paste into Claude">Copy answers</button><button id="saveBtn" class="primary" title="Write your answers into a copy of this file">Save to file</button></div>
+<div class="layout">
+<nav class="toc"><a href="#now">Where the matchups stand</a><a href="#immune">Immune today</a><a href="#method">How the tests work</a><a href="#items">New items</a><a href="#t4" class="sub">The T4 item Mages never see</a><a href="#items2" class="sub">Second versions, smaller set</a><a href="#mercs">New mercenaries</a><a href="#fields">New battlefields</a><a href="#rules">Rule options</a><a href="#ideas">More ideas (not tested)</a><a href="#olditems">Existing items: tuning</a><a href="#oldmercs">Existing mercenaries: tuning</a><a href="#events">Existing events</a><a href="#t1" class="sub">Destroy half the T1 value</a><a href="#daily" class="sub">The other daily events</a><a href="#oldfields" class="sub">Battlefields</a><a href="#runs">All runs</a><a href="#notes">General notes</a></nav>
+<main>
+<h1>Hommage: Items, Mercenaries and Events</h1>
+<p class="lede">Your 27 Dec request: items, mercenaries and events that use the Mages’ debuffs (Weak, Vulnerable, Burn, Blind, Slow) and Wound, so that <b>Immune</b> is worth having outside the Mages matchups; a T4 item the Mages never see; tuning for existing items that are too strong or too weak; and a review of the existing events, the T1 one in particular.</p>
+<p class="lede">Every suggestion has <b>Yes / No / Test first</b> ticks and a comment box. Tick what you like, then <b>Save to file</b> into <code>Plan\</code> or <b>Copy answers</b> and paste them to me. Numbers continue from Plan Advanced (S211 onwards).</p>
+<div class="callout ok">Written 27 Dec, afternoon, after 10 runs (about 14,000 games with the Expert AI). Before that today: the tune (commit 1d547c3) and the four difficulties (Easy and Medium calibrated, c7ac18e; builds in Builds/Windows-ui and Builds/Android).</div>
+<div class="callout"><b>My short list</b>, if you want a starting set (each item below has its own row and ticks):
+<ul class="rules" style="margin:.4rem 0 0">
+<li><b>Mercenaries</b>: the debuff mercenaries were the best run of the day (mean distance 9.7% → 7.3%, Mages 42% → 49%): Inquisitor (S229), Plague Bearer (S230), Fire Imp (S225), Basilisk (S228), Fire Elemental (S232), Hag Queen (S234); the weak ones cheaper (S224, S226, S227).</li>
+<li><b>Items</b>: one or two per tier at most (13 at once cost the Undead 11 points). Hexing Charm (S211); Arcane Focus II as the T4 item the Mages never see (S278); Spellbreaker Rune (S219) if the Mages need help, ideally Mages-only.</li>
+<li><b>Battlefields</b>: Ley Lines (S240, helps the Mages), Cursed Ground (S235), Fog (S237), Mire (S238). Not Killing Fields or Hallowed Ground.</li>
+<li><b>Existing items</b>: Getafixian Potion without the +1 health (S256), Golden Helm on T4 too (S257), Watchtower +2 (S262), Gold Mountain 30 gold (S263); Cornucopia and Elven Bread need more than I gave them.</li>
+<li><b>Existing mercenaries and battlefields</b>: Shieldbearer 5 gold, Flail Swinger 2/3, Hill Giant 5/10 (S264–S267); War Drums as +1 health (S268) and Drill on T3–T4 (S269).</li>
+<li><b>Destroy half the T1 value</b>: yes, tone it down: remove it (S271) or make it hit each player’s lowest tier (S272). Forced twice it moved the Elves +13 and the Undead −14.</li>
+</ul>
+<b>All of it at once (run SL)</b>: the new mercenaries, Hexing Charm, Arcane Focus II, the four battlefields, the TU fixes and no Destroy-half-T1: mean distance 11.2% (baseline 9.7%). The Mages rose to 50% (+8), but Humans vs Mages fell to 31% and Humans over Elves rose to 84%; Orcs over Undead 60%. So the pieces don’t add up: whenever the Mages get help, Humans vs Mages drops (TU, PR and SL all gave 31–32%). Treat the list as content to choose for its own sake (Immune did get a job: the Elder Dragon’s fight score went from 0.51 to 0.66), then retrain the AIs and run a tune pass on the chosen set; none of these runs was retrained.</div>
+<h2 id="now">Where the matchups stand</h2><p>Expert AI (the search AI, formerly Hard v2) on both sides, today’s rules after this morning’s tune, 1,500 games (60 per pairing and seat). Each cell is the row faction’s win rate against the column faction over both seats; about ±5 points is noise for one matchup.</p><table><tbody><tr><th>Row beats column</th><th>Humans</th><th>Elves</th><th>Orcs</th><th>Undead</th><th>Mages</th><th>Overall</th></tr><tr><td><b>Humans</b></td><td class="num">–</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">76%</td><td class="num" style="background:color-mix(in srgb, var(--block) 10%, transparent)">43%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 18%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--block) 6%, transparent)">46%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 10%, transparent)">57%</td></tr><tr><td><b>Elves</b></td><td class="num" style="background:color-mix(in srgb, var(--block) 40%, transparent)">24%</td><td class="num">–</td><td class="num" style="background:color-mix(in srgb, var(--block) 14%, transparent)">41%</td><td class="num">51%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 13%, transparent)">58%</td><td class="num" style="background:color-mix(in srgb, var(--block) 10%, transparent)">44%</td></tr><tr><td><b>Orcs</b></td><td class="num" style="background:color-mix(in srgb, var(--ok) 10%, transparent)">57%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 14%, transparent)">59%</td><td class="num">–</td><td class="num">48%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 22%, transparent)">64%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 11%, transparent)">57%</td></tr><tr><td><b>Undead</b></td><td class="num" style="background:color-mix(in srgb, var(--block) 18%, transparent)">38%</td><td class="num">49%</td><td class="num">52%</td><td class="num">–</td><td class="num" style="background:color-mix(in srgb, var(--ok) 22%, transparent)">64%</td><td class="num">51%</td></tr><tr><td><b>Mages</b></td><td class="num" style="background:color-mix(in srgb, var(--ok) 6%, transparent)">54%</td><td class="num" style="background:color-mix(in srgb, var(--block) 13%, transparent)">42%</td><td class="num" style="background:color-mix(in srgb, var(--block) 22%, transparent)">36%</td><td class="num" style="background:color-mix(in srgb, var(--block) 22%, transparent)">36%</td><td class="num">–</td><td class="num" style="background:color-mix(in srgb, var(--block) 12%, transparent)">42%</td></tr></tbody></table><p>The same AIs and rules measured in this morning’s tune (pass 2, another seed) gave Humans over Elves 79%, the Humans 36% against the Mages, and the Mages 37–40% against Elves, Orcs and Undead. So across both measurements the problems are:</p>
+<ul class="rules">
+<li><b>Humans over Elves, about 77%</b>: the widest gap.</li>
+<li><b>The Mages lose to Orcs, Undead and Elves</b> (about 36–42% each), and they are the weakest faction overall (42–45%).</li>
+<li><b>The Orcs beat Humans and Elves</b> (about 58–59%) and are the strongest faction with the Humans (57%).</li>
+<li>Humans vs Mages swung from 36% to 46% between the two measurements; call it about 40%.</li>
+</ul>
+<p>That shapes the suggestions: debuffs for everyone hurt the Mages most (no Immune), so they need something back; anything that helps the Elves against Humans or anyone against the Orcs is welcome.</p><h2 id="immune">Immune today</h2><p>Immune blocks the debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade’s hex) and nothing else, and today only the Mages give debuffs. Your test this morning showed it: moving Immune between Human units changed only Humans vs Mages; every other matchup came out bit-identical. Wound ignores Immune.</p><table><tbody><tr><th>Faction</th><th>Immune units</th><th>Debuffs, Wound and healing</th></tr><tr><td>Humans</td><td>Priest, Archpriest (T3)</td><td>Heal (Priests): Wound stops it</td></tr><tr><td>Elves</td><td>Dragon, Elder Dragon (T5)</td><td>–</td></tr><tr><td>Orcs</td><td>Cave Troll, Mountain Troll (T4)</td><td>Wound (Warg Rider)</td></tr><tr><td>Undead</td><td>Wight, Banshee (T3)</td><td>Revive (Lich, Demilich, Grim): Wound stops it; Wound (Abomination, Banshee)</td></tr><tr><td>Mages</td><td><b>none</b></td><td>All the debuffs: Gremlins (Weak), Golems (Vulnerable), the Mage line (Magical Attack), the Djinn (Burn), the Guild, the Hexblade</td></tr><tr><td>Mercenaries</td><td>Gargoyle (T1.5), Dwarven Ballista (T3.5), Steel Golem (T5.5)</td><td>Wyvern (Wound), Field Surgeon (Heal)</td></tr></tbody></table><p>So any debuff that non-Mages can get gives Immune a job, and it hurts the Mages most, because they have no Immune unit at all. The Mages already lose to Elves, Orcs and Undead (about 36–42% each), and each of those has an Immune line, so the suggestions below include ways to keep the Mages whole: the T4 item they never see is one, and <a href="#rules">Immune Golems</a> is another.</p><h2 id="method">How the tests work</h2>
+<ul class="rules">
+<li><b>Prototypes, simulator only</b> (branch <code>proto-debuffs</code>, not in the game): switches put the new items in the item rounds and the Travelling Merchant, the new mercenaries in the camps, and the new battlefields in the draw. Nothing changes when the switches are off (all tests pass).</li>
+<li><b>One run per group</b>: today’s game plus <i>all</i> the new items (or mercenaries, or battlefields) on offer, 1,500 games, Expert AI on both sides, same seed as the baseline. The AIs were <b>not retrained</b> on the prototypes; they judge an item or a hire with their fight probes, which do play out the new keywords and curses, so their picks are sensible but not tuned.</li>
+<li><b>Items</b>: when an item is offered, the win rate of the players who took it minus the win rate of those who took the other one (crude: the AI picks, so a strong position and a strong item go together). Taken = how often the AI chose it.</li>
+<li><b>Mercenaries</b>: fight score when fielded (share of fights won, draws half) and the game win rate of players who hired one.</li>
+<li><b>Battlefields and daily events</b>: each faction’s fight score in those rounds minus its own average over all such rounds, so +5 means that faction wins 5 points more of those fights than usual.</li>
+<li><b>Noise</b>: about ±2 points for a faction’s overall rate in one run, ±5 for one matchup, ±4 for an item’s effect, ±8–10 for one faction’s effect with one item.</li>
+</ul><h2 id="items">New items</h2><p>All 13 on offer together (run PI). The effect column is points of game win rate (taken minus passed), with each faction’s own number below it.</p><table><tbody><tr><th>Item</th><th>Effect (and what it is for)</th><th>Result (run PI)</th><th>My take</th><th>Your call</th></tr><tr data-pick="S211" data-label="Hexing Charm (T1 item)" class=""><td><b>Hexing Charm</b> (T1)</td><td>Your T1 units gain Applies Weak 1.<br><span style="color:var(--muted)">Cheap, early debuffs for everyone; the Skeleton and Woodsman swarms spread it widest.</span></td><td>offered 839, taken 34%; effect <b>+1</b><br><span style="color:var(--muted)">Hu +2 · El −2 · Or +2 · Un −3 · Ma −1</span><br>Merchant: bought 17% of 694 offers</td><td><b style="color:var(--ok)">Yes</b>. Even (about +1) and taken a third of the time: a fair pick that gives every faction’s Immune units something to resist, without swinging a matchup.</td></tr><tr data-pick="S212" data-label="Smoke Bombs (T1 item)" class=""><td><b>Smoke Bombs</b> (T1)</td><td>At the start of each fight, the enemy’s first 2 Ranged or Half-Ranged cards are Blind (their next attack is not ranged).<br><span style="color:var(--muted)">An answer to shooters: Elves, the Mage line, Crossbowmen, Ogres, Liches.</span></td><td>offered 771, taken 32%; effect <b>−8</b><br><span style="color:var(--muted)">Hu +1 · El −13 · Or −10 · Un +11 · Ma −26</span><br>Merchant: bought 10% of 661 offers</td><td><b>Test first</b>, stronger. As is, behind (−8): 2 Blinded shooters is too little. Second version below (Smoke Bombs II: every enemy shooter Blind) is untested.</td></tr><tr data-pick="S213" data-label="Caltrops (T2 item)" class=""><td><b>Caltrops</b> (T2)</td><td>At the start of each fight, the enemy’s first 2 Flying or Mounted cards are Slowed.<br><span style="color:var(--muted)">An answer to Djinn and Genies (Humans vs Mages), Pegasi, Knights, Wolf Riders. Dragons and Wights are Immune.</span></td><td>offered 596, taken 53%; effect <b>−8</b><br><span style="color:var(--muted)">Hu −6 · El −8 · Or −20 · Un −2 · Ma −6</span><br>Merchant: bought 3% of 718 offers</td><td><b>Test first</b>, stronger. Behind (−8): Caltrops II (every enemy flyer and rider Slowed) is in the smaller-set run below.</td></tr><tr data-pick="S214" data-label="Serrated Blades (T2 item)" class=""><td><b>Serrated Blades</b> (T2)</td><td>Your T2 units gain Wound.<br><span style="color:var(--muted)">Against healing and reviving: Priests, Liches, the Grim, Holy Water, Shroud of Turin.</span></td><td>offered 597, taken 50%; effect <b>+0</b><br><span style="color:var(--muted)">Hu −1 · El +6 · Or +9 · Un −9 · Ma −3</span><br>Merchant: bought 6% of 734 offers</td><td><b style="color:var(--block)">No</b>. Even overall, but it is the likeliest cause of the Undead’s drop in this run: their revivers lost the most (Demilich 0.63→0.52, Grim 0.59→0.46 fight score).</td></tr><tr data-pick="S215" data-label="Witch-Hunter's Seal (T2 item)" class=""><td><b>Witch-Hunter’s Seal</b> (T2)</td><td>Your T2 units gain Immune.<br><span style="color:var(--muted)">Protection from Mages and from the new debuffs.</span></td><td>offered 634, taken 49%; effect <b>+4</b><br><span style="color:var(--muted)">Hu +1 · El −7 · Or +10 · Un +15 · Ma +6</span><br>Merchant: bought 5% of 735 offers</td><td><b>Test first</b>. Ahead (+4), most for Undead and Orcs. It makes the Mages’ debuffs miss, so it only belongs in the game with something for the Mages (Immune Golems or Spellbreaker).</td></tr><tr data-pick="S216" data-label="Firepots (T3 item)" class=""><td><b>Firepots</b> (T3)</td><td>Your T3 units gain Applies Burn 1.<br><span style="color:var(--muted)">Burn ignores armour: Swordsmen, Knights, Ogres, Golems.</span></td><td>offered 506, taken 50%; effect <b>−5</b><br><span style="color:var(--muted)">Hu +6 · El −12 · Or −22 · Un +0 · Ma +4</span><br>Merchant: bought 11% of 175 offers</td><td><b style="color:var(--block)">No</b> as is (−5; −22 for the Orcs). Burn 1 on T3 units is too little to matter.</td></tr><tr data-pick="S217" data-label="Cursed Idol (T3 item)" class=""><td><b>Cursed Idol</b> (T3)</td><td>At the start of each fight, 3 random enemy cards get Vulnerable 1.<br><span style="color:var(--muted)">A small hex for everyone.</span></td><td>offered 496, taken 50%; effect <b>−4</b><br><span style="color:var(--muted)">Hu −8 · El +6 · Or −9 · Un −1 · Ma −13</span><br>Merchant: bought 8% of 197 offers</td><td><b style="color:var(--block)">No</b> as is (−4). A random Vulnerable 1 usually lands on a back card and is gone by the time it matters.</td></tr><tr data-pick="S218" data-label="Amulet of Warding (T3 item)" class=""><td><b>Amulet of Warding</b> (T3)</td><td>Your T4 units gain Immune.<br><span style="color:var(--muted)">Earlier prototype (26 Dec night). On the Humans’ Swordsmen this flips Humans vs Mages (your Immune test this morning).</span></td><td>offered 522, taken 49%; effect <b>−4</b><br><span style="color:var(--muted)">Hu +3 · El +14 · Or −20 · Un −4 · Ma −6</span><br>Merchant: bought 6% of 171 offers</td><td><b>Test first</b>. Slightly behind (−4); Elves +14, Orcs −20. Last night it was the Humans’ best answer to the Mages.</td></tr><tr data-pick="S219" data-label="Spellbreaker Rune (T3 item)" class=""><td><b>Spellbreaker Rune</b> (T3)</td><td>Your debuffs and wounds also affect Immune enemies.<br><span style="color:var(--muted)">The counter to Immune: mostly for the Mages against Dragons, Wights and Trolls.</span></td><td>offered 494, taken 53%; effect <b>+7</b><br><span style="color:var(--muted)">Hu +4 · El +18 · Or −5 · Un −1 · Ma +17</span><br>Merchant: bought 9% of 213 offers</td><td><b style="color:var(--ok)">Yes</b>, but it is really a Mages item. Run PI +7, run PR −4; the Mages +17 and +12 in the two runs, everyone else around zero or below. Dragons, Wights and Trolls stop being a wall for the Mages’ debuffs. Could be offered to Mages only.</td></tr><tr data-pick="S222" data-label="Plague Censer (T5 item)" class=""><td><b>Plague Censer</b> (T5)</td><td>At the start of each fight, every enemy card gets Weak 1.<br><span style="color:var(--muted)">Late, big; Immune units shrug it off.</span></td><td>offered 81, taken 48%; effect <b>−6</b><br><span style="color:var(--muted)">Ma −32</span></td><td><b>Test first</b>. Round 20 only: 81 offers, too few to judge (−6).</td></tr><tr data-pick="S223" data-label="Horn of Dread (T5 item)" class=""><td><b>Horn of Dread</b> (T5)</td><td>At the start of each fight, the enemy’s first 3 cards get Vulnerable 2.<br><span style="color:var(--muted)">Late; a big hex on the front.</span></td><td>offered 76, taken 42%; effect <b>−14</b><br><span style="color:var(--muted)">El +18</span></td><td><b style="color:var(--block)">No</b>. Round 20 only, 76 offers, −14.</td></tr></tbody></table><div class="callout"><b>Run PI, all 13 at once:</b> the Undead fell from 51% to 39% and the mean distance rose from 9.7% to 11.4%; the others moved within noise (Elves +5, Orcs +4). Two causes: Wound and debuffs everywhere hit the Undead’s revivers (Demilich, Grim) hardest, and 13 extra items dilute the item rounds, so each faction sees its favourite items less often (the Undead took Scroll of Attack and Golden Fleece half as often). <b>Immune did get a job</b>: the Immune Elder Dragon’s fight score rose from 0.51 to 0.60 and the Dragon’s from 0.52 to 0.56. Lesson: add one or two items per tier, not three or four.</div><h3 id="t4">The T4 item Mages never see</h3><p>Each T4 item today is hidden from one faction (Golden Helm from Humans, Great Attractor from Undead, Big Axe from Orcs, Ironshield from Elves); the Mages had none. Both of your ideas were in run PI:</p><table><tbody><tr><th>Item</th><th>Effect (and what it is for)</th><th>Result (run PI)</th><th>My take</th><th>Your call</th></tr><tr data-pick="S220" data-label="Arcane Focus (T4 item)" class=""><td><b>Arcane Focus</b> (T4)</td><td>Your T4 units gain Magical Attack. <b>Never offered to Mages.</b><br><span style="color:var(--muted)">Your idea. Swordsmen, Longbowmen and Snipers, Cave Trolls (Cleave and Sweep spread it), Liches.</span></td><td>offered 311, taken 37%; effect <b>−12</b><br><span style="color:var(--muted)">Hu +2 · El −9 · Or −13 · Un −31</span><br>Merchant: bought 7% of 169 offers</td><td><b style="color:var(--block)">No</b> as is: the weakest new item (−12, taken 37%; Undead −31). One random debuff per hit doesn’t match the other T4 items. Arcane Focus II (Advanced Magical Attack) is in the smaller-set run.</td></tr><tr data-pick="S221" data-label="Dragonfire Brand (T4 item)" class=""><td><b>Dragonfire Brand</b> (T4)</td><td>Your T5 units gain Applies Burn 1. <b>Never offered to Mages.</b><br><span style="color:var(--muted)">Your other idea: Knights, Dragons, Giants, Reapers.</span></td><td>offered 310, taken 39%; effect <b>−3</b><br><span style="color:var(--muted)">Hu +4 · El −23 · Or +10 · Un −13</span><br>Merchant: bought 6% of 152 offers</td><td><b>Test first</b>. Close to even (−3), but −23 for the Elves (their Dragons hit few times). Dragonfire Brand II (Burn 2) is in the smaller-set run.</td></tr></tbody></table><h3 id="items2">Second versions and a smaller set (run PR)</h3><p>Run PR offered only five new items: Hexing Charm, Caltrops II, Spellbreaker Rune, Arcane Focus II and Dragonfire Brand II (one or two per tier), to see whether a few debuff items can go in without the dilution of run PI.</p><table><tbody><tr><th>Item</th><th>Offered</th><th>Taken</th><th>Effect</th><th>By faction</th></tr><tr><td>T1 Hexing Charm</td><td class="num">955</td><td class="num">32%</td><td class="num" style="background:color-mix(in srgb, var(--block) 10%, transparent)">−3</td><td style="color:var(--muted)">Hu −5 · El +5 · Or +12 · Un −15 · Ma −14</td></tr><tr><td>T2 Caltrops II</td><td class="num">820</td><td class="num">53%</td><td class="num" style="background:color-mix(in srgb, var(--block) 23%, transparent)">−7</td><td style="color:var(--muted)">Hu −3 · El −2 · Or −7 · Un −16 · Ma −5</td></tr><tr><td>T3 Spellbreaker Rune</td><td class="num">728</td><td class="num">51%</td><td class="num" style="background:color-mix(in srgb, var(--block) 14%, transparent)">−4</td><td style="color:var(--muted)">Hu −7 · El −7 · Or −15 · Un −11 · Ma +12</td></tr><tr><td>T4 Arcane Focus II</td><td class="num">290</td><td class="num">41%</td><td class="num">−1</td><td style="color:var(--muted)">Hu +17 · El −11 · Or −18 · Un +0</td></tr><tr><td>T4 Dragonfire Brand II</td><td class="num">329</td><td class="num">39%</td><td class="num" style="background:color-mix(in srgb, var(--block) 24%, transparent)">−7</td><td style="color:var(--muted)">Hu −10 · El −17 · Or −3 · Un +6</td></tr></tbody></table><table><tbody><tr><th>Item</th><th>Effect (and why)</th><th>My take</th><th>Your call</th></tr><tr data-pick="S276" data-label="Smoke Bombs II (T1 item, second version)" class=""><td><b>Smoke Bombs II</b> (T1)</td><td>At the start of each fight, <i>every</i> enemy Ranged or Half-Ranged card is Blind.<br><span style="color:var(--muted)">Smoke Bombs was too weak with 2 cards. Not in a run yet.</span></td><td><b>Test first</b>. Not run (no room before 16:00).</td></tr><tr data-pick="S277" data-label="Caltrops II (T2 item, second version)" class=""><td><b>Caltrops II</b> (T2)</td><td>At the start of each fight, <i>every</i> enemy Flying or Mounted card is Slowed.<br><span style="color:var(--muted)">Caltrops was too weak with 2 cards.</span></td><td><b style="color:var(--block)">No</b>. Still behind with every flyer and rider Slowed (−7 in run PR, −8 for the first version): one lost Flying or Mounted attack each doesn’t pay for an item slot.</td></tr><tr data-pick="S278" data-label="Arcane Focus II (T4 item, second version)" class=""><td><b>Arcane Focus II</b> (T4)</td><td>Your T4 units gain <i>Advanced</i> Magical Attack (Weak, Vulnerable, Burn 2). <b>Never offered to Mages.</b><br><span style="color:var(--muted)">Arcane Focus was the weakest new item.</span></td><td><b style="color:var(--ok)">Yes</b>: <b>my pick for the T4 item the Mages never see</b>. Even (−1, from −12 for the first version), taken 41%; Humans +17 (Swordsmen that Burn and Weaken), Orcs −18, Elves −11.</td></tr><tr data-pick="S279" data-label="Dragonfire Brand II (T4 item, second version)" class=""><td><b>Dragonfire Brand II</b> (T4)</td><td>Your T5 units gain Applies Burn <i>2</i>. <b>Never offered to Mages.</b><br><span style="color:var(--muted)">Dragonfire Brand was close to even; Burn 2 to make it a real pick.</span></td><td><b style="color:var(--block)">No</b> at Burn 2 (−7, no better than Burn 1’s −3). If you prefer the T5 Burning idea, keep the first version (S221).</td></tr></tbody></table><div class="callout"><b>Run PR, the smaller set:</b> the Mages up 9 (51%), the Undead down 9 (42%), the Humans down 4; mean distance 10.8% (baseline 9.7%). Humans vs Mages fell to 32% and the Mages now beat the Undead (Undead over Mages 64% → 47%). So even five items move things a lot: Spellbreaker is a big Mages boost, and Hexing Charm and Caltrops II land on the Undead’s swarms. Getafixian Potion was again the strongest T4 item (+17). I checked the simulator build used for PR and TU against the earlier one with every switch off: identical results.</div><h2 id="mercs">New mercenaries</h2><p>All 11 in the camps together (run PM), so each camp offers each player 2 of 8 or 9 instead of 2 of 4 or 5.</p><table><tbody><tr><th>Mercenary</th><th>Cost, stats, keywords</th><th>Result (run PM)</th><th>My take</th><th>Your call</th></tr><tr data-pick="S224" data-label="Hedge Witch (T1.5 mercenary, 4 gold, 1/3, Ranged, Applies Weak 1)" class=""><td><b>Hedge Witch</b> (T1.5)</td><td>4 gold, 1/3, Ranged, Applies Weak 1</td><td>hired 34% of offers; fight score <b>0.44</b>; hirers won 38% (212 games)</td><td><b>Test first</b>, cheaper. Weak (0.44, hirers won 38%): try 3 gold or 1/4.</td></tr><tr data-pick="S225" data-label="Fire Imp (T1.5 mercenary, 3 gold, 1/2, Flying, Applies Burn 1)" class=""><td><b>Fire Imp</b> (T1.5)</td><td>3 gold, 1/2, Flying, Applies Burn 1</td><td>hired 27% of offers; fight score <b>0.47</b>; hirers won 46% (156 games)</td><td><b style="color:var(--ok)">Yes</b>. A little under the camp’s average (0.47), but a flier with Burn is a new kind of round-2 hire; 1/3 if you want it level.</td></tr><tr data-pick="S226" data-label="Blowgunner (T1.5 mercenary, 3 gold, 1/2, Ranged, Applies Vulnerable 1)" class=""><td><b>Blowgunner</b> (T1.5)</td><td>3 gold, 1/2, Ranged, Applies Vulnerable 1</td><td>hired 29% of offers; fight score <b>0.44</b>; hirers won 41% (170 games)</td><td><b>Test first</b>, sturdier. Weak (0.44, hirers won 41%): try 1/3.</td></tr><tr data-pick="S227" data-label="Witch Doctor (T3.5 mercenary, 7 gold, 2/4, Ranged, Magical Attack)" class=""><td><b>Witch Doctor</b> (T3.5)</td><td>7 gold, 2/4, Ranged, Magical Attack</td><td>hired 24% of offers; fight score <b>0.47</b>; hirers won 47% (147 games)</td><td><b>Test first</b>, cheaper. A little weak (0.47): try 6 gold.</td></tr><tr data-pick="S228" data-label="Basilisk (T3.5 mercenary, 6 gold, 2/6, Applies Slow, Applies Vulnerable 1)" class=""><td><b>Basilisk</b> (T3.5)</td><td>6 gold, 2/6, Applies Slow, Applies Vulnerable 1</td><td>hired 32% of offers; fight score <b>0.49</b>; hirers won 43% (187 games)</td><td><b style="color:var(--ok)">Yes</b>. About average (0.49).</td></tr><tr data-pick="S229" data-label="Inquisitor (T3.5 mercenary, 7 gold, 3/5, Immune, Applies Weak 1)" class=""><td><b>Inquisitor</b> (T3.5)</td><td>7 gold, 3/5, Immune, Applies Weak 1</td><td>hired 36% of offers; fight score <b>0.54</b>; hirers won 56% (216 games)</td><td><b style="color:var(--ok)">Yes</b>. Good value (0.54, hirers won 56%, hired in a third of camps): Immune and Weak on a 3/5 body; the same for every faction (53–58%).</td></tr><tr data-pick="S230" data-label="Plague Bearer (T3.5 mercenary, 6 gold, 2/4, Wound, Applies Burn 1)" class=""><td><b>Plague Bearer</b> (T3.5)</td><td>6 gold, 2/4, Wound, Applies Burn 1</td><td>hired 32% of offers; fight score <b>0.51</b>; hirers won 54% (176 games)</td><td><b style="color:var(--ok)">Yes</b>. Above average (0.51, hirers won 54%); Wound means the Burn can’t be healed away either.</td></tr><tr data-pick="S231" data-label="Hydra (T5.5 mercenary, 13 gold, 3/8, Cleave, Wound)" class=""><td><b>Hydra</b> (T5.5)</td><td>13 gold, 3/8, Cleave, Wound</td><td>hired 18% of offers; fight score <b>0.42</b>; hirers won 37% (35 games)</td><td><b>Test first</b>. Round-18 camp: only about 100 fights each, so ±0.08. Looked weak (0.42); try 3/9.</td></tr><tr data-pick="S232" data-label="Fire Elemental (T5.5 mercenary, 12 gold, 4/6, Immune, Applies Burn 2)" class=""><td><b>Fire Elemental</b> (T5.5)</td><td>12 gold, 4/6, Immune, Applies Burn 2</td><td>hired 24% of offers; fight score <b>0.54</b>; hirers won 58% (45 games)</td><td><b style="color:var(--ok)">Yes</b>. Looked good (0.54) on few fights.</td></tr><tr data-pick="S233" data-label="Medusa (T5.5 mercenary, 13 gold, 3/6, Ranged, Applies Slow, Applies Vulnerable 2)" class=""><td><b>Medusa</b> (T5.5)</td><td>13 gold, 3/6, Ranged, Applies Slow, Applies Vulnerable 2</td><td>hired 16% of offers; fight score <b>0.45</b>; hirers won 44% (34 games)</td><td><b>Test first</b>. Looked weak (0.45) on few fights; try 12 gold.</td></tr><tr data-pick="S234" data-label="Hag Queen (T5.5 mercenary, 13 gold, 3/6, Ranged, Advanced Magical Attack)" class=""><td><b>Hag Queen</b> (T5.5)</td><td>13 gold, 3/6, Ranged, Advanced Magical Attack</td><td>hired 19% of offers; fight score <b>0.53</b>; hirers won 46% (39 games)</td><td><b style="color:var(--ok)">Yes</b>. Looked about even (0.53) on few fights.</td></tr></tbody></table><p>For comparison, the existing mercenaries in the same run:</p><table><tbody><tr><th>Mercenary</th><th>Cost</th><th>Hired when offered</th><th>Fight score</th><th>Hirers won</th></tr><tr><td>T1.5 Field Surgeon</td><td class="num">3</td><td class="num">40%</td><td class="num">0.48</td><td class="num">42%</td></tr><tr><td>T1.5 Flail Swinger</td><td class="num">4</td><td class="num">21%</td><td class="num">0.46</td><td class="num">40%</td></tr><tr><td>T1.5 Gargoyle</td><td class="num">4</td><td class="num">60%</td><td class="num">0.54</td><td class="num">57%</td></tr><tr><td>T1.5 Nomad Outriders</td><td class="num">3</td><td class="num">54%</td><td class="num">0.53</td><td class="num">58%</td></tr><tr><td>T1.5 Shieldbearer</td><td class="num">4</td><td class="num">56%</td><td class="num">0.58</td><td class="num">67%</td></tr><tr><td>T3.5 Battle Mage</td><td class="num">7</td><td class="num">36%</td><td class="num">0.49</td><td class="num">46%</td></tr><tr><td>T3.5 Dwarven Ballista</td><td class="num">6</td><td class="num">21%</td><td class="num">0.48</td><td class="num">51%</td></tr><tr><td>T3.5 Dwarven Chain Shooter</td><td class="num">6</td><td class="num">36%</td><td class="num">0.53</td><td class="num">55%</td></tr><tr><td>T3.5 Siege Breaker</td><td class="num">6</td><td class="num">40%</td><td class="num">0.51</td><td class="num">53%</td></tr><tr><td>T5.5 Hill Giant</td><td class="num">12</td><td class="num">22%</td><td class="num">0.52</td><td class="num">47%</td></tr><tr><td>T5.5 Oliphaunt</td><td class="num">12</td><td class="num">14%</td><td class="num">0.41</td><td class="num">46%</td></tr><tr><td>T5.5 Steel Golem</td><td class="num">13</td><td class="num">42%</td><td class="num">0.59</td><td class="num">59%</td></tr><tr><td>T5.5 Wyvern</td><td class="num">13</td><td class="num">33%</td><td class="num">0.43</td><td class="num">47%</td></tr></tbody></table><div class="callout ok"><b>Run PM, all 11 in the camps:</b> the best run of the day: mean distance 9.7% → 7.3%, the Mages 42% → 49% (Orcs over Mages 64% → 52%, Elves over Mages 58% → 51%), Elves over Orcs 41% → 49%. One reason is dilution again, but this time it helps: Shieldbearer and Gargoyle, the strongest round-2 hires, help everyone but the Mages (Mages who hired them won 48% and 41% this morning), and with 8 mercenaries in the round-2 camp they come up less often. Orcs over Undead moved the other way (48% → 65%). The Immune Elder Dragon’s fight score rose from 0.51 to 0.60 and the Priest’s from 0.56 to 0.60.</div><h2 id="fields">New battlefields</h2><p>All 7 in the draw with the 8 existing ones (run PF), so a game sees 4 of 15. Each number is that faction’s fight score on the battlefield minus its average over all battlefield fights in the run.</p><table><tbody><tr><th>Battlefield</th><th>Effect</th><th>Fight score vs the faction’s usual (run PF)</th><th>My take</th><th>Your call</th></tr><tr data-pick="S235" data-label="Cursed Ground battlefield" class=""><td><b>Cursed Ground</b></td><td>Each side’s first 3 cards start the fight Weak 1.</td><td><span style="background:color-mix(in srgb, var(--ok) 25%, transparent)">Hu +8</span> <span style="background:color-mix(in srgb, var(--block) 6%, transparent)">El −2</span> <span style="background:color-mix(in srgb, var(--block) 14%, transparent)">Or −4</span> <span>Un −1</span> <span>Ma −0</span> <br><span style="color:var(--muted)">3560 fights</span></td><td><b style="color:var(--ok)">Yes</b>. Mild (Humans +8, Orcs −4, the rest within 2): it gives Immune fronts (Trolls, Wights, Dragons) a reason to lead.</td></tr><tr data-pick="S236" data-label="Ash Fields battlefield" class=""><td><b>Ash Fields</b></td><td>Each side’s first 3 cards start the fight with Burn 1.</td><td><span style="background:color-mix(in srgb, var(--ok) 18%, transparent)">Hu +6</span> <span style="background:color-mix(in srgb, var(--block) 22%, transparent)">El −7</span> <span style="background:color-mix(in srgb, var(--ok) 13%, transparent)">Or +4</span> <span>Un −1</span> <span>Ma +0</span> <br><span style="color:var(--muted)">3292 fights</span></td><td><b>Test first</b>. Mild, but Elves −7 (their 1-health Woodsmen and Rangers die to the Burn), and the Elves are already low.</td></tr><tr data-pick="S237" data-label="Fog battlefield" class=""><td><b>Fog</b></td><td>Every Ranged and Half-Ranged unit starts the fight Blind.</td><td><span style="background:color-mix(in srgb, var(--ok) 14%, transparent)">Hu +4</span> <span style="background:color-mix(in srgb, var(--block) 10%, transparent)">El −3</span> <span>Or −1</span> <span style="background:color-mix(in srgb, var(--block) 6%, transparent)">Un −2</span> <span>Ma +1</span> <br><span style="color:var(--muted)">3148 fights</span></td><td><b style="color:var(--ok)">Yes</b>. Milder than I expected (all within 4): the shooters lose one ranged shot each, then fight normally.</td></tr><tr data-pick="S238" data-label="Mire battlefield" class=""><td><b>Mire</b></td><td>Every Flying and Mounted unit starts the fight Slowed.</td><td><span>Hu −0</span> <span style="background:color-mix(in srgb, var(--block) 5%, transparent)">El −2</span> <span style="background:color-mix(in srgb, var(--block) 8%, transparent)">Or −3</span> <span>Un −1</span> <span style="background:color-mix(in srgb, var(--ok) 14%, transparent)">Ma +4</span> <br><span style="color:var(--muted)">3312 fights</span></td><td><b style="color:var(--ok)">Yes</b>. Mild (Mages +4, the rest within 3); Dragons and Wights are Immune and ignore it.</td></tr><tr data-pick="S239" data-label="Killing Fields battlefield" class=""><td><b>Killing Fields</b></td><td>All damage Wounds: nothing damaged can be healed or revived.</td><td><span style="background:color-mix(in srgb, var(--block) 40%, transparent)">Hu −16</span> <span style="background:color-mix(in srgb, var(--ok) 32%, transparent)">El +10</span> <span style="background:color-mix(in srgb, var(--ok) 35%, transparent)">Or +11</span> <span style="background:color-mix(in srgb, var(--block) 29%, transparent)">Un −9</span> <span style="background:color-mix(in srgb, var(--ok) 15%, transparent)">Ma +5</span> <br><span style="color:var(--muted)">3272 fights</span></td><td><b style="color:var(--block)">No</b> as is: Humans −16 and Undead −9 (no healing, no reviving), Elves and Orcs about +10. As lopsided as War Drums. A softer version: only the first hit on each unit Wounds.</td></tr><tr data-pick="S240" data-label="Ley Lines battlefield" class=""><td><b>Ley Lines</b></td><td>Buffs and debuffs are 1 stronger (both sides).</td><td><span style="background:color-mix(in srgb, var(--block) 4%, transparent)">Hu −1</span> <span style="background:color-mix(in srgb, var(--block) 4%, transparent)">El −1</span> <span style="background:color-mix(in srgb, var(--block) 13%, transparent)">Or −4</span> <span style="background:color-mix(in srgb, var(--block) 16%, transparent)">Un −5</span> <span style="background:color-mix(in srgb, var(--ok) 40%, transparent)">Ma +12</span> <br><span style="color:var(--muted)">3272 fights</span></td><td><b style="color:var(--ok)">Yes</b>. Mages +12, everyone else −1 to −5: it helps the weakest faction without a new rule.</td></tr><tr data-pick="S241" data-label="Hallowed Ground battlefield" class=""><td><b>Hallowed Ground</b></td><td>Debuffs have no effect.</td><td><span style="background:color-mix(in srgb, var(--ok) 12%, transparent)">Hu +4</span> <span style="background:color-mix(in srgb, var(--ok) 16%, transparent)">El +5</span> <span style="background:color-mix(in srgb, var(--ok) 21%, transparent)">Or +7</span> <span style="background:color-mix(in srgb, var(--ok) 23%, transparent)">Un +7</span> <span style="background:color-mix(in srgb, var(--block) 40%, transparent)">Ma −23</span> <br><span style="color:var(--muted)">3492 fights</span></td><td><b style="color:var(--block)">No</b>. Mages −23, everyone else +4 to +7: it switches off a whole faction for three rounds.</td></tr></tbody></table><div class="callout"><b>Run PF, all 7 in the draw:</b> mean distance 9.7% → 12.5% (Humans −6, Undead −7, Orcs and Elves +5). Part of that is dilution: each game now draws 4 of 15, so the existing ones come up about half as often. Killing Fields and Hallowed Ground are the two lopsided ones; Ley Lines is the one that helps a weak faction. <b>Immune did get a job</b>: the Elder Dragon’s fight score rose from 0.51 to 0.64.</div><h2 id="rules">Rule options</h2><p>Two ways to make Immune matter beyond the Mages without new content, and one to keep the Mages whole if debuffs spread.</p><table><tbody><tr><th>Rule</th><th>What</th><th>Why, and what the runs say</th><th>Your call</th></tr><tr data-pick="S281" data-label="Immune Golems (Stone and Iron Golem gain Immune)" class=""><td><b>Immune Golems (Mages)</b></td><td>Stone Golem and Iron Golem gain Immune.</td><td>Gives the Mages one Immune line, so new debuffs from other factions don’t all land on them. <b>Today it changes nothing</b> (run GI was identical to the baseline outside Mages mirrors: only the Mages give debuffs). With the 13 new items on offer (GIP vs PI) it was worth about 1 point to the Mages (43% → 44%; Orcs over Mages 62% → 57%). Worth doing only if a lot of debuff content goes in.</td></tr><tr data-pick="S282" data-label="Immune also blocks Wound" class=""><td><b>Immune blocks Wound</b></td><td>Immune units can’t be Wounded either, so they can still be healed and revived.</td><td>Makes Immune matter against the Orcs’ Warg Riders, the Undead’s Abominations and Banshees, the Wyvern and Big Axe. It only matters for units that are healed or revived (Priests healing each other, Liches reviving Wights), so I expect a small effect. <b>Not run</b>: I dropped it to fit the fixes package in before 16:00 (the switch <code>--immune-wound</code> is ready).</td></tr></tbody></table><p>Matchups (row faction first) and the Mages’ Golems in the runs with and without Immune Golems:</p><table><tbody><tr><th>Run</th><th>Hu–El</th><th>Hu–Or</th><th>Hu–Un</th><th>Hu–Ma</th><th>El–Or</th><th>El–Un</th><th>El–Ma</th><th>Or–Un</th><th>Or–Ma</th><th>Un–Ma</th><th>Mean distance from 50%</th></tr><tr><td>B0 baseline</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">76%</td><td class="num" style="background:color-mix(in srgb, var(--block) 10%, transparent)">43%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 18%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--block) 6%, transparent)">46%</td><td class="num" style="background:color-mix(in srgb, var(--block) 14%, transparent)">41%</td><td class="num">51%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 13%, transparent)">58%</td><td class="num">48%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 22%, transparent)">64%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 22%, transparent)">64%</td><td class="num">9.7%</td></tr><tr><td>GI Immune Golems</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">76%</td><td class="num" style="background:color-mix(in srgb, var(--block) 10%, transparent)">43%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 18%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--block) 6%, transparent)">46%</td><td class="num" style="background:color-mix(in srgb, var(--block) 14%, transparent)">41%</td><td class="num">51%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 13%, transparent)">58%</td><td class="num">48%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 22%, transparent)">64%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 22%, transparent)">64%</td><td class="num">9.7%</td></tr><tr><td>PI new items</td><td class="num" style="background:color-mix(in srgb, var(--ok) 36%, transparent)">72%</td><td class="num" style="background:color-mix(in srgb, var(--block) 12%, transparent)">42%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 31%, transparent)">70%</td><td class="num">51%</td><td class="num" style="background:color-mix(in srgb, var(--block) 17%, transparent)">39%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 20%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 21%, transparent)">63%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 20%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 18%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 4%, transparent)">52%</td><td class="num">11.4%</td></tr><tr><td>GIP Immune Golems + new items</td><td class="num" style="background:color-mix(in srgb, var(--ok) 36%, transparent)">72%</td><td class="num" style="background:color-mix(in srgb, var(--block) 12%, transparent)">42%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 31%, transparent)">70%</td><td class="num">49%</td><td class="num" style="background:color-mix(in srgb, var(--block) 17%, transparent)">39%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 20%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 20%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 20%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 10%, transparent)">57%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 6%, transparent)">54%</td><td class="num">11.0%</td></tr></tbody></table><h2 id="ideas">More ideas (not tested)</h2><p>Ideas I didn’t have time to prototype today; tick any you want built and tested.</p><table><tbody><tr><th>Idea</th><th>What it does</th><th>Why</th><th>Your call</th></tr><tr data-pick="S242" data-label="Salamander Cloak (T2 item): your units cannot be Burned" class=""><td><b>Salamander Cloak (T2 item)</b></td><td>Your units can’t be Burned.</td><td>A partial Immune: an answer to the Djinn, Firepots and Ash Fields without blanking the Mages.</td></tr><tr data-pick="S243" data-label="Purifying Salts (T3 item): when your deck runs out, your units lose their debuffs" class=""><td><b>Purifying Salts (T3 item)</b></td><td>When your deck runs out, all your units lose their debuffs.</td><td>A cleanse; matters in long fights against the Guild and the Hexblade.</td></tr><tr data-pick="S244" data-label="Witchbane Oil (T2 item, never for Mages): +1 damage to debuffed enemies" class=""><td><b>Witchbane Oil (T2, never for Mages)</b></td><td>Your units deal 1 more damage to enemies that have a debuff.</td><td>Pairs with Hexing Charm, Cursed Idol and the debuff mercenaries.</td></tr><tr data-pick="S245" data-label="Sun Banner (T3 item): your T5 units gain Immune" class=""><td><b>Sun Banner (T3 item)</b></td><td>Your T5 units gain Immune.</td><td>Knights, Giants, Reapers and Genies; Dragons have it already, so the Elves get nothing (they lead the Mages matchup anyway).</td></tr><tr data-pick="S246" data-label="Bloodletter's Kit (T1 item): your T1 units gain Wound" class=""><td><b>Bloodletter’s Kit (T1 item)</b></td><td>Your T1 units gain Wound.</td><td>Early anti-heal and anti-revive; strongest against Humans and Undead.</td></tr><tr data-pick="S247" data-label="Mirror Shield (T4 item): the first debuff on each of your units bounces back" class=""><td><b>Mirror Shield (T4 item)</b></td><td>The first debuff each of your units would get each fight goes to the enemy that gave it instead.</td><td>A softer Immune that turns the Mages’ tools against them.</td></tr><tr data-pick="S248" data-label="Talisman of Resolve (T1 item): your first card each fight is Immune" class=""><td><b>Talisman of Resolve (T1 item)</b></td><td>Your first card each fight is Immune.</td><td>Cheap protection for the front, which takes most hexes.</td></tr><tr data-pick="S249" data-label="Witch Hunter (T3.5 mercenary, 7 gold, 3/4, Immune, +2 attack against debuffed enemies)" class=""><td><b>Witch Hunter (T3.5 mercenary)</b></td><td>7 gold, 3/4, Immune; +2 attack against enemies that have a debuff.</td><td>Needs a new keyword. Strong with the debuff items; weak alone.</td></tr><tr data-pick="S250" data-label="Exorcist (T1.5 mercenary, 3 gold, 0/3, Ranged, Cleanse)" class=""><td><b>Exorcist (T1.5 mercenary)</b></td><td>3 gold, 0/3, Ranged; each activation removes the debuffs from one ally (new keyword Cleanse).</td><td>Like the Field Surgeon, for debuffs.</td></tr><tr data-pick="S251" data-label="Leper Knight (T5.5 mercenary, 12 gold, 3/8, Immune, Taunt, Wound)" class=""><td><b>Leper Knight (T5.5 mercenary)</b></td><td>12 gold, 3/8, Immune, Taunt, Wound.</td><td>A wall the Mages can’t hex that also stops healing and reviving behind it.</td></tr><tr data-pick="S252" data-label="Witch's Hut (calendar event): pay 3 gold for a curse on the opponent's next 3 fights" class=""><td><b>Witch’s Hut (calendar event)</b></td><td>In round 12 instead of the daily event: each player may pay 3 gold to curse the opponent; their first 3 cards start the next 3 fights Weak 1 (Immune resists).</td><td>Interactive; the AIs would need to learn when it pays.</td></tr><tr data-pick="S253" data-label="Plague (daily event): each player loses a random non-Immune unit of their lowest tier, refunded at half price" class=""><td><b>Plague (daily event)</b></td><td>From round 6: each player loses one random non-Immune unit of their lowest owned tier, refunded at half its price.</td><td>Brings Immune into the economy events; could replace Destroy half the T1 value.</td></tr><tr data-pick="S254" data-label="Eclipse (battlefield): all T4 units have Magical Attack" class=""><td><b>Eclipse (battlefield)</b></td><td>All T4 units have Magical Attack.</td><td>Arcane Focus for both sides for 3 rounds; the Mages’ T4 already has it, so it helps everyone else.</td></tr><tr data-pick="S255" data-label="Partial resistances as keywords (Fireproof, Steadfast, Keen-eyed)" class=""><td><b>Partial resistances</b></td><td>New keywords: Fireproof (no Burn), Steadfast (no Weak), Keen-eyed (no Blind), Sure-footed (no Slow); put one on a unit per faction, e.g. Steadfast Ironkin, Fireproof Ogres.</td><td>More texture than all-or-nothing Immune; each faction gets a different hole in its armour.</td></tr></tbody></table><h2 id="olditems">Existing items: tuning</h2><p>Pooled over 4 runs of today’s game (6,000 games: the tune’s measurements this morning and the baseline). Effect = win rate when taken minus when the other offered item was taken; the faction numbers are the same for one faction (±6–8 points of noise each).</p><table><tbody><tr><th>Tier</th><th>Item</th><th>Taken</th><th>Effect</th><th>By faction</th></tr><tr><td>T1</td><td>Golden Compass</td><td class="num">46%</td><td class="num" style="background:color-mix(in srgb, var(--block) 7%, transparent)">−2</td><td><span style="background:color-mix(in srgb, var(--block) 6%, transparent)">Hu −3</span> <span style="background:color-mix(in srgb, var(--block) 4%, transparent)">El −2</span> <span style="background:color-mix(in srgb, var(--ok) 4%, transparent)">Or +2</span> <span style="background:color-mix(in srgb, var(--block) 16%, transparent)">Un −8</span> <span>Ma −1</span></td></tr><tr><td>T1</td><td>Golden Goose</td><td class="num">48%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 14%, transparent)">+4</td><td><span style="background:color-mix(in srgb, var(--ok) 23%, transparent)">Hu +12</span> <span style="background:color-mix(in srgb, var(--block) 6%, transparent)">El −3</span> <span style="background:color-mix(in srgb, var(--ok) 8%, transparent)">Or +4</span> <span style="background:color-mix(in srgb, var(--ok) 12%, transparent)">Un +6</span> <span>Ma +2</span></td></tr><tr><td>T1</td><td>Tree of Plenty</td><td class="num">55%</td><td class="num" style="background:color-mix(in srgb, var(--block) 8%, transparent)">−2</td><td><span style="background:color-mix(in srgb, var(--block) 14%, transparent)">Hu −7</span> <span style="background:color-mix(in srgb, var(--ok) 17%, transparent)">El +9</span> <span style="background:color-mix(in srgb, var(--block) 8%, transparent)">Or −4</span> <span>Un −0</span> <span style="background:color-mix(in srgb, var(--block) 18%, transparent)">Ma −9</span></td></tr><tr><td>T1</td><td>Whetstone</td><td class="num">51%</td><td class="num">+0</td><td><span>Hu −1</span> <span style="background:color-mix(in srgb, var(--block) 12%, transparent)">El −6</span> <span style="background:color-mix(in srgb, var(--block) 4%, transparent)">Or −2</span> <span>Un +1</span> <span style="background:color-mix(in srgb, var(--ok) 15%, transparent)">Ma +8</span></td></tr><tr><td>T2</td><td>Dragonbane</td><td class="num">55%</td><td class="num" style="background:color-mix(in srgb, var(--block) 12%, transparent)">−4</td><td><span style="background:color-mix(in srgb, var(--ok) 14%, transparent)">Hu +7</span> <span style="background:color-mix(in srgb, var(--block) 16%, transparent)">El −8</span> <span style="background:color-mix(in srgb, var(--block) 17%, transparent)">Or −9</span> <span style="background:color-mix(in srgb, var(--block) 11%, transparent)">Un −6</span> <span style="background:color-mix(in srgb, var(--block) 4%, transparent)">Ma −2</span></td></tr><tr><td>T2</td><td>Elven Bread</td><td class="num">46%</td><td class="num" style="background:color-mix(in srgb, var(--block) 24%, transparent)">−7</td><td><span style="background:color-mix(in srgb, var(--block) 25%, transparent)">Hu −13</span> <span style="background:color-mix(in srgb, var(--block) 21%, transparent)">El −11</span> <span style="background:color-mix(in srgb, var(--block) 25%, transparent)">Or −13</span> <span style="background:color-mix(in srgb, var(--ok) 7%, transparent)">Un +4</span> <span style="background:color-mix(in srgb, var(--block) 10%, transparent)">Ma −5</span></td></tr><tr><td>T2</td><td>Gold Pile</td><td class="num">43%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 19%, transparent)">+6</td><td><span style="background:color-mix(in srgb, var(--ok) 9%, transparent)">Hu +5</span> <span style="background:color-mix(in srgb, var(--ok) 24%, transparent)">El +12</span> <span style="background:color-mix(in srgb, var(--ok) 15%, transparent)">Or +8</span> <span>Un +1</span> <span style="background:color-mix(in srgb, var(--ok) 6%, transparent)">Ma +3</span></td></tr><tr><td>T2</td><td>Mystic Watch</td><td class="num">39%</td><td class="num" style="background:color-mix(in srgb, var(--block) 14%, transparent)">−4</td><td><span style="background:color-mix(in srgb, var(--block) 8%, transparent)">Hu −4</span> <span style="background:color-mix(in srgb, var(--block) 5%, transparent)">El −3</span> <span style="background:color-mix(in srgb, var(--block) 8%, transparent)">Or −4</span> <span style="background:color-mix(in srgb, var(--block) 7%, transparent)">Un −4</span> <span style="background:color-mix(in srgb, var(--block) 15%, transparent)">Ma −8</span></td></tr><tr><td>T2</td><td>Scroll of Attack</td><td class="num">69%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 32%, transparent)">+10</td><td><span style="background:color-mix(in srgb, var(--ok) 10%, transparent)">Hu +5</span> <span style="background:color-mix(in srgb, var(--ok) 12%, transparent)">El +6</span> <span style="background:color-mix(in srgb, var(--ok) 37%, transparent)">Or +19</span> <span style="background:color-mix(in srgb, var(--ok) 17%, transparent)">Un +9</span> <span style="background:color-mix(in srgb, var(--ok) 20%, transparent)">Ma +10</span></td></tr><tr><td>T3</td><td>Cornucopia</td><td class="num">30%</td><td class="num" style="background:color-mix(in srgb, var(--block) 30%, transparent)">−9</td><td><span>Hu −1</span> <span style="background:color-mix(in srgb, var(--block) 13%, transparent)">El −7</span> <span style="background:color-mix(in srgb, var(--block) 18%, transparent)">Or −9</span> <span style="background:color-mix(in srgb, var(--block) 35%, transparent)">Un −18</span> <span style="background:color-mix(in srgb, var(--block) 21%, transparent)">Ma −11</span></td></tr><tr><td>T3</td><td>Gold Pouch</td><td class="num">56%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 6%, transparent)">+2</td><td><span style="background:color-mix(in srgb, var(--ok) 7%, transparent)">Hu +4</span> <span style="background:color-mix(in srgb, var(--ok) 8%, transparent)">El +4</span> <span style="background:color-mix(in srgb, var(--ok) 13%, transparent)">Or +7</span> <span style="background:color-mix(in srgb, var(--block) 10%, transparent)">Un −5</span> <span>Ma +0</span></td></tr><tr><td>T3</td><td>Golden Fleece</td><td class="num">60%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 28%, transparent)">+9</td><td><span>Hu +2</span> <span style="background:color-mix(in srgb, var(--ok) 13%, transparent)">El +7</span> <span style="background:color-mix(in srgb, var(--ok) 13%, transparent)">Or +7</span> <span style="background:color-mix(in srgb, var(--ok) 40%, transparent)">Un +21</span> <span style="background:color-mix(in srgb, var(--ok) 16%, transparent)">Ma +8</span></td></tr><tr><td>T3</td><td>Holy Water</td><td class="num">55%</td><td class="num">+1</td><td><span style="background:color-mix(in srgb, var(--ok) 7%, transparent)">Hu +4</span> <span style="background:color-mix(in srgb, var(--block) 7%, transparent)">El −4</span> <span>Or +1</span> <span>Un +0</span> <span style="background:color-mix(in srgb, var(--ok) 5%, transparent)">Ma +3</span></td></tr><tr><td>T3</td><td>Watchtower</td><td class="num">49%</td><td class="num" style="background:color-mix(in srgb, var(--block) 20%, transparent)">−6</td><td><span style="background:color-mix(in srgb, var(--block) 22%, transparent)">Hu −11</span> <span style="background:color-mix(in srgb, var(--block) 5%, transparent)">El −3</span> <span style="background:color-mix(in srgb, var(--block) 18%, transparent)">Or −9</span> <span style="background:color-mix(in srgb, var(--block) 11%, transparent)">Un −6</span> <span style="background:color-mix(in srgb, var(--block) 4%, transparent)">Ma −2</span></td></tr><tr><td>T4</td><td>Big Axe</td><td class="num">55%</td><td class="num">−1</td><td><span style="background:color-mix(in srgb, var(--ok) 8%, transparent)">Hu +4</span> <span style="background:color-mix(in srgb, var(--ok) 5%, transparent)">El +3</span> <span style="background:color-mix(in srgb, var(--block) 12%, transparent)">Un −6</span> <span style="background:color-mix(in srgb, var(--block) 12%, transparent)">Ma −6</span></td></tr><tr><td>T4</td><td>Getafixian Potion</td><td class="num">66%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 34%, transparent)">+10</td><td><span style="background:color-mix(in srgb, var(--block) 8%, transparent)">Hu −4</span> <span style="background:color-mix(in srgb, var(--ok) 9%, transparent)">El +5</span> <span style="background:color-mix(in srgb, var(--ok) 25%, transparent)">Or +13</span> <span style="background:color-mix(in srgb, var(--ok) 35%, transparent)">Un +18</span> <span style="background:color-mix(in srgb, var(--ok) 36%, transparent)">Ma +18</span></td></tr><tr><td>T4</td><td>Golden Helm</td><td class="num">35%</td><td class="num" style="background:color-mix(in srgb, var(--block) 34%, transparent)">−10</td><td><span style="background:color-mix(in srgb, var(--block) 25%, transparent)">El −13</span> <span style="background:color-mix(in srgb, var(--block) 20%, transparent)">Or −10</span> <span style="background:color-mix(in srgb, var(--block) 35%, transparent)">Un −18</span> <span style="background:color-mix(in srgb, var(--block) 4%, transparent)">Ma −2</span></td></tr><tr><td>T4</td><td>Great Attractor</td><td class="num">50%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 17%, transparent)">+5</td><td><span style="background:color-mix(in srgb, var(--ok) 31%, transparent)">Hu +16</span> <span style="background:color-mix(in srgb, var(--ok) 5%, transparent)">El +3</span> <span>Or −1</span> <span style="background:color-mix(in srgb, var(--ok) 5%, transparent)">Ma +3</span></td></tr><tr><td>T4</td><td>Ironshield</td><td class="num">60%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 7%, transparent)">+2</td><td><span style="background:color-mix(in srgb, var(--block) 17%, transparent)">Hu −9</span> <span style="background:color-mix(in srgb, var(--ok) 13%, transparent)">Or +7</span> <span style="background:color-mix(in srgb, var(--ok) 18%, transparent)">Un +9</span> <span style="background:color-mix(in srgb, var(--block) 5%, transparent)">Ma −3</span></td></tr><tr><td>T4</td><td>Tower Shield</td><td class="num">38%</td><td class="num" style="background:color-mix(in srgb, var(--block) 18%, transparent)">−6</td><td><span style="background:color-mix(in srgb, var(--block) 10%, transparent)">Hu −5</span> <span style="background:color-mix(in srgb, var(--block) 12%, transparent)">El −6</span> <span style="background:color-mix(in srgb, var(--block) 14%, transparent)">Or −7</span> <span style="background:color-mix(in srgb, var(--block) 8%, transparent)">Un −4</span> <span style="background:color-mix(in srgb, var(--block) 27%, transparent)">Ma −14</span></td></tr><tr><td>T5</td><td>Gold Mountain</td><td class="num">28%</td><td class="num" style="background:color-mix(in srgb, var(--block) 40%, transparent)">−13</td><td><span style="background:color-mix(in srgb, var(--block) 5%, transparent)">Hu −3</span> <span style="background:color-mix(in srgb, var(--block) 10%, transparent)">El −5</span> <span style="background:color-mix(in srgb, var(--block) 40%, transparent)">Or −21</span> <span style="background:color-mix(in srgb, var(--block) 40%, transparent)">Un −22</span> <span style="background:color-mix(in srgb, var(--ok) 6%, transparent)">Ma +3</span></td></tr><tr><td>T5</td><td>Shroud of Turin</td><td class="num">60%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 6%, transparent)">+2</td><td><span style="background:color-mix(in srgb, var(--ok) 12%, transparent)">Hu +6</span> <span style="background:color-mix(in srgb, var(--block) 25%, transparent)">El −13</span> <span style="background:color-mix(in srgb, var(--ok) 17%, transparent)">Or +9</span> <span style="background:color-mix(in srgb, var(--block) 24%, transparent)">Un −12</span> <span style="background:color-mix(in srgb, var(--ok) 13%, transparent)">Ma +7</span></td></tr><tr><td>T5</td><td>Spear of Damocles</td><td class="num">47%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 25%, transparent)">+8</td><td><span>Hu −0</span> <span style="background:color-mix(in srgb, var(--ok) 8%, transparent)">El +4</span> <span style="background:color-mix(in srgb, var(--ok) 20%, transparent)">Or +10</span> <span style="background:color-mix(in srgb, var(--ok) 40%, transparent)">Un +49</span> <span style="background:color-mix(in srgb, var(--block) 21%, transparent)">Ma −11</span></td></tr><tr><td>T5</td><td>Terracotta Army</td><td class="num">65%</td><td class="num">+1</td><td><span style="background:color-mix(in srgb, var(--block) 4%, transparent)">Hu −2</span> <span style="background:color-mix(in srgb, var(--ok) 34%, transparent)">El +17</span> <span style="background:color-mix(in srgb, var(--block) 10%, transparent)">Or −5</span> <span style="background:color-mix(in srgb, var(--block) 14%, transparent)">Un −7</span> <span style="background:color-mix(in srgb, var(--block) 8%, transparent)">Ma −4</span></td></tr></tbody></table><p>Suggested fixes (option A of each was tested in run TU, below the mercenaries):</p><table><tbody><tr><th>Change</th><th>What</th><th>Why</th><th>Your call</th></tr><tr data-pick="S256" data-label="Getafixian Potion (T4) too strong: drop its +1 health (T1 units keep First Strike 1)" class=""><td><b>Getafixian Potion (T4): too strong</b></td><td>Option A: T1 units gain only First Strike 1 (no +1 health). Option B: keep +1 health, drop First Strike. Option C: price it like T5 at the Merchant.</td><td>The strongest item in the game: taken two thirds of the time and about +12 points of win rate, +26 for the Mages (Gremlins), +19 Undead (Skeleton stacks), +13 Orcs. Each T1 body gets better at once, and swarms have many.</td></tr><tr data-pick="S257" data-label="Golden Helm (T4) too weak: T4 and T5 units gain Spear" class=""><td><b>Golden Helm (T4): too weak</b></td><td>Option A: your T4 <i>and</i> T5 units gain Spear. Option B: T5 units gain Spear and +1 health.</td><td>Taken a third of the time and about −11 points when taken: one or two T5 units at round 16 rarely use Spear.</td></tr><tr data-pick="S258" data-label="Scroll of Attack (T2) strong: +1 attack only for your first 3 units when the deck runs out" class=""><td><b>Scroll of Attack (T2): strong for Orcs</b></td><td>Option A: when your deck runs out, your first 3 units (not all) gain +1 attack for their next attack. Option B: move it to T3.</td><td>Taken 70% of the time, about +10 overall and +23 for the Orcs, whose Heavy hitters turn +1 attack into kills.</td></tr><tr data-pick="S259" data-label="Golden Fleece (T3) strong for Undead: Horde stacks get the +1 health once" class=""><td><b>Golden Fleece (T3): strong for Undead</b></td><td>Option A: your T2 units gain +1 health, but a Horde stack gets it once (top unit). Option B: never offered to Undead (as the T4 items do).</td><td>About +10 overall and +23 for the Undead: every Zombie in a stack of 3 gets the health.</td></tr><tr data-pick="S260" data-label="Cornucopia (T3) weak: also +1 to the T4 and T5 pools now" class=""><td><b>Cornucopia (T3): weak</b></td><td>Your T4 and T5 pools gain 1 now, and grow every 4 and 5 rounds instead of 5 and 6.</td><td>Taken 30% of the time, about −10 when taken: games average 15–16 rounds, so a faster pool from round 12 pays too late.</td></tr><tr data-pick="S261" data-label="Elven Bread (T2) weak: T3 pool gains 3 now (was 2)" class=""><td><b>Elven Bread (T2): weak</b></td><td>Your T3 pool grows every 3 rounds instead of 4, and gains 3 now (was 2).</td><td>About −9 when taken, worst for Orcs and Elves.</td></tr><tr data-pick="S262" data-label="Watchtower (T3) weak: T3 and T4 pools gain 2 now (was 1)" class=""><td><b>Watchtower (T3): weak</b></td><td>Your T3 and T4 pools gain 2 now (was 1) and grow a round sooner.</td><td>About −6 when taken.</td></tr><tr data-pick="S263" data-label="Gold Mountain (T5) weak: 35 gold (was 25)" class=""><td><b>Gold Mountain (T5): weak</b></td><td>Option A: gain 35 gold. Option B: gain 15 gold and every pool gains 1.</td><td>Taken 28% of the time and about −13: 25 gold in round 20 buys one T5 unit at most, and few games reach round 20.</td></tr></tbody></table><h2 id="oldmercs">Existing mercenaries: tuning</h2><p>Same 4 runs pooled. Fight score is the share of fights won with it on the table; hirers won is the game win rate of players who hired it (biased: a player who is behind at round 18 hires a T5.5 to catch up).</p><table><tbody><tr><th>Mercenary</th><th>Cost</th><th>Hired when offered</th><th>Fight score</th><th>Hirers won</th></tr><tr><td>T1.5 Field Surgeon</td><td class="num">3</td><td class="num">38%</td><td class="num">0.46</td><td class="num">41%</td></tr><tr><td>T1.5 Flail Swinger</td><td class="num">4</td><td class="num">14%</td><td class="num">0.45</td><td class="num">40%</td></tr><tr><td>T1.5 Gargoyle</td><td class="num">4</td><td class="num">60%</td><td class="num">0.51</td><td class="num">51%</td></tr><tr><td>T1.5 Nomad Outriders</td><td class="num">3</td><td class="num">48%</td><td class="num">0.53</td><td class="num">55%</td></tr><tr><td>T1.5 Shieldbearer</td><td class="num">4</td><td class="num">53%</td><td class="num">0.54</td><td class="num">58%</td></tr><tr><td>T3.5 Battle Mage</td><td class="num">7</td><td class="num">39%</td><td class="num">0.51</td><td class="num">52%</td></tr><tr><td>T3.5 Dwarven Ballista</td><td class="num">6</td><td class="num">17%</td><td class="num">0.48</td><td class="num">48%</td></tr><tr><td>T3.5 Dwarven Chain Shooter</td><td class="num">6</td><td class="num">39%</td><td class="num">0.51</td><td class="num">50%</td></tr><tr><td>T3.5 Siege Breaker</td><td class="num">6</td><td class="num">40%</td><td class="num">0.51</td><td class="num">52%</td></tr><tr><td>T5.5 Hill Giant</td><td class="num">12</td><td class="num">22%</td><td class="num">0.43</td><td class="num">44%</td></tr><tr><td>T5.5 Oliphaunt</td><td class="num">12</td><td class="num">15%</td><td class="num">0.54</td><td class="num">54%</td></tr><tr><td>T5.5 Steel Golem</td><td class="num">13</td><td class="num">41%</td><td class="num">0.55</td><td class="num">53%</td></tr><tr><td>T5.5 Wyvern</td><td class="num">13</td><td class="num">29%</td><td class="num">0.50</td><td class="num">47%</td></tr></tbody></table><p>Suggested fixes:</p><table><tbody><tr><th>Change</th><th>What</th><th>Why</th><th>Your call</th></tr><tr data-pick="S264" data-label="Shieldbearer (T1.5) strong: cost 5 (was 4)" class=""><td><b>Shieldbearer (T1.5): strong</b></td><td>Option A: cost 5. Option B: 1/4 (was 1/5).</td><td>Hired in over half the camps, fight score 0.54, hirers win 58%: the best value in the round-2 camp.</td></tr><tr data-pick="S265" data-label="Field Surgeon (T1.5) weak: 0/4 (was 0/3)" class=""><td><b>Field Surgeon (T1.5): weak</b></td><td>Option A: 0/4. Option B: Heal 2 and Shield.</td><td>Fight score 0.46 and hirers win 42%: it dies before it heals.</td></tr><tr data-pick="S266" data-label="Flail Swinger (T1.5) weak: 2/3 (was 1/3)" class=""><td><b>Flail Swinger (T1.5): weak</b></td><td>Option A: 2/3. Option B: cost 3.</td><td>Hired in only 14% of camps, fight score 0.45, hirers win 39%.</td></tr><tr data-pick="S267" data-label="Hill Giant (T5.5) weak: 5/10 (was 5/8)" class=""><td><b>Hill Giant (T5.5): weak</b></td><td>Option A: 5/10. Option B: cost 10.</td><td>Fight score 0.45, the lowest at the round-18 camp (Oliphaunt 0.57, Steel Golem 0.55).</td></tr></tbody></table><h3>Tested together: run TU</h3><p>All the fixes marked A below at once (plus War Drums and Drill), 1,500 games. Scroll of Attack and Golden Fleece were left as they are (both need a rules change). Overall: Humans 53%, Elves 45%, Orcs 56%, Undead 44%, Mages 51% (the Mages +9; Orcs over Mages 64% → 50%, Undead over Mages 64% → 53%), mean distance 10.0% against the baseline’s 9.7%; but Humans vs Mages fell from 46% to 32%, so the package moves the gaps around more than it closes them.</p><table><tbody><tr><th>Fix</th><th>Before (4 runs pooled)</th><th>In run TU</th><th>Reading</th></tr><tr><td>Getafixian Potion: First Strike 1 only (S256 A)</td><td class="num">+10 (taken 66%)</td><td class="num">−3 (taken 58%)</td><td>Fixed; if anything a little weak now.</td></tr><tr><td>Golden Helm: T4 and T5 Spear (S257 A)</td><td class="num">−10 (35%)</td><td class="num">−1 (39%)</td><td>Fixed.</td></tr><tr><td>Cornucopia: +1 T4 and T5 now (S260)</td><td class="num">−9 (30%)</td><td class="num">−12 (29%)</td><td>Not enough. Try +2 each now, or also T3.</td></tr><tr><td>Elven Bread: +3 T3 now (S261)</td><td class="num">−7 (46%)</td><td class="num">−5 (47%)</td><td>Not enough. Try +3 now and also +1 T4.</td></tr><tr><td>Watchtower: +2 T3 and T4 now (S262)</td><td class="num">−6 (49%)</td><td class="num">+2 (50%)</td><td>Fixed.</td></tr><tr><td>Gold Mountain: 35 gold (S263 A)</td><td class="num">−13 (28%)</td><td class="num">+12 (24%, only 196 offers)</td><td>Overshot on few games; 30 gold.</td></tr><tr><td>Shieldbearer: 5 gold (S264 A)</td><td class="num">fight score 0.54, hired 53%</td><td class="num">0.54</td><td>Still the best round-2 hire, but no longer cheap; fine.</td></tr><tr><td>Field Surgeon: 0/4 (S265 A)</td><td class="num">0.46</td><td class="num">0.48</td><td>Better; still a little under.</td></tr><tr><td>Flail Swinger: 2/3 (S266 A)</td><td class="num">0.45</td><td class="num">0.49</td><td>Fixed.</td></tr><tr><td>Hill Giant: 5/10 (S267 A)</td><td class="num">0.45</td><td class="num">0.52</td><td>Fixed.</td></tr><tr><td>War Drums: +1 health instead of +1 attack (S268 A)</td><td class="num">Humans −16, Undead +11</td><td class="num">Humans −1, Undead +10</td><td>Fixed for the Humans; Undead stacks still like it.</td></tr><tr><td>Drill: T3–T4 only (S269 A)</td><td class="num">Undead +4 to +9, Humans 0 to +6</td><td class="num">Undead −2, Humans +8</td><td>Fixed for the Undead.</td></tr></tbody></table><h2 id="events">Existing events</h2><h3 id="t1">Destroy half the value of each player’s T1 units</h3><p>Before it fires, each faction’s army holds this much gold of its own T1 units on average (baseline run), so the event takes about half of it:</p><table><tbody><tr><th></th><th>Humans</th><th>Elves</th><th>Orcs</th><th>Undead</th><th>Mages</th></tr><tr><td>T1 value before (gold)</td><td class="num">3</td><td class="num">5</td><td class="num">28</td><td class="num">24</td><td class="num">18</td></tr><tr><td>Fight that round vs usual</td><td class="num" style="background:color-mix(in srgb, var(--ok) 27%, transparent)">+8</td><td class="num" style="background:color-mix(in srgb, var(--ok) 31%, transparent)">+9</td><td class="num" style="background:color-mix(in srgb, var(--block) 31%, transparent)">−9</td><td class="num" style="background:color-mix(in srgb, var(--block) 6%, transparent)">−2</td><td class="num" style="background:color-mix(in srgb, var(--block) 18%, transparent)">−5</td></tr></tbody></table><p>To measure it, two runs force it in rounds 5 and 13 of every game (it normally comes up in about half the games, once), 1,000 games each:</p><table><tbody><tr><th>Run</th><th>Humans</th><th>Elves</th><th>Orcs</th><th>Undead</th><th>Mages</th><th>Mean distance</th></tr><tr><td>Baseline (not forced)</td><td class="num" style="background:color-mix(in srgb, var(--ok) 10%, transparent)">57%</td><td class="num" style="background:color-mix(in srgb, var(--block) 10%, transparent)">44%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 11%, transparent)">57%</td><td class="num">51%</td><td class="num" style="background:color-mix(in srgb, var(--block) 12%, transparent)">42%</td><td class="num">9.7%</td></tr><tr><td>Forced twice, as in the game</td><td class="num" style="background:color-mix(in srgb, var(--ok) 14%, transparent)">59%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 10%, transparent)">57%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 4%, transparent)">53%</td><td class="num" style="background:color-mix(in srgb, var(--block) 21%, transparent)">37%</td><td class="num" style="background:color-mix(in srgb, var(--block) 7%, transparent)">45%</td><td class="num">17.5%</td></tr><tr><td>Forced twice, refunding half of what it destroys</td><td class="num" style="background:color-mix(in srgb, var(--ok) 15%, transparent)">59%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 8%, transparent)">55%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 6%, transparent)">54%</td><td class="num" style="background:color-mix(in srgb, var(--block) 16%, transparent)">39%</td><td class="num" style="background:color-mix(in srgb, var(--block) 12%, transparent)">42%</td><td class="num">14.5%</td></tr></tbody></table><p><b>Result.</b> Forced twice, the event moves the Elves up 13 points and the Undead down 14 (mean distance 9.7% → 17.5%); Elves over Orcs goes from 41% to 71%. Refunding half the destroyed value hardly helps (Elves +12, Undead −11, distance 14.5%): destroyed units leave the game, so the gold can’t buy them back from an empty pool. In normal games it comes up in about half the games, once, so its real effect is roughly a quarter of this: a few points for or against a faction from one random event. The Orcs, Undead and Mages field 18–28 gold of T1 units at that point; the Humans and Elves 3–5.</p>
+<p>So yes, I would tone it down. The options:</p><table><tbody><tr><th>Option</th><th>What</th><th>Why</th><th>Your call</th></tr><tr data-pick="S271" data-label="Destroy half the T1 value: remove it from the daily events" class=""><td><b>A. Remove it</b></td><td>Take it out of the daily bank.</td><td>Simplest. It is the one daily event that hits factions so unevenly.</td></tr><tr data-pick="S272" data-label="Destroy half the T1 value: lowest tier each player owns, not T1" class=""><td><b>B. Each player’s lowest tier</b></td><td>Destroy half the value of each player’s units of the lowest tier they own (usually T1; T2 for a Human or Elf player who fields few T1 units by then).</td><td>Keeps the event but makes it hit everyone.</td></tr><tr data-pick="S273" data-label="Destroy half the T1 value: replace it with Plague (S253)" class=""><td><b>C. Replace it with Plague</b></td><td>Each player loses one random non-Immune unit of their lowest tier, refunded at half price (S253 above).</td><td>Smaller (one unit) and gives Immune a job outside fights.</td></tr><tr data-pick="S274" data-label="Destroy half the T1 value: destroyed units go back to their pools, half refunded" class=""><td><b>D. Back to the pool</b></td><td>As now, but the destroyed units go back to their pool (so they can be bought again) and half their price is refunded.</td><td>The refund alone did nothing (run T1R) because a destroyed unit is gone from the pool; this lets the swarm factions rebuild.</td></tr></tbody></table><h3 id="daily">The other daily events</h3><p>From the 4 runs with the new statistics (6,000 games). The fight column is each faction’s fight score in the round of that event minus its average over all daily-event rounds; the last column is the game win rate in games that had the event minus games that didn’t (noisy, ±5).</p><table><tbody><tr><th>Daily event</th><th>Times</th><th>Fight that round vs usual</th><th>Game win rate with it vs without</th></tr><tr><td>All pool timers tick forward a round</td><td class="num">3000</td><td><span>Hu +0</span> <span style="background:color-mix(in srgb, var(--block) 19%, transparent)">El −6</span> <span style="background:color-mix(in srgb, var(--block) 4%, transparent)">Or −1</span> <span style="background:color-mix(in srgb, var(--ok) 11%, transparent)">Un +4</span> <span style="background:color-mix(in srgb, var(--ok) 11%, transparent)">Ma +4</span> </td><td style="color:var(--muted)">Hu −7 El +1 Or −2 Un +8 Ma +1</td></tr><tr><td>Clearance: you may sell any number of units for half price, rounded down (they go back to their pools)</td><td class="num">3140</td><td><span style="background:color-mix(in srgb, var(--ok) 9%, transparent)">Hu +3</span> <span style="background:color-mix(in srgb, var(--block) 7%, transparent)">El −2</span> <span>Or −0</span> <span>Un −1</span> <span>Ma +0</span> </td><td style="color:var(--muted)">Hu −5 El +1 Or +5 Un +1 Ma −3</td></tr><tr><td>Destroy half the value of each player's T1 units</td><td class="num">3120</td><td><span style="background:color-mix(in srgb, var(--ok) 25%, transparent)">Hu +8</span> <span style="background:color-mix(in srgb, var(--ok) 38%, transparent)">El +12</span> <span style="background:color-mix(in srgb, var(--block) 37%, transparent)">Or −11</span> <span style="background:color-mix(in srgb, var(--block) 13%, transparent)">Un −4</span> <span style="background:color-mix(in srgb, var(--block) 9%, transparent)">Ma −3</span> </td><td style="color:var(--muted)">Hu +1 El +15 Or −3 Un +1 Ma −13</td></tr><tr><td>Each player gains gold equal to the round</td><td class="num">3186</td><td><span style="background:color-mix(in srgb, var(--ok) 11%, transparent)">Hu +3</span> <span>El +1</span> <span>Or −1</span> <span>Un +1</span> <span style="background:color-mix(in srgb, var(--block) 16%, transparent)">Ma −5</span> </td><td style="color:var(--muted)">Hu −12 El +4 Or +9 Un +4 Ma −5</td></tr><tr><td>Market day: you may sell 1 unit for its full price (it goes back to its pool)</td><td class="num">2962</td><td><span style="background:color-mix(in srgb, var(--block) 5%, transparent)">Hu −2</span> <span style="background:color-mix(in srgb, var(--block) 11%, transparent)">El −3</span> <span>Or −0</span> <span style="background:color-mix(in srgb, var(--ok) 6%, transparent)">Un +2</span> <span style="background:color-mix(in srgb, var(--ok) 11%, transparent)">Ma +3</span> </td><td style="color:var(--muted)">Hu −9 El +2 Or +6 Un +2 Ma −1</td></tr><tr><td>Remove 1 from the T1 pool (if empty: destroy and refund a T1 unit)</td><td class="num">3042</td><td><span>Hu −0</span> <span>El −0</span> <span>Or −1</span> <span style="background:color-mix(in srgb, var(--ok) 7%, transparent)">Un +2</span> <span>Ma −1</span> </td><td style="color:var(--muted)">Hu −8 El +5 Or +3 Un +4 Ma −4</td></tr><tr><td>Remove 1 from the T2 pool (if empty: destroy and refund a T2 unit)</td><td class="num">3108</td><td><span style="background:color-mix(in srgb, var(--ok) 6%, transparent)">Hu +2</span> <span style="background:color-mix(in srgb, var(--block) 12%, transparent)">El −4</span> <span style="background:color-mix(in srgb, var(--ok) 11%, transparent)">Or +4</span> <span style="background:color-mix(in srgb, var(--block) 9%, transparent)">Un −3</span> <span>Ma +1</span> </td><td style="color:var(--muted)">Hu −10 El −2 Or +7 Un +6 Ma +0</td></tr><tr><td>Remove 1 from the T3 pool (if empty: destroy and refund a T3 unit)</td><td class="num">1924</td><td><span style="background:color-mix(in srgb, var(--ok) 7%, transparent)">Hu +2</span> <span style="background:color-mix(in srgb, var(--block) 13%, transparent)">El −4</span> <span style="background:color-mix(in srgb, var(--ok) 10%, transparent)">Or +3</span> <span style="background:color-mix(in srgb, var(--block) 16%, transparent)">Un −5</span> <span style="background:color-mix(in srgb, var(--ok) 10%, transparent)">Ma +3</span> </td><td style="color:var(--muted)">Hu −12 El +3 Or +7 Un +8 Ma −8</td></tr><tr><td>Remove 1 from the T4 pool (if empty: destroy and refund a T4 unit)</td><td class="num">1118</td><td><span style="background:color-mix(in srgb, var(--block) 23%, transparent)">Hu −7</span> <span style="background:color-mix(in srgb, var(--ok) 37%, transparent)">El +11</span> <span style="background:color-mix(in srgb, var(--ok) 30%, transparent)">Or +9</span> <span style="background:color-mix(in srgb, var(--block) 19%, transparent)">Un −6</span> <span style="background:color-mix(in srgb, var(--block) 23%, transparent)">Ma −7</span> </td><td style="color:var(--muted)">Hu −12 El +9 Or +12 Un +6 Ma −14</td></tr><tr><td>Remove 1 from the T5 pool (if empty: destroy and refund a T5 unit)</td><td class="num">438</td><td><span style="background:color-mix(in srgb, var(--block) 40%, transparent)">Hu −25</span> <span style="background:color-mix(in srgb, var(--ok) 38%, transparent)">El +12</span> <span style="background:color-mix(in srgb, var(--ok) 17%, transparent)">Or +5</span> <span style="background:color-mix(in srgb, var(--ok) 38%, transparent)">Un +12</span> <span style="background:color-mix(in srgb, var(--block) 9%, transparent)">Ma −3</span> </td><td style="color:var(--muted)">Hu −22 El +11 Or +11 Un +12 Ma −11</td></tr><tr><td>T1 pool's next +1 comes 1 round(s) sooner</td><td class="num">3054</td><td><span style="background:color-mix(in srgb, var(--block) 5%, transparent)">Hu −2</span> <span style="background:color-mix(in srgb, var(--block) 11%, transparent)">El −4</span> <span>Or +1</span> <span style="background:color-mix(in srgb, var(--ok) 6%, transparent)">Un +2</span> <span style="background:color-mix(in srgb, var(--ok) 9%, transparent)">Ma +3</span> </td><td style="color:var(--muted)">Hu −8 El +1 Or +9 Un +1 Ma −2</td></tr><tr><td>T2 pool's next +1 comes 1 round(s) sooner</td><td class="num">2836</td><td><span style="background:color-mix(in srgb, var(--block) 6%, transparent)">Hu −2</span> <span>El +0</span> <span style="background:color-mix(in srgb, var(--block) 5%, transparent)">Or −2</span> <span style="background:color-mix(in srgb, var(--ok) 12%, transparent)">Un +4</span> <span>Ma −0</span> </td><td style="color:var(--muted)">Hu −7 El −0 Or +6 Un +5 Ma −5</td></tr><tr><td>T3 pool's next +1 comes 2 round(s) sooner</td><td class="num">2000</td><td><span>Hu −0</span> <span style="background:color-mix(in srgb, var(--ok) 9%, transparent)">El +3</span> <span style="background:color-mix(in srgb, var(--ok) 4%, transparent)">Or +1</span> <span style="background:color-mix(in srgb, var(--block) 15%, transparent)">Un −5</span> <span>Ma +1</span> </td><td style="color:var(--muted)">Hu −11 El +1 Or +3 Un +7 Ma +2</td></tr><tr><td>T4 pool's next +1 comes 2 round(s) sooner</td><td class="num">1118</td><td><span style="background:color-mix(in srgb, var(--block) 8%, transparent)">Hu −2</span> <span>El −0</span> <span style="background:color-mix(in srgb, var(--ok) 17%, transparent)">Or +5</span> <span style="background:color-mix(in srgb, var(--block) 11%, transparent)">Un −3</span> <span>Ma +1</span> </td><td style="color:var(--muted)">Hu −10 El +8 Or +4 Un +5 Ma −6</td></tr><tr><td>T5 pool's next +1 comes 3 round(s) sooner</td><td class="num">478</td><td><span style="background:color-mix(in srgb, var(--block) 40%, transparent)">Hu −34</span> <span style="background:color-mix(in srgb, var(--ok) 19%, transparent)">El +6</span> <span style="background:color-mix(in srgb, var(--ok) 40%, transparent)">Or +24</span> <span style="background:color-mix(in srgb, var(--ok) 40%, transparent)">Un +12</span> <span style="background:color-mix(in srgb, var(--block) 34%, transparent)">Ma −10</span> </td><td style="color:var(--muted)">Hu −35 El +13 Or +15 Un +14 Ma −11</td></tr></tbody></table><p>Nothing else is clearly lopsided. The fight scores here are noisy (±5 for the common events, ±10–20 for the T4 and T5 ones, which come up rarely and late). Two to watch:</p>
+<ul class="rules">
+<li><b>T5 pool’s next +1 comes 3 rounds sooner</b>: big swings in the fights right after it (Orcs up, Humans and Mages down) on only about 130 occurrences; T5 timing decides late games, so a 3-round jump may be too much. Try 2 rounds.</li>
+<li><b>Each player gains gold equal to the round</b>: up to +20 gold late in the game; Orcs did better and Humans worse in games that had it (±7 noise). Fine as a late-game swing, or cap it at 10.</li>
+</ul><table><tbody><tr><th>Change</th><th>What</th><th>Why</th><th>Your call</th></tr><tr data-pick="S275" data-label="T5 pool event: 2 rounds sooner (was 3)" class=""><td><b>T5 pool sooner: 2 rounds</b></td><td>The T5 pool’s next +1 comes 2 rounds sooner (was 3).</td><td>Late T5 timing swings fights a lot; noisy evidence.</td></tr><tr data-pick="S280" data-label="Gold-equal-to-round event: capped at 10" class=""><td><b>Gold = round, capped</b></td><td>Each player gains gold equal to the round, at most 10.</td><td>Up to +20 late is a big shared swing; weak evidence it favours Orcs.</td></tr></tbody></table><h3 id="oldfields">Battlefields</h3><p>Pooled over 6 runs without the new battlefields (9,000 games). Each cell is that faction’s fight score on the battlefield minus its average over all battlefield fights; ±3 is noise.</p><table><tbody><tr><th>Battlefield</th><th>Humans</th><th>Elves</th><th>Orcs</th><th>Undead</th><th>Mages</th></tr><tr><td>Drill</td><td class="num" style="background:color-mix(in srgb, var(--ok) 14%, transparent)">+4</td><td class="num" style="background:color-mix(in srgb, var(--block) 6%, transparent)">−2</td><td class="num" style="background:color-mix(in srgb, var(--block) 16%, transparent)">−5</td><td class="num" style="background:color-mix(in srgb, var(--ok) 20%, transparent)">+6</td><td class="num" style="background:color-mix(in srgb, var(--block) 12%, transparent)">−4</td></tr><tr><td>Fresh Recruits</td><td class="num">−0</td><td class="num" style="background:color-mix(in srgb, var(--block) 6%, transparent)">−2</td><td class="num" style="background:color-mix(in srgb, var(--ok) 4%, transparent)">+1</td><td class="num" style="background:color-mix(in srgb, var(--block) 5%, transparent)">−2</td><td class="num" style="background:color-mix(in srgb, var(--ok) 8%, transparent)">+3</td></tr><tr><td>Marsh</td><td class="num" style="background:color-mix(in srgb, var(--ok) 17%, transparent)">+5</td><td class="num" style="background:color-mix(in srgb, var(--ok) 13%, transparent)">+4</td><td class="num" style="background:color-mix(in srgb, var(--block) 29%, transparent)">−9</td><td class="num" style="background:color-mix(in srgb, var(--block) 8%, transparent)">−2</td><td class="num" style="background:color-mix(in srgb, var(--ok) 4%, transparent)">+1</td></tr><tr><td>Narrow Pass</td><td class="num" style="background:color-mix(in srgb, var(--ok) 6%, transparent)">+2</td><td class="num" style="background:color-mix(in srgb, var(--block) 5%, transparent)">−2</td><td class="num">+1</td><td class="num" style="background:color-mix(in srgb, var(--block) 7%, transparent)">−2</td><td class="num">+0</td></tr><tr><td>Old Forest</td><td class="num" style="background:color-mix(in srgb, var(--ok) 10%, transparent)">+3</td><td class="num" style="background:color-mix(in srgb, var(--ok) 4%, transparent)">+1</td><td class="num" style="background:color-mix(in srgb, var(--ok) 5%, transparent)">+2</td><td class="num" style="background:color-mix(in srgb, var(--block) 5%, transparent)">−2</td><td class="num" style="background:color-mix(in srgb, var(--block) 13%, transparent)">−4</td></tr><tr><td>Open Plains</td><td class="num" style="background:color-mix(in srgb, var(--block) 8%, transparent)">−3</td><td class="num">−1</td><td class="num" style="background:color-mix(in srgb, var(--ok) 22%, transparent)">+7</td><td class="num" style="background:color-mix(in srgb, var(--block) 9%, transparent)">−3</td><td class="num">−1</td></tr><tr><td>River Ford</td><td class="num" style="background:color-mix(in srgb, var(--ok) 7%, transparent)">+2</td><td class="num">−0</td><td class="num" style="background:color-mix(in srgb, var(--ok) 4%, transparent)">+1</td><td class="num" style="background:color-mix(in srgb, var(--block) 9%, transparent)">−3</td><td class="num">+0</td></tr><tr><td>War Drums</td><td class="num" style="background:color-mix(in srgb, var(--block) 40%, transparent)">−14</td><td class="num">+1</td><td class="num">+1</td><td class="num" style="background:color-mix(in srgb, var(--ok) 26%, transparent)">+8</td><td class="num" style="background:color-mix(in srgb, var(--ok) 12%, transparent)">+4</td></tr></tbody></table><p>War Drums stands out in every run; Marsh and Open Plains swing the Orcs both ways; the rest are within noise.</p><table><tbody><tr><th>Change</th><th>What</th><th>Why</th><th>Your call</th></tr><tr data-pick="S268" data-label="War Drums battlefield: +1 health instead of +1 attack (it costs Humans about 14 points of fights)" class=""><td><b>War Drums: hard on Humans</b></td><td>Option A: units with a copy of themselves on their side’s table get +1 <i>health</i> (not attack). Option B: only base units count. Option C: remove it.</td><td>The one battlefield with a big, steady skew: Humans win about 14 points fewer fights than usual on it in every run. +1 attack on the swarms (Skeletons, Woodsmen, Gremlins, Grunts) cancels the Humans’ Armor.</td></tr><tr data-pick="S269" data-label="Drill battlefield: T3-T4 only (Horde stacks make T2 +1 health strong for Undead)" class=""><td><b>Drill: good for Undead</b></td><td>Option A: T3–T4 units +1 health (was T2–T4). Option B: keep it.</td><td>Undead about +9 and Humans +5, Orcs −5: Zombie stacks get +1 health each.</td></tr><tr data-pick="S270" data-label="Marsh battlefield: keep (it is the Orcs' counter: about -9 for them)" class=""><td><b>Marsh: hard on Orcs</b></td><td>Option A: keep (the Orcs are the strongest faction, 57%). Option B: Mounted units −1 attack on their first attack only.</td><td>Orcs about −9 (Wolf and Warg Riders), Humans and Elves +5.</td></tr></tbody></table><h2 id="runs">All runs</h2><p>Matchups in each run (row faction first, both seats); log in <code>TestResults/q42-debuffs.txt</code>.</p><table><tbody><tr><th>Run</th><th>Hu–El</th><th>Hu–Or</th><th>Hu–Un</th><th>Hu–Ma</th><th>El–Or</th><th>El–Un</th><th>El–Ma</th><th>Or–Un</th><th>Or–Ma</th><th>Un–Ma</th><th>Mean distance from 50%</th></tr><tr><td>B0 baseline</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">76%</td><td class="num" style="background:color-mix(in srgb, var(--block) 10%, transparent)">43%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 18%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--block) 6%, transparent)">46%</td><td class="num" style="background:color-mix(in srgb, var(--block) 14%, transparent)">41%</td><td class="num">51%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 13%, transparent)">58%</td><td class="num">48%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 22%, transparent)">64%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 22%, transparent)">64%</td><td class="num">9.7%</td></tr><tr><td>PI new items</td><td class="num" style="background:color-mix(in srgb, var(--ok) 36%, transparent)">72%</td><td class="num" style="background:color-mix(in srgb, var(--block) 12%, transparent)">42%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 31%, transparent)">70%</td><td class="num">51%</td><td class="num" style="background:color-mix(in srgb, var(--block) 17%, transparent)">39%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 20%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 21%, transparent)">63%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 20%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 18%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 4%, transparent)">52%</td><td class="num">11.4%</td></tr><tr><td>PF new battlefields</td><td class="num" style="background:color-mix(in srgb, var(--ok) 36%, transparent)">72%</td><td class="num" style="background:color-mix(in srgb, var(--block) 28%, transparent)">32%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 18%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--block) 21%, transparent)">37%</td><td class="num" style="background:color-mix(in srgb, var(--block) 15%, transparent)">40%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 21%, transparent)">63%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 22%, transparent)">64%</td><td class="num">50%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 36%, transparent)">72%</td><td class="num">50%</td><td class="num">12.5%</td></tr><tr><td>PM new mercenaries</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">78%</td><td class="num">48%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 6%, transparent)">54%</td><td class="num" style="background:color-mix(in srgb, var(--block) 14%, transparent)">41%</td><td class="num">49%</td><td class="num">52%</td><td class="num">51%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 24%, transparent)">65%</td><td class="num">52%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 17%, transparent)">61%</td><td class="num">7.3%</td></tr><tr><td>T1F Destroy half T1 forced (rounds 5, 13)</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">90%</td><td class="num" style="background:color-mix(in srgb, var(--block) 20%, transparent)">38%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 31%, transparent)">70%</td><td class="num" style="background:color-mix(in srgb, var(--block) 18%, transparent)">39%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 34%, transparent)">71%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">75%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 31%, transparent)">70%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 5%, transparent)">54%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 25%, transparent)">66%</td><td class="num" style="background:color-mix(in srgb, var(--block) 7%, transparent)">45%</td><td class="num">17.5%</td></tr><tr><td>T1R forced, refunds half</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">85%</td><td class="num" style="background:color-mix(in srgb, var(--block) 15%, transparent)">40%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 25%, transparent)">66%</td><td class="num" style="background:color-mix(in srgb, var(--block) 5%, transparent)">46%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 21%, transparent)">64%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 38%, transparent)">74%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 30%, transparent)">69%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 10%, transparent)">56%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 21%, transparent)">64%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 5%, transparent)">54%</td><td class="num">14.5%</td></tr><tr><td>GI Immune Golems</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">76%</td><td class="num" style="background:color-mix(in srgb, var(--block) 10%, transparent)">43%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 18%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--block) 6%, transparent)">46%</td><td class="num" style="background:color-mix(in srgb, var(--block) 14%, transparent)">41%</td><td class="num">51%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 13%, transparent)">58%</td><td class="num">48%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 22%, transparent)">64%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 22%, transparent)">64%</td><td class="num">9.7%</td></tr><tr><td>GIP Immune Golems + new items</td><td class="num" style="background:color-mix(in srgb, var(--ok) 36%, transparent)">72%</td><td class="num" style="background:color-mix(in srgb, var(--block) 12%, transparent)">42%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 31%, transparent)">70%</td><td class="num">49%</td><td class="num" style="background:color-mix(in srgb, var(--block) 17%, transparent)">39%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 20%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 20%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 20%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 10%, transparent)">57%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 6%, transparent)">54%</td><td class="num">11.0%</td></tr><tr><td>TU fixes for existing content</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">77%</td><td class="num" style="background:color-mix(in srgb, var(--block) 12%, transparent)">42%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 15%, transparent)">60%</td><td class="num" style="background:color-mix(in srgb, var(--block) 28%, transparent)">32%</td><td class="num" style="background:color-mix(in srgb, var(--block) 14%, transparent)">41%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 11%, transparent)">57%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 15%, transparent)">60%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 13%, transparent)">58%</td><td class="num">50%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 5%, transparent)">53%</td><td class="num">10.0%</td></tr><tr><td>PR smaller item set</td><td class="num" style="background:color-mix(in srgb, var(--ok) 38%, transparent)">74%</td><td class="num">48%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 13%, transparent)">58%</td><td class="num" style="background:color-mix(in srgb, var(--block) 29%, transparent)">32%</td><td class="num" style="background:color-mix(in srgb, var(--block) 26%, transparent)">33%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 17%, transparent)">61%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 6%, transparent)">54%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 13%, transparent)">58%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 20%, transparent)">62%</td><td class="num" style="background:color-mix(in srgb, var(--block) 5%, transparent)">47%</td><td class="num">10.8%</td></tr><tr><td>SL my short list together</td><td class="num" style="background:color-mix(in srgb, var(--ok) 40%, transparent)">84%</td><td class="num" style="background:color-mix(in srgb, var(--block) 12%, transparent)">42%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 15%, transparent)">60%</td><td class="num" style="background:color-mix(in srgb, var(--block) 30%, transparent)">31%</td><td class="num" style="background:color-mix(in srgb, var(--block) 18%, transparent)">38%</td><td class="num">49%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 13%, transparent)">58%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 15%, transparent)">60%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 6%, transparent)">54%</td><td class="num" style="background:color-mix(in srgb, var(--ok) 10%, transparent)">57%</td><td class="num">11.2%</td></tr></tbody></table><p>Not run: <b>IW</b> (Immune blocks Wound), stopped to make room for TU and PR. SL (the short list together) ran last, 14:45–15:04. All runs: Expert AI on both sides, today’s rules and AIs (tune of this morning), no retraining on the prototypes, seed 4200 (T1 runs 4300, 40 games). Simulator branch <code>proto-debuffs</code> (worktree in my scratchpad, not merged: switches <code>--proto-items</code>, <code>--proto-mercs</code>, <code>--proto-fields</code>, <code>--immune-wound</code>, <code>--force-modifier</code>, <code>--half-t1</code>, <code>--item-tune</code>, <code>--war-drums-health</code>, <code>--drill-t3</code>).</p><h2 id="notes">General notes</h2><textarea id="generalNotes" placeholder="Anything else…" style="min-height:90px"></textarea>
+</main>
+</div>
+<script id="saved-answers" type="application/json">{
+  "savedAt": "2026-12-27T08:58:13.554Z",
+  "answers": {
+    "S211": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S212": {
+      "sel": [
+        2
+      ],
+      "note": "Make it first 3 units"
+    },
+    "S213": {
+      "sel": [
+        2
+      ],
+      "note": "Make it first 3 units"
+    },
+    "S214": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S215": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S216": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S217": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S218": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S219": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S222": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S223": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S220": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S221": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S276": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S277": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S278": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S279": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S224": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S225": {
+      "sel": [
+        0
+      ],
+      "note": "Rename Fire Mephit (I want to make Inferno as the next faction)"
+    },
+    "S226": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S227": {
+      "sel": [
+        0
+      ],
+      "note": "Make it 6 gold"
+    },
+    "S228": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S229": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S230": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S231": {
+      "sel": [
+        0
+      ],
+      "note": "Make it gain 1 attack each time it takes damage (call it Enrage)"
+    },
+    "S232": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S233": {
+      "sel": [
+        0
+      ],
+      "note": "Make it 12 gold"
+    },
+    "S234": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S235": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S236": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S237": {
+      "sel": [
+        0
+      ],
+      "note": "Make it first 3"
+    },
+    "S238": {
+      "sel": [
+        0
+      ],
+      "note": "Make it first 3"
+    },
+    "S239": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S240": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S241": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S281": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S282": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S242": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S243": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S244": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S245": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S246": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S247": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S248": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S249": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S250": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S251": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S252": {
+      "sel": [
+        2
+      ],
+      "note": ""
+    },
+    "S253": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S254": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S255": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S256": {
+      "sel": [
+        2
+      ],
+      "note": "Try just +1 attack"
+    },
+    "S257": {
+      "sel": [
+        2
+      ],
+      "note": "Test both"
+    },
+    "S258": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S259": {
+      "sel": [
+        2
+      ],
+      "note": "T2 start the game with Toughness"
+    },
+    "S260": {
+      "sel": [
+        2
+      ],
+      "note": "Your T4 pool gains 1 now,  your T4 and T5 pools grow every 4 and 5 rounds instead of 5 and 6."
+    },
+    "S261": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S262": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S263": {
+      "sel": [],
+      "note": "Make it 30 gold"
+    },
+    "S264": {
+      "sel": [
+        0
+      ],
+      "note": "1/4"
+    },
+    "S265": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S266": {
+      "sel": [
+        0
+      ],
+      "note": "1/4 and Cost 3"
+    },
+    "S267": {
+      "sel": [
+        0
+      ],
+      "note": "5/10"
+    },
+    "S271": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S272": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S273": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S274": {
+      "sel": [
+        1
+      ],
+      "note": ""
+    },
+    "S275": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S280": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "S268": {
+      "sel": [
+        0
+      ],
+      "note": "Remove it"
+    },
+    "S269": {
+      "sel": [
+        0
+      ],
+      "note": "T3-T4"
+    },
+    "S270": {
+      "sel": [
+        0
+      ],
+      "note": "Keep"
+    },
+    "_general": {
+      "note": "Lets give basic dwarfs heavy 1\nMake Heal remove 1 stack of debuffs\nThese are aimed at helping the Humans Elves and Humans Mages matchups"
+    }
+  }
+}</script>
+<script>
+const STORE_KEY = "hommage-plan-items-mercs-events-1";
+const PICK_OPTS = ["Yes", "No", "Test first"];
+let answers = {};
+let updatedAt = null;
+let fileHandle = null;
+
+function picks() { return [...document.querySelectorAll("[data-pick]")]; }
+function renderPicks() {
+  for (const el of picks()) {
+    const id = el.dataset.pick;
+    const ui = document.createElement(el.tagName === "TR" ? "td" : "div");
+    ui.className = "pick-ui";
+    ui.innerHTML = PICK_OPTS.map((o, i) => `<label><input type="radio" name="${id}" value="${i}"> ${o}</label>`).join("") +
+      `<textarea data-key="${id}" placeholder="Comment…"></textarea>`;
+    el.appendChild(ui);
+  }
+}
+function applyAnswers() {
+  for (const el of picks()) {
+    const id = el.dataset.pick, a = answers[id] || {};
+    el.querySelectorAll(`input[name="${id}"]`).forEach(inp => { inp.checked = (a.sel || []).includes(+inp.value); });
+    const ta = el.querySelector(`textarea[data-key="${id}"]`);
+    if (ta) ta.value = a.note || "";
+  }
+  document.getElementById("generalNotes").value = (answers._general || {}).note || "";
+  refreshStatus();
+}
+function readAnswers() {
+  const out = {};
+  for (const el of picks()) {
+    const id = el.dataset.pick;
+    const sel = [...el.querySelectorAll(`input[name="${id}"]:checked`)].map(i => +i.value);
+    const note = el.querySelector(`textarea[data-key="${id}"]`).value;
+    if (sel.length || note.trim()) out[id] = { sel, note };
+  }
+  const g = document.getElementById("generalNotes").value;
+  if (g.trim()) out._general = { note: g };
+  return out;
+}
+function onInput() {
+  answers = readAnswers();
+  updatedAt = new Date().toISOString();
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ updatedAt, answers })); } catch (e) {}
+  setStatus("Saved in browser");
+  refreshStatus();
+}
+function refreshStatus() {
+  const ps = picks();
+  let done = 0;
+  for (const el of ps) { const on = !!answers[el.dataset.pick]; el.classList.toggle("picked", on); if (on) done++; }
+  document.getElementById("progressText").textContent = `${done} / ${ps.length} suggestions`;
+  document.getElementById("bar").style.width = (ps.length ? 100 * done / ps.length : 100) + "%";
+}
+function setStatus(msg) {
+  const s = document.getElementById("status");
+  s.textContent = msg;
+  clearTimeout(setStatus.t);
+  setStatus.t = setTimeout(() => { s.textContent = ""; }, 4000);
+}
+function answersAsText() {
+  const lines = ["Hommage Plan - Items, Mercenaries and Events: answers", "", "## Suggestions (Yes / No / Test first)"];
+  for (const el of picks()) {
+    const id = el.dataset.pick, a = answers[id];
+    const label = el.dataset.label || el.textContent.trim().slice(0, 80);
+    if (!a) { lines.push(`${id} ${label}: (no answer)`); continue; }
+    const pick = (a.sel || []).map(i => PICK_OPTS[i]).join(" | ") || "(no tick)";
+    lines.push(`${id} ${label}: ${pick}${a.note && a.note.trim() ? "\n    Comment: " + a.note.trim().replace(/\n/g, "\n    ") : ""}`);
+  }
+  if (answers._general) lines.push("", "General notes: " + answers._general.note.trim());
+  return lines.join("\n");
+}
+function buildFileHtml() {
+  const clone = document.documentElement.cloneNode(true);
+  clone.querySelectorAll(".pick-ui").forEach(n => n.remove());
+  clone.querySelectorAll(".picked").forEach(n => n.classList.remove("picked"));
+  clone.querySelector("#status").textContent = "";
+  clone.querySelector("#generalNotes").textContent = "";
+  const payload = JSON.stringify({ savedAt: updatedAt || new Date().toISOString(), answers }, null, 2).replace(/</g, "\\u003c");
+  clone.querySelector("#saved-answers").textContent = payload;
+  return "<!doctype html>\n" + clone.outerHTML + "\n";
+}
+async function saveToFile() {
+  if (!updatedAt) updatedAt = new Date().toISOString();
+  const html = buildFileHtml();
+  const name = "Plan - Items, Mercenaries and Events answers " + new Date().toISOString().slice(0, 10) + ".html";
+  const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  const offerLink = (why) => {
+    const st = document.getElementById("status");
+    st.innerHTML = `${why} <a href="${url}" download="${name}"><b>Click here to download your answers</b></a> (then move the file into Plan\\), or use Copy answers.`;
+  };
+  if (!window.showSaveFilePicker) {
+    const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+    offerLink("Downloaded (check your Downloads folder).");
+    return;
+  }
+  try {
+    if (!fileHandle) fileHandle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "HTML file", accept: { "text/html": [".html"] } }] });
+    const w = await fileHandle.createWritable();
+    await w.write(html);
+    await w.close();
+    setStatus("Saved to " + fileHandle.name);
+  } catch (e) {
+    if (e && e.name === "AbortError") { setStatus("Save cancelled"); return; }
+    fileHandle = null;
+    offerLink(`Couldn't save directly (${e && e.name ? e.name + ": " + e.message : e}).`);
+  }
+}
+function load() {
+  let embedded = {};
+  try { embedded = JSON.parse(document.getElementById("saved-answers").textContent || "{}"); } catch (e) {}
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
+  const eTime = embedded.savedAt || "", lTime = (local && local.updatedAt) || "";
+  if (local && lTime > eTime) { answers = local.answers || {}; updatedAt = lTime; }
+  else { answers = embedded.answers || {}; updatedAt = eTime || null; }
+}
+renderPicks();
+document.querySelector("main").addEventListener("change", onInput);
+document.querySelector("main").addEventListener("input", onInput);
+load();
+applyAnswers();
+document.getElementById("saveBtn").addEventListener("click", saveToFile);
+document.getElementById("copyBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(answersAsText()); setStatus("Answers copied"); }
+  catch (e) { prompt("Copy your answers:", answersAsText()); }
+});
+document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); saveToFile(); } });
+</script>
+
+
+</body></html>

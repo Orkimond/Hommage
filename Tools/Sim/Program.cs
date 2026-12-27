@@ -106,14 +106,11 @@ namespace Hommage.Tools
                     case "--proto-items": Items.PrototypesOn = new HashSet<string>(Next().Split(','), StringComparer.OrdinalIgnoreCase); break;
                     case "--proto-mercs": Mercenaries.PrototypesOn = new HashSet<string>(Next().Split(','), StringComparer.OrdinalIgnoreCase); break;
                     case "--proto-fields": Battlefields.PrototypesOn = new HashSet<string>(Next().Split(','), StringComparer.OrdinalIgnoreCase); break;
+                    case "--witch-hut": { var w = Next().Split(':'); Game.WitchHutRound = int.Parse(w[0], CultureInfo.InvariantCulture); if (w.Length > 1) Game.WitchHutPrice = int.Parse(w[1], CultureInfo.InvariantCulture); } break;   // S252 test
                     case "--no-modifier": Game.RemovedModifiers = Next().Split(',').ToList(); break;   // e.g. "Destroy half"
-                    case "--item-tune": Items.ApplyTuningTest(); break;
-                    case "--war-drums-health": Hommage.Core.Combat.Fight.WarDrumsHealth = true; break;
-                    case "--drill-t3": Hommage.Core.Combat.Fight.DrillFromT3 = true; break;
-                    case "--immune-wound": Hommage.Core.Combat.Fight.ImmuneBlocksWound = true; break;
+                    case "--golden-helm-b": Items.GoldenHelmOptionB(); break;   // S257 option B
                     case "--force-modifier":   // e.g. "5=Destroy half,13=Destroy half"
                         Game.ForcedModifiers = Next().Split(',').Select(x => x.Split('=')).ToDictionary(x => int.Parse(x[0], CultureInfo.InvariantCulture), x => x[1]); break;
-                    case "--half-t1": { var h = Next(); if (h == "base") RoundModifier.HalfT1Mode = 3; else RoundModifier.HalfT1Refund = int.Parse(h, CultureInfo.InvariantCulture); } break;   // 1 | 2 | base
                     case "--guild-old-debuffs": Hommage.Core.Combat.Fight.GuildOldDebuffs = true; break;   // test: the Guild's debuffs as before 26 Dec
                     case "--corpses-all": GameRules.DefaultCorpses = CorpseSource.All; break;
                     case "--extra-cost":   // e.g. "Workshop=6,Ballista=4"
@@ -199,6 +196,9 @@ namespace Hommage.Tools
                 var bookPath = Path.Combine(dir, "opening-book.json");
                 var book = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
                 var judge = Hommage.Core.AI.ValueNet.FromJson(File.ReadAllText(Path.Combine(dir, "value-net.json")));
+                int featureCount = new Hommage.Core.AI.PositionFeatures(gameData).Count;
+                if (judge.Inputs != featureCount)
+                    throw new InvalidOperationException($"value-net.json has {judge.Inputs} inputs but the game now has {featureCount} judge features (items, battlefields or units changed): run --train-value first.");
                 var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(Path.Combine(dir, "hard-styles.json")));
                 Func<IPlayerController> make = () => new Hommage.Core.AI.SearchAI(gameData, brain, annBase, judge, styles) { Book = book, OpponentModel = values, Rollouts = Hard2Rollouts };
                 config.ControllerA = make;
@@ -254,6 +254,13 @@ namespace Hommage.Tools
                 return true;
             });
             string report = Report.WriteAll(stats, template, outDir, now);
+            if (Game.WitchHutRound > 0)
+            {
+                var w = Game.WitchHutStats;
+                string line = $"witch-hut round {Game.WitchHutRound} price {Game.WitchHutPrice}: games with one curser {w[0]}, the curser won {w[1]}; cursed fights {w[2]}, the curser won {w[3]}; both cursed {w[4]}";
+                File.WriteAllText(Path.Combine(outDir, "witch-hut.txt"), line + "\n");
+                Console.WriteLine(line);
+            }
             Console.WriteLine($"{stats.Games} games in {sw.Elapsed.TotalSeconds:0.0}s");
             Console.WriteLine("Report: " + report);
             return 0;
@@ -735,6 +742,7 @@ namespace Hommage.Tools
             {
                 if (!File.Exists(judgePath) || !File.Exists(stylesPath)) return null;
                 var judge = Hommage.Core.AI.ValueNet.FromJson(File.ReadAllText(judgePath));
+                if (judge.Inputs != new Hommage.Core.AI.PositionFeatures(data).Count) return null;   // laid out for older content: leave it out
                 var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(stylesPath));
                 var b = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
                 return () => new Hommage.Core.AI.SearchAI(data, brain, annBase, judge, styles) { Book = b, OpponentModel = values };

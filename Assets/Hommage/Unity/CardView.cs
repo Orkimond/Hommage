@@ -33,7 +33,7 @@ namespace Hommage.UnityUI
             ["Cleave"] = "Cleave: when it kills, the leftover damage carries into the unit behind (once).",
             ["Super"] = "Super Cleave: like Cleave, but it keeps cleaving through the row while it keeps killing.",
             ["Rally"] = "Rally x: once your deck runs out, +x attack on its next attack.",
-            ["Heal"] = "Heal x: before attacking, heals the damaged ally nearest the front by x.",
+            ["Heal"] = "Heal x: before attacking, heals the damaged or debuffed ally nearest the front by x and removes 1 stack of one of its debuffs (Weak first, then Vulnerable, Blind, Slow). On a burning ally it puts the burn out instead.",
             ["Attacks"] = "Attacks x: attacks x times each time it activates.",
             ["Horde"] = "Horde: always fights paired with another copy (a triple once pairing starts for its tier). Hits land on the top unit and spill into the ones below.",
             ["Revive"] = "Revive x: before attacking, heals the first damaged stack by x (top first, never itself); healing beyond full health brings dead members of that stack back with the leftover.",
@@ -47,11 +47,12 @@ namespace Hommage.UnityUI
             ["Taunt"] = "Taunt: while it is on the table, enemy Ranged and Flying units must attack it.",
             ["Skyhunter"] = "Skyhunter x: +x attack against Flying units.",
             ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight.",
-            ["Immune"] = "Immune: it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex).",
+            ["Immune"] = "Immune: it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex), and the Plague passes it by.",
+            ["Enrage"] = "Enrage: each time it takes damage and lives, +1 attack for the rest of the fight.",
             ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
             ["Long"] = "Long Reach: Flying enemies don't protect against it: it attacks a Flying unit instead of attacking past it (Ranged units still protect).",
             ["Headshot"] = "Headshot: if a hit with +1 attack that ignores armor would kill the target, the hit does that; otherwise it hits normally. It counts headshots when looking for an enemy it can kill.",
-            ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: the next hit on it deals X more damage, added before armor. Burn X: it takes X damage after its next turn, ignoring armor; a heal or revive on it puts the burn out instead of healing.",
+            ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: the next hit on it deals X more damage, added before armor. Burn X: it takes X damage after its next turn, ignoring armor; a heal or revive on it puts the burn out instead of healing. Blind: its next attack is not ranged. Slow: its next attack is not flying or mounted.",
             ["Strengthen"] = "Strengthen Ally X: when it activates, a random other ally gets Strengthen X: its attacks next turn have X more attack and Sweep X (+X damage per other unit in the target's pair or triple).",
             ["Toughen"] = "Toughen Ally X: when it activates, a random other ally gets Toughen X (X more armor against the next hit).",
             ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1 (+1 attack and Sweep 1 on its attacks next turn), Toughen 1 or Haste (its next attack is mounted).",
@@ -60,7 +61,7 @@ namespace Hommage.UnityUI
         };
 
         /// <summary>Short forms so long keywords fit a card chip (the tooltip shows the full rules).</summary>
-        static string ChipText(string k) => k.Replace("Applies Vulnerable", "Vuln").Replace("Applies Weak", "Weaken").Replace("Applies Burn", "Burn")
+        static string ChipText(string k) => k.Replace("Applies Vulnerable", "Vuln").Replace("Applies Weak", "Weaken").Replace("Applies Burn", "Burn").Replace("Applies Blind", "Blinds").Replace("Applies Slow", "Slows")
             .Replace("Advanced Magical Attack", "Adv. Magic").Replace("Magical Attack", "Magic").Replace("Strengthen Ally", "Str. ally").Replace("Toughen Ally", "Tough ally").Replace("Random Buff", "Buffs")
             .Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng").Replace("Heavy Armor", "Hvy Armor");
 
@@ -78,6 +79,12 @@ namespace Hommage.UnityUI
             {
                 string rule = StatusRule(applies.Groups[1].Value, applies.Groups[2].Value);
                 return $"<b>{keyword}</b>: each hit gives the target {applies.Groups[1].Value} {applies.Groups[2].Value} ({rule.Substring(rule.IndexOf(':') + 2).TrimEnd('.')}).";
+            }
+            var plain = System.Text.RegularExpressions.Regex.Match(keyword, @"^Applies (Blind|Slow)$");
+            if (plain.Success)
+            {
+                string rule = StatusRule(plain.Groups[1].Value, "");
+                return $"<b>{keyword}</b>: each hit makes the target {plain.Groups[1].Value} ({rule.Substring(rule.IndexOf(':') + 2).TrimEnd('.')}).";
             }
             string body = t.Substring(colon);
             var n = System.Text.RegularExpressions.Regex.Match(keyword, @"(\d+)$");
@@ -158,6 +165,8 @@ namespace Hommage.UnityUI
                 case "Strengthen": return $"Strengthen {n}: its attacks next turn have {n} more attack and Sweep {n} (+{n} per other unit in the target's pair or triple).";
                 case "Toughen": return $"Toughen {n}: {n} more armor against the next hit.";
                 case "Haste": return "Haste: its next attack is mounted (ignores protection).";
+                case "Enrage": return $"Enrage: +{n} attack for the rest of the fight (it has taken damage {n} time(s)).";
+                case "Immune": return "Immune this fight (Talisman of Resolve): debuffs have no effect on it.";
                 default: return kind;
             }
         }
@@ -270,7 +279,7 @@ namespace Hommage.UnityUI
                 row.childForceExpandWidth = row.childForceExpandHeight = false;
                 foreach (var (kind, n) in statuses)
                 {
-                    bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste";
+                    bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste" || kind == "Enrage" || kind == "Immune";
                     var frame = Ui.Box(strip, buff ? new Color(0.3f, 0.75f, 0.35f, 0.95f) : new Color(0.75f, 0.35f, 0.85f, 0.95f), kind);
                     frame.rectTransform.sizeDelta = new Vector2(icon, icon);
                     frame.raycastTarget = true;
@@ -371,7 +380,7 @@ namespace Hommage.UnityUI
                 if (statuses != null)
                     foreach (var (kind, n) in statuses.Take(armor > 0 ? 2 : 3))
                     {
-                        bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste";
+                        bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste" || kind == "Enrage" || kind == "Immune";
                         var frame = Ui.Box(card, buff ? new Color(0.3f, 0.75f, 0.35f, 0.95f) : new Color(0.75f, 0.35f, 0.85f, 0.95f), kind);
                         TopLeft(frame.rectTransform, 6, y, 40, 40);
                         var spell = StatusIcon(kind);

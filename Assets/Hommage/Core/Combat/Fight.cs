@@ -110,8 +110,7 @@ namespace Hommage.Core.Combat
                 var fu = new FightUnit(nextUid++, army[i], side.Index, i + 1);
                 if (!(Bonus(side.Index)?.ExtraHealthHordeOnly ?? false) || army[i].Horde) fu.MaxHealth += extra;
                 var sb = Bonus(side.Index);
-                if (sb != null && army[i].Tier >= (DrillFromT3 ? Math.Max(3, sb.TierHealthMin) : sb.TierHealthMin) && army[i].Tier <= sb.TierHealthMax) fu.MaxHealth += sb.TierHealth;   // Drill
-                if (sb != null && sb.WarDrums && WarDrumsHealth && army.Count(x => x.Original == army[i].Original) > 1) fu.MaxHealth += 1;   // test: War Drums as +1 health
+                if (sb != null && army[i].Tier >= sb.TierHealthMin && army[i].Tier <= sb.TierHealthMax) fu.MaxHealth += sb.TierHealth;   // Drill
                 if (sb?.FreshCounts != null && sb.FreshCounts.TryGetValue(army[i], out int fresh) && fresh > 0)   // Fresh Recruits
                 { fu.MaxHealth += 1; sb.FreshCounts[army[i]] = fresh - 1; }
                 if (sb != null)
@@ -147,6 +146,8 @@ namespace Hommage.Core.Combat
                 side.Deck[0].MaxHealth += 2;
                 side.Deck[0].Health += 2;
             }
+            // Talisman of Resolve (item, user 27 Dec): the first card this side plays is Immune.
+            if ((Bonus(side.Index)?.FirstCardImmune ?? false) && side.Deck.Count > 0) side.Deck[0].GrantedImmune = true;
         }
 
         /// <summary>
@@ -323,8 +324,7 @@ namespace Hommage.Core.Combat
         void GiveDebuff(FightUnit giver, FightUnit to, int kind, int amount)
         {
             if (to == null || to.IsDead) return;
-            if (Bonus(to.Side)?.NoDebuffs ?? false) { Emit2(giver, to, "Hallowed"); return; }   // prototype battlefield: no debuffs
-            if (to.Def.Immune && !(Bonus(1 - to.Side)?.PierceImmune ?? false)) { Emit2(giver, to, "Immune"); return; }   // Immune: debuffs have no effect
+            if (to.IsImmune) { Emit2(giver, to, "Immune"); return; }   // Immune: debuffs have no effect
             switch (kind)
             {
                 case 0: to.Weak = Cap(to.Weak + amount); break;
@@ -393,12 +393,6 @@ namespace Hommage.Core.Combat
             return suits.Count > 0 ? suits[R(suits.Count)] : R(3);
         }
 
-        /// <summary>Simulator test switches (27 Dec): War Drums gives +1 health to units with a copy in the army (not +1 attack); Drill only T3-T4.</summary>
-        public static bool WarDrumsHealth, DrillFromT3;
-
-        /// <summary>Simulator test switch (--immune-wound, 27 Dec): Immune units can't be Wounded either.</summary>
-        public static bool ImmuneBlocksWound;
-
         /// <summary>Simulator test switch (--guild-old-debuffs): the Guild's debuff choice from before 26 Dec.</summary>
         public static bool GuildOldDebuffs;
 
@@ -430,7 +424,7 @@ namespace Hommage.Core.Combat
                 for (int i = 0; i < b.GuildLevel; i++)
                 {
                     if (mine.Count > 0) GiveBuff(null, mine[R(mine.Count)], R(RandomBuffKinds), 1);
-                    var open = theirs.Where(t => !t.Def.Immune).ToList();   // the Guild's debuffs go to enemies they can affect
+                    var open = theirs.Where(t => !t.IsImmune).ToList();   // the Guild's debuffs go to enemies they can affect
                     if (open.Count > 0) { var t = open[R(open.Count)]; GiveDebuff(null, t, GuildOldDebuffs ? OldGuildChoice(t) : MagicChoice(t), 1); }   // user, 26 Dec: as Magical Attack
                 }
                 for (int i = 0; i < b.HexStart && i < sides[1 - s].Deck.Count; i++)
@@ -442,25 +436,48 @@ namespace Hommage.Core.Combat
                 if (b.Casts != null)
                     foreach (var c in b.Casts)
                     {
-                        // prototypes (27 Dec): the first Count enemy cards that pass the filter, or Count random ones; Immune ones resist
+                        // items and battlefields (27 Dec): the first Count enemy cards that pass the filter, or Count random ones; Immune ones resist
                         var pick = theirs.Where(t => c.Filter == null || c.Filter(t.Def)).ToList();
                         if (c.Random) for (int i = pick.Count - 1; i > 0; i--) { int j = R(i + 1); (pick[i], pick[j]) = (pick[j], pick[i]); }
                         foreach (var t in pick.Take(c.Count)) GiveDebuff(null, t, c.Kind, c.Amount);
                     }
+                if (b.StartBuffs != null)   // Golden Fleece (27 Dec): own cards that pass the filter start the fight with a buff
+                    foreach (var c in b.StartBuffs)
+                        foreach (var t in mine.Where(t => c.Filter == null || c.Filter(t.Def)).Take(c.Count)) GiveBuff(null, t, c.Kind, c.Amount);
             }
         }
 
+        /// <summary>
+        /// Heal x: the ally nearest the front that is damaged, burning or debuffed. A burning one has the fire put out instead
+        /// (user, 24 Dec); otherwise it is healed x and loses 1 stack of a debuff (user, 27 Dec): Weak, else Vulnerable, Blind, Slow.
+        /// </summary>
         void Heal(FightUnit healer)
         {
             foreach (var ally in sides[healer.Side].Queue)
             {
-                if (ally.Wounded || (!ally.IsDamaged && ally.Burn == 0)) continue;
+                if (ally.Wounded || (!ally.IsDamaged && ally.Burn == 0 && !ally.IsDebuffed)) continue;
                 if (PutOutBurn(healer, ally)) return;   // a heal on a burning unit puts the fire out instead
                 int amount = Math.Min(healer.Def.Heal, ally.MaxHealth - ally.Health);
-                ally.Health += amount;
-                Emit(FightEventType.Heal, healer, ally, amount, ally.Health);
+                if (amount > 0)
+                {
+                    ally.Health += amount;
+                    Emit(FightEventType.Heal, healer, ally, amount, ally.Health);
+                }
+                Cleanse(healer, ally);
                 return;
             }
+        }
+
+        /// <summary>Removes 1 stack of one debuff (Heal, user 27 Dec): Weak, else Vulnerable, else Blind, else Slow.</summary>
+        void Cleanse(FightUnit by, FightUnit unit)
+        {
+            string what = unit.Weak > 0 ? "Weak" : unit.Vulnerable > 0 ? "Vulnerable" : unit.Blind ? "Blind" : unit.Slow ? "Slow" : null;
+            if (what == null) return;
+            if (unit.Weak > 0) unit.Weak--;
+            else if (unit.Vulnerable > 0) unit.Vulnerable--;
+            else if (unit.Blind) unit.Blind = false;
+            else unit.Slow = false;
+            Emit2(by, unit, what + " -1");
         }
 
         /// <summary>
@@ -525,8 +542,8 @@ namespace Hommage.Core.Combat
                 if (m.IsAlive && m.Def.Rally > 0) m.NextAttackBonus += m.Def.Rally;
             var b = Bonus(p.Index);
             if (b == null) return;
-            if (b.ScrollOfAttack)
-                foreach (var m in stacks.SelectMany(s => s.Stack())) if (m.IsAlive) m.NextAttackBonus += 1;
+            if (b.ScrollOfAttack)   // user, 27 Dec: only your first 3 units (was all)
+                foreach (var m in stacks.SelectMany(s => s.Stack()).Where(m => m.IsAlive).Take(3)) m.NextAttackBonus += 1;
             if (b.HolyWater)
                 foreach (var m in stacks.SelectMany(s => s.Stack()))
                 {
@@ -596,7 +613,7 @@ namespace Hommage.Core.Combat
                     return;
                 }
 
-                int attack = i == reapAttack ? u.Def.Attack - 1 : u.Def.Attack;
+                int attack = (i == reapAttack ? u.Def.Attack - 1 : u.Def.Attack) + u.Enraged;   // Enrage: +1 per time it was damaged
                 if (attack <= 0) return;
                 if (u.AttacksMade == 0) attack += u.Def.FirstStrike;
                 attack += u.NextAttackBonus;
@@ -611,7 +628,7 @@ namespace Hommage.Core.Combat
                     if (u.Def.Ranged || u.Def.HalfRanged) attack += bonus.RangedAttackBonus;
                     attack += Math.Min(u.Kills, bonus.KillAttackBonusCap);
                     if (target.IsDamaged) attack += bonus.InjuredTargetBonus;   // Oluk
-                    if (bonus.WarDrums && !WarDrumsHealth && sides[u.Side].Queue.SelectMany(s => s.Stack()).Any(m => m != u && m.IsAlive && m.Def.Original == u.Def.Original)) attack += 1;
+                    if (bonus.WarDrums && sides[u.Side].Queue.SelectMany(s => s.Stack()).Any(m => m != u && m.IsAlive && m.Def.Original == u.Def.Original)) attack += 1;
                     if (bonus.OpenPlains && u.AttacksMade == 0 && (u.Def.Mounted || u.Def.Flying)) attack += 1;
                     if (bonus.Marsh && u.Def.Mounted) attack = Math.Max(0, attack - 1);
                 }
@@ -733,9 +750,13 @@ namespace Hommage.Core.Combat
             Emit(kind, source, target, dmg, target.Health);
             if (kind == FightEventType.Attack && headshot) events[events.Count - 1].Headshot = true;   // armor ignored: nothing blocked
             else if (kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = target.Def.HeavyArmor + Math.Max(0, Math.Max(0, target.Def.Armor - target.ArmorLoss) - source.Def.Heavy);
-            if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))
-                && !(ImmuneBlocksWound && target.Def.Immune && !(Bonus(source.Side)?.PierceImmune ?? false))) target.Wounded = true;
-            if (target.Health > 0) return;
+            if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
+            if (target.Health > 0)
+            {
+                // Enrage (Hydra, user 27 Dec): +1 attack for the rest of the fight each time it takes damage and lives
+                if (dmg > 0 && target.Def.Enrage && target.Enraged < StatusCap) { target.Enraged++; Emit2(target, target, "Enrage +1"); }
+                return;
+            }
 
             var queue = sides[target.Side].Queue;
             int index = queue.IndexOf(target);

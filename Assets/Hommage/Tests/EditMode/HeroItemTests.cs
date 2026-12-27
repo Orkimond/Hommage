@@ -162,7 +162,8 @@ namespace Hommage.Core.Tests
         {
             Assert.That(Items.Offerable(4, "Humans").Select(i => i.Name), Has.No.Member("Golden Helm"));
             Assert.That(Items.Offerable(4, "Orcs").Select(i => i.Name), Has.No.Member("Big Axe"));
-            Assert.That(Items.All.Count(i => i.Tier == 4), Is.EqualTo(6));   // + Tower Shield
+            Assert.That(Items.All.Count(i => i.Tier == 4), Is.EqualTo(7));   // + Tower Shield; + Arcane Focus (27 Dec)
+            Assert.That(Items.Offerable(4, "Mages").Select(i => i.Name), Has.No.Member("Arcane Focus"));
         }
 
         [Test]
@@ -344,12 +345,12 @@ namespace Hommage.Core.Tests
         {
             var g = NewGame("Elves", "Galadriel");
             var p = g.Players[0];
-            p.AddItem(Items.Named("Golden Fleece"), 1);   // "Your T2 units gain +1 health"
+            p.AddItem(Items.Named("Ironshield"), 1);   // "Your T2 units gain +2 health"
             var dwarf = Unit("Elves", "Dwarf");
             var ironkin = Unit("Elves", "Ironkin");
             Assert.That(dwarf.Tier, Is.EqualTo(ironkin.Tier), "T2 and T2.5 share the tier number");
-            Assert.That(p.FightDef(dwarf).Health, Is.EqualTo(dwarf.Health + 1));
-            Assert.That(p.FightDef(ironkin).Health, Is.EqualTo(ironkin.Health + 1), "T2 effects apply to T2.5 too");
+            Assert.That(p.FightDef(dwarf).Health, Is.EqualTo(dwarf.Health + 2));
+            Assert.That(p.FightDef(ironkin).Health, Is.EqualTo(ironkin.Health + 2), "T2 effects apply to T2.5 too");
         }
 
         [Test]
