@@ -88,7 +88,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Arthur", Faction = "Humans", GoldDelta = 8, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
+                Name = "Arthur", Faction = "Humans", GoldDelta = 9, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
                 Description = "Start with {gold} gold. Knights' and Swordsmen's pools grow from the start of the game. Buildings must be bought in tier order.",
             },
             new HeroDef
@@ -120,7 +120,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Bob", Faction = "Orcs", GoldDelta = -1, UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },
+                Name = "Bob", Faction = "Orcs", GoldDelta = 0, UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },
                 UnitMods = { new UnitMod { Unit = "Warg Rider", Health = 1 } },
                 Description = "Warg Riders +1 health, and their pool grows from the start of the game. Upgraded buildings cost 2 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
             },
@@ -131,21 +131,21 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "The Grafter", Faction = "Undead", GoldDelta = 1, GraftUnit = "Abomination",
+                Name = "The Grafter", Faction = "Undead", GoldDelta = 2, GraftUnit = "Abomination",
                 GraftKeywords = { [1] = "Shield", [3] = "Heavy 1", [4] = "Giant Slayer 1", [5] = "Reap" },
                 UnitCostDelta = { ["Abomination"] = -1 }, BuildingCostDelta = { ["Abomination"] = -2 },
                 Description = "Abominations cost 1 less and their building 2 less. Your Abominations gain a keyword for each upgraded building you own: T1.5 Shield, T3.5 Heavy 1, T4.5 Giant Slayer 1, T5.5 Reap.",
             },
             new HeroDef
             {
-                Name = "Witch King", Faction = "Undead", GoldDelta = -1,
+                Name = "Witch King", Faction = "Undead", GoldDelta = 0,
                 UnitMods = { new UnitMod { Unit = "Wight", Add = new[] { "Horde" } }, new UnitMod { Unit = "Banshee", Add = new[] { "Horde" } } },
                 UnitCostDelta = { ["Wight"] = 1, ["Banshee"] = 1 }, FactionBuildingCostDelta = { [2] = 1 },
                 Description = "Wights and Banshees have Horde, but cost 1 more, and Pairing II costs 1 more.",
             },
             new HeroDef
             {
-                Name = "Dracula", Faction = "Undead", EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = -1, SurchargeUpgrade = 9,   // tuned 23 Dec (overnight, measured with the Hard AI)
+                Name = "Dracula", Faction = "Undead", GoldDelta = 1, EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = -1, SurchargeUpgrade = 9,   // tuned 23 Dec (overnight, measured with the Hard AI)
                 UnitMods =
                 {
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 1" }, Remove = new[] { "Revive" } },
