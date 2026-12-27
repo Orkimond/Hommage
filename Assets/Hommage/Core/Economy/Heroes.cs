@@ -323,6 +323,11 @@ namespace Hommage.Core.Economy
             new ItemDef { Name = "Arcane Focus", Tier = 4, ExcludedFaction = "Mages", UnitMods = { T(4, 0, 0, "Magical Attack") }, Description = "Your T4 units gain Magical Attack." },
             new ItemDef { Name = "Dragonfire Brand", Tier = 4, ExcludedFaction = "Mages", UnitMods = { T(5, 0, 0, "Applies Burn 1") }, Description = "Your T5 units gain Applies Burn 1." },
             new ItemDef { Name = "Plague Censer", Tier = 5, FightEffect = b => b.Cast(0, 1, 99), Description = "At the start of each fight, every enemy card gets Weak 1." },
+            // second versions (27 Dec, after run PI): the weaker ones made stronger
+            new ItemDef { Name = "Smoke Bombs II", Tier = 1, FightEffect = b => b.Cast(3, 1, 99, RangedCard), Description = "At the start of each fight, every enemy Ranged or Half-Ranged card is Blind." },
+            new ItemDef { Name = "Caltrops II", Tier = 2, FightEffect = b => b.Cast(4, 1, 99, FastCard), Description = "At the start of each fight, every enemy Flying or Mounted card is Slowed." },
+            new ItemDef { Name = "Arcane Focus II", Tier = 4, ExcludedFaction = "Mages", UnitMods = { T(4, 0, 0, "Advanced Magical Attack") }, Description = "Your T4 units gain Advanced Magical Attack." },
+            new ItemDef { Name = "Dragonfire Brand II", Tier = 4, ExcludedFaction = "Mages", UnitMods = { T(5, 0, 0, "Applies Burn 2") }, Description = "Your T5 units gain Applies Burn 2." },
             new ItemDef { Name = "Horn of Dread", Tier = 5, FightEffect = b => b.Cast(1, 2, 3), Description = "At the start of each fight, the enemy's first 3 cards get Vulnerable 2." },
         };
     }
