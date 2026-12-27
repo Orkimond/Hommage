@@ -243,12 +243,12 @@ namespace Hommage.Core.Sim
             if (s.Variety.Count > 0)
             {
                 // Variety mechanics: offered/taken, win rate in games where it was taken vs not; battlefields by fight score.
-                var vc = new Csv("kind", "faction", "name", "offered", "taken", "take_rate", "games_taken", "share_of_games", "win_rate_taken", "win_rate_not_taken", "battlefield_fights", "battlefield_fight_score");
+                var vc = new Csv("kind", "faction", "name", "offered", "taken", "take_rate", "games_taken", "share_of_games", "win_rate_taken", "win_rate_not_taken", "battlefield_fights", "battlefield_fight_score", "t1_value_before");
                 foreach (var x in s.Variety.OrderBy(x => x.Kind).ThenBy(x => x.Faction != "All").ThenBy(x => x.Faction).ThenBy(x => x.Name))
                 {
                     var gw = s.VarietyGames.TryGetValue(x.Faction, out var t) ? t : new int[2];
                     vc.Row(x.Kind, x.Faction, x.Name, x.Offered, x.Taken, Rate(x.Taken, x.Offered), x.GamesTaken, Rate(x.GamesTaken, gw[0]),
-                        Rate(x.WinsTaken, x.GamesTaken), Rate(gw[1] - x.WinsTaken, gw[0] - x.GamesTaken), x.Fights, Rate(x.FightScore, x.Fights));
+                        Rate(x.WinsTaken, x.GamesTaken), Rate(gw[1] - x.WinsTaken, gw[0] - x.GamesTaken), x.Fights, Rate(x.FightScore, x.Fights), x.Amount > 0 ? Ratio(x.Amount, x.Fights) : "");
                 }
                 files["variety.csv"] = vc.ToString();
             }

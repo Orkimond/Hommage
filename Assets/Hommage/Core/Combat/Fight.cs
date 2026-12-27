@@ -322,7 +322,8 @@ namespace Hommage.Core.Combat
         void GiveDebuff(FightUnit giver, FightUnit to, int kind, int amount)
         {
             if (to == null || to.IsDead) return;
-            if (to.Def.Immune) { Emit2(giver, to, "Immune"); return; }   // Immune: debuffs have no effect
+            if (Bonus(to.Side)?.NoDebuffs ?? false) { Emit2(giver, to, "Hallowed"); return; }   // prototype battlefield: no debuffs
+            if (to.Def.Immune && !(Bonus(1 - to.Side)?.PierceImmune ?? false)) { Emit2(giver, to, "Immune"); return; }   // Immune: debuffs have no effect
             switch (kind)
             {
                 case 0: to.Weak = Cap(to.Weak + amount); break;
@@ -364,6 +365,8 @@ namespace Hommage.Core.Combat
             if (d.AppliesWeak > 0) GiveDebuff(u, target, 0, d.AppliesWeak + amp);
             if (d.AppliesVulnerable > 0) GiveDebuff(u, target, 1, d.AppliesVulnerable + amp);
             if (d.AppliesBurn > 0) GiveDebuff(u, target, 2, d.AppliesBurn + amp);
+            if (d.AppliesBlind) GiveDebuff(u, target, 3, 1);
+            if (d.AppliesSlow) GiveDebuff(u, target, 4, 1);
             if (d.MagicalAttack || d.AdvancedMagicalAttack)
             {
                 int kind = MagicChoice(target);
@@ -388,6 +391,9 @@ namespace Hommage.Core.Combat
             if (t.MaxHealth >= 3) suits.Add(1);
             return suits.Count > 0 ? suits[R(suits.Count)] : R(3);
         }
+
+        /// <summary>Simulator test switch (--immune-wound, 27 Dec): Immune units can't be Wounded either.</summary>
+        public static bool ImmuneBlocksWound;
 
         /// <summary>Simulator test switch (--guild-old-debuffs): the Guild's debuff choice from before 26 Dec.</summary>
         public static bool GuildOldDebuffs;
@@ -429,6 +435,14 @@ namespace Hommage.Core.Combat
                     GiveDebuff(null, e, 0, 1);
                     GiveDebuff(null, e, 1, 1);
                 }
+                if (b.Casts != null)
+                    foreach (var c in b.Casts)
+                    {
+                        // prototypes (27 Dec): the first Count enemy cards that pass the filter, or Count random ones; Immune ones resist
+                        var pick = theirs.Where(t => c.Filter == null || c.Filter(t.Def)).ToList();
+                        if (c.Random) for (int i = pick.Count - 1; i > 0; i--) { int j = R(i + 1); (pick[i], pick[j]) = (pick[j], pick[i]); }
+                        foreach (var t in pick.Take(c.Count)) GiveDebuff(null, t, c.Kind, c.Amount);
+                    }
             }
         }
 
@@ -715,7 +729,8 @@ namespace Hommage.Core.Combat
             Emit(kind, source, target, dmg, target.Health);
             if (kind == FightEventType.Attack && headshot) events[events.Count - 1].Headshot = true;   // armor ignored: nothing blocked
             else if (kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = target.Def.HeavyArmor + Math.Max(0, Math.Max(0, target.Def.Armor - target.ArmorLoss) - source.Def.Heavy);
-            if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
+            if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))
+                && !(ImmuneBlocksWound && target.Def.Immune && !(Bonus(source.Side)?.PierceImmune ?? false))) target.Wounded = true;
             if (target.Health > 0) return;
 
             var queue = sides[target.Side].Queue;

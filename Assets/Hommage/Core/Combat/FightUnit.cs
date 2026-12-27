@@ -157,6 +157,28 @@ namespace Hommage.Core.Combat
         public int BuffBonus;
         /// <summary>Hero (Hexblade): at the start of each fight, this many of the enemy's first cards get Weak 1 and Vulnerable 1.</summary>
         public int HexStart;
+
+        // ---- Prototypes (27 Dec, simulator only): debuffs outside the Mages ----
+        /// <summary>Debuffs this side casts on enemy cards at the start of each fight (items, battlefields). Immune enemies resist them.</summary>
+        public List<StartCast> Casts;
+        /// <summary>Spellbreaker: this side's debuffs and wounds also affect Immune enemies.</summary>
+        public bool PierceImmune;
+        /// <summary>Hallowed Ground: debuffs on this side's units have no effect.</summary>
+        public bool NoDebuffs;
+
+        public FightBonus Cast(int kind, int amount, int count, System.Func<UnitDef, bool> filter = null, bool random = false)
+        {
+            (Casts ??= new List<StartCast>()).Add(new StartCast { Kind = kind, Amount = amount, Count = count, Filter = filter, Random = random });
+            return this;
+        }
+    }
+
+    /// <summary>A start-of-fight debuff (kinds as Fight.GiveDebuff: 0 Weak, 1 Vulnerable, 2 Burn, 3 Blind, 4 Slow) on the first Count enemy cards that pass Filter, or Count random ones.</summary>
+    public sealed class StartCast
+    {
+        public int Kind, Amount = 1, Count;
+        public bool Random;
+        public System.Func<UnitDef, bool> Filter;
     }
 
     public sealed class FightSide

@@ -235,7 +235,7 @@ namespace Hommage.Core.Sim
         {
             public string Kind, Faction, Name;
             public int Offered, Taken, GamesTaken, WinsTaken;
-            public double Fights, FightScore;
+            public double Fights, FightScore, Amount;
         }
         public List<VarietyStat> Variety { get; } = new List<VarietyStat>();
         readonly Dictionary<(string, string, string), VarietyStat> varietyIndex = new Dictionary<(string, string, string), VarietyStat>();
@@ -270,6 +270,17 @@ namespace Hommage.Core.Sim
                     {
                         if (r.CampOffers[i] != null) foreach (var m in r.CampOffers[i]) V("mercenary", f, m.Name).Offered++;
                         if (r.MerchantOffers[i] != null) foreach (var o in r.MerchantOffers[i]) V("merchant", f, o.Item.Name).Offered++;
+                        if (r.Modifier != null && r.Event == RoundEvent.None && !r.Modifier.StartsWith("Item round"))
+                        {
+                            // daily modifiers (27 Dec): how often, the fight that round, and the T1 value the player had before it
+                            var md = V("modifier", f, r.Modifier);
+                            md.Offered++;
+                            md.Fights++;
+                            var mr = r.FightResult;
+                            md.FightScore += mr.Outcome == FightOutcome.Draw ? 0.5 : (mr.Outcome == FightOutcome.AWins) == (i == 0) ? 1 : 0;
+                            var prev = g.History.FirstOrDefault(x => x.Round == r.Round - 1);
+                            if (prev?.Armies[i] != null) md.Amount += prev.Armies[i].Where(u => u.Tier == 1 && u.Faction == p.Faction.Name).Sum(u => u.Cost);
+                        }
                         if (r.Battlefield != null)
                         {
                             var b = V("battlefield", f, r.Battlefield);
@@ -278,6 +289,7 @@ namespace Hommage.Core.Sim
                             b.FightScore += res.Outcome == FightOutcome.Draw ? 0.5 : (res.Outcome == FightOutcome.AWins) == (i == 0) ? 1 : 0;
                         }
                     }
+                    if (r.Modifier != null && r.Event == RoundEvent.None && !r.Modifier.StartsWith("Item round")) taken.Add(("modifier", r.Modifier));
                     foreach (var a in r.Actions[i])
                     {
                         (string kind, string name) k;

@@ -238,6 +238,8 @@ namespace Hommage.Core.Economy
         /// <summary>Tier -> units added to the bank when the item is taken.</summary>
         public Dictionary<int, int> PoolNow = new Dictionary<int, int>();
         public bool MysticWatch, Compass, ScrollOfAttack, HolyWater, Shroud, TowerShield;
+        /// <summary>Prototypes (27 Dec): what the item does to its owner's fights (start-of-fight debuffs and the like).</summary>
+        public Action<Hommage.Core.Combat.FightBonus> FightEffect;
         public List<UnitMod> UnitMods = new List<UnitMod>();
 
         public override string ToString() => Name;
@@ -280,7 +282,34 @@ namespace Hommage.Core.Economy
             new ItemDef { Name = "Spear of Damocles", Tier = 5, UnitMods = { T(2, 0, 0, "Spear"), T(3, 0, 0, "Spear") }, Description = "Your T2 and T3 units gain Spear." },
         };
 
-        public static IEnumerable<ItemDef> Offerable(int tier, string faction) => All.Where(i => i.Tier == tier && i.ExcludedFaction != faction);
-        public static ItemDef Named(string name) => All.FirstOrDefault(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
+        public static IEnumerable<ItemDef> Offerable(int tier, string faction) => Pool.Where(i => i.Tier == tier && i.ExcludedFaction != faction);
+        public static ItemDef Named(string name) => Pool.FirstOrDefault(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Simulator switch --proto-items (27 Dec): the prototype items offered too ("all" or a list of names).</summary>
+        public static HashSet<string> PrototypesOn;
+        /// <summary>Every item that can be offered: All, plus the prototypes switched on.</summary>
+        public static IEnumerable<ItemDef> Pool => PrototypesOn == null ? All
+            : All.Concat(Prototypes.Where(i => PrototypesOn.Contains("all") || PrototypesOn.Contains(i.Name)));
+
+        static bool RangedCard(UnitDef d) => d.Ranged || d.HalfRanged;
+        static bool FastCard(UnitDef d) => d.Flying || d.Mounted;
+
+        /// <summary>Prototype items (suggestions, 27 Dec): debuffs and Wound outside the Mages. Not in All, so the Hard AI's judge inputs keep their places.</summary>
+        public static readonly IReadOnlyList<ItemDef> Prototypes = new List<ItemDef>
+        {
+            new ItemDef { Name = "Hexing Charm", Tier = 1, UnitMods = { T(1, 0, 0, "Applies Weak 1") }, Description = "Your T1 units gain Applies Weak 1." },
+            new ItemDef { Name = "Smoke Bombs", Tier = 1, FightEffect = b => b.Cast(3, 1, 2, RangedCard), Description = "At the start of each fight, the enemy's first 2 Ranged or Half-Ranged cards are Blind." },
+            new ItemDef { Name = "Caltrops", Tier = 2, FightEffect = b => b.Cast(4, 1, 2, FastCard), Description = "At the start of each fight, the enemy's first 2 Flying or Mounted cards are Slowed." },
+            new ItemDef { Name = "Serrated Blades", Tier = 2, UnitMods = { T(2, 0, 0, "Wound") }, Description = "Your T2 units gain Wound." },
+            new ItemDef { Name = "Witch-Hunter's Seal", Tier = 2, UnitMods = { T(2, 0, 0, "Immune") }, Description = "Your T2 units gain Immune." },
+            new ItemDef { Name = "Firepots", Tier = 3, UnitMods = { T(3, 0, 0, "Applies Burn 1") }, Description = "Your T3 units gain Applies Burn 1." },
+            new ItemDef { Name = "Cursed Idol", Tier = 3, FightEffect = b => b.Cast(1, 1, 3, null, true), Description = "At the start of each fight, 3 random enemy cards get Vulnerable 1." },
+            new ItemDef { Name = "Amulet of Warding", Tier = 3, UnitMods = { T(4, 0, 0, "Immune") }, Description = "Your T4 units gain Immune." },
+            new ItemDef { Name = "Spellbreaker Rune", Tier = 3, FightEffect = b => b.PierceImmune = true, Description = "Your debuffs and wounds also affect Immune enemies." },
+            new ItemDef { Name = "Arcane Focus", Tier = 4, ExcludedFaction = "Mages", UnitMods = { T(4, 0, 0, "Magical Attack") }, Description = "Your T4 units gain Magical Attack." },
+            new ItemDef { Name = "Dragonfire Brand", Tier = 4, ExcludedFaction = "Mages", UnitMods = { T(5, 0, 0, "Applies Burn 1") }, Description = "Your T5 units gain Applies Burn 1." },
+            new ItemDef { Name = "Plague Censer", Tier = 5, FightEffect = b => b.Cast(0, 1, 99), Description = "At the start of each fight, every enemy card gets Weak 1." },
+            new ItemDef { Name = "Horn of Dread", Tier = 5, FightEffect = b => b.Cast(1, 2, 3), Description = "At the start of each fight, the enemy's first 3 cards get Vulnerable 2." },
+        };
     }
 }

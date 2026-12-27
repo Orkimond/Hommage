@@ -73,11 +73,14 @@ namespace Hommage.Core.Economy
             p.Gold += victim.Cost;
         }
 
+        /// <summary>Simulator test (--half-t1): 0 = as in the game, 1 = refund half the destroyed value, 2 = refund all of it; 3 = base units only.</summary>
+        public static int HalfT1Refund, HalfT1Mode;
+
         /// <summary>Closest to half the T1 value without going over; on ties destroy more of the cheaper units.</summary>
         static void DestroyHalfT1(PlayerState p)
         {
             var line = p.Faction.Lines[0];
-            int nb = p.Count(line.Base), nu = p.Count(line.Upgrade);
+            int nb = p.Count(line.Base), nu = HalfT1Mode == 3 ? 0 : p.Count(line.Upgrade);
             int target = (nb * line.Base.Cost + nu * line.Upgrade.Cost) / 2;
             int bestV = -1, bestB = 0, bestU = 0;
             for (int u = 0; u <= nu; u++)
@@ -89,6 +92,8 @@ namespace Hommage.Core.Economy
                 }
             for (int i = 0; i < bestB; i++) p.RemoveUnit(line.Base);
             for (int i = 0; i < bestU; i++) p.RemoveUnit(line.Upgrade);
+            // simulator test (--half-t1, 27 Dec): 1 = refund half of what was destroyed, 2 = refund all of it
+            if (HalfT1Refund > 0) p.Gold += (bestB * line.Base.Cost + bestU * line.Upgrade.Cost) * HalfT1Refund / 2;
         }
     }
 }

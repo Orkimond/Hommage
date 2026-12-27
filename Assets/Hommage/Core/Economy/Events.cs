@@ -88,7 +88,24 @@ namespace Hommage.Core.Economy
             new BattlefieldDef("River Ford", "each side's first card +2 health", b => b.RiverFord = true),
         };
 
-        public static BattlefieldDef Named(string name) => All.FirstOrDefault(b => string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase));
+        public static BattlefieldDef Named(string name) => Pool.FirstOrDefault(b => string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Simulator switch --proto-fields (27 Dec): the prototype battlefields drawn too ("all" or a list of names).</summary>
+        public static HashSet<string> PrototypesOn;
+        public static IEnumerable<BattlefieldDef> Pool => PrototypesOn == null ? All
+            : All.Concat(Prototypes.Where(b => PrototypesOn.Contains("all") || PrototypesOn.Contains(b.Name)));
+
+        /// <summary>Prototype battlefields (suggestions, 27 Dec): debuffs and Wound for both sides; Immune units resist. Not in All (the judge's inputs).</summary>
+        public static readonly IReadOnlyList<BattlefieldDef> Prototypes = new List<BattlefieldDef>
+        {
+            new BattlefieldDef("Cursed Ground", "each side's first 3 cards start the fight Weak 1", b => b.Cast(0, 1, 3)),
+            new BattlefieldDef("Ash Fields", "each side's first 3 cards start the fight with Burn 1", b => b.Cast(2, 1, 3)),
+            new BattlefieldDef("Fog", "every Ranged and Half-Ranged unit starts the fight Blind", b => b.Cast(3, 1, 99, d => d.Ranged || d.HalfRanged)),
+            new BattlefieldDef("Mire", "every Flying and Mounted unit starts the fight Slowed", b => b.Cast(4, 1, 99, d => d.Flying || d.Mounted)),
+            new BattlefieldDef("Killing Fields", "all damage Wounds (no healing or reviving the damaged)", b => b.Wounding = true),
+            new BattlefieldDef("Ley Lines", "buffs and debuffs are 1 stronger", b => b.Amplify += 1),
+            new BattlefieldDef("Hallowed Ground", "debuffs have no effect", b => b.NoDebuffs = true),
+        };
     }
 
     /// <summary>
@@ -120,10 +137,27 @@ namespace Hommage.Core.Economy
             new Spec { Name = "Oliphaunt", Tier = 5, Cost = 12, Attack = 4, Health = 7, Keywords = new[] { "Half-Ranged", "Sweep" } },
         };
 
+        /// <summary>Prototype mercenaries (suggestions, 27 Dec): debuffs, Wound and Immune for everyone. Simulator switch --proto-mercs ("all" or names).</summary>
+        static readonly List<Spec> prototypes = new List<Spec>
+        {
+            new Spec { Name = "Hedge Witch", Tier = 1, Cost = 4, Attack = 1, Health = 3, Keywords = new[] { "Ranged", "Applies Weak 1" } },
+            new Spec { Name = "Fire Imp", Tier = 1, Cost = 3, Attack = 1, Health = 2, Keywords = new[] { "Flying", "Applies Burn 1" } },
+            new Spec { Name = "Blowgunner", Tier = 1, Cost = 3, Attack = 1, Health = 2, Keywords = new[] { "Ranged", "Applies Vulnerable 1" } },
+            new Spec { Name = "Witch Doctor", Tier = 3, Cost = 7, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Magical Attack" } },
+            new Spec { Name = "Basilisk", Tier = 3, Cost = 6, Attack = 2, Health = 6, Keywords = new[] { "Applies Slow", "Applies Vulnerable 1" } },
+            new Spec { Name = "Inquisitor", Tier = 3, Cost = 7, Attack = 3, Health = 5, Keywords = new[] { "Immune", "Applies Weak 1" } },
+            new Spec { Name = "Plague Bearer", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Wound", "Applies Burn 1" } },
+            new Spec { Name = "Hydra", Tier = 5, Cost = 13, Attack = 3, Health = 8, Keywords = new[] { "Cleave", "Wound" } },
+            new Spec { Name = "Fire Elemental", Tier = 5, Cost = 12, Attack = 4, Health = 6, Keywords = new[] { "Immune", "Applies Burn 2" } },
+            new Spec { Name = "Medusa", Tier = 5, Cost = 13, Attack = 3, Health = 6, Keywords = new[] { "Ranged", "Applies Slow", "Applies Vulnerable 2" } },
+            new Spec { Name = "Hag Queen", Tier = 5, Cost = 13, Attack = 3, Health = 6, Keywords = new[] { "Ranged", "Advanced Magical Attack" } },
+        };
+        public static HashSet<string> PrototypesOn;
+
         static List<UnitDef> all;
 
         /// <summary>Every mercenary card (Faction "Mercenary", tier 1/3/5 shown as T1.5/T3.5/T5.5).</summary>
-        public static IReadOnlyList<UnitDef> All => all ??= specs.Select(s =>
+        public static IReadOnlyList<UnitDef> All => all ??= specs.Concat(prototypes.Where(s => PrototypesOn != null && (PrototypesOn.Contains("all") || PrototypesOn.Contains(s.Name)))).Select(s =>
             new UnitDef(s.Name, UnitDef.MercenaryFaction, s.Tier, true, s.Cost, s.Attack, s.Health, s.Keywords)).ToList();
 
         public static IEnumerable<UnitDef> ForTier(int tier) => All.Where(u => u.Tier == tier);
@@ -136,7 +170,7 @@ namespace Hommage.Core.Economy
             if (eq < 0 || dot < 0) throw new FormatException($"mercenary setting '{setting}' should look like Name.cost=9");
             string name = setting.Substring(0, dot).Trim(), field = setting.Substring(dot + 1, eq - dot - 1).Trim().ToLowerInvariant();
             int value = int.Parse(setting.Substring(eq + 1).Trim(), CultureInfo.InvariantCulture);
-            var s = specs.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))
+            var s = specs.Concat(prototypes).FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))
                 ?? throw new FormatException($"no mercenary '{name}'");
             switch (field)
             {
@@ -180,7 +214,7 @@ namespace Hommage.Core.Economy
         public static MerchantOffer[] Offer(PlayerState p, int round, GameRules rules, Sim.SeededRng rng)
         {
             int max = MaxTier(round, rules);
-            var pool = Items.All.Where(i => i.Tier <= max && i.ExcludedFaction != p.Faction.Name && !p.Items.Contains(i)).ToList();
+            var pool = Items.Pool.Where(i => i.Tier <= max && i.ExcludedFaction != p.Faction.Name && !p.Items.Contains(i)).ToList();
             var offer = new List<MerchantOffer>();
             while (offer.Count < OfferSize && pool.Count > 0)
             {
