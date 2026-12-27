@@ -194,8 +194,12 @@ namespace Hommage.Core.AI
         public const string Easy = "Easy", Medium = "Medium", Hard = "Hard", Expert = "Expert";
         public static readonly string[] All = { Easy, Medium, Hard, Expert };
 
-        /// <summary>How far each difficulty's values are from plain prices toward the trained values (0 = prices only, 1 = Hard).</summary>
-        public const double EasyKnowledge = 0.25, MediumKnowledge = 0.6;
+        /// <summary>
+        /// How far each difficulty's values are from plain prices toward the trained values (0 = prices only, 1 = Hard).
+        /// Calibrated 27 Dec (TestResults/q41-difficulty.txt, 4,000 full games per point): Easy 0.1 scores 22.9% against Hard,
+        /// as the old Easy (Hard with careless turns) did (22.1%); Medium 0.3 beats Easy 62.5% and Hard beats it 63.8%, halfway.
+        /// </summary>
+        public const double EasyKnowledge = 0.1, MediumKnowledge = 0.3;
 
         public static double Knowledge(string id) => id == Easy ? EasyKnowledge : id == Medium ? MediumKnowledge : 1;
 
