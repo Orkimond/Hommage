@@ -146,7 +146,7 @@ namespace Hommage.Core.Economy
         public int MaxDeposit => HasExtra(Extras.Bank) && deposits.Count < rules.BankDepositsAtOnce ? Math.Min(rules.BankMaxDeposit, Gold) : 0;
         /// <summary>The most a crystal can cost now (0: none possible).</summary>
         public int MaxCrystal => HasExtra(Extras.CrystalCavern) && crystals.Count < rules.CrystalsAtOnce ? Gold : 0;
-        public bool CanLoan => HasExtra(Extras.MoneyLender) && loanRound != Round && LoanAmount > 0;
+        public bool CanLoan => HasExtra(Extras.MoneyLender) && loanRound != Round && LoanAmount > 0 && !(rules.LoanOneAtATime && loans.Count > 0);
         public GameRules Rules => rules;
 
         // ---------- variety mechanics (23 Dec) ----------
@@ -497,7 +497,14 @@ namespace Hommage.Core.Economy
         {
             var news = new List<string>();
             for (int i = loans.Count - 1; i >= 0; i--)
-                if (loans[i].due <= round) { news.Add($"loan repaid -{loans[i].amount}"); Gold = Math.Max(0, Gold - loans[i].amount); loans.RemoveAt(i); }
+                if (loans[i].due <= round)
+                {
+                    int owed = loans[i].amount, paid = Math.Min(Gold, owed);
+                    news.Add($"loan repaid -{paid}");
+                    Gold -= paid;
+                    loans.RemoveAt(i);
+                    if (rules.LoanCarryOver && owed > paid) loans.Add((owed - paid, round + 1));   // the rest comes off next round
+                }
             for (int i = deposits.Count - 1; i >= 0; i--)
                 if (deposits[i].Due <= round) { news.Add($"Bank +{deposits[i].Payout}"); Gold += deposits[i].Payout; deposits.RemoveAt(i); }
             foreach (var c in crystals)
@@ -740,6 +747,7 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.Loan:
                     if (!HasExtra(Extras.MoneyLender)) { reason = "needs the Money Lender"; return false; }
                     if (loanRound == Round) { reason = "you have already taken a loan this round"; return false; }
+                    if (rules.LoanOneAtATime && loans.Count > 0) { reason = "pay back your loan first"; return false; }
                     if (LoanAmount <= 0) { reason = "there is no income to borrow this round"; return false; }
                     return true;
                 case TurnActionKind.Deposit:
