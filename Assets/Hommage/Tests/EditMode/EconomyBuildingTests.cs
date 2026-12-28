@@ -35,7 +35,7 @@ namespace Hommage.Core.Tests
             var prices = new Dictionary<string, (string name, int cost)>
             {
                 ["Humans"] = (Extras.MoneyLender, 8), ["Elves"] = (Extras.Bank, 10), ["Undead"] = (Extras.BoneMasonry, 10),
-                ["Orcs"] = (Extras.MercenaryGuild, 12), ["Mages"] = (Extras.CrystalCavern, 7),
+                ["Orcs"] = (Extras.MercenaryGuild, 16), ["Mages"] = (Extras.CrystalCavern, 7),
             };
             foreach (var kv in prices)
             {
@@ -180,9 +180,10 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void MercenaryGuild_ThreeOffers_RotatingDownInPrice()
+        public void MercenaryGuild_ThreeOffers_Rotating_OneHireARound()
         {
-            // user, 28 Dec: one 2 gold cheaper, one 1 cheaper, one at full price; each round the cheapest leaves, the rest move down
+            // user, 28 Dec: three at full price (the -2/-1 discounts and unlimited hires put Orcs at 84%); each round the oldest
+            // leaves, the rest move down, a new one arrives; one hire a round
             var g = NewGame("Orcs", "Humans");
             g.BeginRound();
             var p = g.Players[0];
@@ -190,24 +191,27 @@ namespace Hommage.Core.Tests
             var offer = p.GuildSlots.ToList();
             Assert.That(offer.All(m => m != null && m.IsMercenary && m.Tier == 1), "T1.5 mercenaries at first");
             Assert.That(offer.Distinct().Count(), Is.EqualTo(3));
-            for (int i = 0; i < 3; i++) Assert.That(p.GuildPrice(i), Is.EqualTo(System.Math.Max(1, offer[i].Cost - (2 - i))));
+            for (int i = 0; i < 3; i++) Assert.That(p.GuildPrice(i), Is.EqualTo(offer[i].Cost), "full price");
             FinishRound(g);
             g.BeginRound();
             Assert.That(p.GuildSlots[0], Is.EqualTo(offer[1]));
             Assert.That(p.GuildSlots[1], Is.EqualTo(offer[2]));
             Assert.That(p.GuildSlots[2], Is.Not.Null);
-            Assert.That(p.GuildSlots, Has.No.Member(offer[0]), "the cheapest left");
-            var t = g.BuyTurn(0);   // hire as many as you like
-            int gold = p.Gold, n = p.Army.Count, cost = p.GuildPrice(0) + p.GuildPrice(1) + p.GuildPrice(2);
-            for (int i = 0; i < 3; i++) Assert.That(t.TryApply(TurnAction.GuildHire(i, p.GuildSlots[i])), $"slot {i}");
+            Assert.That(p.GuildSlots, Has.No.Member(offer[0]), "the oldest left");
+            var t = g.BuyTurn(0);
+            int gold = p.Gold, n = p.Army.Count, cost = p.GuildPrice(1);
+            var hired = p.GuildSlots[1];
+            Assert.That(t.TryApply(TurnAction.GuildHire(1, hired)));
+            Assert.That(t.CanApply(TurnAction.GuildHire(0, p.GuildSlots[0])), Is.False, "one hire a round");
             Assert.That(p.Gold, Is.EqualTo(gold - cost));
-            Assert.That(p.Army.Count, Is.EqualTo(n + 3));
-            Assert.That(p.GuildSlots.All(m => m == null));
+            Assert.That(p.Army, Does.Contain(hired));
+            Assert.That(p.Army.Count, Is.EqualTo(n + 1));
+            Assert.That(p.GuildSlots[1], Is.Null);
             FinishRound(g);
             g.BeginRound();
-            Assert.That(p.GuildSlots[0], Is.Null);
-            Assert.That(p.GuildSlots[1], Is.Null);
+            Assert.That(p.GuildSlots[0], Is.Null, "the hired slot moved down empty");
             Assert.That(p.GuildSlots[2], Is.Not.Null, "one arrives each round");
+            Assert.That(g.BuyTurn(0).CanApply(TurnAction.GuildHire(2, p.GuildSlots[2])), "a new round, a new hire");
         }
 
         [Test]

@@ -118,11 +118,11 @@ namespace Hommage.Core.Economy
         public int MasonryCorpsesPerGold { get; set; } = 5;
         /// <summary>Mercenary Guild (Orcs, user 28 Dec): gold off per slot toward the cheapest (-2/-1/0), and the rounds the
         /// T3.5 and T5.5 mercenaries join its offers.</summary>
-        public int GuildDiscount { get; set; } = 1;
+        public int GuildDiscount { get; set; } = 0;   // user, 28 Dec: no discounts (it was -2/-1/full: Orcs 84%)
         public int GuildT3From { get; set; } = 6;
         public int GuildT5From { get; set; } = 14;
         /// <summary>Mercenary Guild hires a round (0 = as many as you like, the user's choice; sim: --rule GuildHiresPerRound=1).</summary>
-        public int GuildHiresPerRound { get; set; } = 0;
+        public int GuildHiresPerRound { get; set; } = 1;   // user, 28 Dec: one a round (it was unlimited)
         /// <summary>Mercenary Guild: the offers move down and a new one arrives every this many rounds (1 = every round, the
         /// user's design; sim: --rule GuildArrivalEvery=2).</summary>
         public int GuildArrivalEvery { get; set; } = 1;

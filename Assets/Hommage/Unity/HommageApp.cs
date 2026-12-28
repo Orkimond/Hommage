@@ -728,7 +728,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r2812d";
+        const string RulesVersion = "r2812e";
 
         void PollOnline()
         {
@@ -1832,12 +1832,16 @@ namespace Hommage.UnityUI
                     break;
                 }
                 case Extras.MercenaryGuild:   // user, 28 Dec
-                    Line("Three mercenaries for hire: each round the cheapest leaves, the others get 1 gold cheaper and a new one arrives. Hire as many as you like.");
+                    Line(rules.GuildDiscount > 0
+                        ? "Three mercenaries for hire: each round the cheapest leaves, the others get cheaper and a new one arrives."
+                        : "Three mercenaries for hire: each round the oldest leaves and a new one arrives."
+                        + (rules.GuildHiresPerRound > 0 ? $" Hire {(rules.GuildHiresPerRound == 1 ? "one" : rules.GuildHiresPerRound.ToString())} a round." : " Hire as many as you like."));
                     for (int i = 0; i < PlayerState.GuildSlotCount; i++)
                     {
                         var m = you.GuildSlots[i];
                         var row = Buttons();
-                        string tag = i == 0 ? "2 gold off, leaves after this round" : i == 1 ? "1 gold off" : "full price";
+                        int off = rules.GuildDiscount * (PlayerState.GuildSlotCount - 1 - i);
+                        string tag = (off > 0 ? $"{off} gold off" : "") + (i == 0 ? (off > 0 ? ", " : "") + "leaves after this round" : i == PlayerState.GuildSlotCount - 1 ? (off > 0 ? ", " : "") + "new" : "");
                         if (m == null) { Ui.Layout(Ui.Label(row.transform, $"<color={Ui.MutedHex}>Empty: a new mercenary arrives next round</color>", 14, Ui.Ink), flexW: 1); continue; }
                         Ui.Layout(Ui.Label(row.transform, $"<b>{m.Name}</b>  <color={Ui.MutedHex}>T{m.TierLabel} · {m.Attack}/{m.Health}{(m.Keywords.Count > 0 ? " · " + string.Join(", ", m.Keywords) : "")} · {tag}</color>", 14, Ui.Ink), flexW: 1);
                         ActionButton(row.transform, "Hire", TurnAction.GuildHire(i, m));

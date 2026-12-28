@@ -415,8 +415,15 @@ namespace Hommage.Core.AI
                     return new VarietyOption { Cost = c, Gain = v.ItemValue(o.Item, round) - g * c, Actions = { a } };
                 }));
 
-            // Mercenary Guild (28 Dec): each offer on its own (hire as many as you like)
-            if (!noEconomy)
+            // Mercenary Guild (28 Dec): one group when it hires out one a round (pick the best), else each offer on its own
+            if (!noEconomy && rules.GuildHiresPerRound == 1)
+                AddGroup(Enumerable.Range(0, PlayerState.GuildSlotCount).Where(i => p.GuildSlots[i] != null).Select(i =>
+                {
+                    var a = TurnAction.GuildHire(i, p.GuildSlots[i]);
+                    int c = p.CostOf(a);
+                    return new VarietyOption { Cost = c, Gain = v.Unit(p.GuildSlots[i], round) - g * c, Actions = { a } };
+                }));
+            else if (!noEconomy)
                 for (int i = 0; i < PlayerState.GuildSlotCount; i++)
                 {
                     var m = p.GuildSlots[i];
