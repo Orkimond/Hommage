@@ -33,6 +33,8 @@
 *.aab
 *.unitypackage
 *.app
+# the WebGL build leaves its Burst output at the project root
+/Data/Plugins/
 
 # Crash reports
 sysinfo.txt

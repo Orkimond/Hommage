@@ -99,6 +99,48 @@ namespace Hommage.EditorTools
             if (Application.isBatchMode) EditorApplication.Exit(s.result == BuildResult.Succeeded ? 0 : 1);
         }
 
+        public const string WebGLPath = "Builds/WebGL";
+
+        /// <summary>
+        /// Browser build (29 Dec: the Apple version without a Mac, played in Safari on an iPhone). Uncompressed, so any plain
+        /// web server serves it; saved games persist in the browser's storage; no online play (a browser has no sockets).
+        /// Serve it on the home network only: it carries the private placeholder art, so never host it publicly.
+        /// </summary>
+        [MenuItem("Hommage/Build WebGL (browser)")]
+        public static void BuildWebGL()
+        {
+            CreateScene();   // always: the scene is generated, and this wires the current data files (units, AI values, Hard AI)
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+            PlayerSettings.WebGL.decompressionFallback = false;
+            PlayerSettings.WebGL.threadsSupport = false;
+            PlayerSettings.WebGL.dataCaching = false;   // served from the PC on the home network anyway: no point filling the phone's storage
+            Directory.CreateDirectory(WebGLPath);
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = WebGLPath,
+                target = BuildTarget.WebGL,
+                options = BuildOptions.None,
+            });
+            var s = report.summary;
+            if (s.result == BuildResult.Succeeded) PatchWebPage(Path.Combine(WebGLPath, "index.html"));
+            Debug.Log($"[Hommage] WebGL build {s.result}: {Path.GetFullPath(WebGLPath)} ({s.totalSize / (1024 * 1024)} MB, {s.totalTime.TotalSeconds:0}s, {s.totalErrors} errors)");
+            if (Application.isBatchMode) EditorApplication.Exit(s.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
+        /// <summary>The built page: saves sync to the browser's storage, a plain title, and full screen when added to an iPhone's home screen.</summary>
+        static void PatchWebPage(string path)
+        {
+            if (!File.Exists(path)) return;
+            var html = File.ReadAllText(path);
+            const string sync = "// config.autoSyncPersistentDataPath = true;";
+            if (!html.Contains(sync)) Debug.LogWarning("[Hommage] WebGL page: the autoSyncPersistentDataPath line is missing, saved games may not persist");
+            html = html.Replace(sync, "config.autoSyncPersistentDataPath = true;   // Hommage: saved games survive a reload")
+                       .Replace("<title>Unity Web Player | ", "<title>")
+                       .Replace("<meta charset=\"utf-8\">", "<meta charset=\"utf-8\">\n    <meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n    <meta name=\"mobile-web-app-capable\" content=\"yes\">\n    <meta name=\"apple-mobile-web-app-title\" content=\"Hommage\">");
+            File.WriteAllText(path, html);
+        }
+
         /// <summary>Batch mode: create the scene and exit.</summary>
         public static void CreateSceneBatch()
         {

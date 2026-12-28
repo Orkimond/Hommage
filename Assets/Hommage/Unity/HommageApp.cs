@@ -255,7 +255,7 @@ namespace Hommage.UnityUI
                 Debug.Log(hardJudge != null ? $"[Hommage] Expert AI (Hard v2): search over {hardStyleTables.Count} styles with the position judge" : "[Hommage] Expert AI (Hard v1): network + opening book");
                 if (hardJudge != null)   // Hard AI v2 (23 Dec): search over strategy styles, judged by the position network
                     return new SearchAI(gameData, hardBrain, hardValues, hardJudge, hardStyleTables, "Expert AI")
-                        { Book = hardBook, OpponentModel = valueTable, Parallel = true, StrategyBrains = hardStrategies, StrategyBook = hardStrategyBook };
+                        { Book = hardBook, OpponentModel = valueTable, Parallel = !Ui.Web, StrategyBrains = hardStrategies, StrategyBook = hardStrategyBook };
                 return new NeuralAI(hardBrain, hardValues, "Expert AI") { Book = hardBook, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = valueTable };   // look-ahead: +5-10 points (22 Dec)
             }
             catch (Exception e)
@@ -1101,9 +1101,12 @@ namespace Hommage.UnityUI
             var tut = Ui.Btn(buttons.transform, portrait ? "<b>Tutorials</b>" : newPlayer ? "<b>Tutorials</b>  <size=13>start here</size>" : "<b>Tutorials</b>  <size=13>guided games</size>",
                 () => { tutorialsWindow = true; Render(); }, newPlayer ? Color.Lerp(Ui.Raised, Ui.Accent, 0.45f) : Ui.Raised, 18, sound: "open");
             Ui.Layout(tut, flexW: 1, flexH: 1);
-            var online = Ui.Btn(buttons.transform, portrait ? "<b>Online</b>" : "<b>Play online</b>  <size=13>against a person</size>",
-                () => TryPlay(true, () => { onlineView = "menu"; onlineError = null; Render(); }), Color.Lerp(Ui.Raised, Ui.Good, 0.35f), 18, sound: "open");
-            Ui.Layout(online, flexW: 1, flexH: 1);
+            if (!Ui.Web)   // the browser build has no sockets
+            {
+                var online = Ui.Btn(buttons.transform, portrait ? "<b>Online</b>" : "<b>Play online</b>  <size=13>against a person</size>",
+                    () => TryPlay(true, () => { onlineView = "menu"; onlineError = null; Render(); }), Color.Lerp(Ui.Raised, Ui.Good, 0.35f), 18, sound: "open");
+                Ui.Layout(online, flexW: 1, flexH: 1);
+            }
             var start = Ui.Btn(buttons.transform, "Start game", () => TryPlay(false, () => { tutorialOn = false; StartGame(); }), Ui.Accent, 22, sound: "confirm");
             Ui.Layout(start, flexW: 2, flexH: 1);
             start.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;

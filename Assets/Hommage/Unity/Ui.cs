@@ -171,6 +171,8 @@ namespace Hommage.UnityUI
 
         /// <summary>Phone layout: true on phones, or with -mobileLayout on the command line (for testing on PC).</summary>
         public static readonly bool Mobile = Application.isMobilePlatform || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mobileLayout") >= 0;
+        /// <summary>The browser build (29 Dec, for iPhones via Safari): no threads and no TCP sockets, so no online play and no parallel search.</summary>
+        public static readonly bool Web = Application.platform == RuntimePlatform.WebGLPlayer;
         /// <summary>All UI text is this much larger than the sizes in the code (cards excluded: they have a fixed layout).</summary>
         public static float TextScale = 1.2f;
         /// <summary>Set while building a card so its text keeps its designed size.</summary>
