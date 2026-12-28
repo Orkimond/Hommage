@@ -205,6 +205,7 @@ namespace Hommage.Core.Economy
         {
             guildHires = 0;
             if (!HasExtra(Extras.MercenaryGuild)) return;
+            if (rules.GuildArrivalEvery > 1 && (round - ExtraBuiltRound(Extras.MercenaryGuild)) % rules.GuildArrivalEvery != 0) return;
             for (int i = 0; i < GuildSlotCount - 1; i++) guildSlots[i] = guildSlots[i + 1];
             guildSlots[GuildSlotCount - 1] = null;
             guildSlots[GuildSlotCount - 1] = GuildDraw(round);
