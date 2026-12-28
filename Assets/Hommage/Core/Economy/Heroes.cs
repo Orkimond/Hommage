@@ -98,7 +98,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Thalia the Warden", Faction = "Elves", GoldDelta = 3, WaystoneTiers = new[] { 3, 4 },
+                Name = "Thalia the Warden", Faction = "Elves", GoldDelta = 2, WaystoneTiers = new[] { 3, 4 },
                 Description = "Waystones: each round you buy a T3 or T4 unit, that pool ticks a round sooner (once per tier per round). Start with {gold} gold.",
             },
             new HeroDef
@@ -138,14 +138,14 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Witch King", Faction = "Undead", GoldDelta = -1,
+                Name = "Witch King", Faction = "Undead", GoldDelta = -2,
                 UnitMods = { new UnitMod { Unit = "Wight", Add = new[] { "Horde" } }, new UnitMod { Unit = "Banshee", Add = new[] { "Horde" } } },
                 UnitCostDelta = { ["Wight"] = 1, ["Banshee"] = 1 }, FactionBuildingCostDelta = { [2] = 1 },
                 Description = "Wights and Banshees have Horde, but cost 1 more, and Pairing II costs 1 more.",
             },
             new HeroDef
             {
-                Name = "Dracula", Faction = "Undead", GoldDelta = 1, EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = -1, SurchargeUpgrade = 9,   // tuned 23 Dec (overnight, measured with the Hard AI)
+                Name = "Dracula", Faction = "Undead", GoldDelta = 2, EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = -1, SurchargeUpgrade = 9,   // tuned 23 Dec (overnight, measured with the Hard AI)
                 UnitMods =
                 {
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 1" }, Remove = new[] { "Revive" } },

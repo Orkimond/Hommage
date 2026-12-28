@@ -82,7 +82,7 @@ namespace Hommage.Core.Play
                 Blurb = "Undead against Humans, first to 6 wins: Horde stacks, the Graveyard's corpses, Revive, and Wound against healers.",
                 Unlocks = "playing the Undead",
                 // Healers early (Gwendalyn's Priests grow from the start): Wound beats them
-                MakeOpponent = () => new TutorialAI("Tutorial: Abbess", 0.6,   // 27 Dec: 0.85 -> 0.8 after the tune (Zombie building 5); -> 0.6 once Heal removes debuffs
+                MakeOpponent = () => new TutorialAI("Tutorial: Abbess", 0.5,   // 27 Dec: 0.85 -> 0.8 after the tune (Zombie building 5); -> 0.6 once Heal removes debuffs; 29 Dec: 0.5 after tune 68
                     TutorialAI.Buy("Spearman", max: 2, until: 2),
                     TutorialAI.Build(3, from: 2),
                     TutorialAI.Buy("Priest", max: 2, ownAtMost: 3),
