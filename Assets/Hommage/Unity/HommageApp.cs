@@ -728,7 +728,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r2812g";
+        const string RulesVersion = "r2812h";
 
         void PollOnline()
         {
@@ -1757,7 +1757,7 @@ namespace Hommage.UnityUI
             switch (e.Name)
             {
                 case Extras.MoneyLender:
-                    if (you.LoanDue > 0) Line($"Owed: <b>{you.NextLoan.amount}</b> gold comes off at the start of round {you.NextLoan.due}" + (you.LoanDue > you.NextLoan.amount ? $" ({you.LoanDue} in all)." : "."));
+                    if (you.LoanDue > 0) Line($"Owed: <b>{you.NextLoan.amount}</b> gold comes off at the start of round {you.NextLoan.due}" + (you.LoanDue > you.NextLoan.amount ? $" ({you.LoanDue} in all)." : ".") + (rules.LoanOneAtATime ? " A new loan waits until it is paid." : ""));
                     else if (you.CanLoan) Line($"A loan gives you <b>{you.LoanAmount}</b> gold now (this round's income); in round {session.Round + System.Math.Max(1, rules.LoanDelay)} you get <b>{you.LoanAmount + rules.LoanInterest}</b> less.");
                     else Line($"<color={Ui.MutedHex}>No loan this round (there is no income to borrow).</color>");
                     if (you.CanLoan) ActionButton(Buttons().transform, $"Take a loan  +{you.LoanAmount}", TurnAction.Loan());

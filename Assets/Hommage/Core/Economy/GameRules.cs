@@ -150,8 +150,8 @@ namespace Hommage.Core.Economy
         public int LoanDelay { get; set; } = 2;
         /// <summary>Money Lender: what you can't pay back stays owed and comes off the next round (false: it is forgiven, as
         /// until 28 Dec); and whether a new loan has to wait until the last one is paid. Sim: --rule LoanCarryOver=true.</summary>
-        public bool LoanCarryOver { get; set; } = false;
-        public bool LoanOneAtATime { get; set; } = false;
+        public bool LoanCarryOver { get; set; } = true;    // user, 28 Dec night: chained 2-round loans put Humans at 87%
+        public bool LoanOneAtATime { get; set; } = true;
         /// <summary>Bank: the most one deposit can be, the rounds until it comes back, what it is multiplied by, deposits at once.</summary>
         public int BankMaxDeposit { get; set; } = 5;
         public int BankDelay { get; set; } = 3;

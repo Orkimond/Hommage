@@ -90,12 +90,39 @@ namespace Hommage.Core.Tests
             g.BeginRound();
             Assert.That(p.Gold, Is.EqualTo(after + g.CurrentIncome + 1), "nothing comes off the next round");
             Assert.That(p.LoanDue, Is.EqualTo(income + 2));
-            Assert.That(g.BuyTurn(0).CanApply(TurnAction.Loan()), "a new round, a new loan");
+            Assert.That(g.BuyTurn(0).CanApply(TurnAction.Loan()), Is.False, "one loan at a time (user, 28 Dec night)");
             FinishRound(g);
             after = p.Gold;
             g.BeginRound();
             Assert.That(p.Gold, Is.EqualTo(after + g.CurrentIncome + 1 - (income + 2)), "two rounds later it comes off");
             Assert.That(p.LoanDue, Is.EqualTo(0));
+            Assert.That(g.BuyTurn(0).CanApply(TurnAction.Loan()), "paid back: a new loan");
+        }
+
+        [Test]
+        public void MoneyLender_WhatYouCantPayComesOffTheRoundAfter()
+        {
+            var rules = Rules();
+            rules.LoanInterest = 20;   // more than a round's gold: there is always something left owed
+            var g = NewGame("Humans", rules: rules);
+            g.BeginRound();
+            var p = g.Players[0];
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.MoneyLender)));
+            FinishRound(g);
+            g.BeginRound();   // round 2: borrow
+            int owed = g.CurrentIncome + 20;
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.Loan()));
+            FinishRound(g);
+            g.BeginRound();   // round 3
+            FinishRound(g);
+            p.Gold = 0;   // spent everything before round 4's income
+            g.BeginRound();   // round 4: the loan is due
+            int short_ = owed - (g.CurrentIncome + 1);
+            Assert.That(short_, Is.GreaterThan(0));
+            Assert.That(p.Gold, Is.EqualTo(0), "all it had went to the loan");
+            Assert.That(p.LoanDue, Is.EqualTo(short_), "what you could not pay is still owed");
+            Assert.That(p.NextLoan.due, Is.EqualTo(g.Round + 1), "and comes off the round after");
+            Assert.That(g.BuyTurn(0).CanApply(TurnAction.Loan()), Is.False, "not while you still owe");
         }
 
         [Test]

@@ -298,7 +298,7 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = Treasury, EconomyTest = true, DefaultCost = 8, Description = "At the end of each round, +1 gold per 5 unspent gold (max +3)." },
             // Faction economy buildings (user, 26 Dec night): +1 gold per turn each, and a unique effect. Prices are the user's.
             new ExtraDef { Name = MoneyLender, Faction = "Humans", FactionEconomy = true, DefaultCost = 8,   // user, 28 Dec: 8, repaid 2 rounds later
-                Description = "+1 gold per turn. Once a round you may take a loan of this round's income: two rounds later you get that much + 2 less." },
+                Description = "+1 gold per turn. Take a loan of this round's income (one at a time): two rounds later you get that much + 2 less; what you can't pay then comes off the round after." },
             new ExtraDef { Name = Bank, Faction = "Elves", FactionEconomy = true, DefaultCost = 10,   // user, 28 Dec: 10
                 Description = "+1 gold per turn. Deposit up to 5 gold (one deposit at a time): 3 rounds later you get it back doubled." },
             // Bone Masonry (user, 28 Dec; was the Organ Harvester): corpses, and they pay for buildings.
