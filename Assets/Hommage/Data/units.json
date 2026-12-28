@@ -50,8 +50,8 @@
           "base":    { "name": "Longbowman",        "cost":  6, "building":  8, "attack": 3, "health":  3, "keywords": ["Ranged", "Hunter"] },
           "upgrade": { "name": "Sniper",            "cost": 12, "building": 10, "attack": 2, "health":  3, "keywords": ["Ranged", "Attacks 2", "Pierce", "Hunter", "Headshot"] } },
         { "tier": 5,
-          "base":    { "name": "Dragon",            "cost": 15, "building": 17, "attack": 4, "health":  6, "keywords": ["Armor 1", "Flying", "Applies Burn 1", "Immune 1"] },
-          "upgrade": { "name": "Elder Dragon",      "cost": 21, "building": 18, "attack": 5, "health":  8, "keywords": ["Armor 1", "Flying", "Applies Burn 2", "Immune 1"] } }
+          "base":    { "name": "Dragon",            "cost": 15, "building": 16, "attack": 4, "health":  6, "keywords": ["Armor 1", "Flying", "Applies Burn 1", "Immune 1"] },
+          "upgrade": { "name": "Elder Dragon",      "cost": 21, "building": 17, "attack": 5, "health":  8, "keywords": ["Armor 1", "Flying", "Applies Burn 2", "Immune 1"] } }
       ]
     },
     {
@@ -81,7 +81,7 @@
           "base":    { "name": "Skeleton",          "cost":  2,                 "attack": 1, "health":  1, "keywords": ["Horde"] },
           "upgrade": { "name": "Skeleton Warrior",  "cost":  5, "building":  8, "attack": 2, "health":  2, "keywords": ["Horde", "Shield"] } },
         { "tier": 2,
-          "base":    { "name": "Zombie",            "cost":  3, "building":  7, "attack": 2, "health":  2, "keywords": ["Horde"] },
+          "base":    { "name": "Zombie",            "cost":  3, "building":  6, "attack": 2, "health":  2, "keywords": ["Horde"] },
           "upgrade": { "name": "Abomination",       "cost":  7, "building":  8, "attack": 2, "health":  3, "keywords": ["Horde", "Heavy 1", "Wound"] } },
         { "tier": 3,
           "base":    { "name": "Wight",             "cost":  4, "building":  6, "attack": 3, "health":  2, "keywords": ["Flying", "Immune 1"] },
@@ -107,8 +107,8 @@
           "base":    { "name": "Stone Golem",       "cost":  5, "building":  6, "attack": 1, "health":  4, "keywords": ["Armor 1", "Shield", "Applies Vulnerable 1", "Immune 1"] },
           "upgrade": { "name": "Iron Golem",        "cost":  9, "building":  8, "attack": 2, "health":  5, "keywords": ["Heavy Armor 1", "Shield", "Applies Vulnerable 2", "Immune 1"] } },
         { "tier": 4,
-          "base":    { "name": "Mage",              "cost":  6, "building":  6, "attack": 2, "health":  3, "keywords": ["Ranged", "Magical Attack", "Sweep"] },
-          "upgrade": { "name": "Archmage",          "cost": 10, "building":  5, "attack": 3, "health":  5, "keywords": ["Ranged", "Advanced Magical Attack", "Sweep"] } },
+          "base":    { "name": "Mage",              "cost":  6, "building":  7, "attack": 2, "health":  3, "keywords": ["Ranged", "Magical Attack", "Sweep"] },
+          "upgrade": { "name": "Archmage",          "cost": 10, "building":  6, "attack": 3, "health":  5, "keywords": ["Ranged", "Advanced Magical Attack", "Sweep"] } },
         { "tier": 5,
           "base":    { "name": "Genie",             "cost":  9, "building": 11, "attack": 3, "health":  5, "keywords": ["Flying", "Random Buff 1"] },
           "upgrade": { "name": "Djinn",             "cost": 15, "building": 17, "attack": 2, "health":  7, "keywords": ["Flying", "Attacks 2", "Harass", "Applies Burn 1", "Random Buff 2"] } }
