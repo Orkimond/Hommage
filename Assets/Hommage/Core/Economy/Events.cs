@@ -281,9 +281,9 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "The first of your units each fight injured but not killed by an attack is healed 1." },
             new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "When your deck runs out, a 1-attack hit with Sweep on the enemy's front unit." },
             new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 7, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3; 3 rounds after that the Longbowman line too (T1-T4)." },
-            new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 12, Description = "Lets you buy potions for each fight." },
+            new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 13, Description = "Lets you buy potions for each fight." },
             new ExtraDef { Name = Bloodlust, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 5, Description = "This fight: all your units +1 attack against injured enemies." },
-            new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 7, Description = "This fight: all your units +1 health." },
+            new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 8, Description = "This fight: all your units +1 health." },
             new ExtraDef { Name = Bravery, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 2, Description = "This fight: all your units have Giant Slayer 1." },
             // Graveyard (user, 28 Dec): holds 30 corpses; corpses buy permanent upgrades (GraveyardUpgrades), no longer units.
             new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 14, Description = "Holds up to 30 corpses (1 for each enemy unit that dies in your fights). Spend corpses on permanent upgrades for your units." },
