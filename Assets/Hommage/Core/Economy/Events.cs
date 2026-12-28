@@ -293,12 +293,13 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = MagesGuild + " IV", Faction = "Mages", Requires = MagesGuild + " III", DefaultCost = 7, Description = "Level 4: four buffs and four debuffs at the start of each fight." },
             new ExtraDef { Name = MagesGuild + " V", Faction = "Mages", Requires = MagesGuild + " IV", DefaultCost = 8, Description = "Level 5: five buffs and five debuffs at the start of each fight." },
             // Recruiting Hall (user, 28 Dec): ticks pool timers rather than adding units (T5 + Hall was too strong), 8 -> 6 gold.
-            new ExtraDef { Name = RecruitingHall, DefaultCost = 6, Description = "Each round, the next tier's pool timer ticks a round sooner: T1, T2 ... T5, then T1 again (unbuilt tiers skipped)." },
+            new ExtraDef { Name = RecruitingHall, DefaultCost = 7,   // user, 29 Dec: two random ticks, 7 (+1)
+                Description = "Each round, two random tiers' pool timers tick a round sooner. One is always a tier whose building you have; the other is wasted if you don't have its building." },
             new ExtraDef { Name = Market, EconomyTest = true, DefaultCost = 10, Description = "+2 income per round." },
             new ExtraDef { Name = Treasury, EconomyTest = true, DefaultCost = 8, Description = "At the end of each round, +1 gold per 5 unspent gold (max +3)." },
             // Faction economy buildings (user, 26 Dec night): +1 gold per turn each, and a unique effect. Prices are the user's.
             new ExtraDef { Name = MoneyLender, Faction = "Humans", FactionEconomy = true, DefaultCost = 8,   // user, 28 Dec: 8, repaid 2 rounds later
-                Description = "+1 gold per turn. Take a loan of this round's income (one at a time): two rounds later you get that much + 2 less; what you can't pay then comes off the round after." },
+                Description = "+1 gold per turn. Take a loan of gold equal to the round number (one at a time): two rounds later you lose gold equal to that round's number; what you can't pay then comes off the round after." },
             new ExtraDef { Name = Bank, Faction = "Elves", FactionEconomy = true, DefaultCost = 10,   // user, 28 Dec: 10
                 Description = "+1 gold per turn. Deposit up to 5 gold (one deposit at a time): 3 rounds later you get it back doubled." },
             // Bone Masonry (user, 28 Dec; was the Organ Harvester): corpses, and they pay for buildings.

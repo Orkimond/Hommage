@@ -232,7 +232,7 @@ namespace Hommage.Core.AI
         {
             int l = p.LoanAmount;
             var with = PlanTurn(p, round, rules, v, null, null, l);
-            double gain = with.Gain + v.Gold.At(round) * l - v.ExtraRamp(FactionValues.LoanKey, round) * v.Gold.At(round + Math.Max(1, rules.LoanDelay)) * (l + rules.LoanInterest);
+            double gain = with.Gain + v.Gold.At(round) * l - v.ExtraRamp(FactionValues.LoanKey, round) * v.Gold.At(round + Math.Max(1, rules.LoanDelay)) * p.LoanRepayment;
             if (gain <= plan.Gain + 1e-9) return plan;
             return new TurnPlan { Gain = gain, Spent = with.Spent, Actions = new[] { TurnAction.Loan() }.Concat(with.Actions).ToList() };
         }

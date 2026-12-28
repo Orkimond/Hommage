@@ -67,6 +67,7 @@ namespace Hommage.Core.Economy
             Rng = rng ?? throw new ArgumentNullException(nameof(rng));
             players = new[] { new PlayerState(0, factionA, Rules), new PlayerState(1, factionB, Rules) };
             for (int i = 0; i < 2; i++) players[i].SeedGuild(Rng.Seed * 0x9E3779B97F4A7C15UL + (ulong)i + 1);   // the Guild's own draws (28 Dec)
+            for (int i = 0; i < 2; i++) players[i].SeedHall(Rng.Seed * 0xD6E8FEB86659FD93UL + (ulong)i + 7);    // the Recruiting Hall's (29 Dec)
             controllers = new[]
             {
                 controllerA ?? throw new ArgumentNullException(nameof(controllerA)),

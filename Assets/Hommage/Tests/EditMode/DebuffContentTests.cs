@@ -138,6 +138,12 @@ namespace Hommage.Core.Tests
             Assert.That((elder.Health, elder.Heavy, elder.AppliesBurn), Is.EqualTo((8, 0, 2)));
             Assert.That(T.Data.Unit("Arbelist").Skyhunter, Is.EqualTo(1));
             Assert.That(RoundModifier.Bank().Any(m => m.Name.StartsWith("Destroy half")), Is.False);
+            // user, 29 Dec: Orcs - Wolf Riders +1 health and Pack Hunters (Warg Riders too), Ogres Half-Ranged, Giant Warrior Armor 1
+            Assert.That((T.Data.Unit("Wolf Rider").Health, T.Data.Unit("Wolf Rider").PackHunters, T.Data.Unit("Warg Rider").PackHunters), Is.EqualTo((3, true, true)));
+            foreach (var ogre in new[] { "Ogre", "Ogre Rockthrower" })
+                Assert.That((T.Data.Unit(ogre).HalfRanged, T.Data.Unit(ogre).Ranged), Is.EqualTo((true, false)), ogre);
+            Assert.That(T.Data.Unit("Giant Warrior").Armor, Is.EqualTo(1));
+            Assert.That(T.Data.Unit("Berserker").Cost, Is.EqualTo(8));
         }
     }
 }

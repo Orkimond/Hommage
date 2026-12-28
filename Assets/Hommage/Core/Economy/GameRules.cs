@@ -86,7 +86,7 @@ namespace Hommage.Core.Economy
             // overnight tuning 21 Dec (TestResults/overnight-tuning*.txt):
             ["Humans:1"] = 15, ["Humans:2"] = 24, ["Humans:3"] = 36,   // Pairing II 24: 22 Dec
             ["Elves:1"] = 13, ["Elves:2"] = 19, ["Elves:3"] = 33,      // stage A search (21 Dec); Pairing II 15: 22 Dec
-            ["Orcs:1"] = 8, ["Orcs:2"] = 9, ["Orcs:3"] = 30,        // Orc Pairing I >= 8 (user); stage C search 10
+            ["Orcs:1"] = 9, ["Orcs:2"] = 9, ["Orcs:3"] = 30,        // Orc Pairing I >= 8 (user); stage C search 10; 29 Dec (user): Pairing I +1
             ["Undead:1"] = 8, ["Undead:2"] = 13, ["Undead:3"] = 16,    // Undead II 9, III 16
             ["Mages:1"] = 9, ["Mages:2"] = 17, ["Mages:3"] = 28,      // Mages (24 Dec): tuned with Hard v2 from Pairing I 11, II 16, University 40
         };
@@ -152,6 +152,12 @@ namespace Hommage.Core.Economy
         /// until 28 Dec); and whether a new loan has to wait until the last one is paid. Sim: --rule LoanCarryOver=true.</summary>
         public bool LoanCarryOver { get; set; } = true;    // user, 28 Dec night: chained 2-round loans put Humans at 87%
         public bool LoanOneAtATime { get; set; } = true;
+        /// <summary>Money Lender (user, 29 Dec): a loan is the round number in gold, and what comes off LoanDelay rounds later is that
+        /// round's number (so LoanDelay more); false: this round's income, paid back with LoanInterest more.</summary>
+        public bool LoanByRound { get; set; } = true;
+        /// <summary>Recruiting Hall (user, 29 Dec): each round two random tier timers tick a round sooner - one always on a built tier,
+        /// the other may land on an unbuilt one and be wasted. False: one tick a round, on the built tiers in turn (28 Dec).</summary>
+        public bool HallRandom { get; set; } = true;
         /// <summary>Bank: the most one deposit can be, the rounds until it comes back, what it is multiplied by, deposits at once.</summary>
         public int BankMaxDeposit { get; set; } = 5;
         public int BankDelay { get; set; } = 3;

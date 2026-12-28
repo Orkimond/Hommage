@@ -24,6 +24,8 @@ namespace Hommage.Core.Combat
         Machine,
         /// <summary>A buff or debuff is given (Mages): Actor gives Target the status in Note (Actor may be null: the Mages Guild).</summary>
         Status,
+        /// <summary>Pack Hunters (29 Dec): Actor, single on the table, leaves its place and pairs up on top of Target, another single one.</summary>
+        PackJoined,
     }
 
     /// <summary>
@@ -77,6 +79,7 @@ namespace Hommage.Core.Combat
                 case FightEventType.WaitingStrikes: return $"{a} (waiting) strikes the new arrival {t}";
                 case FightEventType.FightEnd: return Note;
                 case FightEventType.Paired: return $"{a} pairs up on top of {t}";
+                case FightEventType.PackJoined: return $"{a} joins {t} as a pair (Pack Hunters)";
                 case FightEventType.Revived: return $"{a} brings {t} back with {Amount} health";
                 case FightEventType.PairSpill: return $"{a}'s leftover damage spills into {t} for {Amount} -> {hp}";
                 case FightEventType.Machine: return $"{a} hits {t} for {Amount} -> {hp}";

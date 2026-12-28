@@ -185,5 +185,75 @@ namespace Hommage.Core.Tests
                 for (int k = 1; k <= FactionBuildings.Count; k++) if (g.Players[0].HasFactionBuilding(k)) built++;
             }
             Assert.That(built, Is.GreaterThan(0), "the value AI buys faction buildings");
-        }    }
+        }
+
+        // ---------- Pack Hunters (Wolf and Warg Riders, user 29 Dec) ----------
+
+        static readonly UnitDef PackWolf = U("Wolf", 2, 3, "Mounted", "Pack Hunters"), PackWarg = U("Warg", 3, 9, "Mounted", "Pack Hunters");
+        static int PackPairs(UnitDef d) => d.PackHunters ? 2 : 1;
+
+        [Test]
+        public void PackHunters_LeftAloneWhenItsPartnerDies_JoinsAnotherSingleOne()
+        {
+            // B first. A: the Warg comes alone, then two Wolves pair up; the Brute kills the top Wolf, and the one underneath joins the Warg.
+            var f = new Fight(new[] { PackWarg, PackWolf, PackWolf }, new[] { U("Brute", 3, 12) }, 1, null, stackSize: PackPairs);
+            f.Step();   // B plays the Brute (no target: waits)
+            f.Step();   // A plays the Warg alone; the Brute strikes it, it hits back; no other single Pack Hunters yet
+            Assert.That(f.A.Queue.Count, Is.EqualTo(1));
+            Assert.That(f.Events.Any(e => e.Type == FightEventType.PackJoined), Is.False);
+            f.Step();   // the Brute hits the Warg
+            f.Step();   // A plays a Wolf, its twin on top: [Wolf pair, Warg]
+            Assert.That(f.A.Queue.Count, Is.EqualTo(2));
+            f.Step();   // the Brute kills the top Wolf (3 damage, nothing spills)
+            var joined = f.Events.Single(e => e.Type == FightEventType.PackJoined);
+            Assert.That(joined.Actor.Def.Name, Is.EqualTo("Wolf"));
+            Assert.That(joined.Target.Def.Name, Is.EqualTo("Warg"));
+            Assert.That(f.A.Queue.Count, Is.EqualTo(1), "the lone Wolf left its place and joined the Warg");
+            Assert.That(f.A.Queue[0].Stack().Select(u => u.Def.Name), Is.EqualTo(new[] { "Wolf", "Warg" }), "on top, like a pair from the deck");
+        }
+
+        [Test]
+        public void PackHunters_PlayedAlone_JoinsASingleOneAfterAttacking()
+        {
+            // A first: two Wolves pair up and the Brute kills the top one; then the Warg comes alone, attacks, and joins the lone Wolf.
+            var f = new Fight(new[] { PackWolf, PackWolf, PackWarg }, new[] { U("Brute", 3, 30) }, 0, null, stackSize: PackPairs);
+            f.Step();   // A: the Wolf pair (waits: no enemy yet)
+            f.Step();   // B plays the Brute: the pair strikes it, then it kills the top Wolf
+            Assert.That(f.A.Queue.Count, Is.EqualTo(1));
+            Assert.That(f.A.Queue[0].Partner, Is.Null, "one lone Wolf left, and no other single Pack Hunters to join");
+            int brute = Find(f, "Brute").Health;
+            f.Step();   // A plays the Warg alone: it attacks first, then joins the Wolf
+            Assert.That(Find(f, "Brute").Health, Is.EqualTo(brute - 3), "it attacks before it joins");
+            Assert.That(f.A.Queue.Count, Is.EqualTo(1));
+            Assert.That(f.A.Queue[0].Stack().Select(u => u.Def.Name), Is.EqualTo(new[] { "Warg", "Wolf" }));
+            Assert.That(f.Events.Last(e => e.Type == FightEventType.PackJoined).Actor.Def.Name, Is.EqualTo("Warg"));
+        }
+
+        [Test]
+        public void PackHunters_NeedPairingActive()
+        {
+            var f = new Fight(new[] { PackWolf, PackWolf, PackWarg }, new[] { U("Brute", 3, 30) }, 0, null, stackSize: null);
+            f.Run();
+            Assert.That(f.Events.Any(e => e.Type == FightEventType.PackJoined), Is.False, "no pairing for their tier: they stay single");
+        }
+
+        [Test]
+        public void PackHunters_RandomFights_NeverMoreThanAPair_AndAlwaysEnd()
+        {
+            var rng = new SeededRng(29);
+            int joins = 0;
+            for (int n = 0; n < 300; n++)
+            {
+                var a = Enumerable.Range(0, 2 + rng.Next(6)).Select(_ => rng.Next(2) == 0 ? PackWolf : PackWarg).ToArray();
+                var b = Enumerable.Range(0, 1 + rng.Next(5)).Select(i => U("E" + i, 1 + rng.Next(4), 2 + rng.Next(8), rng.Next(3) == 0 ? "Cleave" : "Mounted")).ToArray();
+                var f = new Fight(a, b, rng.Next(2), new SeededRng((ulong)n + 1), stackSize: PackPairs);
+                while (f.Step())
+                    foreach (var top in f.A.Queue)
+                        Assert.That(top.Stack().Count, Is.LessThanOrEqualTo(2), "Pack Hunters only ever make pairs");
+                Assert.That(f.IsOver);
+                joins += f.Events.Count(e => e.Type == FightEventType.PackJoined);
+            }
+            Assert.That(joins, Is.GreaterThan(0), "and they do regroup");
+        }
+    }
 }

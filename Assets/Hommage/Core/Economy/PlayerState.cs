@@ -116,8 +116,10 @@ namespace Hommage.Core.Economy
         /// <summary>The next loan repayment (amount, round), or (0, 0).</summary>
         public (int amount, int due) NextLoan => loans.Count == 0 ? (0, 0) : loans.OrderBy(l => l.due).First();
         int loanRound;
-        /// <summary>Money Lender: what a loan gives now (this round's income); it costs that + LoanInterest next round.</summary>
-        public int LoanAmount => RoundIncome;
+        /// <summary>Money Lender: what a loan gives now - the round number (29 Dec; before: this round's income).</summary>
+        public int LoanAmount => rules.LoanByRound ? Round : RoundIncome;
+        /// <summary>Money Lender: what a loan taken now costs when it is due - that round's number (29 Dec), or the loan + LoanInterest.</summary>
+        public int LoanRepayment => rules.LoanByRound ? Round + Math.Max(1, rules.LoanDelay) : LoanAmount + rules.LoanInterest;
         /// <summary>A Bank deposit: Payout comes back at the start of round Due.</summary>
         public readonly struct BankDeposit
         {
@@ -189,6 +191,37 @@ namespace Hommage.Core.Economy
         /// <summary>The Guild's own draws (seeded from the game's seed, so both players' clients agree in online games).</summary>
         Sim.SeededRng guildRng;
         internal void SeedGuild(ulong seed) => guildRng = new Sim.SeededRng(seed);
+        /// <summary>The Recruiting Hall's own draws (29 Dec), seeded from the game's seed like the Guild's.</summary>
+        Sim.SeededRng hallRng;
+        internal void SeedHall(ulong seed) => hallRng = new Sim.SeededRng(seed);
+
+        /// <summary>
+        /// Recruiting Hall (user, 29 Dec): the tiers its two ticks land on this round, built ones only (a tick on an unbuilt tier
+        /// is wasted). A random tier first; if you have its building, the second is a random other tier (maybe unbuilt);
+        /// if not, the second is a random tier you have the building for - so one tick always lands.
+        /// </summary>
+        internal static List<int> HallPicks(IReadOnlyList<int> tiers, Func<int, bool> built, Sim.SeededRng rng)
+        {
+            var picks = new List<int>();
+            if (tiers.Count == 0) return picks;
+            int first = tiers[rng.Next(tiers.Count)];
+            if (built(first))
+            {
+                picks.Add(first);
+                var others = tiers.Where(t => t != first).ToList();
+                if (others.Count > 0)
+                {
+                    int second = others[rng.Next(others.Count)];
+                    if (built(second)) picks.Add(second);
+                }
+            }
+            else
+            {
+                var have = tiers.Where(built).ToList();
+                if (have.Count > 0) picks.Add(have[rng.Next(have.Count)]);
+            }
+            return picks;
+        }
         /// <summary>A Guild slot's price: 2, 1 or 0 gold off (at least 1).</summary>
         public int GuildPrice(int slot) => slot < 0 || slot >= GuildOffers || guildSlots[slot] == null ? 0
             : Math.Max(1, guildSlots[slot].Cost - rules.GuildDiscount * (GuildOffers - 1 - slot) + rules.GuildMarkup * slot);
@@ -313,6 +346,7 @@ namespace Hommage.Core.Economy
             c.CorpsesForBuildings = CorpsesForBuildings;
             Array.Copy(guildSlots, c.guildSlots, GuildSlotCount);
             c.guildRng = guildRng?.Copy();
+            c.hallRng = hallRng?.Copy();
             c.guildHires = guildHires;
             c.loanRound = loanRound;
             c.loans.AddRange(loans);
@@ -474,7 +508,13 @@ namespace Hommage.Core.Economy
             }
             // Recruiting Hall (user design, 23 Dec; 28 Dec: it ticks, as the user meant, rather than adding 1): from the round
             // after it is built, the next built tier's pool timer moves a round sooner each round (a unit comes when one falls due).
-            if (HasExtra(Extras.RecruitingHall) && ExtraBuiltRound(Extras.RecruitingHall) < round)
+            if (HasExtra(Extras.RecruitingHall) && ExtraBuiltRound(Extras.RecruitingHall) < round && rules.HallRandom)
+            {
+                hallRng ??= new Sim.SeededRng(0x5EED0000UL + (ulong)Index);   // a game always seeds it; a bare player state in a test may not
+                foreach (int t in HallPicks(Faction.Lines.Select(l => l.Tier).ToList(), t => building[t], hallRng))
+                    ShiftPoolTimer(t, 1, round, Extras.RecruitingHall);
+            }
+            else if (HasExtra(Extras.RecruitingHall) && ExtraBuiltRound(Extras.RecruitingHall) < round)
             {
                 var lines = Faction.Lines;
                 for (int k = 0; k < lines.Count; k++)
@@ -824,7 +864,7 @@ namespace Hommage.Core.Economy
                     return;
                 case TurnActionKind.Loan:
                     Gold += LoanAmount;
-                    loans.Add((LoanAmount + rules.LoanInterest, round + Math.Max(1, rules.LoanDelay)));
+                    loans.Add((LoanRepayment, round + Math.Max(1, rules.LoanDelay)));
                     loanRound = round;
                     return;
                 case TurnActionKind.Deposit:

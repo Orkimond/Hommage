@@ -46,7 +46,8 @@ namespace Hommage.UnityUI
             ["Reap"] = "Reap: once per activation, if an attack kills, it attacks again with 1 less attack.",
             ["Taunt"] = "Taunt: while it is on the table, enemy Ranged and Flying units must attack it.",
             ["Skyhunter"] = "Skyhunter x: +x attack against Flying units.",
-            ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight.",
+            ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight; once its Armor is gone, Heavy Armor.",
+            ["Pack"] = "Pack Hunters: once pairing is active for it, a Pack Hunters unit left on its own (its partner died, or it was played alone and has attacked) joins another single Pack Hunters unit on the table as a pair.",
             ["Immune"] = "Immune N: debuffs on it are N smaller (Vulnerable 2 on Immune 1 lands as Vulnerable 1); Blind and Slow are blocked. The Plague passes it by.",
             ["Enrage"] = "Enrage: each time it takes damage and lives, +1 attack for the rest of the fight.",
             ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
@@ -63,7 +64,7 @@ namespace Hommage.UnityUI
         /// <summary>Short forms so long keywords fit a card chip (the tooltip shows the full rules).</summary>
         static string ChipText(string k) => k.Replace("Applies Vulnerable", "Vuln").Replace("Applies Weak", "Weaken").Replace("Applies Burn", "Burn").Replace("Applies Blind", "Blinds").Replace("Applies Slow", "Slows")
             .Replace("Advanced Magical Attack", "Adv. Magic").Replace("Magical Attack", "Magic").Replace("Strengthen Ally", "Str. ally").Replace("Toughen Ally", "Tough ally").Replace("Random Buff", "Buffs")
-            .Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng").Replace("Heavy Armor", "Hvy Armor");
+            .Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng").Replace("Heavy Armor", "Hvy Armor").Replace("Pack Hunters", "Pack");
 
         /// <summary>
         /// The rules text with this card's own keyword (e.g. "First Strike 1") in bold in place of the generic "First Strike x",

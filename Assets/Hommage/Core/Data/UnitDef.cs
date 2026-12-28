@@ -67,8 +67,13 @@ namespace Hommage.Core.Data
         public bool Enrage { get; private set; }
         /// <summary>Skyhunter x: +x attack against Flying units.</summary>
         public int Skyhunter { get; private set; }
-        /// <summary>Breaker: each hit removes 1 Armor from the target for the rest of the fight.</summary>
+        /// <summary>Breaker: each hit removes 1 Armor from the target for the rest of the fight (29 Dec: then Heavy Armor).</summary>
         public bool Breaker { get; private set; }
+        /// <summary>
+        /// Pack Hunters (Wolf and Warg Riders, user 29 Dec): with pairing active for it, a single Pack Hunters unit joins another
+        /// single one on the table - when its pair partner dies, and when it is played alone (after it attacks).
+        /// </summary>
+        public bool PackHunters { get; private set; }
         /// <summary>Harass: each attack after the first in an activation goes to a different enemy than the one just hit, if there is one.</summary>
         public bool Harass { get; private set; }
         /// <summary>Long Reach (user, 27 Dec): Flying enemies don't protect against its attacks (Ranged ones still do).</summary>
@@ -215,6 +220,7 @@ namespace Hommage.Core.Data
                 case "enrage": Enrage = true; break;
                 case "skyhunter": Skyhunter = Require(number, text); break;
                 case "breaker": Breaker = true; break;
+                case "packhunters": case "packhunter": PackHunters = true; break;
                 case "harass": Harass = true; break;
                 case "longreach": LongReach = true; break;
                 case "headshot": Headshot = true; break;

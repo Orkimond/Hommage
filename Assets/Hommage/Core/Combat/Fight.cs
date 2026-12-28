@@ -96,6 +96,7 @@ namespace Hommage.Core.Combat
             Setup(sides[0], armyA ?? Array.Empty<UnitDef>(), rng);
             Setup(sides[1], armyB ?? Array.Empty<UnitDef>(), rng);
             StartOfFightCasts();
+            PackUp();
             CheckForEnd();
         }
 
@@ -156,7 +157,7 @@ namespace Hommage.Core.Combat
         /// </summary>
         FightUnit FormStack(FightSide p, FightUnit u, int queueIndex)
         {
-            int size = (Bonus(p.Index)?.StackSize ?? StackSize)?.Invoke(u.Def) ?? 1;
+            int size = StackSizeFor(p.Index, u.Def);
             for (int extra = 1; extra < size; extra++)
             {
                 int k = p.Deck.FindIndex(d => d.Def == u.Def);
@@ -169,6 +170,43 @@ namespace Hommage.Core.Combat
                 u = top;
             }
             return u;
+        }
+
+        /// <summary>A side's stack size for a unit: 1 = alone, 2 = pair, 3 = triple.</summary>
+        int StackSizeFor(int side, UnitDef d) => (Bonus(side)?.StackSize ?? StackSize)?.Invoke(d) ?? 1;
+
+        // ---------- Pack Hunters (Wolf and Warg Riders, user 29 Dec) ----------
+
+        /// <summary>Pack Hunters units whose pair partner just died: they regroup once the hit that killed it is over.</summary>
+        readonly List<FightUnit> packPending = new List<FightUnit>();
+
+        void PackUp()
+        {
+            if (packPending.Count == 0) return;
+            var pending = packPending.ToList();
+            packPending.Clear();
+            foreach (var u in pending) TryJoinPack(u);
+        }
+
+        /// <summary>
+        /// With pairing active for it, a single Pack Hunters unit on the table leaves its place and pairs up on top of another
+        /// single Pack Hunters unit (the one nearest the front). Never a waiting unit, which still has attacks to make.
+        /// </summary>
+        bool TryJoinPack(FightUnit u)
+        {
+            if (u == null || !u.IsAlive || !u.Def.PackHunters || u.Partner != null || StackSizeFor(u.Side, u.Def) < 2) return false;
+            var side = sides[u.Side];
+            int from = side.Queue.IndexOf(u);
+            if (from < 0 || side.Waiting == u) return false;   // not single on the table (it is under another unit), or waiting
+            var mate = side.Queue.FirstOrDefault(m => m != u && m.IsAlive && m.Partner == null && m.Def.PackHunters && side.Waiting != m && StackSizeFor(m.Side, m.Def) >= 2);
+            if (mate == null) return false;
+            side.Queue.RemoveAt(from);
+            side.Queue[side.Queue.IndexOf(mate)] = u;
+            u.Partner = mate;
+            u.Fallen.AddRange(mate.Fallen);   // the stack's dead (for Revive) stay with its top
+            mate.Fallen.Clear();
+            Emit(FightEventType.PackJoined, u, mate);
+            return true;
         }
 
         public FightResult Run()
@@ -192,6 +230,7 @@ namespace Hommage.Core.Combat
                 p.Queue.Insert(0, u);
                 Emit(FightEventType.Played, u);
                 u = FormStack(p, u, 0);
+                bool alone = u.Partner == null;   // Pack Hunters: played alone, it joins another single one after attacking
 
                 if (!p.HasPlayedFirstCard)
                 {
@@ -236,6 +275,7 @@ namespace Hommage.Core.Combat
                 {
                     Activate(u, allowDead: false);
                 }
+                if (alone && u.Def.PackHunters) TryJoinPack(u);
             }
             else if (p.Queue.Count > 0)
             {
@@ -246,6 +286,7 @@ namespace Hommage.Core.Combat
                 Activate(u, allowDead: false);
             }
 
+            PackUp();
             CheckForEnd();
             ActiveSide = 1 - ActiveSide;
             if (!IsOver)
@@ -289,6 +330,7 @@ namespace Hommage.Core.Combat
                     m.Burn = 0;
                     DealDamage(Machine(BurnDef, 1 - m.Side), m, b, FightEventType.Machine);
                 }
+            PackUp();
         }
 
         // ---------- Mages statuses (24 Dec) ----------
@@ -657,7 +699,7 @@ namespace Hommage.Core.Combat
                 if (headshot) dmg = raw + 1;
                 DealDamage(u, target, dmg, FightEventType.Attack);
                 headshot = false;
-                if (u.Def.Breaker && target.ArmorLoss < target.Def.Armor) target.ArmorLoss++;
+                if (u.Def.Breaker && target.ArmorLoss < target.Def.Armor + target.Def.HeavyArmor) target.ArmorLoss++;   // 29 Dec: Heavy Armor too, once the Armor is gone
                 if (target.IsAlive) ApplyOnHit(u, target);
                 if (target.IsDead)
                 {
@@ -677,6 +719,7 @@ namespace Hommage.Core.Combat
                 // Reap: once per activation, a kill earns one more attack, at 1 less attack.
                 if (u.Def.Reap && reapAttack < 0 && target.IsDead) { reapAttack = count; count++; }
                 AfterAttack(u, target, dmg);
+                PackUp();   // a Pack Hunters unit whose partner this attack killed regroups now
                 // Blind, Slow, Haste and Weak last one attack; Strengthen lasts the whole turn (both of the Djinn's attacks; user, 25 Dec)
                 u.Blind = false; u.Slow = false; u.Haste = false;
                 if (i == count - 1) u.Strengthen = 0;
@@ -759,7 +802,7 @@ namespace Hommage.Core.Combat
             target.Health -= dmg;
             Emit(kind, source, target, dmg, target.Health);
             if (kind == FightEventType.Attack && headshot) events[events.Count - 1].Headshot = true;   // armor ignored: nothing blocked
-            else if (kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = target.Def.HeavyArmor + Math.Max(0, Math.Max(0, target.Def.Armor - target.ArmorLoss) - source.Def.Heavy);
+            else if (kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = CombatMath.EffectiveArmor(source.Def, target.Def, target.ArmorLoss);
             if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
             if (target.Health > 0)
             {
@@ -783,6 +826,7 @@ namespace Hommage.Core.Combat
                 under.Fallen.Add(target);
                 target.Fallen.Clear();
                 Emit(FightEventType.Death, target, under);   // Target = the stack member that takes its place
+                if (under.Def.PackHunters && under.Partner == null) packPending.Add(under);   // left single: it regroups after this hit
                 if (dmg - before > 0) DealDamage(source, under, dmg - before, FightEventType.PairSpill);
                 if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive && !((source.Def.Ranged || source.Def.HalfRanged) && !source.Blind))
                     DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack + TakeVulnerable(source)), FightEventType.SpearStrike);
@@ -877,9 +921,18 @@ namespace Hommage.Core.Combat
         /// <paramref name="armorLoss"/> is the Armor removed by Breaker hits this fight.</summary>
         public static int Damage(UnitDef attacker, UnitDef target, int raw, int armorLoss = 0)
         {
-            int effectiveArmor = target.HeavyArmor + Math.Max(0, Math.Max(0, target.Armor - armorLoss) - attacker.Heavy);
-            int dmg = Math.Max(0, raw - effectiveArmor);
+            int dmg = Math.Max(0, raw - EffectiveArmor(attacker, target, armorLoss));
             return attacker.Pierce && raw > 0 ? Math.Max(1, dmg) : dmg;
+        }
+
+        /// <summary>
+        /// The armor a hit meets: Heavy Armor, plus Armor less the attacker's Heavy. <paramref name="armorLoss"/> (Breaker hits) comes
+        /// off Armor first, then off Heavy Armor (user, 29 Dec); a negative loss (Toughen) adds Armor.
+        /// </summary>
+        public static int EffectiveArmor(UnitDef attacker, UnitDef target, int armorLoss)
+        {
+            int offArmor = Math.Min(armorLoss, target.Armor), offHeavy = Math.Max(0, armorLoss - target.Armor);
+            return Math.Max(0, target.HeavyArmor - offHeavy) + Math.Max(0, Math.Max(0, target.Armor - offArmor) - attacker.Heavy);
         }
 
         /// <summary>Headshot (user, 27 Dec): the hit would not kill a unit with <paramref name="health"/> left,

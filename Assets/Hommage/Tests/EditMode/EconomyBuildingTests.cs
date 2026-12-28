@@ -67,9 +67,46 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void MoneyLender_LoanOfTheRoundsIncome_PaidBackWithTwoMoreTwoRoundsLater()
+        public void MoneyLender_LoanOfTheRoundNumber_PaidBackWithThatRoundsNumberTwoRoundsLater()
         {
+            // user, 29 Dec: the loan is the round number; two rounds later the new round's number comes off
             var g = NewGame("Humans");
+            g.BeginRound();
+            var p = g.Players[0];
+            var t = g.BuyTurn(0);
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.MoneyLender)));
+            Assert.That(p.LoanAmount, Is.EqualTo(1), "round 1: a loan of 1");
+            FinishRound(g);
+            g.BeginRound();
+            FinishRound(g);
+            g.BeginRound();   // round 3
+            t = g.BuyTurn(0);
+            int gold = p.Gold;
+            Assert.That(t.TryApply(TurnAction.Loan()));
+            Assert.That(p.Gold, Is.EqualTo(gold + 3), "+3 in round 3");
+            Assert.That(p.LoanDue, Is.EqualTo(5), "5 comes off in round 5");
+            Assert.That(p.NextLoan.due, Is.EqualTo(5));
+            Assert.That(t.CanApply(TurnAction.Loan()), Is.False, "one loan a round");
+            FinishRound(g);
+            int after = p.Gold;
+            g.BeginRound();   // round 4
+            Assert.That(p.Gold, Is.EqualTo(after + g.CurrentIncome + 1), "nothing comes off the next round");
+            Assert.That(g.BuyTurn(0).CanApply(TurnAction.Loan()), Is.False, "one loan at a time");
+            FinishRound(g);
+            after = p.Gold;
+            g.BeginRound();   // round 5
+            Assert.That(p.Gold, Is.EqualTo(after + g.CurrentIncome + 1 - 5), "round 5: its number comes off");
+            Assert.That(p.LoanDue, Is.EqualTo(0));
+            Assert.That(g.BuyTurn(0).CanApply(TurnAction.Loan()), "paid back: a new loan");
+            Assert.That(p.LoanAmount, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void MoneyLender_OldRule_LoanOfTheRoundsIncome_PaidBackWithTwoMoreTwoRoundsLater()
+        {
+            var oldRules = Rules();
+            oldRules.LoanByRound = false;   // the 28 Dec rule
+            var g = NewGame("Humans", rules: oldRules);
             g.BeginRound();
             var p = g.Players[0];
             var t = g.BuyTurn(0);
@@ -103,6 +140,7 @@ namespace Hommage.Core.Tests
         public void MoneyLender_WhatYouCantPayComesOffTheRoundAfter()
         {
             var rules = Rules();
+            rules.LoanByRound = false;      // the income loan, so the interest can be set
             rules.LoanInterest = 20;   // more than a round's gold: there is always something left owed
             var g = NewGame("Humans", rules: rules);
             g.BeginRound();

@@ -533,6 +533,33 @@ namespace Hommage.UnityUI
                     }
                     break;
                 }
+                case FightEventType.PackJoined:
+                {
+                    // Pack Hunters (29 Dec): a single unit leaves its place and pairs up on top of another single one in its slot.
+                    int s = e.Actor.Side;
+                    if (widgets.TryGetValue(e.Actor, out var gone))
+                    {
+                        yield return Tween(0.18f, x => { gone.Group.alpha = 1 - x; gone.Lift.anchoredPosition = new Vector2(0, 30 * x); });
+                        widgets.Remove(e.Actor);
+                        Destroy(gone.Root.gameObject);
+                    }
+                    display[s].Remove(e.Actor);
+                    if (widgets.TryGetValue(e.Target, out var w))
+                    {
+                        widgets.Remove(e.Target);
+                        widgets[e.Actor] = w;
+                        w.Unit = e.Actor;
+                        int i = display[s].IndexOf(e.Target);
+                        if (i >= 0) display[s][i] = e.Actor;
+                        if (actor == e.Target) actor = e.Actor;
+                        w.Key = null;
+                        Refresh(w);
+                        Sound("pair", 0.7f);
+                        yield return Tween(0.1f, x => w.Lift.localScale = Vector3.one * (1 + 0.1f * x));
+                        yield return Tween(0.1f, x => w.Lift.localScale = Vector3.one * (1.1f - 0.1f * x));
+                    }
+                    break;
+                }
                 case FightEventType.Heal:
                 case FightEventType.Revived:
                 {

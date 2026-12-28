@@ -58,6 +58,24 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void Breaker_StripsHeavyArmorToo_OnceTheArmorIsGone()
+        {
+            // user, 29 Dec: the Siege Breaker's Breaker removes Heavy Armor too
+            var target = U("Swordsman", 0, 20, "Armor 1", "Heavy Armor 1");
+            var b = U("B", 2, 1);
+            Assert.That(CombatMath.Damage(b, target, 3, armorLoss: 0), Is.EqualTo(1));
+            Assert.That(CombatMath.Damage(b, target, 3, armorLoss: 1), Is.EqualTo(2), "Armor goes first");
+            Assert.That(CombatMath.Damage(b, target, 3, armorLoss: 2), Is.EqualTo(3), "then Heavy Armor");
+            Assert.That(CombatMath.Damage(b, target, 3, armorLoss: -1), Is.EqualTo(0), "Toughen (a negative loss) still adds Armor");
+            var f = F(new[] { U("Breaker", 2, 50, "Breaker") }, new[] { target });
+            for (int i = 0; i < 8; i++) f.Step();
+            var s = T.Find(f, "Swordsman");
+            Assert.That(s.ArmorLoss, Is.EqualTo(2), "both points go, then it stops");
+            Assert.That(s.Health, Is.EqualTo(20 - 0 - 1 - 2 - 2));
+            Assert.That(Mercenaries.Named("Siege Breaker").Breaker, Is.True);
+        }
+
+        [Test]
         public void Harass_SecondAttackHitsADifferentEnemy()
         {
             var f = F(new[] { U("Wyvern", 1, 9, "Attacks 2", "Harass") }, new[] { U("E1", 0, 5), U("E2", 0, 5) });
@@ -331,9 +349,53 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void RecruitingHall_TicksTheNextBuiltTierEachRound()
+        public void RecruitingHall_TwoRandomTicks_OneAlwaysOnABuiltTier()
+        {
+            // user, 29 Dec: a random tier; if built, a random other tier (wasted if unbuilt); if not, a random built tier
+            var tiers = new[] { 1, 2, 3, 4, 5 };
+            var built = new HashSet<int> { 1, 2 };
+            var rng = new SeededRng(7);
+            int two = 0, one = 0;
+            for (int i = 0; i < 2000; i++)
+            {
+                var picks = PlayerState.HallPicks(tiers, built.Contains, rng);
+                Assert.That(picks.Count, Is.InRange(1, 2), "one tick always lands");
+                Assert.That(picks.All(built.Contains), "ticks on unbuilt tiers are wasted");
+                Assert.That(picks.Distinct().Count(), Is.EqualTo(picks.Count), "two different tiers");
+                if (picks.Count == 2) two++; else one++;
+            }
+            // two land when the first pick is built (2/5) and the other one too (1/4): 1 in 10
+            Assert.That(two, Is.InRange(120, 280));
+            Assert.That(PlayerState.HallPicks(tiers, t => true, rng).Count, Is.EqualTo(2), "everything built: both land");
+            Assert.That(PlayerState.HallPicks(tiers, t => false, rng).Count, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void RecruitingHall_MoreUnitsThanWithout()
+        {
+            int Units(bool hall)
+            {
+                var rules = Rules();
+                rules.UseEvents = false; rules.UseBattlefields = false; rules.UseModifiers = false; rules.UseItems = false;
+                var g = NewGame("Humans", "Orcs", rules);
+                g.BeginRound();
+                var p = g.Players[0];
+                p.Gold = 100;
+                var t = g.BuyTurn(0);
+                Assert.That(t.TryApply(TurnAction.Build(2)));
+                if (hall) Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.RecruitingHall)));
+                FinishRound(g);
+                for (int r = 0; r < 12; r++) { g.BeginRound(); FinishRound(g); }
+                return p.Pool(1) + p.Pool(2);
+            }
+            Assert.That(Units(true), Is.GreaterThan(Units(false) + 1), "a tick lands every round");
+        }
+
+        [Test]
+        public void RecruitingHall_OldRule_TicksTheNextBuiltTierEachRound()
         {
             var rules = Rules();
+            rules.HallRandom = false;   // the 28 Dec rule
             rules.UseEvents = false; rules.UseBattlefields = false; rules.UseModifiers = false; rules.UseItems = false;
             var g = NewGame("Humans", "Orcs", rules);
             g.BeginRound();
