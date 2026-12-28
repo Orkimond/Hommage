@@ -109,8 +109,12 @@ namespace Hommage.Core.Economy
         public int EconomyBuildingsBuilt => Extras.EconomyBuildings.Count(e => extras.Contains(e.Name));
         /// <summary>This round's shared income (set by the game): the Money Lender lends this much.</summary>
         public int RoundIncome { get; internal set; }
-        /// <summary>Money Lender: gold taken off at the start of next round (0: no loan).</summary>
-        public int LoanDue { get; private set; }
+        /// <summary>Money Lender: the loans still to pay back (amount, round), two rounds after each was taken (28 Dec).</summary>
+        readonly List<(int amount, int due)> loans = new List<(int amount, int due)>();
+        /// <summary>Money Lender: gold still owed on loans (0: none).</summary>
+        public int LoanDue => loans.Sum(l => l.amount);
+        /// <summary>The next loan repayment (amount, round), or (0, 0).</summary>
+        public (int amount, int due) NextLoan => loans.Count == 0 ? (0, 0) : loans.OrderBy(l => l.due).First();
         int loanRound;
         /// <summary>Money Lender: what a loan gives now (this round's income); it costs that + LoanInterest next round.</summary>
         public int LoanAmount => RoundIncome;
@@ -301,7 +305,7 @@ namespace Hommage.Core.Economy
         {
             var c = new PlayerState(Index, Faction, withRules) { Gold = Gold, Points = Points, Hero = Hero, PendingOffer = PendingOffer, SingleUnitBuffs = SingleUnitBuffs,
                 Round = Round, Corpses = Corpses, CampOffer = CampOffer, MerchantOffer = MerchantOffer, Battlefield = Battlefield, BattlefieldLastRound = BattlefieldLastRound,
-                Selling = Selling, SellsLeft = SellsLeft, RoundIncome = RoundIncome, LoanDue = LoanDue, HarvestDeaths = HarvestDeaths, EconomyNews = EconomyNews,
+                Selling = Selling, SellsLeft = SellsLeft, RoundIncome = RoundIncome, HarvestDeaths = HarvestDeaths, EconomyNews = EconomyNews,
                 FrozenCamp = FrozenCamp, FrozenCampRound = FrozenCampRound, FrozenMerchant = FrozenMerchant, FrozenMerchantRound = FrozenMerchantRound };
             c.hallNext = hallNext;
             c.CorpsesForBuildings = CorpsesForBuildings;
@@ -309,6 +313,7 @@ namespace Hommage.Core.Economy
             c.guildRng = guildRng?.Copy();
             c.guildHires = guildHires;
             c.loanRound = loanRound;
+            c.loans.AddRange(loans);
             c.deposits.AddRange(deposits);
             foreach (var x in crystals) c.crystals.Add(x.Copy());
             foreach (var e in extras) c.extras.Add(e);
@@ -491,7 +496,8 @@ namespace Hommage.Core.Economy
         internal void EconomyAtRoundStart(int round, Sim.SeededRng rng)
         {
             var news = new List<string>();
-            if (LoanDue > 0) { news.Add($"loan repaid -{LoanDue}"); Gold = Math.Max(0, Gold - LoanDue); LoanDue = 0; }
+            for (int i = loans.Count - 1; i >= 0; i--)
+                if (loans[i].due <= round) { news.Add($"loan repaid -{loans[i].amount}"); Gold = Math.Max(0, Gold - loans[i].amount); loans.RemoveAt(i); }
             for (int i = deposits.Count - 1; i >= 0; i--)
                 if (deposits[i].Due <= round) { news.Add($"Bank +{deposits[i].Payout}"); Gold += deposits[i].Payout; deposits.RemoveAt(i); }
             foreach (var c in crystals)
@@ -808,7 +814,7 @@ namespace Hommage.Core.Economy
                     return;
                 case TurnActionKind.Loan:
                     Gold += LoanAmount;
-                    LoanDue += LoanAmount + rules.LoanInterest;
+                    loans.Add((LoanAmount + rules.LoanInterest, round + Math.Max(1, rules.LoanDelay)));
                     loanRound = round;
                     return;
                 case TurnActionKind.Deposit:

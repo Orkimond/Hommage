@@ -37,7 +37,7 @@ namespace Hommage.Core.AI
             perSide = factionIndex.Count + heroIndex.Count + unitIndex.Count + 10 + FactionBuildings.Count + 5 + 1 + itemIndex.Count + 2;
             // Variety mechanics (23 Dec), appended at the very end so judges trained before them still read their own inputs:
             // per side the extra buildings, corpses and mercenaries; then the battlefield and the rounds it has left.
-            varietyPerSide = Extras.JudgeOrder.Count + 3;
+            varietyPerSide = Extras.JudgeOrder.Count + 5;   // 28 Dec: + what is frozen in the Crystal Cavern
             // Economy buildings (26 Dec), appended after that: per side the building and the gold on its way.
             Count = 2 * perSide + 4 + 3 + 2 * varietyPerSide + Battlefields.All.Count + 1 + 2 * (Extras.EconomyBuildings.Count + 1);
         }
@@ -96,6 +96,8 @@ namespace Hommage.Core.AI
             foreach (var u in p.Army) if (u.IsMercenary) { mercs++; mercValue += u.Cost; }
             x[o++] = mercs / 3.0;
             x[o++] = mercValue / 40.0;
+            x[o++] = (p.FrozenCamp?.Sum(m => (double)m.Cost) ?? 0) / 20.0;   // Crystal Cavern: frozen offers (28 Dec)
+            x[o++] = (p.FrozenMerchant?.Where(f => !p.Items.Contains(f.Item)).Sum(f => (double)f.Price) ?? 0) / 20.0;
         }
 
         void Side(PlayerState p, double[] x, ref int o)

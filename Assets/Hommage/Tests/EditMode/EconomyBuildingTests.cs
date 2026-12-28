@@ -35,7 +35,7 @@ namespace Hommage.Core.Tests
             var prices = new Dictionary<string, (string name, int cost)>
             {
                 ["Humans"] = (Extras.MoneyLender, 8), ["Elves"] = (Extras.Bank, 10), ["Undead"] = (Extras.BoneMasonry, 10),
-                ["Orcs"] = (Extras.MercenaryGuild, 16), ["Mages"] = (Extras.CrystalCavern, 7),
+                ["Orcs"] = (Extras.MercenaryGuild, 16), ["Mages"] = (Extras.CrystalCavern, 6),
             };
             foreach (var kv in prices)
             {
@@ -67,7 +67,7 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void MoneyLender_LoanOfTheRoundsIncome_PaidBackWithTwoMoreNextRound()
+        public void MoneyLender_LoanOfTheRoundsIncome_PaidBackWithTwoMoreTwoRoundsLater()
         {
             var g = NewGame("Humans");
             g.BeginRound();
@@ -84,12 +84,18 @@ namespace Hommage.Core.Tests
             Assert.That(p.Gold, Is.EqualTo(gold + income));
             Assert.That(p.LoanDue, Is.EqualTo(income + 2));
             Assert.That(t.CanApply(TurnAction.Loan()), Is.False, "one loan a round");
+            Assert.That(p.NextLoan.due, Is.EqualTo(g.Round + 2), "paid back two rounds later (user, 28 Dec)");
             FinishRound(g);
             int after = p.Gold;
             g.BeginRound();
-            Assert.That(p.Gold, Is.EqualTo(after + g.CurrentIncome + 1 - (income + 2)));
-            Assert.That(p.LoanDue, Is.EqualTo(0));
+            Assert.That(p.Gold, Is.EqualTo(after + g.CurrentIncome + 1), "nothing comes off the next round");
+            Assert.That(p.LoanDue, Is.EqualTo(income + 2));
             Assert.That(g.BuyTurn(0).CanApply(TurnAction.Loan()), "a new round, a new loan");
+            FinishRound(g);
+            after = p.Gold;
+            g.BeginRound();
+            Assert.That(p.Gold, Is.EqualTo(after + g.CurrentIncome + 1 - (income + 2)), "two rounds later it comes off");
+            Assert.That(p.LoanDue, Is.EqualTo(0));
         }
 
         [Test]

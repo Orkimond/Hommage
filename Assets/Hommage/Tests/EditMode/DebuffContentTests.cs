@@ -132,6 +132,11 @@ namespace Hommage.Core.Tests
             Assert.That(T.Data.Unit("Stone Golem").Immune, Is.EqualTo(1));
             Assert.That(T.Data.Unit("Iron Golem").Immune, Is.EqualTo(1));
             Assert.That(T.Data.Unit("Dwarf").Heavy, Is.EqualTo(1));
+            // user, 28 Dec evening: Dragons +1 health, no Heavy, Burn 1 / 2; Arbelists Skyhunter 1
+            var dragon = T.Data.Unit("Dragon"); var elder = T.Data.Unit("Elder Dragon");
+            Assert.That((dragon.Health, dragon.Heavy, dragon.AppliesBurn), Is.EqualTo((6, 0, 1)));
+            Assert.That((elder.Health, elder.Heavy, elder.AppliesBurn), Is.EqualTo((8, 0, 2)));
+            Assert.That(T.Data.Unit("Arbelist").Skyhunter, Is.EqualTo(1));
             Assert.That(RoundModifier.Bank().Any(m => m.Name.StartsWith("Destroy half")), Is.False);
         }
     }

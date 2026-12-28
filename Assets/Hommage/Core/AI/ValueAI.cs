@@ -179,6 +179,8 @@ namespace Hommage.Core.AI
         }
 
         [ThreadStatic] static bool noEconomy;
+        /// <summary>Crystal Cavern: an offer kept frozen for a round is worth this share of its value then (the wait, the risk).</summary>
+        public static double CavernKeep = 0.85;
 
         /// <summary>
         /// Bone Masonry (28 Dec): corpses pay for buildings (5 = 1 gold) while the switch is on. It goes off while a Graveyard
@@ -230,7 +232,7 @@ namespace Hommage.Core.AI
         {
             int l = p.LoanAmount;
             var with = PlanTurn(p, round, rules, v, null, null, l);
-            double gain = with.Gain + v.Gold.At(round) * l - v.ExtraRamp(FactionValues.LoanKey, round) * v.Gold.At(round + 1) * (l + rules.LoanInterest);
+            double gain = with.Gain + v.Gold.At(round) * l - v.ExtraRamp(FactionValues.LoanKey, round) * v.Gold.At(round + Math.Max(1, rules.LoanDelay)) * (l + rules.LoanInterest);
             if (gain <= plan.Gain + 1e-9) return plan;
             return new TurnPlan { Gain = gain, Spent = with.Spent, Actions = new[] { TurnAction.Loan() }.Concat(with.Actions).ToList() };
         }
@@ -383,22 +385,34 @@ namespace Hommage.Core.AI
         {
             var groups = new List<List<VarietyOption>>();
             if (!(ip is PlayerState p)) return groups;
-            void AddGroup(IEnumerable<VarietyOption> options)
+            void AddGroup(IEnumerable<VarietyOption> options, double skipGain = 0)
             {
-                var grp = new List<VarietyOption> { new VarietyOption() };
+                var grp = new List<VarietyOption> { new VarietyOption { Gain = skipGain } };
                 grp.AddRange(options.Where(o => o.Gain > 1e-9));
                 if (grp.Count > 1) groups.Add(grp);
             }
+            // Crystal Cavern (user, 28 Dec: the AI should see the value of leaving an offer frozen): what an offer kept there is
+            // worth next round at 1 gold less, discounted a little; skipping a camp or the merchant keeps its offers (replacing an
+            // older frozen one), and a frozen offer left one more round gets cheaper.
+            bool cavern = p.HasExtra(Extras.CrystalCavern) && rules.FrozenDiscount > 0;
+            double Later(double valueNext, int priceNow) => Math.Max(0, CavernKeep * (valueNext - v.Gold.At(round + 1) * Math.Max(Math.Min(priceNow, rules.FrozenMinPrice), priceNow - rules.FrozenDiscount)));
+            double KeepCamp(UnitDef[] offer, Func<UnitDef, int> price) => offer == null ? 0 : offer.Max(m => Later(v.Unit(m, round + 1), price(m)));
+            double KeepItems(MerchantOffer[] offer, Func<MerchantOffer, int> price) => offer == null ? 0
+                : offer.Where(o => !p.Items.Contains(o.Item)).Select(o => Later(v.ItemValue(o.Item, round + 1), price(o))).DefaultIfEmpty(0).Max();
+            double oldCamp = cavern ? KeepCamp(p.FrozenCamp, m => p.CostOf(TurnAction.Hire(m))) : 0;
+            double oldItems = cavern ? KeepItems(p.FrozenMerchant, o => p.CostOf(TurnAction.BuyItem(o.Item))) : 0;
+            double skipCamp = cavern ? Math.Max(0, KeepCamp(p.CampOffer, m => m.Cost) - oldCamp) : 0;
+            double skipItems = cavern ? Math.Max(0, KeepItems(p.MerchantOffer, o => o.Price) - oldItems) : 0;
             if (p.CampOffer != null)
                 AddGroup(p.CampOffer.Select(m =>
                 {
                     var a = TurnAction.Hire(m);
                     int c = p.CostOf(a);
                     return new VarietyOption { Cost = c, Gain = v.Unit(m, round) - g * c, Actions = { a } };
-                }));
+                }), skipCamp);
             if (p.MerchantOffer != null)
                 AddGroup(p.MerchantOffer.Where(o => !p.Items.Contains(o.Item)).Select(o =>
-                    new VarietyOption { Cost = o.Price, Gain = v.ItemValue(o.Item, round) - g * o.Price, Actions = { TurnAction.BuyItem(o.Item) } }));
+                    new VarietyOption { Cost = o.Price, Gain = v.ItemValue(o.Item, round) - g * o.Price, Actions = { TurnAction.BuyItem(o.Item) } }), skipItems);
             // Crystal Cavern (28 Dec): the frozen camp and merchant offers, each a group of its own (one from each), at their prices now.
             if (p.FrozenCamp != null)
                 AddGroup(p.FrozenCamp.Where(m => p.CampOffer == null || !p.CampOffer.Contains(m)).Select(m =>
@@ -406,14 +420,14 @@ namespace Hommage.Core.AI
                     var a = TurnAction.Hire(m);
                     int c = p.CostOf(a);
                     return new VarietyOption { Cost = c, Gain = v.Unit(m, round) - g * c, Actions = { a } };
-                }));
+                }), p.CampOffer == null ? oldCamp : 0);   // left frozen one more round (unless today's camp would replace it)
             if (p.FrozenMerchant != null)
                 AddGroup(p.FrozenMerchant.Where(o => !p.Items.Contains(o.Item) && (p.MerchantOffer == null || p.MerchantOffer.All(x => x.Item != o.Item))).Select(o =>
                 {
                     var a = TurnAction.BuyItem(o.Item);
                     int c = p.CostOf(a);
                     return new VarietyOption { Cost = c, Gain = v.ItemValue(o.Item, round) - g * c, Actions = { a } };
-                }));
+                }), p.MerchantOffer == null ? oldItems : 0);
 
             // Mercenary Guild (28 Dec): one group when it hires out one a round (pick the best), else each offer on its own
             if (!noEconomy && rules.GuildHiresPerRound == 1)

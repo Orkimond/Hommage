@@ -146,6 +146,8 @@ namespace Hommage.Core.Economy
         public int EconomyIncome { get; set; } = 1;
         /// <summary>Money Lender: a loan of this round's income costs this much more next round.</summary>
         public int LoanInterest { get; set; } = 2;
+        /// <summary>Money Lender (user, 28 Dec): a loan is paid back this many rounds later (it was 1).</summary>
+        public int LoanDelay { get; set; } = 2;
         /// <summary>Bank: the most one deposit can be, the rounds until it comes back, what it is multiplied by, deposits at once.</summary>
         public int BankMaxDeposit { get; set; } = 5;
         public int BankDelay { get; set; } = 3;

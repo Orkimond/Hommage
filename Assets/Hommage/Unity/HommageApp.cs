@@ -669,7 +669,7 @@ namespace Hommage.UnityUI
                 Render();
             }, Ui.Raised, 18);
             Ui.Layout(a, prefH: 56);
-            var alm = Ui.Btn(col.transform, "Almanac: units and keywords", () => { gameMenu = false; almanac = true; Render(); }, Ui.Raised, 18, sound: "open");
+            var alm = Ui.Btn(col.transform, "Almanac: units, items and keywords", () => { gameMenu = false; almanac = true; Render(); }, Ui.Raised, 18, sound: "open");
             Ui.Layout(alm, prefH: 56);
             if (tutorialOn && tipsHidden)
             {
@@ -728,7 +728,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r2812f";
+        const string RulesVersion = "r2812g";
 
         void PollOnline()
         {
@@ -1757,8 +1757,8 @@ namespace Hommage.UnityUI
             switch (e.Name)
             {
                 case Extras.MoneyLender:
-                    if (you.LoanDue > 0) Line($"Loan taken: next round you get <b>{you.LoanDue}</b> gold less.");
-                    else if (you.CanLoan) Line($"A loan gives you <b>{you.LoanAmount}</b> gold now (this round's income); next round you get <b>{you.LoanAmount + rules.LoanInterest}</b> less.");
+                    if (you.LoanDue > 0) Line($"Owed: <b>{you.NextLoan.amount}</b> gold comes off at the start of round {you.NextLoan.due}" + (you.LoanDue > you.NextLoan.amount ? $" ({you.LoanDue} in all)." : "."));
+                    else if (you.CanLoan) Line($"A loan gives you <b>{you.LoanAmount}</b> gold now (this round's income); in round {session.Round + System.Math.Max(1, rules.LoanDelay)} you get <b>{you.LoanAmount + rules.LoanInterest}</b> less.");
                     else Line($"<color={Ui.MutedHex}>No loan this round (there is no income to borrow).</color>");
                     if (you.CanLoan) ActionButton(Buttons().transform, $"Take a loan  +{you.LoanAmount}", TurnAction.Loan());
                     break;
@@ -1876,7 +1876,7 @@ namespace Hommage.UnityUI
         {
             switch (e.Name)
             {
-                case Extras.MoneyLender: return you.LoanDue > 0 ? $"Loan: {you.LoanDue} due" : you.CanLoan ? "Loan ready" : "Built";
+                case Extras.MoneyLender: return you.LoanDue > 0 ? $"Loan: {you.NextLoan.amount} in round {you.NextLoan.due}" : you.CanLoan ? "Loan ready" : "Built";
                 case Extras.Bank: return you.Deposits.Count > 0 ? $"{you.Deposits[0].Payout} back in round {you.Deposits[0].Due}" : "Deposit ready";
                 case Extras.CrystalCavern when session.Game.Rules.CrystalsAtOnce <= 0:
                     return you.FrozenCamp != null && you.FrozenMerchant != null ? "Camp + merchant frozen" : you.FrozenCamp != null ? "Camp frozen"
@@ -1893,7 +1893,7 @@ namespace Hommage.UnityUI
         string EconomyStatus(PlayerState you)
         {
             var parts = new List<string>();
-            if (you.LoanDue > 0) parts.Add($"Loan: {you.LoanDue} off next round");
+            if (you.LoanDue > 0) parts.Add($"Loan: {you.NextLoan.amount} off in round {you.NextLoan.due}");
             foreach (var d in you.Deposits) parts.Add($"Bank: {d.Payout} back in round {d.Due}");
             foreach (var c in you.Crystals) parts.Add(c.Due > 0 ? $"Crystal: {c.Payout} in round {c.Due}" : $"Crystal bought for {c.Paid}");
             if (you.FrozenCamp != null) parts.Add($"Cavern: camp frozen since round {you.FrozenCampRound}");
@@ -1956,7 +1956,7 @@ namespace Hommage.UnityUI
             close.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
             Ui.Layout(close, prefW: 96, prefH: 44);
 
-            var tabs = Factions.Concat(new[] { "Mercenaries", "Keywords" }).ToArray();
+            var tabs = Factions.Concat(new[] { "Mercenaries", "Items", "Keywords" }).ToArray();   // 28 Dec (user): items
             int perRow = portrait ? 4 : tabs.Length;
             for (int i = 0; i < tabs.Length; i += perRow)
             {
@@ -1979,6 +1979,7 @@ namespace Hommage.UnityUI
             almanacArea = area;
             var list = ScrollColumn(area, 10, ref almanacScroll);
             if (almanacTab == "Keywords") AlmanacKeywords(list.transform);
+            else if (almanacTab == "Items") AlmanacItems(list.transform);
             else if (almanacTab == "Mercenaries")
             {
                 Ui.Label(list.transform, "Hired at the mercenary camps (rounds 2, 10 and 18): 1 of 2 offered, optional, and it stays in your army.", 14, Ui.Muted);
@@ -2025,6 +2026,31 @@ namespace Hommage.UnityUI
                 }
                 for (int k = units.Skip(i).Take(per).Count(); k < per; k++) Ui.Layout(Ui.Node("Empty", row.transform), flexW: 1);
             }
+        }
+
+        /// <summary>Every item by tier (user, 28 Dec), with when it is offered and what the merchant asks; then the Graveyard's upgrades.</summary>
+        void AlmanacItems(Transform list)
+        {
+            var rules = session?.Game?.Rules ?? new GameRules();
+            int interval = System.Math.Max(1, rules.ItemInterval);
+            Ui.Label(list, $"Item rounds (every {interval} rounds) offer two of that round's tier: take one. The Travelling Merchant sells three you can use, of tiers up to the next item round's. Items last the whole game.", 14, Ui.Muted);
+            foreach (var tier in Items.Pool.GroupBy(i => i.Tier).OrderBy(t => t.Key))
+            {
+                Ui.Label(list, $"<b>Tier {tier.Key} items</b>  <color={Ui.MutedHex}><size=14>item round {tier.Key * interval} · merchant {Merchant.BasePrice(rules, tier.Key)} gold</size></color>", 20, Ui.Accent);
+                foreach (var it in tier.OrderBy(i => i.Name))
+                {
+                    var row = Ui.Row(list, 10);
+                    row.childForceExpandWidth = false;
+                    row.childForceExpandHeight = false;
+                    row.childAlignment = TextAnchor.MiddleLeft;
+                    ItemIcon(row.transform, it, 44);
+                    string never = it.ExcludedFaction != null ? $"  <color={Ui.MutedHex}><size=12>(never offered to the {it.ExcludedFaction})</size></color>" : "";
+                    Ui.Layout(Ui.Label(row.transform, $"<b>{it.Name}</b>{never}\n{it.Description}", 14, Ui.Ink), flexW: 1);
+                }
+            }
+            Ui.Label(list, $"<b>Graveyard upgrades</b>  <color={Ui.MutedHex}><size=14>Undead: bought with corpses, one of each</size></color>", 20, Ui.Accent);
+            foreach (var g in GraveyardUpgrades.All)
+                Ui.Label(list, $"<b>{g.Name}</b> ({g.Corpses} corpses): {g.Description}", 14, Ui.Ink);
         }
 
         /// <summary>Every keyword's rules, then the statuses, names in bold.</summary>

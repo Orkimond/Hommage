@@ -292,7 +292,7 @@ namespace Hommage.Core.Play
             Game.BuyTurn(Me).Apply(action);
             Record("act|" + Openings.Encode(action));
             bool economy = action.Kind == TurnActionKind.Deposit || action.Kind == TurnActionKind.Invest;
-            Message = loan > 0 ? $"You take a loan: +{loan} gold now, {Game.Players[Me].LoanDue} less next round."
+            Message = loan > 0 ? $"You take a loan: +{loan} gold now, {loan + Game.Rules.LoanInterest} less in round {Game.Round + Math.Max(1, Game.Rules.LoanDelay)}."
                 : economy ? $"You {Describe(action)}."
                 : corpses > 0 ? $"You {Describe(action)} for {corpses} corpses." : sold > 0 ? $"You {Describe(action)} and get {sold} gold." : $"You {Describe(action)} for {cost} gold.";
             Notify();

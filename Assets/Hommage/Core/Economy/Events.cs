@@ -297,8 +297,8 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = Market, EconomyTest = true, DefaultCost = 10, Description = "+2 income per round." },
             new ExtraDef { Name = Treasury, EconomyTest = true, DefaultCost = 8, Description = "At the end of each round, +1 gold per 5 unspent gold (max +3)." },
             // Faction economy buildings (user, 26 Dec night): +1 gold per turn each, and a unique effect. Prices are the user's.
-            new ExtraDef { Name = MoneyLender, Faction = "Humans", FactionEconomy = true, DefaultCost = 10,
-                Description = "+1 gold per turn. Once a round you may take a loan of this round's income: next round you get that much + 2 less." },
+            new ExtraDef { Name = MoneyLender, Faction = "Humans", FactionEconomy = true, DefaultCost = 8,   // user, 28 Dec: 8, repaid 2 rounds later
+                Description = "+1 gold per turn. Once a round you may take a loan of this round's income: two rounds later you get that much + 2 less." },
             new ExtraDef { Name = Bank, Faction = "Elves", FactionEconomy = true, DefaultCost = 10,   // user, 28 Dec: 10
                 Description = "+1 gold per turn. Deposit up to 5 gold (one deposit at a time): 3 rounds later you get it back doubled." },
             // Bone Masonry (user, 28 Dec; was the Organ Harvester): corpses, and they pay for buildings.
@@ -309,7 +309,7 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = MercenaryGuild, Faction = "Orcs", FactionEconomy = true, DefaultCost = 16,
                 Description = "+1 gold per turn. Offers 2 mercenaries, the older at its price and the newer at 1 gold more; hire one a round. Each round the older leaves and a new one arrives. T1.5 mercenaries, T3.5 from round 6, T5.5 from round 14." },
             // Crystal Cavern (user, 28 Dec): no more crystals; skipped camps and merchants are frozen here. 9 gold.
-            new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 7,   // user, 28 Dec: 9 -> 7
+            new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 6,   // user, 28 Dec: 9 -> 7 -> 6
                 Description = "+1 gold per turn. Skip a mercenary camp or the merchant and its offer is frozen here: choose from it later, 1 gold cheaper for each round it has been frozen." },
         };
 
