@@ -155,6 +155,128 @@ namespace Hommage.Core.AI
     }
 
     /// <summary>Hero-vs-hero opening choices: "My Hero|Their Hero" -> up to 3 openings (each a list of action codes).</summary>
+    /// <summary>
+    /// The Expert's game plans (user, 29 Dec): Early tries to win the early fights and still win the game, Late builds up its
+    /// economy to win later, Mid is in between (the main network). Each plan has its own network per faction; the Expert keeps
+    /// one plan for a whole game, picked together with its first turn from the <see cref="StrategyBook"/>.
+    /// </summary>
+    public enum StrategyKind { Mid, Early, Late }
+
+    public static class Strategies
+    {
+        public static readonly StrategyKind[] All = { StrategyKind.Early, StrategyKind.Mid, StrategyKind.Late };
+        public static string Name(StrategyKind s) => s == StrategyKind.Early ? "early" : s == StrategyKind.Late ? "late" : "mid";
+        public static StrategyKind Parse(string s) => s == "early" ? StrategyKind.Early : s == "late" ? StrategyKind.Late : StrategyKind.Mid;
+        /// <summary>Training: how much a plan's own goal (0-1) counts next to winning (1).</summary>
+        public static double FitnessWeight = 0.3;
+        /// <summary>Early's fights are rounds 1..EarlyUntil; Late's goals are its economy building by EconomyBy and the fights from LateFrom.</summary>
+        public static int EarlyUntil = 7, EconomyBy = 6, LateFrom = 12;
+        /// <summary>The search's lean, added to a play-out's judged win chance: Early, per point won in the play-out (until
+        /// round EarlyUntil + 1); Late, per unit of economy grown (until LateLeanUntil; see <see cref="Economy"/>).</summary>
+        public static double EarlyLean = 0.05, LateLean = 0.05;
+        public static int LateLeanUntil = 10;
+
+        /// <summary>Gold and gold on its way per 20, and half a unit per economy building.</summary>
+        public static double Economy(PlayerState p) => (p.Gold + p.PendingGold) / 20.0 + 0.5 * p.EconomyBuildingsBuilt;
+
+        /// <summary>A finished game's training bonus for seat <paramref name="seat"/>: the plan's own goal (0-1) times FitnessWeight.
+        /// Early: share of fights won up to EarlyUntil. Late: half for an economy building by EconomyBy, half for the share of
+        /// fights won from LateFrom. Mid: 0 (winning only).</summary>
+        public static double Bonus(StrategyKind s, Game g, int seat)
+        {
+            if (s == StrategyKind.Mid) return 0;
+            int won = 0, fought = 0, wonLate = 0, foughtLate = 0, prev = 0;
+            bool econ = false;
+            foreach (var r in g.History)
+            {
+                bool win = r.PointsAfter[seat] > prev;
+                prev = r.PointsAfter[seat];
+                if (r.Round <= EarlyUntil) { fought++; if (win) won++; }
+                if (r.Round >= LateFrom) { foughtLate++; if (win) wonLate++; }
+                if (r.Round <= EconomyBy && r.Actions[seat] != null
+                    && r.Actions[seat].Any(a => a.Kind == TurnActionKind.BuildExtra && (Extras.Named(a.Extra)?.FactionEconomy ?? false))) econ = true;
+            }
+            double goal = s == StrategyKind.Early ? (fought == 0 ? 0 : won / (double)fought)
+                : 0.5 * (econ ? 1 : 0) + 0.5 * (foughtLate == 0 ? 0 : wonLate / (double)foughtLate);
+            return FitnessWeight * goal;
+        }
+    }
+
+    /// <summary>
+    /// The Expert's strategy book (user, 29 Dec): for each "my hero|their hero", six (first turn, plan) pairs: the opening
+    /// book's 3 first turns, each with the 2 plans that did best with it, and every plan at least once. The Expert picks one
+    /// at random in round 1 and keeps the plan all game. Built by HommageSim --strategies (rebuild after balance changes).
+    /// </summary>
+    public sealed class StrategyBook
+    {
+        public sealed class Entry
+        {
+            public List<string> Opening;
+            public StrategyKind Strategy;
+            public double Rate;
+        }
+
+        public Dictionary<string, List<Entry>> Entries = new Dictionary<string, List<Entry>>();
+
+        public List<Entry> For(string myHero, string theirHero) =>
+            Entries.TryGetValue(OpeningBook.Key(myHero, theirHero), out var e) ? e : null;
+
+        /// <summary>
+        /// The user's rule: for each opening (row) the 2 plans (columns, in <see cref="Strategies.All"/> order) with the best win
+        /// rates; then each plan missing from the picks replaces the pick that loses least, among picks whose plan is chosen more
+        /// than once (so no plan drops out) and whose opening doesn't have the missing plan yet.
+        /// </summary>
+        public static List<(int opening, StrategyKind strategy)> Pick(double[,] rates)
+        {
+            int nO = rates.GetLength(0), nS = rates.GetLength(1);
+            var picks = new List<(int o, int s)>();
+            for (int o = 0; o < nO; o++)
+                foreach (int s in Enumerable.Range(0, nS).OrderByDescending(s => rates[o, s]).ThenBy(s => s).Take(Math.Min(2, nS))) picks.Add((o, s));
+            for (int s = 0; s < nS; s++)
+            {
+                if (picks.Any(p => p.s == s)) continue;
+                var cands = picks.Select((p, i) => (p, i)).Where(x => picks.Count(q => q.s == x.p.s) > 1 && !picks.Contains((x.p.o, s))).ToList();
+                if (cands.Count == 0) continue;
+                var c = cands.OrderBy(x => rates[x.p.o, x.p.s] - rates[x.p.o, s]).First();
+                picks[c.i] = (c.p.o, s);
+            }
+            return picks.Select(p => (p.o, Strategies.All[p.s])).ToList();
+        }
+
+        public string ToJson()
+        {
+            string Q(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+            var sb = new StringBuilder("{\n  \"_comment\": \"Expert strategy book: for each 'my hero|their hero', six (first turn, plan) pairs - the opening book's 3 first turns, each with the 2 plans (early, mid, late) that did best with it, every plan at least once. Built by HommageSim --strategies.\",\n  \"entries\": {\n");
+            var list = Entries.OrderBy(k => k.Key, StringComparer.Ordinal).ToList();
+            for (int i = 0; i < list.Count; i++)
+            {
+                sb.Append("    ").Append(Q(list[i].Key)).Append(": [")
+                  .Append(string.Join(", ", list[i].Value.Select(e => "{ \"opening\": [" + string.Join(", ", e.Opening.Select(Q)) + "], \"strategy\": "
+                      + Q(Strategies.Name(e.Strategy)) + ", \"rate\": " + e.Rate.ToString("0.###", CultureInfo.InvariantCulture) + " }")))
+                  .Append("]").Append(i < list.Count - 1 ? ",\n" : "\n");
+            }
+            return sb.Append("  }\n}\n").ToString();
+        }
+
+        public static StrategyBook FromJson(string json)
+        {
+            var book = new StrategyBook();
+            var root = (Dictionary<string, object>)MiniJson.Parse(json);
+            foreach (var kv in (Dictionary<string, object>)root["entries"])
+                book.Entries[kv.Key] = ((List<object>)kv.Value).Select(x =>
+                {
+                    var o = (Dictionary<string, object>)x;
+                    return new Entry
+                    {
+                        Opening = ((List<object>)o["opening"]).Select(s => (string)s).ToList(),
+                        Strategy = Strategies.Parse((string)o["strategy"]),
+                        Rate = o.TryGetValue("rate", out var r) ? (double)r : 0,
+                    };
+                }).ToList();
+            return book;
+        }
+    }
+
     public sealed class OpeningBook
     {
         public Dictionary<string, List<List<string>>> Entries = new Dictionary<string, List<List<string>>>();

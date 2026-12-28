@@ -37,6 +37,13 @@ namespace Hommage.Core.AI
         public bool Parallel;
         /// <summary>The style behind the last plan chosen (for reports).</summary>
         public string LastStyle { get; private set; }
+        /// <summary>The game plans (user, 29 Dec): a network per plan (Mid: the main one), and the book of (first turn, plan)
+        /// pairs per hero matchup. Without a book entry the Expert plays Mid with the opening book, as before.</summary>
+        public IReadOnlyDictionary<StrategyKind, NeuralBrain> StrategyBrains;
+        public StrategyBook StrategyBook;
+        /// <summary>This game's plan (chosen with the first turn).</summary>
+        public StrategyKind Strategy { get; private set; } = StrategyKind.Mid;
+        NeuralBrain Brain => StrategyBrains != null && StrategyBrains.TryGetValue(Strategy, out var b) && b != null ? b : brain;
 
         public SearchAI(GameData data, NeuralBrain brain, ValueTable baseValues, ValueNet judge,
             IReadOnlyList<(string name, ValueTable table)> styles, string name = "Hard AI")
@@ -68,6 +75,16 @@ namespace Hommage.Core.AI
         {
             if (turn.Round == 1)
             {
+                var plans = StrategyBook?.For(turn.Player.Hero?.Name, turn.Opponent.Hero?.Name);
+                if (plans != null && plans.Count > 0)   // 29 Dec: a (first turn, plan) pair, the plan kept all game
+                {
+                    var e = plans[turn.Rng.Next(plans.Count)];
+                    Strategy = e.Strategy;
+                    turn.Player.StrategyNote = Strategies.Name(Strategy);
+                    Openings.Play(turn, e.Opening);
+                    LastStyle = "book " + Strategies.Name(Strategy);
+                    return;
+                }
                 var options = Book?.For(turn.Player.Hero?.Name, turn.Opponent.Hero?.Name);
                 if (options != null && options.Count > 0) { Openings.Play(turn, options[turn.Rng.Next(options.Count)]); LastStyle = "book"; return; }
             }
@@ -75,6 +92,18 @@ namespace Hommage.Core.AI
             var cands = Candidates(turn, seed);
             int me = turn.PlayerIndex, opp = 1 - me;
             var oppValues = OpponentModel ?? baseValues;
+            var myBrain = Brain;
+            int p0me = turn.Player.Points, p0opp = turn.Opponent.Points;
+            double econ0 = Strategies.Economy(turn.Player);
+            // The plan's lean (29 Dec): Early counts the points its play-outs win, Late the economy they grow, on top of winning.
+            double Lean(Game g)
+            {
+                if (Strategy == StrategyKind.Early && turn.Round <= Strategies.EarlyUntil + 1)
+                    return Strategies.EarlyLean * ((g.Players[me].Points - p0me) - (g.Players[opp].Points - p0opp));
+                if (Strategy == StrategyKind.Late && turn.Round <= Strategies.LateLeanUntil)
+                    return Strategies.LateLean * (Strategies.Economy(g.Players[me]) - econ0);
+                return 0;
+            }
             var scores = new double[cands.Count];
             void Score(int c)
             {
@@ -82,15 +111,15 @@ namespace Hommage.Core.AI
                 for (int r = 0; r < Rollouts; r++)
                 {
                     ulong rs = seed ^ ((ulong)(r + 1) * 0x9E3779B97F4A7C15UL);
-                    var g = turn.Game.ForLookahead(me, new NeuralAI(brain, baseValues), new ValueAI(oppValues), rs);
+                    var g = turn.Game.ForLookahead(me, new NeuralAI(myBrain, baseValues), new ValueAI(oppValues), rs);
                     var t = g.BuyTurn(me);
                     foreach (var a in cands[c].plan) t.TryApply(a);
                     g.RunController(opp);
                     g.BeginFight().Run();
                     g.EndRound();
                     for (int h = 1; h < Depth && g.PlayRound(); h++) { }
-                    total += g.IsOver ? (g.Winner == me ? 1 : g.Winner < 0 ? 0.5 : 0)
-                        : judge.Predict(features.Of(g.Players[me], g.Players[opp], g.Round, rs));   // same point as the training data: after a round
+                    total += (g.IsOver ? (g.Winner == me ? 1 : g.Winner < 0 ? 0.5 : 0)
+                        : judge.Predict(features.Of(g.Players[me], g.Players[opp], g.Round, rs))) + Lean(g);   // same point as the training data: after a round
                 }
                 scores[c] = total / Rollouts;
             }
@@ -108,7 +137,7 @@ namespace Hommage.Core.AI
             var list = new List<(string, List<TurnAction>)>();
             var f = turn.Player.Faction;
             List<TurnAction> Plan(FactionValues v) => ValueAI.PlanTurn(turn.Player, turn.Round, turn.Rules, v).Actions.ToList();
-            var net = new NeuralAI(brain, baseValues).ModulatedValues(turn);
+            var net = new NeuralAI(Brain, baseValues).ModulatedValues(turn);
             list.Add(("network", Plan(net)));
             if (list[0].Item2.Any(ValueAI.IsEconomy))   // 27 Dec: the same without the economy, so the play-outs can tell
                 list.Add(("no economy", ValueAI.PlanTurnWithoutEconomy(turn.Player, turn.Round, turn.Rules, net).Actions.ToList()));

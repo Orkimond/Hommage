@@ -44,7 +44,7 @@ namespace Hommage.Core.Sim
         public static NeuralBrain Train(GameData data, ValueTable baseValues, NeuralBrain start, List<GrandTraining.Member> bank,
             Dictionary<string, List<List<string>>> practice, int generations, int pairs, double sigma, double alpha,
             int opponentsPerGen, int gamesPerMatch, ulong seed, Action<string> log,
-            IList<Func<IPlayerController>> always = null, OpeningBook book = null, string[] onlyFactions = null)
+            IList<Func<IPlayerController>> always = null, OpeningBook book = null, string[] onlyFactions = null, Func<Game, int, double> bonus = null)
         {
             var brain = start.Clone();
             var rng = new SeededRng(seed);
@@ -71,7 +71,7 @@ namespace Hommage.Core.Sim
                         var w = b.Nets[f.Name].W;
                         double sign = c % 2 == 0 ? 1 : -1;
                         for (int j = 0; j < d; j++) w[j] += sign * sigma * eps[c / 2][j];
-                        fit[c] = GrandTraining.Score(data, f, () => new NeuralAI(b, baseValues) { Practice = practice, Book = book }, opponents, genSeed, gamesPerMatch);
+                        fit[c] = GrandTraining.Score(data, f, () => new NeuralAI(b, baseValues) { Practice = practice, Book = book }, opponents, genSeed, gamesPerMatch, bonus);
                     });
                     var order = Enumerable.Range(0, fit.Length).OrderBy(i => fit[i]).ToArray();
                     var rank = new double[fit.Length];
@@ -136,6 +136,57 @@ namespace Hommage.Core.Sim
                 if (done % 12 == 0) log?.Invoke($"   {done}/{matchups.Count} matchups ({a.h.Name}: best {book.Rates[key][0]:P0} with {Openings.Describe(book.Entries[key][0])})");
             }
             return book;
+        }
+
+        /// <summary>
+        /// The Expert's strategy book (user, 29 Dec): for every hero-vs-hero matchup, each of the opening book's first turns is
+        /// played with each plan's network (<paramref name="games"/> games each, against the main network with the opening book),
+        /// and <see cref="StrategyBook.Pick"/> keeps 2 plans per first turn, every plan at least once.
+        /// </summary>
+        public static StrategyBook BuildStrategyBook(GameData data, IReadOnlyDictionary<StrategyKind, NeuralBrain> brains, ValueTable baseValues,
+            OpeningBook book, int games, ulong seed, Action<string> log)
+        {
+            var heroes = data.Factions.SelectMany(f => Heroes.For(f.Name).Select(h => (f, h))).ToList();
+            var result = new StrategyBook();
+            var main = brains[StrategyKind.Mid];
+            int done = 0, missing = 0;
+            var counts = new Dictionary<StrategyKind, int>();
+            foreach (var a in heroes)
+                foreach (var b in heroes)
+                {
+                    var openings = book.For(a.h.Name, b.h.Name);
+                    if (openings == null || openings.Count == 0) { missing++; continue; }
+                    int nS = Strategies.All.Length;
+                    var wins = new double[openings.Count, nS];
+                    var played = new int[openings.Count, nS];
+                    var jobs = (from o in Enumerable.Range(0, openings.Count) from s in Enumerable.Range(0, nS) from g in Enumerable.Range(0, games) select (o, s, g)).ToList();
+                    var res = new ConcurrentBag<(int o, int s, double pts)>();
+                    ulong mSalt = (ulong)(heroes.IndexOf(a) * 64 + heroes.IndexOf(b) + 1) * 0xD1B54A32D192ED03UL;
+                    Parallel.ForEach(jobs, job =>
+                    {
+                        var rules = GameRules.Simulation();
+                        rules.RoundLimit = 120;
+                        var rng = new SeededRng(new SeededRng(seed ^ mSalt ^ ((ulong)(job.o * 7919 + job.s * 104729 + job.g + 1) * 0x9E3779B97F4A7C15UL)).NextULong());
+                        var me = new NeuralAI(brains.TryGetValue(Strategies.All[job.s], out var br) && br != null ? br : main, baseValues) { Forced = openings[job.o] };
+                        var them = new NeuralAI(main, baseValues) { Book = book };
+                        bool first = job.g % 2 == 0;
+                        var game = first ? new Game(a.f, b.f, me, them, rules, rng, a.h, b.h) : new Game(b.f, a.f, them, me, rules, rng, b.h, a.h);
+                        game.Run();
+                        int seat = first ? 0 : 1;
+                        res.Add((job.o, job.s, game.Winner == seat ? 1 : game.Winner < 0 ? 0.5 : 0));
+                    });
+                    foreach (var (o, s, pts) in res) { wins[o, s] += pts; played[o, s]++; }
+                    var rates = new double[openings.Count, nS];
+                    for (int o = 0; o < openings.Count; o++) for (int s = 0; s < nS; s++) rates[o, s] = wins[o, s] / Math.Max(1, played[o, s]);
+                    var picks = StrategyBook.Pick(rates);
+                    result.Entries[OpeningBook.Key(a.h.Name, b.h.Name)] = picks.Select(p => new StrategyBook.Entry
+                        { Opening = openings[p.opening], Strategy = p.strategy, Rate = rates[p.opening, Array.IndexOf(Strategies.All, p.strategy)] }).ToList();
+                    foreach (var p in picks) counts[p.strategy] = counts.TryGetValue(p.strategy, out int c) ? c + 1 : 1;
+                    done++;
+                    if (done % 25 == 0) log?.Invoke($"   {done} matchups ({a.h.Name} v {b.h.Name}: " + string.Join(", ", picks.Select(p => $"{p.opening + 1}/{Strategies.Name(p.strategy)}")) + ")");
+                }
+            log?.Invoke($"   strategy book: {done} matchups ({missing} without book openings); picks " + string.Join(", ", counts.Select(kv => $"{Strategies.Name(kv.Key)} {kv.Value}")));
+            return result;
         }
 
         /// <summary>One opening of one hero matchup, played out by the network on both sides (the opponent uses the book).</summary>

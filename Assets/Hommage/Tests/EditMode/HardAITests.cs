@@ -158,6 +158,66 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void StrategyBook_TwoPlansPerFirstTurn_EveryPlanAtLeastOnce()
+        {
+            // user, 29 Dec: early did best everywhere, then mid; late must still get a place, where it loses least
+            var rates = new double[3, 3] { { 0.7, 0.6, 0.1 }, { 0.8, 0.5, 0.2 }, { 0.9, 0.4, 0.3 } };   // columns: early, mid, late
+            var picks = StrategyBook.Pick(rates);
+            Assert.That(picks.Count, Is.EqualTo(6));
+            foreach (var s in Strategies.All) Assert.That(picks.Any(p => p.strategy == s), s.ToString());
+            for (int o = 0; o < 3; o++) Assert.That(picks.Count(p => p.opening == o), Is.EqualTo(2));
+            Assert.That(picks.Distinct().Count(), Is.EqualTo(6), "no first turn has the same plan twice");
+            Assert.That(picks, Does.Contain((2, StrategyKind.Late)), "late replaces mid on the third first turn (0.4 -> 0.3)");
+        }
+
+        [Test]
+        public void StrategyBook_RoundTrips_AndTheExpertKeepsItsPlanAllGame()
+        {
+            var values = ValueTable.Default(T.Data);
+            var judge = new ValueNet(new PositionFeatures(T.Data).Count, 8, 2);
+            var hero = Heroes.For("Orcs").First();
+            var other = Heroes.For("Humans").First();
+            var book = new StrategyBook();
+            book.Entries[OpeningBook.Key(hero.Name, other.Name)] = new List<StrategyBook.Entry>
+                { new StrategyBook.Entry { Opening = new List<string> { "B2" }, Strategy = StrategyKind.Late, Rate = 0.5 } };
+            var back = StrategyBook.FromJson(book.ToJson());
+            Assert.That(back.For(hero.Name, other.Name).Single().Strategy, Is.EqualTo(StrategyKind.Late));
+            Assert.That(back.For(hero.Name, other.Name).Single().Opening, Is.EqualTo(new List<string> { "B2" }));
+            var brains = new Dictionary<StrategyKind, NeuralBrain> { [StrategyKind.Mid] = NeuralBrain.Zero(T.Data), [StrategyKind.Late] = NeuralBrain.Zero(T.Data) };
+            var hard = new SearchAI(T.Data, NeuralBrain.Zero(T.Data), values, judge, null) { Rollouts = 1, Variations = 1, StrategyBook = back, StrategyBrains = brains };
+            var rules = FullRules();
+            rules.UseHeroes = true;
+            var g = new Game(Fac("Orcs"), Fac("Humans"), hard, new ValueAI(values), rules, new SeededRng(8), hero, other);
+            g.PlayRound();
+            g.PlayRound();
+            Assert.That(hard.Strategy, Is.EqualTo(StrategyKind.Late));
+            Assert.That(g.Players[0].StrategyNote, Is.EqualTo("late"));
+            Assert.That(g.Players[0].HasBuilding(2), "its book first turn: build T2");
+        }
+
+        [Test]
+        public void StrategyBonus_EarlyCountsEarlyFights_LateCountsEconomyAndLateFights()
+        {
+            var values = ValueTable.Default(T.Data);
+            var g = new Game(Fac("Orcs"), Fac("Humans"), new ValueAI(values), new ValueAI(values), FullRules(), new SeededRng(3)).Run();
+            for (int seat = 0; seat < 2; seat++)
+            {
+                Assert.That(Strategies.Bonus(StrategyKind.Mid, g, seat), Is.EqualTo(0));
+                Assert.That(Strategies.Bonus(StrategyKind.Early, g, seat), Is.InRange(0, Strategies.FitnessWeight));
+                Assert.That(Strategies.Bonus(StrategyKind.Late, g, seat), Is.InRange(0, Strategies.FitnessWeight));
+            }
+            int w0 = 0, w1 = 0, p0 = 0, p1 = 0;
+            foreach (var r in g.History.Where(r => r.Round <= Strategies.EarlyUntil))
+            {
+                if (r.PointsAfter[0] > p0) w0++;
+                if (r.PointsAfter[1] > p1) w1++;
+                p0 = r.PointsAfter[0]; p1 = r.PointsAfter[1];
+            }
+            Assert.That(Strategies.Bonus(StrategyKind.Early, g, 0).CompareTo(Strategies.Bonus(StrategyKind.Early, g, 1)), Is.EqualTo(w0.CompareTo(w1)),
+                "more early fights won, more early bonus");
+        }
+
+        [Test]
         public void EasyAndHardPlayWholeGames()
         {
             var values = ValueTable.Default(T.Data);

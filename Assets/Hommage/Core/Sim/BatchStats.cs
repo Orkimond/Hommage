@@ -264,6 +264,11 @@ namespace Hommage.Core.Sim
                     gw[0]++; gw[1] += win;
                 }
                 var taken = new HashSet<(string, string)>();
+                if (p.StrategyNote != null)   // the Expert's game plan (29 Dec)
+                {
+                    foreach (var f in fs) V("strategy", f, p.StrategyNote).Taken++;
+                    taken.Add(("strategy", p.StrategyNote));
+                }
                 foreach (var r in g.History)
                 {
                     foreach (var f in fs)
