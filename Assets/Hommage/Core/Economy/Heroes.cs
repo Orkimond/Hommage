@@ -82,13 +82,13 @@ namespace Hommage.Core.Economy
         {
             new HeroDef
             {
-                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -3, StartUnits = new[] { "Spearman", "Crossbowman" },
+                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -2, StartUnits = new[] { "Spearman", "Crossbowman" },
                 EarlyGrowthUnits = new[] { "Priest" },
                 Description = "Start with a Spearman and a Crossbowman (not the building) and {gold} gold. Priests' pool grows from the start of the game.",
             },
             new HeroDef
             {
-                Name = "Arthur", Faction = "Humans", GoldDelta = 9, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
+                Name = "Arthur", Faction = "Humans", GoldDelta = 7, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
                 Description = "Start with {gold} gold. Knights' and Swordsmen's pools grow from the start of the game. Buildings must be bought in tier order.",
             },
             new HeroDef
@@ -103,7 +103,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Galadriel", Faction = "Elves", GoldDelta = 1, UpgradeBuildingAddsUnit = true,
+                Name = "Galadriel", Faction = "Elves", GoldDelta = 0, UpgradeBuildingAddsUnit = true,
                 Description = "Buying an upgraded building adds 1 unit to that tier's pool.",
             },
             new HeroDef
@@ -120,7 +120,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Bob", Faction = "Orcs", GoldDelta = 0, UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },
+                Name = "Bob", Faction = "Orcs", GoldDelta = -1, UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },
                 UnitMods = { new UnitMod { Unit = "Warg Rider", Health = 1 } },
                 Description = "Warg Riders +1 health, and their pool grows from the start of the game. Upgraded buildings cost 2 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
             },
@@ -138,7 +138,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Witch King", Faction = "Undead", GoldDelta = 0,
+                Name = "Witch King", Faction = "Undead", GoldDelta = -1,
                 UnitMods = { new UnitMod { Unit = "Wight", Add = new[] { "Horde" } }, new UnitMod { Unit = "Banshee", Add = new[] { "Horde" } } },
                 UnitCostDelta = { ["Wight"] = 1, ["Banshee"] = 1 }, FactionBuildingCostDelta = { [2] = 1 },
                 Description = "Wights and Banshees have Horde, but cost 1 more, and Pairing II costs 1 more.",
