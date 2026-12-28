@@ -121,6 +121,8 @@ namespace Hommage.Core.Economy
         public int GuildDiscount { get; set; } = 1;
         public int GuildT3From { get; set; } = 6;
         public int GuildT5From { get; set; } = 14;
+        /// <summary>Mercenary Guild hires a round (0 = as many as you like, the user's choice; sim: --rule GuildHiresPerRound=1).</summary>
+        public int GuildHiresPerRound { get; set; } = 0;
         /// <summary>
         /// Graveyard: which deaths in a fight give you corpses. Enemy (user, 25 Dec, S174: HoMM3's Necromancy; it was All, every
         /// death on both sides, until the AI learned to build the Graveyard every game); Own is a simulator experiment.

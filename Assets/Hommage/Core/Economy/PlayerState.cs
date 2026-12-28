@@ -200,8 +200,10 @@ namespace Hommage.Core.Economy
         /// <summary>Built: all three offers at once.</summary>
         void FillGuild(int round) { for (int i = 0; i < GuildSlotCount; i++) if (guildSlots[i] == null) guildSlots[i] = GuildDraw(round); }
         /// <summary>Start of round: the cheapest leaves, the others move down a price, a new one arrives at full price.</summary>
+        int guildHires;   // this round's Guild hires (GameRules.GuildHiresPerRound)
         internal void GuildRoundStart(int round)
         {
+            guildHires = 0;
             if (!HasExtra(Extras.MercenaryGuild)) return;
             for (int i = 0; i < GuildSlotCount - 1; i++) guildSlots[i] = guildSlots[i + 1];
             guildSlots[GuildSlotCount - 1] = null;
@@ -301,6 +303,7 @@ namespace Hommage.Core.Economy
             c.CorpsesForBuildings = CorpsesForBuildings;
             Array.Copy(guildSlots, c.guildSlots, GuildSlotCount);
             c.guildRng = guildRng?.Copy();
+            c.guildHires = guildHires;
             c.loanRound = loanRound;
             c.deposits.AddRange(deposits);
             foreach (var x in crystals) c.crystals.Add(x.Copy());
@@ -701,6 +704,7 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.GuildHire:
                     if (!HasExtra(Extras.MercenaryGuild)) { reason = "needs the Mercenary Guild"; return false; }
                     if (a.Tier < 0 || a.Tier >= GuildSlotCount || guildSlots[a.Tier] == null || guildSlots[a.Tier] != a.Unit) { reason = $"{a.Unit?.Name} is not on offer at the Guild"; return false; }
+                    if (rules.GuildHiresPerRound > 0 && guildHires >= rules.GuildHiresPerRound) { reason = $"the Guild hires out {rules.GuildHiresPerRound} a round"; return false; }
                     break;
                 case TurnActionKind.CorpsePay:
                     if (!HasExtra(Extras.BoneMasonry)) { reason = "needs Bone Masonry"; return false; }
@@ -785,6 +789,7 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.GuildHire:
                     army.Add(a.Unit);
                     guildSlots[a.Tier] = null;
+                    guildHires++;
                     return;
                 case TurnActionKind.CorpsePay:
                     CorpsesForBuildings = a.Tier != 0;
