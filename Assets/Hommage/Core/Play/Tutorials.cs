@@ -98,15 +98,16 @@ namespace Hommage.Core.Play
                 PointsToWin = 6,
                 Blurb = "Mages against Orcs, first to 6 wins: buffs and debuffs, Magical Attack, Golems, the Mages Guild and the University.",
                 Unlocks = "playing the Mages",
-                // Hard hitters (Berserkers: Weak), armour (Ogres: Burn and Vulnerable), then Immune Cave Trolls (debuffs miss)
+                // Hard hitters (Berserkers: Weak), Immune Cave Trolls (debuffs shrink), then armour (Ogres: Burn and Vulnerable).
+                // 28 Dec: the Trolls before the Ogres, so they come before a short game ends at the tuned prices.
                 MakeOpponent = () => new TutorialAI("Tutorial: Shaman", 0.9,
                     TutorialAI.Buy("Grunt", max: 2, until: 1),
                     TutorialAI.BuildUpgrade(1, from: 2),
                     TutorialAI.Buy("Berserker", max: 1, ownAtMost: 3),
-                    TutorialAI.Build(3, from: 3),
+                    TutorialAI.Build(4, from: 3),
+                    TutorialAI.Buy("Cave Troll", max: 1, from: 3, ownAtMost: 2),
+                    TutorialAI.Build(3, from: 4),
                     TutorialAI.Buy("Ogre", max: 1, ownAtMost: 3),
-                    TutorialAI.Build(4, from: 5),
-                    TutorialAI.Buy("Cave Troll", max: 1, from: 5, ownAtMost: 2),
                     TutorialAI.Buy("Grunt", max: 1, ownAtMost: 4)),
             },
         };

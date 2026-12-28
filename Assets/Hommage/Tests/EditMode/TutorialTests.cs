@@ -56,7 +56,7 @@ namespace Hommage.Core.Tests
         {
             bool Fielded(TutorialDef t, string unit)
             {
-                for (ulong seed = 1; seed <= 4; seed++)
+                for (ulong seed = 1; seed <= 8; seed++)   // 8 seeds (28 Dec): tuned prices move what the opponents buy
                 {
                     var s = Start(t, seed);
                     PlayOut(s);
