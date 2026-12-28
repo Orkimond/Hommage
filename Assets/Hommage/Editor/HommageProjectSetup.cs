@@ -35,6 +35,9 @@ namespace Hommage.EditorTools
             app.openingBook = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/opening-book.json");
             app.valueNet = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/value-net.json");
             app.hardStyles = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/hard-styles.json");
+            app.annWeightsEarly = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/ann-weights-early.json");   // Expert game plans (29 Dec)
+            app.annWeightsLate = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/ann-weights-late.json");
+            app.strategyBook = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/strategy-book.json");
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);

@@ -218,6 +218,8 @@ namespace Hommage.Core.Economy
             guildSlots[n - 1] = GuildDraw(round);
         }
 
+        /// <summary>Statistics only (29 Dec): the Expert's game plan for this player ("early", "mid", "late"), null for other AIs.</summary>
+        public string StrategyNote { get; set; }
         public UnitDef[] FrozenCamp { get; internal set; }
         public int FrozenCampRound { get; internal set; }
         public MerchantOffer[] FrozenMerchant { get; internal set; }

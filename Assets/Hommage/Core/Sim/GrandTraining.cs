@@ -79,7 +79,8 @@ namespace Hommage.Core.Sim
         }
 
         /// <summary>Win share of <paramref name="me"/> playing <paramref name="faction"/> against every opponent, every faction, both seats.</summary>
-        public static double Score(GameData data, FactionDef faction, Func<IPlayerController> me, IList<Func<IPlayerController>> opponents, ulong seed, int gamesPerMatch)
+        public static double Score(GameData data, FactionDef faction, Func<IPlayerController> me, IList<Func<IPlayerController>> opponents, ulong seed, int gamesPerMatch,
+            Func<Game, int, double> bonus = null)
         {
             double points = 0;
             int games = 0, k = 0;
@@ -96,6 +97,7 @@ namespace Hommage.Core.Sim
                             games++;
                             if (g.Winner == seat) points += 1;
                             else if (g.Winner < 0) points += 0.5;
+                            if (bonus != null) points += bonus(g, seat);   // 29 Dec: a game plan's own goal (Strategies.Bonus)
                         }
             return games == 0 ? 0 : points / games;
         }

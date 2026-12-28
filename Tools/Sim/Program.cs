@@ -66,6 +66,9 @@ namespace Hommage.Tools
                     case "--sanitise-values": return SanitiseValues(FindProjectRoot());
                     case "--train-hard": hardMode = "train"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--opening-book": hardMode = "book"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--strategies": hardMode = "strategies"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // 29 Dec: the Expert's game plans
+                    case "--strategy-gens": StrategyGens = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--no-strategies": NoStrategies = true; break;
                     case "--ladder": hardMode = "ladder"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--hero-report": hardMode = "report"; hardN = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--write-styles": hardMode = "styles"; break;
@@ -213,8 +216,11 @@ namespace Hommage.Tools
                 if (judge.Inputs != featureCount)
                     throw new InvalidOperationException($"value-net.json has {judge.Inputs} inputs but the game now has {featureCount} judge features (items, battlefields or units changed): run --train-value first.");
                 var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(Path.Combine(dir, "hard-styles.json")));
+                var strat = LoadStrategies(dir, gameData, brain);
+                if (strat.book != null) Console.WriteLine($"Expert game plans: {strat.book.Entries.Count} hero matchups in the strategy book");
                 Func<IPlayerController> make = () => new Hommage.Core.AI.SearchAI(gameData, brain, annBase, judge, styles)
-                    { Book = book, OpponentModel = values, Rollouts = Hard2Rollouts, Depth = Hard2Depth, Margin = Hard2Margin, Variations = Hard2Variations };
+                    { Book = book, OpponentModel = values, Rollouts = Hard2Rollouts, Depth = Hard2Depth, Margin = Hard2Margin, Variations = Hard2Variations,
+                      StrategyBrains = strat.brains, StrategyBook = strat.book };
                 config.ControllerA = make;
                 config.ControllerB = make;
                 BalanceTuner.Controller = make;
@@ -684,6 +690,28 @@ namespace Hommage.Tools
         static int Hard2Depth = 2, Hard2Variations = 3, BRollouts = 8, BDepth = 2, BVariations = 3;
         static double Hard2Margin = 0.015, BMargin = 0.015;
         static string BDir;
+        /// <summary>The Expert's game plans (29 Dec): leave them out (--no-strategies), and the generations each plan's network trains.</summary>
+        static bool NoStrategies;
+        static int StrategyGens = 6;
+
+        static string StrategyPath(string dir, Hommage.Core.AI.StrategyKind s) => Path.Combine(dir, $"ann-weights-{Hommage.Core.AI.Strategies.Name(s)}.json");
+
+        /// <summary>The early and late networks and the strategy book from <paramref name="dir"/> (null when missing or switched off).</summary>
+        static (IReadOnlyDictionary<Hommage.Core.AI.StrategyKind, Hommage.Core.AI.NeuralBrain> brains, Hommage.Core.AI.StrategyBook book) LoadStrategies(
+            string dir, GameData data, Hommage.Core.AI.NeuralBrain main)
+        {
+            string bookPath = Path.Combine(dir, "strategy-book.json");
+            var early = StrategyPath(dir, Hommage.Core.AI.StrategyKind.Early);
+            var late = StrategyPath(dir, Hommage.Core.AI.StrategyKind.Late);
+            if (NoStrategies || !File.Exists(bookPath) || !File.Exists(early) || !File.Exists(late)) return (null, null);
+            var brains = new Dictionary<Hommage.Core.AI.StrategyKind, Hommage.Core.AI.NeuralBrain>
+            {
+                [Hommage.Core.AI.StrategyKind.Mid] = main,
+                [Hommage.Core.AI.StrategyKind.Early] = HardTraining.Fit(Hommage.Core.AI.NeuralBrain.FromJson(File.ReadAllText(early)), data),
+                [Hommage.Core.AI.StrategyKind.Late] = HardTraining.Fit(Hommage.Core.AI.NeuralBrain.FromJson(File.ReadAllText(late)), data),
+            };
+            return (brains, Hommage.Core.AI.StrategyBook.FromJson(File.ReadAllText(bookPath)));
+        }
         /// <summary>Judge training (--train-value): hidden units, copies of the Expert in the pool of AIs that make the games, epochs.</summary>
         static int JudgeHidden = 64, JudgeExpertWeight = 3, JudgeEpochs = 12;
         static double EasyValueShare = Hommage.Core.AI.Difficulty.EasyValueShare, MediumValueShare = Hommage.Core.AI.Difficulty.MediumValueShare;
@@ -703,8 +731,10 @@ namespace Hommage.Tools
             var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(Path.Combine(dir, "hard-styles.json")));
             var vPath = Path.Combine(dir, "ai-values.json");
             var model = File.Exists(vPath) ? Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(vPath)) : values;
+            var strat = LoadStrategies(dir, gameData, brain);
             return () => new Hommage.Core.AI.SearchAI(gameData, brain, annBase, judge, styles)
-                { Book = book, OpponentModel = model, Rollouts = rollouts, Depth = depth, Margin = margin, Variations = variations };
+                { Book = book, OpponentModel = model, Rollouts = rollouts, Depth = depth, Margin = margin, Variations = variations,
+                  StrategyBrains = strat.brains, StrategyBook = strat.book };
         }
         /// <summary>28 Dec: the network AI (Hard v1) for the ladder; with the old Expert's look-ahead when <paramref name="lookahead"/>.</summary>
         static Func<IPlayerController> MakeNeural(string dir, Hommage.Core.AI.ValueTable values, bool lookahead)
@@ -784,6 +814,42 @@ namespace Hommage.Tools
                 Console.WriteLine($"Saved {annPath} and {basePath} [{T()}]");
                 return 0;
             }
+            if (mode == "strategies")
+            {
+                // The Expert's game plans (user, 29 Dec), rebuilt after balance changes: the opening book (as --opening-book N),
+                // the early and late networks (from the main one, the plan's own goal in the fitness: Strategies.Bonus), and the
+                // strategy book (each book first turn with each plan, N games; StrategyBook.Pick).
+                Console.WriteLine($"Game plans: opening book ({n} games per opening, the best 8 get {4 * n} more) [{T()}]");
+                var obook = HardTraining.BuildBook(data, brain, annBase, openings, n, 4 * n, 8, seed, s => Console.WriteLine(s + " [" + T() + "]"));
+                File.WriteAllText(bookPath, obook.ToJson());
+                Console.WriteLine($"Saved {bookPath} ({obook.Entries.Count} matchups) [{T()}]");
+                var bank = new List<GrandTraining.Member>();
+                foreach (var f in Directory.GetFiles(Path.Combine(root, "Assets/Hommage/Data/AILeague"), "*.json").OrderBy(p => p))
+                {
+                    var tb = Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(f));
+                    string nm = Path.GetFileNameWithoutExtension(f);
+                    bank.Add(new GrandTraining.Member { Name = nm, Make = () => new Hommage.Core.AI.ValueAI(tb, nm) });
+                }
+                bank.Add(new GrandTraining.Member { Name = "main", Make = () => new Hommage.Core.AI.ValueAI(values, "main") });
+                var brains = new Dictionary<Hommage.Core.AI.StrategyKind, Hommage.Core.AI.NeuralBrain> { [Hommage.Core.AI.StrategyKind.Mid] = brain };
+                foreach (var s in new[] { Hommage.Core.AI.StrategyKind.Early, Hommage.Core.AI.StrategyKind.Late })
+                {
+                    Console.WriteLine($"Training the {Hommage.Core.AI.Strategies.Name(s)} network: {StrategyGens} generations from the main one [{T()}]");
+                    var mainBrain = brain;
+                    var always = new List<Func<IPlayerController>> { () => new Hommage.Core.AI.ValueAI(values, "medium"), () => new Hommage.Core.AI.NeuralAI(mainBrain, annBase, "main") { Book = obook } };
+                    var kind = s;
+                    var sb = HardTraining.Train(data, annBase, brain, bank, openings, StrategyGens, 12, EsSigma, EsAlpha, 4, EsGames, seed + (ulong)(7919 * (int)s), x => Console.WriteLine(x),
+                        always, obook, TrainFactions, (g, seat) => Hommage.Core.AI.Strategies.Bonus(kind, g, seat));
+                    brains[s] = sb;
+                    File.WriteAllText(StrategyPath(dir, s), sb.ToJson());
+                    Console.WriteLine($"Saved {StrategyPath(dir, s)} [{T()}]");
+                }
+                Console.WriteLine($"Building the strategy book: {n} games per first turn and plan [{T()}]");
+                var stb = HardTraining.BuildStrategyBook(data, brains, annBase, obook, n, seed ^ 0x57A7UL, x => Console.WriteLine(x + " [" + T() + "]"));
+                File.WriteAllText(Path.Combine(dir, "strategy-book.json"), stb.ToJson());
+                Console.WriteLine($"Saved {Path.Combine(dir, "strategy-book.json")} ({stb.Entries.Count} matchups) [{T()}]");
+                return 0;
+            }
             if (mode == "book")
             {
                 Console.WriteLine($"Building the opening book: {n} games per opening, then the best 8 get {4 * n} more [{T()}]");
@@ -800,7 +866,8 @@ namespace Hommage.Tools
                 if (judge.Inputs != new Hommage.Core.AI.PositionFeatures(data).Count) return null;   // laid out for older content: leave it out
                 var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(stylesPath));
                 var b = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
-                return () => new Hommage.Core.AI.SearchAI(data, brain, annBase, judge, styles) { Book = b, OpponentModel = values };
+                var strat = LoadStrategies(dir, data, brain);
+                return () => new Hommage.Core.AI.SearchAI(data, brain, annBase, judge, styles) { Book = b, OpponentModel = values, StrategyBrains = strat.brains, StrategyBook = strat.book };
             }
             if (mode == "value")
             {
