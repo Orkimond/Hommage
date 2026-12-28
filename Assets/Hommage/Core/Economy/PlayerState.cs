@@ -186,8 +186,10 @@ namespace Hommage.Core.Economy
         Sim.SeededRng guildRng;
         internal void SeedGuild(ulong seed) => guildRng = new Sim.SeededRng(seed);
         /// <summary>A Guild slot's price: 2, 1 or 0 gold off (at least 1).</summary>
-        public int GuildPrice(int slot) => slot < 0 || slot >= GuildSlotCount || guildSlots[slot] == null ? 0
-            : Math.Max(1, guildSlots[slot].Cost - rules.GuildDiscount * (GuildSlotCount - 1 - slot));
+        public int GuildPrice(int slot) => slot < 0 || slot >= GuildOffers || guildSlots[slot] == null ? 0
+            : Math.Max(1, guildSlots[slot].Cost - rules.GuildDiscount * (GuildOffers - 1 - slot) + rules.GuildMarkup * slot);
+        /// <summary>How many offers the Guild has (GameRules.GuildSlots, 1-3): [0] the oldest, leaving next round ... the newest.</summary>
+        public int GuildOffers => Math.Max(1, Math.Min(GuildSlotCount, rules.GuildSlots));
         /// <summary>The mercenaries the Guild can show in a round: T1.5, T3.5 from round 6, T5.5 from round 14.</summary>
         public static IEnumerable<UnitDef> GuildPool(int round, GameRules rules) => Mercenaries.ForTier(1)
             .Concat(round >= rules.GuildT3From ? Mercenaries.ForTier(3) : Enumerable.Empty<UnitDef>())
@@ -198,7 +200,7 @@ namespace Hommage.Core.Economy
             return pool.Count == 0 || guildRng == null ? null : pool[guildRng.Next(pool.Count)];
         }
         /// <summary>Built: all three offers at once.</summary>
-        void FillGuild(int round) { for (int i = 0; i < GuildSlotCount; i++) if (guildSlots[i] == null) guildSlots[i] = GuildDraw(round); }
+        void FillGuild(int round) { for (int i = 0; i < GuildOffers; i++) if (guildSlots[i] == null) guildSlots[i] = GuildDraw(round); }
         /// <summary>Start of round: the cheapest leaves, the others move down a price, a new one arrives at full price.</summary>
         int guildHires;   // this round's Guild hires (GameRules.GuildHiresPerRound)
         internal void GuildRoundStart(int round)
@@ -206,9 +208,10 @@ namespace Hommage.Core.Economy
             guildHires = 0;
             if (!HasExtra(Extras.MercenaryGuild)) return;
             if (rules.GuildArrivalEvery > 1 && (round - ExtraBuiltRound(Extras.MercenaryGuild)) % rules.GuildArrivalEvery != 0) return;
-            for (int i = 0; i < GuildSlotCount - 1; i++) guildSlots[i] = guildSlots[i + 1];
-            guildSlots[GuildSlotCount - 1] = null;
-            guildSlots[GuildSlotCount - 1] = GuildDraw(round);
+            int n = GuildOffers;
+            for (int i = 0; i < n - 1; i++) guildSlots[i] = guildSlots[i + 1];
+            guildSlots[n - 1] = null;
+            guildSlots[n - 1] = GuildDraw(round);
         }
 
         public UnitDef[] FrozenCamp { get; internal set; }
@@ -704,7 +707,7 @@ namespace Hommage.Core.Economy
                 }
                 case TurnActionKind.GuildHire:
                     if (!HasExtra(Extras.MercenaryGuild)) { reason = "needs the Mercenary Guild"; return false; }
-                    if (a.Tier < 0 || a.Tier >= GuildSlotCount || guildSlots[a.Tier] == null || guildSlots[a.Tier] != a.Unit) { reason = $"{a.Unit?.Name} is not on offer at the Guild"; return false; }
+                    if (a.Tier < 0 || a.Tier >= GuildOffers || guildSlots[a.Tier] == null || guildSlots[a.Tier] != a.Unit) { reason = $"{a.Unit?.Name} is not on offer at the Guild"; return false; }
                     if (rules.GuildHiresPerRound > 0 && guildHires >= rules.GuildHiresPerRound) { reason = $"the Guild hires out {rules.GuildHiresPerRound} a round"; return false; }
                     break;
                 case TurnActionKind.CorpsePay:

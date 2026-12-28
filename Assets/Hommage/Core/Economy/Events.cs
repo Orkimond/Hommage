@@ -307,7 +307,7 @@ namespace Hommage.Core.Economy
             // Mercenary Guild (user, 28 Dec; was the Mine): three mercenaries on offer, rotating down in price.
             // 28 Dec (user, after measuring: unlimited hires at -2/-1 put Orcs at 84%): full price, one a round, 16 gold.
             new ExtraDef { Name = MercenaryGuild, Faction = "Orcs", FactionEconomy = true, DefaultCost = 16,
-                Description = "+1 gold per turn. Offers 3 mercenaries at full price; hire one a round. Each round the oldest leaves and a new one arrives. T1.5 mercenaries, T3.5 from round 6, T5.5 from round 14." },
+                Description = "+1 gold per turn. Offers 2 mercenaries, the older at its price and the newer at 1 gold more; hire one a round. Each round the older leaves and a new one arrives. T1.5 mercenaries, T3.5 from round 6, T5.5 from round 14." },
             // Crystal Cavern (user, 28 Dec): no more crystals; skipped camps and merchants are frozen here. 9 gold.
             new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 7,   // user, 28 Dec: 9 -> 7
                 Description = "+1 gold per turn. Skip a mercenary camp or the merchant and its offer is frozen here: choose from it later, 1 gold cheaper for each round it has been frozen." },

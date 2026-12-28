@@ -728,7 +728,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r2812e";
+        const string RulesVersion = "r2812f";
 
         void PollOnline()
         {
@@ -1832,21 +1832,24 @@ namespace Hommage.UnityUI
                     break;
                 }
                 case Extras.MercenaryGuild:   // user, 28 Dec
-                    Line(rules.GuildDiscount > 0
-                        ? "Three mercenaries for hire: each round the cheapest leaves, the others get cheaper and a new one arrives."
-                        : "Three mercenaries for hire: each round the oldest leaves and a new one arrives."
+                {
+                    int n = you.GuildOffers;
+                    Line($"{(n == 2 ? "Two" : n == 3 ? "Three" : "One")} mercenar{(n == 1 ? "y" : "ies")} for hire: each round the oldest leaves and a new one arrives."
+                        + (rules.GuildMarkup > 0 ? $" The newer cost{(n == 2 ? "s" : "")} {rules.GuildMarkup} gold more." : "")
                         + (rules.GuildHiresPerRound > 0 ? $" Hire {(rules.GuildHiresPerRound == 1 ? "one" : rules.GuildHiresPerRound.ToString())} a round." : " Hire as many as you like."));
-                    for (int i = 0; i < PlayerState.GuildSlotCount; i++)
+                    for (int i = 0; i < n; i++)
                     {
                         var m = you.GuildSlots[i];
                         var row = Buttons();
-                        int off = rules.GuildDiscount * (PlayerState.GuildSlotCount - 1 - i);
-                        string tag = (off > 0 ? $"{off} gold off" : "") + (i == 0 ? (off > 0 ? ", " : "") + "leaves after this round" : i == PlayerState.GuildSlotCount - 1 ? (off > 0 ? ", " : "") + "new" : "");
+                        int extra = rules.GuildMarkup * i - rules.GuildDiscount * (n - 1 - i);
+                        string price = extra > 0 ? $"+{extra} gold" : extra < 0 ? $"{-extra} gold off" : "its price";
+                        string tag = price + (i == 0 && n > 1 ? ", leaves after this round" : i == n - 1 ? ", new" : "");
                         if (m == null) { Ui.Layout(Ui.Label(row.transform, $"<color={Ui.MutedHex}>Empty: a new mercenary arrives next round</color>", 14, Ui.Ink), flexW: 1); continue; }
                         Ui.Layout(Ui.Label(row.transform, $"<b>{m.Name}</b>  <color={Ui.MutedHex}>T{m.TierLabel} · {m.Attack}/{m.Health}{(m.Keywords.Count > 0 ? " · " + string.Join(", ", m.Keywords) : "")} · {tag}</color>", 14, Ui.Ink), flexW: 1);
                         ActionButton(row.transform, "Hire", TurnAction.GuildHire(i, m));
                     }
                     break;
+                }
                 case Extras.Graveyard:   // user, 28 Dec: permanent upgrades for corpses
                     Line($"Corpses: <b>{you.Corpses}</b> / {you.CorpseCap}. Each upgrade is bought once and lasts the whole game.");
                     foreach (var g in GraveyardUpgrades.All)

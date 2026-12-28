@@ -180,24 +180,26 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void MercenaryGuild_ThreeOffers_Rotating_OneHireARound()
+        public void MercenaryGuild_TwoOffers_PlusOneForTheNewer_OneHireARound()
         {
-            // user, 28 Dec: three at full price (the -2/-1 discounts and unlimited hires put Orcs at 84%); each round the oldest
-            // leaves, the rest move down, a new one arrives; one hire a round
+            // user, 28 Dec: two offers, the older at its price and the newer at +1 (the -2/-1/full discounts and unlimited hires put
+            // Orcs at 84%); each round the older leaves, the newer moves down, a new one arrives; one hire a round
             var g = NewGame("Orcs", "Humans");
             g.BeginRound();
             var p = g.Players[0];
             Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.MercenaryGuild)));
             var offer = p.GuildSlots.ToList();
-            Assert.That(offer.All(m => m != null && m.IsMercenary && m.Tier == 1), "T1.5 mercenaries at first");
-            Assert.That(offer.Distinct().Count(), Is.EqualTo(3));
-            for (int i = 0; i < 3; i++) Assert.That(p.GuildPrice(i), Is.EqualTo(offer[i].Cost), "full price");
+            Assert.That(offer.Take(2).All(m => m != null && m.IsMercenary && m.Tier == 1), "T1.5 mercenaries at first");
+            Assert.That(p.GuildOffers, Is.EqualTo(2));
+            Assert.That(offer[2], Is.Null, "two offers");
+            Assert.That(offer[0], Is.Not.EqualTo(offer[1]));
+            Assert.That(p.GuildPrice(0), Is.EqualTo(offer[0].Cost), "the older at its price");
+            Assert.That(p.GuildPrice(1), Is.EqualTo(offer[1].Cost + 1), "the newer at +1");
             FinishRound(g);
             g.BeginRound();
-            Assert.That(p.GuildSlots[0], Is.EqualTo(offer[1]));
-            Assert.That(p.GuildSlots[1], Is.EqualTo(offer[2]));
-            Assert.That(p.GuildSlots[2], Is.Not.Null);
-            Assert.That(p.GuildSlots, Has.No.Member(offer[0]), "the oldest left");
+            Assert.That(p.GuildSlots[0], Is.EqualTo(offer[1]), "the newer moved down");
+            Assert.That(p.GuildPrice(0), Is.EqualTo(offer[1].Cost), "and is at its price now");
+            Assert.That(p.GuildSlots[1], Is.Not.Null.And.Not.EqualTo(offer[0]), "the older left, a new one arrived");
             var t = g.BuyTurn(0);
             int gold = p.Gold, n = p.Army.Count, cost = p.GuildPrice(1);
             var hired = p.GuildSlots[1];
@@ -206,12 +208,11 @@ namespace Hommage.Core.Tests
             Assert.That(p.Gold, Is.EqualTo(gold - cost));
             Assert.That(p.Army, Does.Contain(hired));
             Assert.That(p.Army.Count, Is.EqualTo(n + 1));
-            Assert.That(p.GuildSlots[1], Is.Null);
             FinishRound(g);
             g.BeginRound();
-            Assert.That(p.GuildSlots[0], Is.Null, "the hired slot moved down empty");
-            Assert.That(p.GuildSlots[2], Is.Not.Null, "one arrives each round");
-            Assert.That(g.BuyTurn(0).CanApply(TurnAction.GuildHire(2, p.GuildSlots[2])), "a new round, a new hire");
+            Assert.That(p.GuildSlots[0], Is.Null, "the hired one's place moved down empty");
+            Assert.That(p.GuildSlots[1], Is.Not.Null, "one arrives each round");
+            Assert.That(g.BuyTurn(0).CanApply(TurnAction.GuildHire(1, p.GuildSlots[1])), "a new round, a new hire");
         }
 
         [Test]
