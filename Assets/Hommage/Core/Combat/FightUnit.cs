@@ -46,7 +46,9 @@ namespace Hommage.Core.Combat
         public int Bloodthirst { get; internal set; }
         /// <summary>Immune for this fight only (Talisman of Resolve: the first card played).</summary>
         public bool GrantedImmune { get; internal set; }
-        public bool IsImmune => Def.Immune || GrantedImmune;
+        /// <summary>Immune N: the card's, or 1 from the Talisman of Resolve.</summary>
+        public int Immune => System.Math.Max(Def.Immune, GrantedImmune ? 1 : 0);
+        public bool IsImmune => Immune > 0;
         /// <summary>Has a debuff that a heal can remove a stack of (Weak, Vulnerable, Blind, Slow; Burn is put out instead).</summary>
         public bool IsDebuffed => Weak > 0 || Vulnerable > 0 || Blind || Slow;
 

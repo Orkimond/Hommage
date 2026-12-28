@@ -61,7 +61,8 @@ namespace Hommage.Core.Data
         /// <summary>Taunt (mercenaries, 23 Dec): while it is on the table, enemy Ranged and Flying units must target it.</summary>
         public bool Taunt { get; private set; }
         /// <summary>Immune (user, 24 Dec): it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex).</summary>
-        public bool Immune { get; private set; }
+        /// <summary>Immune N (user, 28 Dec): debuffs on it are N smaller; Blind and Slow are blocked. "Immune" alone is Immune 1.</summary>
+        public int Immune { get; private set; }
         /// <summary>Enrage (Hydra, user 27 Dec): +1 attack for the rest of the fight each time it takes damage and lives.</summary>
         public bool Enrage { get; private set; }
         /// <summary>Skyhunter x: +x attack against Flying units.</summary>
@@ -210,7 +211,7 @@ namespace Hommage.Core.Data
                 case "leech": Leech = Require(number, text); break;
                 case "firststrike": FirstStrike = Require(number, text); break;
                 case "taunt": Taunt = true; break;
-                case "immune": Immune = true; break;
+                case "immune": Immune = number ?? 1; break;
                 case "enrage": Enrage = true; break;
                 case "skyhunter": Skyhunter = Require(number, text); break;
                 case "breaker": Breaker = true; break;

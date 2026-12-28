@@ -129,7 +129,8 @@ namespace Hommage.Core.Tests
             foreach (var name in new[] { "Cursed Ground", "Fog", "Mire" }) Assert.That(Battlefields.All.Any(b => b.Name == name), name);
             foreach (var name in new[] { "Hedge Witch", "Fire Mephit", "Witch Doctor", "Basilisk", "Inquisitor", "Plague Bearer", "Hydra", "Fire Elemental", "Medusa" })
                 Assert.That(Mercenaries.Named(name), Is.Not.Null, name);
-            Assert.That(T.Data.Unit("Stone Golem").Immune && T.Data.Unit("Iron Golem").Immune);
+            Assert.That(T.Data.Unit("Stone Golem").Immune, Is.EqualTo(1));
+            Assert.That(T.Data.Unit("Iron Golem").Immune, Is.EqualTo(1));
             Assert.That(T.Data.Unit("Dwarf").Heavy, Is.EqualTo(1));
             Assert.That(RoundModifier.Bank().Any(m => m.Name.StartsWith("Destroy half")), Is.False);
         }

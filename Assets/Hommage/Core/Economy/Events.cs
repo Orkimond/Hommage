@@ -119,27 +119,27 @@ namespace Hommage.Core.Economy
             new Spec { Name = "Nomad Outriders", Tier = 1, Cost = 3, Attack = 2, Health = 3, Keywords = new[] { "Mounted", "First Strike 1" } },
             new Spec { Name = "Shieldbearer", Tier = 1, Cost = 4, Attack = 1, Health = 4, Keywords = new[] { "Armor 1", "Taunt" } },   // S264: was 1/5
             new Spec { Name = "Field Surgeon", Tier = 1, Cost = 3, Attack = 0, Health = 3, Keywords = new[] { "Ranged", "Heal 2" } },
-            new Spec { Name = "Gargoyle", Tier = 1, Cost = 4, Attack = 2, Health = 2, Keywords = new[] { "Flying", "Armor 1", "Immune" } },
+            new Spec { Name = "Gargoyle", Tier = 1, Cost = 4, Attack = 2, Health = 2, Keywords = new[] { "Flying", "Armor 1", "Immune 1" } },
             new Spec { Name = "Flail Swinger", Tier = 1, Cost = 3, Attack = 1, Health = 4, Keywords = new[] { "Sweep" } },   // user, 25 Dec (S183); 27 Dec (S266): was 4 gold, 1/3
             // debuffs, Wound and Immune for everyone (user, 27 Dec: S224-S233)
             new Spec { Name = "Hedge Witch", Tier = 1, Cost = 4, Attack = 1, Health = 3, Keywords = new[] { "Ranged", "Applies Weak 1" } },
             new Spec { Name = "Fire Mephit", Tier = 1, Cost = 3, Attack = 1, Health = 2, Keywords = new[] { "Flying", "Applies Burn 1" } },
             // Round 10 camp (T3.5)
-            new Spec { Name = "Dwarven Ballista", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Pierce", "Skyhunter 2", "Immune" } },
+            new Spec { Name = "Dwarven Ballista", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Pierce", "Skyhunter 2", "Immune 1" } },
             new Spec { Name = "Siege Breaker", Tier = 3, Cost = 6, Attack = 3, Health = 5, Keywords = new[] { "Heavy 1", "Breaker" } },
             new Spec { Name = "Battle Mage", Tier = 3, Cost = 7, Attack = 3, Health = 4, Keywords = new[] { "Ranged", "Sweep" } },
             new Spec { Name = "Dwarven Chain Shooter", Tier = 3, Cost = 6, Attack = 1, Health = 5, Keywords = new[] { "Ranged", "Attacks 2", "Pierce", "Sweep" } },
             new Spec { Name = "Witch Doctor", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Magical Attack" } },
             new Spec { Name = "Basilisk", Tier = 3, Cost = 6, Attack = 2, Health = 6, Keywords = new[] { "Applies Slow", "Applies Vulnerable 1" } },
-            new Spec { Name = "Inquisitor", Tier = 3, Cost = 7, Attack = 3, Health = 5, Keywords = new[] { "Immune", "Applies Weak 1" } },
+            new Spec { Name = "Inquisitor", Tier = 3, Cost = 7, Attack = 3, Health = 5, Keywords = new[] { "Immune 1", "Applies Weak 1" } },
             new Spec { Name = "Plague Bearer", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Wound", "Applies Burn 1" } },
             // Round 18 camp (T5.5)
             new Spec { Name = "Hill Giant", Tier = 5, Cost = 12, Attack = 5, Health = 10, Keywords = new[] { "Heavy" } },   // S267: was 5/8
             new Spec { Name = "Wyvern", Tier = 5, Cost = 13, Attack = 3, Health = 6, Keywords = new[] { "Flying", "Attacks 2", "Harass", "Wound" } },
-            new Spec { Name = "Steel Golem", Tier = 5, Cost = 13, Attack = 3, Health = 9, Keywords = new[] { "Armor 2", "Taunt", "Immune" } },
+            new Spec { Name = "Steel Golem", Tier = 5, Cost = 13, Attack = 3, Health = 9, Keywords = new[] { "Armor 2", "Taunt", "Immune 1" } },
             new Spec { Name = "Oliphaunt", Tier = 5, Cost = 12, Attack = 4, Health = 7, Keywords = new[] { "Half-Ranged", "Sweep" } },
             new Spec { Name = "Hydra", Tier = 5, Cost = 13, Attack = 3, Health = 8, Keywords = new[] { "Cleave", "Wound", "Enrage" } },
-            new Spec { Name = "Fire Elemental", Tier = 5, Cost = 12, Attack = 4, Health = 6, Keywords = new[] { "Immune", "Applies Burn 2" } },
+            new Spec { Name = "Fire Elemental", Tier = 5, Cost = 12, Attack = 4, Health = 6, Keywords = new[] { "Immune 1", "Applies Burn 2" } },
             new Spec { Name = "Medusa", Tier = 5, Cost = 12, Attack = 3, Health = 6, Keywords = new[] { "Ranged", "Applies Slow", "Applies Vulnerable 2" } },
         };
 
@@ -258,7 +258,8 @@ namespace Hommage.Core.Economy
             TreeOfLife = "Tree of Life", PotionTent = "Potion Tent", Bloodlust = "Potion of Bloodlust", Bigness = "Potion of Bigness",
             Bravery = "Potion of Bravery", Graveyard = "Graveyard", RecruitingHall = "Recruiting Hall", Market = "Market", Treasury = "Treasury",
             MagesGuild = "Mages Guild",
-            MoneyLender = "Money Lender", Bank = "Bank", OrganHarvester = "Organ Harvester", Mine = "Mine", CrystalCavern = "Crystal Cavern";
+            MoneyLender = "Money Lender", Bank = "Bank", OrganHarvester = "Organ Harvester", Mine = "Mine", CrystalCavern = "Crystal Cavern",
+            BoneMasonry = "Bone Masonry", MercenaryGuild = "Mercenary Guild";   // 28 Dec: Bone Masonry and the Guild replace the Organ Harvester and the Mine
 
         /// <summary>The Mages Guild's levels in order (each needs the one before).</summary>
         public static readonly string[] GuildLevels = { MagesGuild, MagesGuild + " II", MagesGuild + " III", MagesGuild + " IV", MagesGuild + " V" };
@@ -284,12 +285,13 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = Bloodlust, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 5, Description = "This fight: all your units +1 attack against injured enemies." },
             new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 7, Description = "This fight: all your units +1 health." },
             new ExtraDef { Name = Bravery, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 1, Description = "This fight: all your units have Giant Slayer 1." },
-            new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 14, Description = "Every enemy unit killed in a fight adds a corpse (at most 20). 3 corpses = 1 gold, for T1-T2 units and upgrades bought only with corpses, outside the pool." },
-            new ExtraDef { Name = MagesGuild, Faction = "Mages", DefaultCost = 5, Description = "Level 1: at the start of each fight, a random buff on one of your units, and a random enemy gets a debuff that suits it (as Magical Attack)." },
-            new ExtraDef { Name = MagesGuild + " II", Faction = "Mages", Requires = MagesGuild, DefaultCost = 6, Description = "Level 2: two buffs and two debuffs at the start of each fight." },
-            new ExtraDef { Name = MagesGuild + " III", Faction = "Mages", Requires = MagesGuild + " II", DefaultCost = 7, Description = "Level 3: three buffs and three debuffs at the start of each fight." },
-            new ExtraDef { Name = MagesGuild + " IV", Faction = "Mages", Requires = MagesGuild + " III", DefaultCost = 8, Description = "Level 4: four buffs and four debuffs at the start of each fight." },
-            new ExtraDef { Name = MagesGuild + " V", Faction = "Mages", Requires = MagesGuild + " IV", DefaultCost = 9, Description = "Level 5: five buffs and five debuffs at the start of each fight." },
+            // Graveyard (user, 28 Dec): holds 30 corpses; corpses buy permanent upgrades (GraveyardUpgrades), no longer units.
+            new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 14, Description = "Holds up to 30 corpses (1 for each enemy unit that dies in your fights). Spend corpses on permanent upgrades for your units." },
+            new ExtraDef { Name = MagesGuild, Faction = "Mages", DefaultCost = 4, Description = "Level 1: at the start of each fight, a random buff on one of your units, and a random enemy gets a debuff that suits it (as Magical Attack)." },
+            new ExtraDef { Name = MagesGuild + " II", Faction = "Mages", Requires = MagesGuild, DefaultCost = 5, Description = "Level 2: two buffs and two debuffs at the start of each fight." },
+            new ExtraDef { Name = MagesGuild + " III", Faction = "Mages", Requires = MagesGuild + " II", DefaultCost = 6, Description = "Level 3: three buffs and three debuffs at the start of each fight." },
+            new ExtraDef { Name = MagesGuild + " IV", Faction = "Mages", Requires = MagesGuild + " III", DefaultCost = 7, Description = "Level 4: four buffs and four debuffs at the start of each fight." },
+            new ExtraDef { Name = MagesGuild + " V", Faction = "Mages", Requires = MagesGuild + " IV", DefaultCost = 8, Description = "Level 5: five buffs and five debuffs at the start of each fight." },
             // Recruiting Hall (user, 28 Dec): ticks pool timers rather than adding units (T5 + Hall was too strong), 8 -> 6 gold.
             new ExtraDef { Name = RecruitingHall, DefaultCost = 6, Description = "Each round, the next tier's pool timer ticks a round sooner: T1, T2 ... T5, then T1 again (unbuilt tiers skipped)." },
             new ExtraDef { Name = Market, EconomyTest = true, DefaultCost = 10, Description = "+2 income per round." },
@@ -299,12 +301,14 @@ namespace Hommage.Core.Economy
                 Description = "+1 gold per turn. Once a round you may take a loan of this round's income: next round you get that much + 2 less." },
             new ExtraDef { Name = Bank, Faction = "Elves", FactionEconomy = true, DefaultCost = 10,   // user, 28 Dec: 10
                 Description = "+1 gold per turn. Deposit up to 5 gold (one deposit at a time): 3 rounds later you get it back doubled." },
-            new ExtraDef { Name = OrganHarvester, Faction = "Undead", FactionEconomy = true, DefaultCost = 12,
-                Description = "+1 gold per turn, and +1 gold for every 5 enemy units that die in your fights." },
-            new ExtraDef { Name = Mine, Faction = "Orcs", FactionEconomy = true, DefaultCost = 12,
-                Description = "+1 gold per turn. Your buildings cost 1 less." },
+            // Bone Masonry (user, 28 Dec; was the Organ Harvester): corpses, and they pay for buildings.
+            new ExtraDef { Name = BoneMasonry, Faction = "Undead", FactionEconomy = true, DefaultCost = 10,
+                Description = "+1 gold per turn. Holds up to 30 corpses (1 for each enemy unit that dies in your fights). Corpses pay for any building: 5 corpses = 1 gold." },
+            // Mercenary Guild (user, 28 Dec; was the Mine): three mercenaries on offer, rotating down in price.
+            new ExtraDef { Name = MercenaryGuild, Faction = "Orcs", FactionEconomy = true, DefaultCost = 12,
+                Description = "+1 gold per turn. Offers 3 mercenaries: one 2 gold cheaper, one 1 cheaper, one at full price. Each round the cheapest leaves, the others get 1 cheaper and a new one arrives. T1.5 mercenaries, T3.5 from round 6, T5.5 from round 14." },
             // Crystal Cavern (user, 28 Dec): no more crystals; skipped camps and merchants are frozen here. 9 gold.
-            new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 9,
+            new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 7,   // user, 28 Dec: 9 -> 7
                 Description = "+1 gold per turn. Skip a mercenary camp or the merchant and its offer is frozen here: choose from it later, 1 gold cheaper for each round it has been frozen." },
         };
 

@@ -173,12 +173,37 @@ namespace Hommage.Core.AI
         /// <param name="selling">On a selling day, also consider selling units first (<see cref="WithSelling"/>).</param>
         public static TurnPlan PlanTurn(IPlanState p, int round, GameRules rules, FactionValues v, bool selling)
         {
-            var plan = PlanTurn(p, round, rules, v, null, null);
+            var plan = !noEconomy && p is PlayerState cp && cp.HasExtra(Extras.BoneMasonry) ? PlanWithCorpses(cp, round, rules, v) : PlanTurn(p, round, rules, v, null, null);
             if (selling && p is PlayerState ps && ps.SellsLeft > 0 && ps.Army.Count > 0) plan = WithSelling(ps, round, rules, v, plan);
             return !noEconomy && p is PlayerState lp && lp.CanLoan ? WithLoan(lp, round, rules, v, plan) : plan;
         }
 
         [ThreadStatic] static bool noEconomy;
+
+        /// <summary>
+        /// Bone Masonry (28 Dec): corpses pay for buildings (5 = 1 gold) while the switch is on. It goes off while a Graveyard
+        /// upgrade is worth more per corpse than the gold a corpse pays; on, the plan counts the corpses as gold for its
+        /// buildings (at most what it spends on buildings, after any upgrade it buys).
+        /// </summary>
+        static TurnPlan PlanWithCorpses(PlayerState p, int round, GameRules rules, FactionValues v)
+        {
+            int per = Math.Max(1, rules.MasonryCorpsesPerGold);
+            double goldPerCorpse = v.Gold.At(round) / per;
+            bool save = p.HasExtra(Extras.Graveyard) && GraveyardUpgrades.All.Any(u => !p.Items.Contains(u) && u.Corpses <= p.CorpseCap && v.ItemValue(u, round) / u.Corpses > goldPerCorpse);
+            bool pay = !save;
+            int credit = pay ? p.Corpses / per : 0;
+            var plan = PlanTurn(p, round, rules, v, null, null, credit);
+            if (credit > 0)
+            {
+                var up = plan.Actions.FirstOrDefault(a => a.Kind == TurnActionKind.GraveUpgrade);
+                int left = up == null ? p.Corpses : p.Corpses - up.Item.Corpses;
+                int built = plan.Actions.Where(PlayerState.IsBuilding).Sum(a => p.BaseCostOf(a));
+                int fit = Math.Max(0, Math.Min(left / per, built));
+                if (fit != credit) plan = PlanTurn(p, round, rules, v, null, null, fit);
+            }
+            if (pay != p.CorpsesForBuildings && p.Corpses >= per) plan.Actions.Insert(0, TurnAction.CorpsePay(pay));
+            return plan;
+        }
 
         /// <summary>
         /// The plan without the economy building and its loans, deposits and crystals (27 Dec): the search AI weighs both, so
@@ -194,6 +219,7 @@ namespace Hommage.Core.AI
         /// <summary>A loan, deposit, crystal, or building the economy building.</summary>
         public static bool IsEconomy(TurnAction a) =>
             a.Kind == TurnActionKind.Loan || a.Kind == TurnActionKind.Deposit || a.Kind == TurnActionKind.Invest
+            || a.Kind == TurnActionKind.GuildHire || a.Kind == TurnActionKind.CorpsePay
             || a.Kind == TurnActionKind.BuildExtra && (Extras.Named(a.Extra)?.FactionEconomy ?? false);
 
         /// <summary>
@@ -336,7 +362,7 @@ namespace Hommage.Core.AI
             }
 
             Recurse(0, 0, 0);
-            if (p is PlayerState ps && ps.Corpses > 0) best.Actions.AddRange(CorpsePlan(ps, best.Actions, round, rules, v));
+            if (p is PlayerState ps && ps.Corpses > 0 && rules.GraveyardRaises) best.Actions.AddRange(CorpsePlan(ps, best.Actions, round, rules, v));   // the old Graveyard
             return best;
         }
 
@@ -388,6 +414,24 @@ namespace Hommage.Core.AI
                     int c = p.CostOf(a);
                     return new VarietyOption { Cost = c, Gain = v.ItemValue(o.Item, round) - g * c, Actions = { a } };
                 }));
+
+            // Mercenary Guild (28 Dec): each offer on its own (hire as many as you like)
+            if (!noEconomy)
+                for (int i = 0; i < PlayerState.GuildSlotCount; i++)
+                {
+                    var m = p.GuildSlots[i];
+                    if (m == null) continue;
+                    var a = TurnAction.GuildHire(i, m);
+                    int c = p.CostOf(a);
+                    AddGroup(new[] { new VarietyOption { Cost = c, Gain = v.Unit(m, round) - g * c, Actions = { a } } });
+                }
+            // Graveyard upgrades (28 Dec): one a turn, paid in corpses
+            if (p.HasExtra(Extras.Graveyard))
+            {
+                double cv = v.CorpseValue(round);
+                AddGroup(GraveyardUpgrades.All.Where(u => !p.Items.Contains(u) && u.Corpses <= p.Corpses)
+                    .Select(u => new VarietyOption { Cost = 0, Gain = v.ItemValue(u, round) - cv * u.Corpses, Actions = { TurnAction.GraveUpgrade(u) } }));
+            }
 
             // Economy buildings (26 Dec): a Bank deposit or a crystal, worth the gold that comes back later (learned multiples).
             if (!noEconomy && p.MaxDeposit > 0)

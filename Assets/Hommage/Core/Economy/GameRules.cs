@@ -108,9 +108,19 @@ namespace Hommage.Core.Economy
         /// <summary>Extra building and potion prices by name (missing: the ExtraDef default).</summary>
         public Dictionary<string, int> ExtraCosts { get; set; } = new Dictionary<string, int>(DefaultExtraCosts);
         public static Dictionary<string, int> DefaultExtraCosts = new Dictionary<string, int>();
-        /// <summary>Graveyard: corpses per gold of price, and the most corpses it holds.</summary>
+        /// <summary>The old Graveyard (until 28 Dec): corpses per gold of a unit raised with corpses; GraveyardRaises turns it back on.</summary>
         public int CorpsesPerGold { get; set; } = 3;
-        public int GraveyardCap { get; set; } = 20;   // user, 25 Dec (was 30)
+        public bool GraveyardRaises { get; set; } = false;
+        /// <summary>Corpses (user, 28 Dec): the Graveyard and Bone Masonry each hold this many (0 without either); Bone Masonry
+        /// pays for buildings at this many corpses per gold.</summary>
+        public int GraveyardCap { get; set; } = 30;
+        public int MasonryCap { get; set; } = 30;
+        public int MasonryCorpsesPerGold { get; set; } = 5;
+        /// <summary>Mercenary Guild (Orcs, user 28 Dec): gold off per slot toward the cheapest (-2/-1/0), and the rounds the
+        /// T3.5 and T5.5 mercenaries join its offers.</summary>
+        public int GuildDiscount { get; set; } = 1;
+        public int GuildT3From { get; set; } = 6;
+        public int GuildT5From { get; set; } = 14;
         /// <summary>
         /// Graveyard: which deaths in a fight give you corpses. Enemy (user, 25 Dec, S174: HoMM3's Necromancy; it was All, every
         /// death on both sides, until the AI learned to build the Graveyard every game); Own is a simulator experiment.

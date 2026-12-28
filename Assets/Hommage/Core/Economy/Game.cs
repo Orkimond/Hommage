@@ -66,6 +66,7 @@ namespace Hommage.Core.Economy
             Rules = rules ?? new GameRules();
             Rng = rng ?? throw new ArgumentNullException(nameof(rng));
             players = new[] { new PlayerState(0, factionA, Rules), new PlayerState(1, factionB, Rules) };
+            for (int i = 0; i < 2; i++) players[i].SeedGuild(Rng.Seed * 0x9E3779B97F4A7C15UL + (ulong)i + 1);   // the Guild's own draws (28 Dec)
             controllers = new[]
             {
                 controllerA ?? throw new ArgumentNullException(nameof(controllerA)),
@@ -269,6 +270,7 @@ namespace Hommage.Core.Economy
                 p.Gold += current.Income + p.IncomeBonus;
                 p.EconomyAtRoundStart(Round, Rng);   // loan repaid, deposits and crystals due (26 Dec)
                 p.GrowPools(Round);
+                p.GuildRoundStart(Round);   // Mercenary Guild (28 Dec): the cheapest offer leaves, a new one arrives
             }
             int interval = Math.Max(1, Rules.ItemInterval);
             int itemTier = Round % interval == 0 ? Round / interval : 0;

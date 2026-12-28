@@ -33,12 +33,24 @@ namespace Hommage.Core.AI
                 case TurnActionKind.Loan: return "L:loan";
                 case TurnActionKind.Deposit: return "K:" + a.Tier.ToString(CultureInfo.InvariantCulture);
                 case TurnActionKind.Invest: return "V:" + a.Tier.ToString(CultureInfo.InvariantCulture);
+                case TurnActionKind.GraveUpgrade: return "G:" + a.Item.Name;
+                case TurnActionKind.GuildHire: return "M:" + a.Tier.ToString(CultureInfo.InvariantCulture) + ":" + a.Unit.Name;
+                case TurnActionKind.CorpsePay: return "Z:" + a.Tier.ToString(CultureInfo.InvariantCulture);
                 default: return "P:" + a.Unit.Name;
             }
         }
 
         public static TurnAction Decode(FactionDef f, string s)
         {
+            if (s.StartsWith("G:")) { var g = GraveyardUpgrades.Named(s.Substring(2)); return g == null ? null : TurnAction.GraveUpgrade(g); }   // 28 Dec
+            if (s.StartsWith("Z:")) return TurnAction.CorpsePay(s.Substring(2) != "0");
+            if (s.StartsWith("M:"))
+            {
+                var parts = s.Substring(2).Split(new[] { ':' }, 2);
+                if (parts.Length < 2 || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int slot)) return null;
+                var m = Mercenaries.Named(parts[1]);
+                return m == null ? null : TurnAction.GuildHire(slot, m);
+            }
             if (s.Length > 2 && s[1] == ':' && "LKV".IndexOf(s[0]) >= 0)   // economy buildings (26 Dec)
             {
                 if (s[0] == 'L') return TurnAction.Loan();
@@ -78,6 +90,8 @@ namespace Hommage.Core.AI
                 : s.StartsWith("H:") ? "hire " + s.Substring(2) : s.StartsWith("I:") ? "buy item " + s.Substring(2) : s.StartsWith("X:") ? "build " + s.Substring(2)
                 : s.StartsWith("L:") ? "take a loan" : s.StartsWith("K:") ? "deposit " + s.Substring(2) + " gold" : s.StartsWith("V:") ? "buy a crystal for " + s.Substring(2) + " gold"
                 : s.StartsWith("C:") ? "raise " + s.Substring(2) + " with corpses" : s.StartsWith("D:") ? "upgrade " + s.Substring(2) + " with corpses"
+                : s.StartsWith("G:") ? "buy " + s.Substring(2) + " with corpses" : s.StartsWith("M:") ? "hire " + s.Substring(s.IndexOf(':', 2) + 1) + " from the Guild"
+                : s.StartsWith("Z:") ? (s.EndsWith("0") ? "keep corpses" : "pay for buildings with corpses")
                 : s[0] == 'B' ? "build T" + s.Substring(1) : s[0] == 'U' ? "build T" + s.Substring(1) + ".5" : "faction building " + s.Substring(1)));
 
         static int Order(TurnAction a) => (int)OrderKind(a.Kind) * 1000 + a.Tier * 10 + (a.Unit != null && a.Unit.IsUpgrade ? 1 : 0);

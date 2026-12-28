@@ -210,6 +210,8 @@ namespace Hommage.Core.AI
                 case Extras.Bank: return new Ramp(10, 1, 2, 15);
                 case Extras.OrganHarvester: return new Ramp(11, 1, 2, 15);
                 case Extras.Mine: return new Ramp(13, 2, 2, 15);
+                case Extras.BoneMasonry: return new Ramp(11, 1, 2, 15);      // 28 Dec
+                case Extras.MercenaryGuild: return new Ramp(13, 2, 2, 15);
                 case Extras.CrystalCavern: return new Ramp(11, 1, 2, 15);
                 case DepositKey: return new Ramp(2.0, 0, 8, 17);
                 case CrystalKey: return new Ramp(2.25, 0, 7, 16);
@@ -220,7 +222,7 @@ namespace Hommage.Core.AI
 
         public double ExtraRamp(string name, int round) => Buildings.TryGetValue(ExtraPrefix + name, out var r) ? r.At(round) : DefaultExtra(name).At(round);
         public double ItemValue(ItemDef item, int round) =>
-            Buildings.TryGetValue(ItemPrefix + item.Name, out var r) ? r.At(round) : Merchant.BasePrice(new GameRules(), item.Tier);
+            Buildings.TryGetValue(ItemPrefix + item.Name, out var r) ? r.At(round) : item.Corpses > 0 ? item.Corpses * 0.25 : Merchant.BasePrice(new GameRules(), item.Tier);
         public double CorpseValue(int round) => Buildings.TryGetValue(CorpseKey, out var r) ? r.At(round) : 0.15;
 
         internal bool HasVarietyKeys;
@@ -234,6 +236,8 @@ namespace Hommage.Core.AI
             foreach (var i in Items.All)
                 if (i.ExcludedFaction != f.Name && !Buildings.ContainsKey(ItemPrefix + i.Name)) Buildings[ItemPrefix + i.Name] = Ramp.Flat(Merchant.BasePrice(new GameRules(), i.Tier));
             if (!Buildings.ContainsKey(CorpseKey) && f.Name == "Undead") Buildings[CorpseKey] = Ramp.Flat(0.15);
+            if (f.Name == "Undead")   // the Graveyard's upgrades (28 Dec), valued like items
+                foreach (var u in GraveyardUpgrades.All) if (!Buildings.ContainsKey(ItemPrefix + u.Name)) Buildings[ItemPrefix + u.Name] = Ramp.Flat(u.Corpses * 0.25);
             var econ = Extras.EconomyFor(f.Name)?.Name;
             string use = econ == Extras.Bank ? DepositKey : econ == Extras.CrystalCavern ? CrystalKey : econ == Extras.MoneyLender ? LoanKey : null;
             if (use != null && !Buildings.ContainsKey(ExtraPrefix + use)) Buildings[ExtraPrefix + use] = DefaultExtra(use);

@@ -34,8 +34,8 @@ namespace Hommage.Core.Tests
         {
             var prices = new Dictionary<string, (string name, int cost)>
             {
-                ["Humans"] = (Extras.MoneyLender, 8), ["Elves"] = (Extras.Bank, 10), ["Undead"] = (Extras.OrganHarvester, 10),
-                ["Orcs"] = (Extras.Mine, 12), ["Mages"] = (Extras.CrystalCavern, 9),
+                ["Humans"] = (Extras.MoneyLender, 8), ["Elves"] = (Extras.Bank, 10), ["Undead"] = (Extras.BoneMasonry, 10),
+                ["Orcs"] = (Extras.MercenaryGuild, 12), ["Mages"] = (Extras.CrystalCavern, 7),
             };
             foreach (var kv in prices)
             {
@@ -124,63 +124,102 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void OrganHarvester_OneGoldForEveryFiveEnemyDeaths()
+        public void BoneMasonry_HoldsCorpses_AndTheyPayForBuildings()
         {
+            // user, 28 Dec: no corpses without a corpse building; Bone Masonry holds 30 and pays any building, 5 corpses a gold
             var g = NewGame("Undead");
             g.BeginRound();
             var p = g.Players[0];
-            int gold = p.Gold;
-            p.AddHarvest(7);
-            Assert.That(p.Gold, Is.EqualTo(gold), "nothing without the building");
-            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.OrganHarvester)));
-            gold = p.Gold;
-            p.AddHarvest(7);
-            Assert.That(p.Gold, Is.EqualTo(gold + 1));
-            Assert.That(p.HarvestDeaths, Is.EqualTo(2), "the rest counts toward the next gold");
-            p.AddHarvest(3);
-            Assert.That(p.Gold, Is.EqualTo(gold + 2));
-            p.AddHarvest(10);
-            Assert.That(p.Gold, Is.EqualTo(gold + 4));
+            p.AddCorpses(12);
+            Assert.That(p.Corpses, Is.EqualTo(0), "nowhere to keep them");
+            var t = g.BuyTurn(0);
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.BoneMasonry)));
+            p.AddCorpses(50);
+            Assert.That(p.Corpses, Is.EqualTo(30), "Bone Masonry holds 30");
+            p.Corpses = 23;   // 4 gold's worth, 3 left over
+            var build = TurnAction.Build(2);
+            int price = p.BaseCostOf(build), gold = p.Gold;
+            Assert.That(p.CostOf(build), Is.EqualTo(price - 4));
+            Assert.That(p.CorpseCostOf(build), Is.EqualTo(20));
+            Assert.That(t.TryApply(build));
+            Assert.That(p.Gold, Is.EqualTo(gold - (price - 4)));
+            Assert.That(p.Corpses, Is.EqualTo(3));
+            // switched off, corpses are kept
+            p.Corpses = 20;
+            Assert.That(t.TryApply(TurnAction.CorpsePay(false)));
+            var up = TurnAction.BuildUpgrade(2);
+            Assert.That(p.CostOf(up), Is.EqualTo(p.BaseCostOf(up)));
+            Assert.That(p.CorpseCostOf(up), Is.EqualTo(0));
+            Assert.That(t.TryApply(TurnAction.CorpsePay(true)));
+            Assert.That(p.CostOf(up), Is.EqualTo(System.Math.Max(0, p.BaseCostOf(up) - 4)));
+            // with the Graveyard as well: 60
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.Graveyard)));
+            p.AddCorpses(100);
+            Assert.That(p.Corpses, Is.EqualTo(60));
+            Assert.That(PlayerState.IsBuilding(TurnAction.BuildExtra(Extras.Bigness)), Is.False, "potions are not buildings");
         }
 
         [Test]
-        public void OrganHarvester_CountsTheEnemysDeathsInTheFight()
+        public void BoneMasonry_CountsTheEnemysDeathsInTheFight()
         {
             var rules = Rules();
             rules.KeepFights = true;
             var g = new Game(T.Data.Faction("Undead"), T.Data.Faction("Humans"),
-                new ScriptedController(t => { t.TryApply(TurnAction.BuildExtra(Extras.OrganHarvester)); foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
+                new ScriptedController(t => { t.TryApply(TurnAction.BuildExtra(Extras.BoneMasonry)); foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
                 new ScriptedController(t => { foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
                 rules, new SeededRng(3));
             g.BeginRound();
             g.RunController(0); g.RunController(1);
             var p = g.Players[0];
-            int gold = p.Gold;
             var fight = g.BeginFight();
             fight.Run();
             g.EndRound();
             int deaths = fight.Deaths[1];
             Assert.That(deaths, Is.GreaterThan(0));
-            Assert.That(p.Gold - gold, Is.EqualTo(deaths / 5));
-            Assert.That(p.HarvestDeaths, Is.EqualTo(deaths % 5));
+            Assert.That(p.Corpses, Is.EqualTo(System.Math.Min(30, deaths)), "a corpse for each enemy unit that died");
         }
 
         [Test]
-        public void Mine_MakesEveryBuildingOneCheaper_NotPotions()
+        public void MercenaryGuild_ThreeOffers_RotatingDownInPrice()
         {
+            // user, 28 Dec: one 2 gold cheaper, one 1 cheaper, one at full price; each round the cheapest leaves, the rest move down
             var g = NewGame("Orcs", "Humans");
             g.BeginRound();
             var p = g.Players[0];
-            int b2 = p.BuildCost(2, false), u2 = p.BuildCost(2, true), f1 = p.FactionBuildingCost(1);
-            int tent = p.ExtraCost(Extras.PotionTent), hall = p.ExtraCost(Extras.RecruitingHall), potion = p.ExtraCost(Extras.Bigness);
-            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.Mine)));
-            Assert.That(p.BuildCost(2, false), Is.EqualTo(b2 - 1));
-            Assert.That(p.BuildCost(2, true), Is.EqualTo(u2 - 1));
-            Assert.That(p.FactionBuildingCost(1), Is.EqualTo(f1 - 1));
-            Assert.That(p.ExtraCost(Extras.PotionTent), Is.EqualTo(tent - 1));
-            Assert.That(p.ExtraCost(Extras.RecruitingHall), Is.EqualTo(hall - 1));
-            Assert.That(p.ExtraCost(Extras.Bigness), Is.EqualTo(potion), "a potion is not a building");
-            Assert.That(p.CostOf(TurnAction.Buy(T.Data.Unit("Grunt"))), Is.EqualTo(T.Data.Unit("Grunt").Cost), "units cost the same");
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.MercenaryGuild)));
+            var offer = p.GuildSlots.ToList();
+            Assert.That(offer.All(m => m != null && m.IsMercenary && m.Tier == 1), "T1.5 mercenaries at first");
+            Assert.That(offer.Distinct().Count(), Is.EqualTo(3));
+            for (int i = 0; i < 3; i++) Assert.That(p.GuildPrice(i), Is.EqualTo(System.Math.Max(1, offer[i].Cost - (2 - i))));
+            FinishRound(g);
+            g.BeginRound();
+            Assert.That(p.GuildSlots[0], Is.EqualTo(offer[1]));
+            Assert.That(p.GuildSlots[1], Is.EqualTo(offer[2]));
+            Assert.That(p.GuildSlots[2], Is.Not.Null);
+            Assert.That(p.GuildSlots, Has.No.Member(offer[0]), "the cheapest left");
+            var t = g.BuyTurn(0);   // hire as many as you like
+            int gold = p.Gold, n = p.Army.Count, cost = p.GuildPrice(0) + p.GuildPrice(1) + p.GuildPrice(2);
+            for (int i = 0; i < 3; i++) Assert.That(t.TryApply(TurnAction.GuildHire(i, p.GuildSlots[i])), $"slot {i}");
+            Assert.That(p.Gold, Is.EqualTo(gold - cost));
+            Assert.That(p.Army.Count, Is.EqualTo(n + 3));
+            Assert.That(p.GuildSlots.All(m => m == null));
+            FinishRound(g);
+            g.BeginRound();
+            Assert.That(p.GuildSlots[0], Is.Null);
+            Assert.That(p.GuildSlots[1], Is.Null);
+            Assert.That(p.GuildSlots[2], Is.Not.Null, "one arrives each round");
+        }
+
+        [Test]
+        public void MercenaryGuild_ShowsT3FromRound6_AndT5FromRound14()
+        {
+            var r = new GameRules();
+            Assert.That(PlayerState.GuildPool(5, r).All(m => m.Tier == 1));
+            Assert.That(PlayerState.GuildPool(6, r).Any(m => m.Tier == 3));
+            Assert.That(PlayerState.GuildPool(13, r).All(m => m.Tier <= 3));
+            Assert.That(PlayerState.GuildPool(14, r).Any(m => m.Tier == 5));
+            Assert.That(Extras.Named(Extras.Mine), Is.Null, "the Guild replaced the Mine");
+            Assert.That(Extras.Named(Extras.OrganHarvester), Is.Null, "Bone Masonry replaced the Organ Harvester");
         }
 
         [Test]

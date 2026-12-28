@@ -32,7 +32,7 @@ namespace Hommage.Core.AI
                 foreach (var u in f.Units) unitIndex[u.Name] = unitIndex.Count;
             }
             foreach (var h in Heroes.All) heroIndex[h.Name] = heroIndex.Count;
-            foreach (var i in Items.All) itemIndex[i.Name] = itemIndex.Count;
+            foreach (var i in Items.All.Concat(GraveyardUpgrades.All)) itemIndex[i.Name] = itemIndex.Count;   // 28 Dec: the Graveyard's upgrades too
             // faction, hero, units, base + upgrade buildings (T1-T5), faction buildings, banks, gold, items, army size and value
             perSide = factionIndex.Count + heroIndex.Count + unitIndex.Count + 10 + FactionBuildings.Count + 5 + 1 + itemIndex.Count + 2;
             // Variety mechanics (23 Dec), appended at the very end so judges trained before them still read their own inputs:
