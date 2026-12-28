@@ -87,7 +87,7 @@ namespace Hommage.Core.Economy
         {
             if (p.Army.Count == 0) return;
             int low = p.Army.Min(u => u.Tier);
-            var open = p.Army.Where(u => u.Tier == low && !p.FightDef(u).Immune).ToList();
+            var open = p.Army.Where(u => u.Tier == low && p.FightDef(u).Immune == 0).ToList();
             if (open.Count == 0) return;
             var victim = open[g.Rng.Next(open.Count)];
             p.RemoveUnit(victim);

@@ -141,6 +141,9 @@ namespace Hommage.Core.AI
             if (turn.Player.MerchantOffer != null) forced.AddRange(turn.Player.MerchantOffer.Select(o => TurnAction.BuyItem(o.Item)));
             if (turn.Player.FrozenCamp != null) forced.AddRange(turn.Player.FrozenCamp.Select(TurnAction.Hire));   // Crystal Cavern (28 Dec)
             if (turn.Player.FrozenMerchant != null) forced.AddRange(turn.Player.FrozenMerchant.Select(o => TurnAction.BuyItem(o.Item)));
+            var me = turn.Player;   // 28 Dec: each Mercenary Guild offer, and each Graveyard upgrade it can pay for
+            for (int i = 0; i < PlayerState.GuildSlotCount; i++) if (me.GuildSlots[i] != null) forced.Add(TurnAction.GuildHire(i, me.GuildSlots[i]));
+            if (me.HasExtra(Extras.Graveyard)) foreach (var u in GraveyardUpgrades.All) if (!me.Items.Contains(u) && u.Corpses <= me.Corpses) forced.Add(TurnAction.GraveUpgrade(u));
             forced = forced.GroupBy(Openings.Encode).Select(x => x.First()).ToList();
             foreach (var take in forced)
             {
@@ -148,7 +151,7 @@ namespace Hommage.Core.AI
                 var after = turn.Player.Clone(turn.Rules);
                 after.Apply(take, turn.Round);
                 var rest = ValueAI.PlanTurn(after, turn.Round, turn.Rules, net).Actions;
-                list.Add((take.Kind == TurnActionKind.Hire ? "hire" : "merchant", new[] { take }.Concat(rest).ToList()));
+                list.Add((take.Kind == TurnActionKind.Hire || take.Kind == TurnActionKind.GuildHire ? "hire" : take.Kind == TurnActionKind.GraveUpgrade ? "graveyard" : "merchant", new[] { take }.Concat(rest).ToList()));
             }
             // Each unit building it can afford and has not built gets a candidate too ("build it, buy or upgrade one unit
             // there, then plan the rest"), highest tiers first, at most 3: a line nobody plays has untrained values, so

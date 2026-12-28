@@ -238,6 +238,8 @@ namespace Hommage.Core.Play
                 foreach (var d in p.Deposits) sb.Append('d').Append(d.Payout).Append('@').Append(d.Due).Append(',');
                 foreach (var c in p.Crystals) sb.Append('c').Append(c.Paid).Append('/').Append(c.Payout).Append('@').Append(c.Due).Append(',');
                 if (p.FrozenCamp != null) { sb.Append('f').Append(p.FrozenCampRound); foreach (var m in p.FrozenCamp) sb.Append(m.Name).Append(','); }
+                sb.Append(p.CorpsesForBuildings ? 'z' : 'y');
+                foreach (var m in p.GuildSlots) sb.Append(m?.Name ?? "-").Append(',');
                 if (p.FrozenMerchant != null) { sb.Append('g').Append(p.FrozenMerchantRound); foreach (var o in p.FrozenMerchant) sb.Append(o.Item.Name).Append(o.Price).Append(','); }
                 sb.Append('|');
             }
@@ -427,6 +429,9 @@ namespace Hommage.Core.Play
                 case TurnActionKind.Deposit: return $"deposit {a.Tier} gold in the Bank";
                 case TurnActionKind.Invest: return $"buy a crystal for {a.Tier} gold";
                 case TurnActionKind.CorpseUpgrade: return $"upgrade a {a.Unit.Name} to {a.Unit.Line.Upgrade.Name} with corpses";
+                case TurnActionKind.GraveUpgrade: return $"buy {a.Item.Name} with corpses";
+                case TurnActionKind.GuildHire: return $"hire the {a.Unit.Name} from the Mercenary Guild";
+                case TurnActionKind.CorpsePay: return a.Tier != 0 ? "pay for buildings with corpses" : "keep your corpses";
                 default: return $"upgrade a {a.Unit.Name} to {a.Unit.Line.Upgrade.Name}";
             }
         }

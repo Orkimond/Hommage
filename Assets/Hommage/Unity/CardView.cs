@@ -47,7 +47,7 @@ namespace Hommage.UnityUI
             ["Taunt"] = "Taunt: while it is on the table, enemy Ranged and Flying units must attack it.",
             ["Skyhunter"] = "Skyhunter x: +x attack against Flying units.",
             ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight.",
-            ["Immune"] = "Immune: it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex), and the Plague passes it by.",
+            ["Immune"] = "Immune N: debuffs on it are N smaller (Vulnerable 2 on Immune 1 lands as Vulnerable 1); Blind and Slow are blocked. The Plague passes it by.",
             ["Enrage"] = "Enrage: each time it takes damage and lives, +1 attack for the rest of the fight.",
             ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
             ["Long"] = "Long Reach: Flying enemies don't protect against it: it attacks a Flying unit instead of attacking past it (Ranged units still protect).",
@@ -166,7 +166,7 @@ namespace Hommage.UnityUI
                 case "Toughen": return $"Toughen {n}: {n} more armor against the next hit.";
                 case "Haste": return "Haste: its next attack is mounted (ignores protection).";
                 case "Enrage": return $"Enrage: +{n} attack for the rest of the fight (it has taken damage {n} time(s)).";
-                case "Immune": return "Immune this fight (Talisman of Resolve): debuffs have no effect on it.";
+                case "Immune": return "Immune 1 this fight (Talisman of Resolve): debuffs on it are 1 smaller; Blind and Slow are blocked.";
                 case "Bloodthirst": return $"Bloodthirst (Trophy Hall): +{n} attack for the rest of the fight, +1 for each unit it has killed.";
                 default: return kind;
             }

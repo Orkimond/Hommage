@@ -23,6 +23,12 @@ namespace Hommage.Core.Economy
         Deposit,
         /// <summary>Crystal Cavern (Mages): buy a crystal for Tier gold; it sells for 1.5-3x that within 1-5 rounds.</summary>
         Invest,
+        /// <summary>Graveyard (user, 28 Dec): a permanent upgrade (Item) bought with corpses.</summary>
+        GraveUpgrade,
+        /// <summary>Mercenary Guild (Orcs, user 28 Dec): hire the mercenary in slot Tier (0: 2 gold off, 1: 1 off, 2: full price).</summary>
+        GuildHire,
+        /// <summary>Bone Masonry: corpses pay for buildings (Tier 1, the default) or are kept (Tier 0).</summary>
+        CorpsePay,
     }
 
     /// <summary>
@@ -66,6 +72,9 @@ namespace Hommage.Core.Economy
         public static TurnAction Deposit(int gold) => new TurnAction(TurnActionKind.Deposit, gold, null);
         /// <summary>Crystal Cavern: a crystal bought for <paramref name="gold"/> (Tier holds the amount).</summary>
         public static TurnAction Invest(int gold) => new TurnAction(TurnActionKind.Invest, gold, null);
+        public static TurnAction GraveUpgrade(ItemDef upgrade) => new TurnAction(TurnActionKind.GraveUpgrade, 0, null, upgrade);
+        public static TurnAction GuildHire(int slot, UnitDef mercenary) => new TurnAction(TurnActionKind.GuildHire, slot, mercenary);
+        public static TurnAction CorpsePay(bool on) => new TurnAction(TurnActionKind.CorpsePay, on ? 1 : 0, null);
 
         /// <summary>True for the kinds that buy a unit line's unit or building (the ones that existed before 23 Dec).</summary>
         public bool IsLineAction => Kind <= TurnActionKind.Upgrade;
@@ -87,6 +96,9 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.Loan: return "take a loan";
                 case TurnActionKind.Deposit: return $"deposit {Tier} gold";
                 case TurnActionKind.Invest: return $"buy a crystal for {Tier} gold";
+                case TurnActionKind.GraveUpgrade: return $"buy {Item.Name} with corpses";
+                case TurnActionKind.GuildHire: return $"hire {Unit.Name} from the Guild";
+                case TurnActionKind.CorpsePay: return Tier != 0 ? "pay for buildings with corpses" : "keep corpses";
                 default: return $"upgrade {Unit.Name} -> {Unit.Line?.Upgrade.Name}";
             }
         }

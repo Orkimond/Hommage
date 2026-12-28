@@ -165,6 +165,49 @@ namespace Hommage.Core.Economy
         public MerchantOffer[] MerchantOffer { get; internal set; }
         /// <summary>Crystal Cavern (user, 28 Dec): the last camp and merchant offers skipped with the Cavern built, and the rounds
         /// they were frozen in. Choose from one later (at most one from each), 1 gold cheaper per round frozen.</summary>
+        // ---------- corpses (user, 28 Dec: Bone Masonry and the Graveyard's upgrades) ----------
+        /// <summary>The most corpses you can hold: 30 with the Graveyard, 30 with Bone Masonry (0 without either).</summary>
+        public int CorpseCap => (HasExtra(Extras.Graveyard) ? rules.GraveyardCap : 0) + (HasExtra(Extras.BoneMasonry) ? rules.MasonryCap : 0);
+        /// <summary>Bone Masonry: corpses pay for buildings (5 = 1 gold) while this is on (the default); off keeps them.</summary>
+        public bool CorpsesForBuildings { get; private set; } = true;
+        /// <summary>A building of any kind (unit, upgrade, faction or extra building; not potions)?</summary>
+        public static bool IsBuilding(TurnAction a) => a.Kind == TurnActionKind.Build || a.Kind == TurnActionKind.BuildUpgrade || a.Kind == TurnActionKind.BuildFaction
+            || a.Kind == TurnActionKind.BuildExtra && !(Extras.Named(a.Extra)?.Potion ?? true);
+        /// <summary>The gold of a building's price that corpses pay now (Bone Masonry with the switch on).</summary>
+        int CorpseGold(TurnAction a, int price) => HasExtra(Extras.BoneMasonry) && CorpsesForBuildings && IsBuilding(a)
+            ? Math.Max(0, Math.Min(price, Corpses / Math.Max(1, rules.MasonryCorpsesPerGold))) : 0;
+
+        // ---------- Mercenary Guild (Orcs, user 28 Dec) ----------
+        public const int GuildSlotCount = 3;
+        readonly UnitDef[] guildSlots = new UnitDef[GuildSlotCount];
+        /// <summary>The Guild's offers: [0] 2 gold off (it leaves next round), [1] 1 off, [2] full price (null: empty).</summary>
+        public IReadOnlyList<UnitDef> GuildSlots => guildSlots;
+        /// <summary>The Guild's own draws (seeded from the game's seed, so both players' clients agree in online games).</summary>
+        Sim.SeededRng guildRng;
+        internal void SeedGuild(ulong seed) => guildRng = new Sim.SeededRng(seed);
+        /// <summary>A Guild slot's price: 2, 1 or 0 gold off (at least 1).</summary>
+        public int GuildPrice(int slot) => slot < 0 || slot >= GuildSlotCount || guildSlots[slot] == null ? 0
+            : Math.Max(1, guildSlots[slot].Cost - rules.GuildDiscount * (GuildSlotCount - 1 - slot));
+        /// <summary>The mercenaries the Guild can show in a round: T1.5, T3.5 from round 6, T5.5 from round 14.</summary>
+        public static IEnumerable<UnitDef> GuildPool(int round, GameRules rules) => Mercenaries.ForTier(1)
+            .Concat(round >= rules.GuildT3From ? Mercenaries.ForTier(3) : Enumerable.Empty<UnitDef>())
+            .Concat(round >= rules.GuildT5From ? Mercenaries.ForTier(5) : Enumerable.Empty<UnitDef>());
+        UnitDef GuildDraw(int round)
+        {
+            var pool = GuildPool(round, rules).Where(m => !guildSlots.Contains(m)).ToList();
+            return pool.Count == 0 || guildRng == null ? null : pool[guildRng.Next(pool.Count)];
+        }
+        /// <summary>Built: all three offers at once.</summary>
+        void FillGuild(int round) { for (int i = 0; i < GuildSlotCount; i++) if (guildSlots[i] == null) guildSlots[i] = GuildDraw(round); }
+        /// <summary>Start of round: the cheapest leaves, the others move down a price, a new one arrives at full price.</summary>
+        internal void GuildRoundStart(int round)
+        {
+            if (!HasExtra(Extras.MercenaryGuild)) return;
+            for (int i = 0; i < GuildSlotCount - 1; i++) guildSlots[i] = guildSlots[i + 1];
+            guildSlots[GuildSlotCount - 1] = null;
+            guildSlots[GuildSlotCount - 1] = GuildDraw(round);
+        }
+
         public UnitDef[] FrozenCamp { get; internal set; }
         public int FrozenCampRound { get; internal set; }
         public MerchantOffer[] FrozenMerchant { get; internal set; }
@@ -255,6 +298,9 @@ namespace Hommage.Core.Economy
                 Selling = Selling, SellsLeft = SellsLeft, RoundIncome = RoundIncome, LoanDue = LoanDue, HarvestDeaths = HarvestDeaths, EconomyNews = EconomyNews,
                 FrozenCamp = FrozenCamp, FrozenCampRound = FrozenCampRound, FrozenMerchant = FrozenMerchant, FrozenMerchantRound = FrozenMerchantRound };
             c.hallNext = hallNext;
+            c.CorpsesForBuildings = CorpsesForBuildings;
+            Array.Copy(guildSlots, c.guildSlots, GuildSlotCount);
+            c.guildRng = guildRng?.Copy();
             c.loanRound = loanRound;
             c.deposits.AddRange(deposits);
             foreach (var x in crystals) c.crystals.Add(x.Copy());
@@ -431,7 +477,7 @@ namespace Hommage.Core.Economy
         /// <summary>Graveyard: add corpses from a fight (up to the cap).</summary>
         internal void AddCorpses(int n)
         {
-            if (HasExtra(Extras.Graveyard)) Corpses = Math.Min(rules.GraveyardCap, Corpses + Math.Max(0, n));
+            if (CorpseCap > 0) Corpses = Math.Min(CorpseCap, Corpses + Math.Max(0, n));   // 28 Dec: the Graveyard and Bone Masonry hold 30 each
         }
 
         /// <summary>Start of round, after income: the loan is paid back, and deposits and crystals that are due pay out.</summary>
@@ -474,6 +520,8 @@ namespace Hommage.Core.Economy
         /// <summary>Corpses this action costs (Graveyard purchases; 0 for everything else).</summary>
         public int CorpseCostOf(TurnAction a)
         {
+            if (IsBuilding(a)) return CorpseGold(a, BaseCostOf(a)) * Math.Max(1, rules.MasonryCorpsesPerGold);   // Bone Masonry (28 Dec)
+            if (a.Kind == TurnActionKind.GraveUpgrade) return a.Item?.Corpses ?? 0;
             if (a.Kind == TurnActionKind.CorpseBuy) return rules.CorpsesPerGold * UnitPrice(a.Unit);
             if (a.Kind == TurnActionKind.CorpseUpgrade && a.Unit?.Line != null)
                 return rules.CorpsesPerGold * Math.Max(0, UnitPrice(a.Unit.Line.Upgrade) - UnitPrice(a.Unit));
@@ -521,7 +569,9 @@ namespace Hommage.Core.Economy
             if (FrozenCamp != null) foreach (var m in FrozenCamp) if (CampOffer == null || !CampOffer.Contains(m)) yield return TurnAction.Hire(m);
             if (FrozenMerchant != null) foreach (var o in FrozenMerchant) if (MerchantOffer == null || MerchantOffer.All(x => x.Item != o.Item)) yield return TurnAction.BuyItem(o.Item);
             foreach (var e in Extras.For(Faction.Name, rules)) yield return TurnAction.BuildExtra(e.Name);
-            if (HasExtra(Extras.Graveyard))
+            if (HasExtra(Extras.Graveyard)) foreach (var g in GraveyardUpgrades.All) if (!items.Contains(g)) yield return TurnAction.GraveUpgrade(g);
+            if (HasExtra(Extras.MercenaryGuild)) for (int i = 0; i < GuildSlotCount; i++) if (guildSlots[i] != null) yield return TurnAction.GuildHire(i, guildSlots[i]);
+            if (HasExtra(Extras.Graveyard) && rules.GraveyardRaises)
                 foreach (var line in Faction.Lines.Where(l => l.Tier <= 2))
                 {
                     yield return TurnAction.CorpseBuy(line.Base);
@@ -533,12 +583,21 @@ namespace Hommage.Core.Economy
             if (HasExtra(Extras.CrystalCavern) && rules.CrystalsAtOnce > 0) foreach (int x in new[] { 1, 2, 3, 5, 8, 12, 20 }) yield return TurnAction.Invest(x);
         }
 
-        /// <summary>Gold this action costs (whether or not it is currently legal).</summary>
+        /// <summary>Gold this action costs (whether or not it is currently legal); Bone Masonry's corpses pay part of a building.</summary>
         public int CostOf(TurnAction a)
+        {
+            int c = BaseCostOf(a);
+            return c - CorpseGold(a, c);
+        }
+
+        /// <summary>The price in gold before corpses pay any of it.</summary>
+        public int BaseCostOf(TurnAction a)
         {
             if (a.Kind == TurnActionKind.BuildFaction) return FactionBuildingCost(a.Tier);
             switch (a.Kind)
             {
+                case TurnActionKind.GraveUpgrade: case TurnActionKind.CorpsePay: return 0;
+                case TurnActionKind.GuildHire: return GuildPrice(a.Tier);
                 case TurnActionKind.Hire: return HireFromFrozen(a.Unit) ? FrozenPrice(a.Unit.Cost, FrozenCampRound) : a.Unit.Cost;
                 case TurnActionKind.BuyItem:
                     if (BuyFromFrozen(a.Item)) return FrozenPrice(FrozenItem(a.Item).Price, FrozenMerchantRound);
@@ -631,9 +690,25 @@ namespace Hommage.Core.Economy
                     if (e.Potion ? potions.Contains(e.Name) : extras.Contains(e.Name)) { reason = $"{e.Name} already {(e.Potion ? "bought this round" : "built")}"; return false; }
                     break;
                 }
+                case TurnActionKind.GraveUpgrade:
+                {
+                    if (!HasExtra(Extras.Graveyard)) { reason = "needs the Graveyard"; return false; }
+                    if (a.Item == null || !GraveyardUpgrades.All.Contains(a.Item)) { reason = "not a Graveyard upgrade"; return false; }
+                    if (items.Contains(a.Item)) { reason = $"{a.Item.Name} is already yours"; return false; }
+                    if (!ignoreGold && a.Item.Corpses > Corpses) { reason = $"{a.Item.Name} needs {a.Item.Corpses} corpses, only {Corpses}"; return false; }
+                    return true;
+                }
+                case TurnActionKind.GuildHire:
+                    if (!HasExtra(Extras.MercenaryGuild)) { reason = "needs the Mercenary Guild"; return false; }
+                    if (a.Tier < 0 || a.Tier >= GuildSlotCount || guildSlots[a.Tier] == null || guildSlots[a.Tier] != a.Unit) { reason = $"{a.Unit?.Name} is not on offer at the Guild"; return false; }
+                    break;
+                case TurnActionKind.CorpsePay:
+                    if (!HasExtra(Extras.BoneMasonry)) { reason = "needs Bone Masonry"; return false; }
+                    return true;
                 case TurnActionKind.CorpseBuy:
                 case TurnActionKind.CorpseUpgrade:
                 {
+                    if (!rules.GraveyardRaises) { reason = "the Graveyard no longer raises units (28 Dec)"; return false; }
                     if (!HasExtra(Extras.Graveyard)) { reason = "needs the Graveyard"; return false; }
                     var line = a.Unit?.Line;
                     if (line == null || line.Faction != Faction || line.Tier > 2) { reason = "corpses only buy your T1-T2 units"; return false; }
@@ -678,7 +753,9 @@ namespace Hommage.Core.Economy
         internal void Apply(TurnAction a, int round)
         {
             if (!CanApply(a, out string reason)) throw new InvalidOperationException($"Illegal action '{a}': {reason}");
+            int corpsesPaid = IsBuilding(a) || a.Kind == TurnActionKind.GraveUpgrade ? CorpseCostOf(a) : 0;   // before the gold: both read Corpses
             Gold -= CostOf(a);
+            Corpses -= corpsesPaid;
             switch (a.Kind)
             {
                 case TurnActionKind.Hire:
@@ -699,7 +776,18 @@ namespace Hommage.Core.Economy
                         extras.Add(a.Extra);
                         extraBuiltRound[a.Extra] = round;
                         if (string.Equals(a.Extra, Extras.RecruitingHall, StringComparison.OrdinalIgnoreCase)) hallNext = 0;
+                        if (string.Equals(a.Extra, Extras.MercenaryGuild, StringComparison.OrdinalIgnoreCase)) FillGuild(round);
                     }
+                    return;
+                case TurnActionKind.GraveUpgrade:
+                    AddItem(a.Item, round);
+                    return;
+                case TurnActionKind.GuildHire:
+                    army.Add(a.Unit);
+                    guildSlots[a.Tier] = null;
+                    return;
+                case TurnActionKind.CorpsePay:
+                    CorpsesForBuildings = a.Tier != 0;
                     return;
                 case TurnActionKind.CorpseBuy:
                     Corpses -= CorpseCostOf(a);

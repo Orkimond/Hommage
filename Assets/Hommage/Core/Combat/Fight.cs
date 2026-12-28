@@ -324,7 +324,12 @@ namespace Hommage.Core.Combat
         void GiveDebuff(FightUnit giver, FightUnit to, int kind, int amount)
         {
             if (to == null || to.IsDead) return;
-            if (to.IsImmune) { Emit2(giver, to, "Immune"); return; }   // Immune: debuffs have no effect
+            // Immune N (user, 28 Dec): a debuff is N smaller (Vulnerable 2 on Immune 1 is Vulnerable 1); Blind and Slow are blocked
+            if (to.Immune > 0)
+            {
+                if (kind >= 3 || amount <= to.Immune) { Emit2(giver, to, "Immune"); return; }
+                amount -= to.Immune;
+            }
             switch (kind)
             {
                 case 0: to.Weak = Cap(to.Weak + amount); break;

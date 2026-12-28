@@ -241,8 +241,32 @@ namespace Hommage.Core.Economy
         /// <summary>Prototypes (27 Dec): what the item does to its owner's fights (start-of-fight debuffs and the like).</summary>
         public Action<Hommage.Core.Combat.FightBonus> FightEffect;
         public List<UnitMod> UnitMods = new List<UnitMod>();
+        /// <summary>Graveyard upgrades (28 Dec): the price in corpses (0 for items).</summary>
+        public int Corpses;
 
         public override string ToString() => Name;
+    }
+
+    /// <summary>
+    /// The Graveyard's permanent upgrades (user, 28 Dec), bought with corpses, one of each. They are owned like items (so
+    /// fights, the AI's values and the judge treat them alike) but never offered in item rounds or by the merchant.
+    /// The 50- and 60-corpse ones need both corpse buildings (each holds 30).
+    /// </summary>
+    public static class GraveyardUpgrades
+    {
+        static UnitMod U(string unit, int attack = 0, int health = 0, params string[] add) => new UnitMod { Unit = unit, Attack = attack, Health = health, Add = add };
+
+        public static readonly IReadOnlyList<ItemDef> All = new List<ItemDef>
+        {
+            new ItemDef { Name = "Thick Bones", Corpses = 30, UnitMods = { U("Skeleton", 0, 1), U("Skeleton Warrior", 0, 1) }, Description = "Skeletons and Skeleton Warriors +1 health." },
+            new ItemDef { Name = "Bone Blades", Corpses = 40, UnitMods = { U("Skeleton", 0, 0, "First Strike 1"), U("Skeleton Warrior", 0, 0, "First Strike 1") }, Description = "Skeletons and Skeleton Warriors gain First Strike 1." },
+            new ItemDef { Name = "Stitched Flesh", Corpses = 50, UnitMods = { U("Zombie", 0, 1), U("Abomination", 0, 1) }, Description = "Zombies and Abominations +1 health." },
+            new ItemDef { Name = "Dark Rites", Corpses = 50, UnitMods = { U("Lich", 1), U("Demilich", 1) }, Description = "Liches and Demiliches +1 attack." },
+            new ItemDef { Name = "Dead Eyes", Corpses = 60, UnitMods = { U("Wight", 0, 0, "Hunter", "Giant Slayer 1"), U("Banshee", 0, 0, "Hunter", "Giant Slayer 1") }, Description = "Wights and Banshees gain Hunter and Giant Slayer 1." },
+            new ItemDef { Name = "Honed Scythes", Corpses = 60, UnitMods = { U("Reaper", 1), U("Grim", 1) }, Description = "Reapers and Grims +1 attack." },
+        };
+
+        public static ItemDef Named(string name) => All.FirstOrDefault(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
     }
 
     public static class Items
@@ -258,7 +282,7 @@ namespace Hommage.Core.Economy
             // debuffs and Immune outside the Mages (user, 27 Dec: S211, S212, S248)
             new ItemDef { Name = "Hexing Charm", Tier = 1, UnitMods = { T(1, 0, 0, "Applies Weak 1") }, Description = "Your T1 units gain Applies Weak 1." },
             new ItemDef { Name = "Smoke Bombs", Tier = 1, FightEffect = b => b.Cast(3, 1, 3, RangedCard), Description = "At the start of each fight, the enemy's first 3 Ranged or Half-Ranged cards are Blind." },
-            new ItemDef { Name = "Talisman of Resolve", Tier = 1, FightEffect = b => b.FirstCardImmune = true, Description = "The first card you play each fight is Immune." },
+            new ItemDef { Name = "Talisman of Resolve", Tier = 1, FightEffect = b => b.FirstCardImmune = true, Description = "The first card you play each fight has Immune 1." },
             new ItemDef { Name = "Golden Compass", Tier = 1, Compass = true, Description = "Buildings other than unit and economy buildings cost 1 less. Upgrade buildings cost 1 less for each of those you own (the Mages Guild counts once)." },   // user, 28 Dec
             // T2 (round 8)
             new ItemDef { Name = "Elven Bread", Tier = 2, Cycle = { [3] = 3 }, PoolNow = { [3] = 2 }, Description = "Your T3 pool grows every 3 rounds instead of 4, and gains 2 now." },
@@ -272,8 +296,8 @@ namespace Hommage.Core.Economy
             new ItemDef { Name = "Holy Water", Tier = 3, HolyWater = true, Description = "When you play the last card of your deck, heal all your units 1." },
             new ItemDef { Name = "Golden Fleece", Tier = 3, FightEffect = b => b.Buff(1, 1, 99, d => d.Tier == 2), Description = "Your T2 units start each fight with Toughen 1 (1 more armor against the next hit)." },   // S259: was +1 health
             new ItemDef { Name = "Gold Pouch", Tier = 3, IncomeBonus = 3, Description = "+3 gold per turn." },
-            new ItemDef { Name = "Amulet of Warding", Tier = 3, ExcludedFaction = "Orcs", UnitMods = { T(4, 0, 0, "Immune") }, Description = "Your T4 units gain Immune." },   // S218
-            new ItemDef { Name = "Sun Banner", Tier = 3, ExcludedFaction = "Elves", UnitMods = { T(5, 0, 0, "Immune") }, Description = "Your T5 units gain Immune." },   // S245
+            new ItemDef { Name = "Amulet of Warding", Tier = 3, ExcludedFaction = "Orcs", UnitMods = { T(4, 0, 0, "Immune 1") }, Description = "Your T4 units gain Immune 1." },   // S218
+            new ItemDef { Name = "Sun Banner", Tier = 3, ExcludedFaction = "Elves", UnitMods = { T(5, 0, 0, "Immune 1") }, Description = "Your T5 units gain Immune 1." },   // S245
             new ItemDef { Name = "Watchtower", Tier = 3, Cycle = { [3] = 3, [4] = 4 }, PoolNow = { [3] = 1, [4] = 1 }, Description = "Your T3 and T4 pools gain 1 now and grow a round sooner (every 3 and 4 rounds)." },
             // T4 (round 16)
             new ItemDef { Name = "Getafixian Potion", Tier = 4, UnitMods = { T(1, 1, 0) }, Description = "Your T1 units gain +1 attack." },   // S256: was +1 health and First Strike 1

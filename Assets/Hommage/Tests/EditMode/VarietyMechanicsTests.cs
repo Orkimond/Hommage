@@ -360,7 +360,7 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void Graveyard_CollectsCorpses_AndBuysOutsideTheBank()
+        public void Graveyard_CollectsCorpses_AndBuysPermanentUpgrades()
         {
             var rules = Rules();
             rules.UseEvents = false; rules.UseBattlefields = false; rules.UseModifiers = false; rules.UseItems = false; rules.KeepFights = true;
@@ -371,21 +371,26 @@ namespace Hommage.Core.Tests
             g.PlayRound();
             var p = g.Players[0];
             Assert.That(p.HasExtra(Extras.Graveyard));
-            Assert.That(p.Corpses, Is.GreaterThan(0));
-            Assert.That(p.Corpses, Is.LessThanOrEqualTo(rules.GraveyardCap));
+            Assert.That(p.CorpseCap, Is.EqualTo(30), "the Graveyard holds 30 (28 Dec)");
             var fight = g.History.Last().Fight;
-            Assert.That(p.Corpses, Is.EqualTo(System.Math.Min(rules.GraveyardCap, fight.Deaths[1])), "only the enemy's deaths give corpses (25 Dec)");
+            Assert.That(p.Corpses, Is.EqualTo(System.Math.Min(30, fight.Deaths[1])), "only the enemy's deaths give corpses (25 Dec)");
             p.Corpses = 30;
             g.BeginRound();
-            var skeleton = T.Data.Unit("Skeleton");
-            int pool = p.Pool(1), gold = p.Gold, count = p.Count(skeleton);
             var turn = g.BuyTurn(0);
-            Assert.That(turn.TryApply(TurnAction.CorpseBuy(skeleton)));
-            Assert.That(p.Corpses, Is.EqualTo(30 - rules.CorpsesPerGold * p.UnitPrice(skeleton)));
-            Assert.That(p.Pool(1), Is.EqualTo(pool), "not from the bank");
-            Assert.That(p.Gold, Is.EqualTo(gold), "paid only in corpses");
-            Assert.That(p.Count(skeleton), Is.EqualTo(count + 1));
-            Assert.That(turn.CanApply(TurnAction.CorpseBuy(T.Data.Unit("Wight"))), Is.False, "T3 can't be bought with corpses");
+            var bones = GraveyardUpgrades.Named("Thick Bones");
+            var skeleton = T.Data.Unit("Skeleton");
+            int hp = p.FightDef(skeleton).Health;
+            Assert.That(turn.CanApply(TurnAction.GraveUpgrade(GraveyardUpgrades.Named("Stitched Flesh"))), Is.False, "50 corpses: more than the Graveyard holds alone");
+            Assert.That(turn.TryApply(TurnAction.GraveUpgrade(bones)));
+            Assert.That(p.Corpses, Is.EqualTo(0));
+            Assert.That(p.Items, Does.Contain(bones));
+            Assert.That(p.FightDef(skeleton).Health, Is.EqualTo(hp + 1));
+            Assert.That(p.FightDef(T.Data.Unit("Skeleton Warrior")).Health, Is.EqualTo(T.Data.Unit("Skeleton Warrior").Health + 1));
+            Assert.That(p.FightDef(T.Data.Unit("Zombie")).Health, Is.EqualTo(T.Data.Unit("Zombie").Health), "only its own line");
+            p.Corpses = 30;
+            Assert.That(turn.CanApply(TurnAction.GraveUpgrade(bones)), Is.False, "one of each");
+            Assert.That(turn.CanApply(TurnAction.CorpseBuy(skeleton)), Is.False, "the Graveyard no longer raises units");
+            Assert.That(GraveyardUpgrades.Named("Dark Rites").UnitMods.All(m => m.Attack == 1), "the Lich line gets +1 attack, not Revive (user)");
         }
 
         [Test]
@@ -492,7 +497,7 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void ValueAI_SpendsCorpses()
+        public void ValueAI_BuysAGraveyardUpgradeWithCorpses()
         {
             var values = ValueTable.Default(T.Data);
             var undead = T.Data.Faction("Undead");
@@ -504,7 +509,7 @@ namespace Hommage.Core.Tests
             g.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.Graveyard));
             p.Corpses = 30;
             var plan = ValueAI.PlanTurn(p, g.Round, rules, values.For(undead));
-            Assert.That(plan.Actions.Any(a => a.Kind == TurnActionKind.CorpseBuy), "30 corpses buy Skeletons or Zombies");
+            Assert.That(plan.Actions.Any(a => a.Kind == TurnActionKind.GraveUpgrade), "30 corpses buy Thick Bones: " + string.Join(", ", plan.Actions));
         }
 
         [Test]

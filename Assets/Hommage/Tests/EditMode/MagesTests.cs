@@ -240,11 +240,35 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void ImmuneOne_ShrinksDebuffsByOne_BlocksBlindAndSlow_UniversityCountersIt()
+        {
+            // user, 28 Dec: Immune 1 makes each debuff 1 smaller (Vulnerable 2 lands as 1) and blocks Blind and Slow;
+            // the Mages' University (+1 to debuffs) gets through it
+            Assert.That(U("Plain", 1, 1, "Immune").Immune, Is.EqualTo(1), "Immune alone is Immune 1");
+            var f = F(new[] { U("Hexer", 1, 9, "Applies Vulnerable 2", "Applies Weak 1", "Applies Slow") }, new[] { U("Troll", 0, 20, "Immune 1") });
+            LayOut(f, 1);
+            f.Step();
+            var troll = Find(f, "Troll");
+            Assert.That(troll.Vulnerable, Is.EqualTo(1), "Vulnerable 2 lands as 1");
+            Assert.That(troll.Weak, Is.EqualTo(0), "Weak 1 is blocked");
+            Assert.That(troll.Slow, Is.False, "Slow is blocked");
+            var f2 = F(new[] { U("Hexer", 1, 9, "Applies Vulnerable 2") }, new[] { U("Wall", 0, 20, "Immune 2") });
+            LayOut(f2, 1);
+            f2.Step();
+            Assert.That(Find(f2, "Wall").Vulnerable, Is.EqualTo(0), "Immune 2 blocks Vulnerable 2");
+            var amp = WithBonus(new[] { U("Hexer", 1, 9, "Applies Weak 1") }, new[] { U("Troll", 0, 20, "Immune 1") }, new FightBonus { Amplify = 1 });
+            LayOut(amp, 1);
+            amp.Step();
+            Assert.That(Find(amp, "Troll").Weak, Is.EqualTo(1), "University: Weak 1 + 1, less Immune 1");
+        }
+
+        [Test]
         public void ImmuneUnits_AreTheOnesTheUserNamed()
         {
             foreach (var n in new[] { "Priest", "Archpriest", "Dragon", "Elder Dragon", "Cave Troll", "Mountain Troll", "Wight", "Banshee" })
-                Assert.That(T.Data.Factions.SelectMany(fa => fa.Units).First(u => u.Name == n).Immune, n);
-            Assert.That(Mercenaries.Named("Gargoyle").Immune && Mercenaries.Named("Dwarven Ballista").Immune && Mercenaries.Named("Steel Golem").Immune);
+                Assert.That(T.Data.Factions.SelectMany(fa => fa.Units).First(u => u.Name == n).Immune, Is.EqualTo(1), n + ": Immune 1 (28 Dec)");
+            foreach (var n in new[] { "Gargoyle", "Dwarven Ballista", "Steel Golem", "Inquisitor", "Fire Elemental" })
+                Assert.That(Mercenaries.Named(n).Immune, Is.EqualTo(1), n);
         }
 
         [Test]

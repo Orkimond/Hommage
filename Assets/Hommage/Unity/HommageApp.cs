@@ -566,6 +566,8 @@ namespace Hommage.UnityUI
             var coinIcon = Ui.Icon(gold.transform, Ui.IconKind.Coin, 20 * Ui.TextScale);
             coinIcon.rectTransform.anchorMin = coinIcon.rectTransform.anchorMax = new Vector2(0, 0.28f);
             coinIcon.rectTransform.anchoredPosition = new Vector2(10 * Ui.TextScale, 0);
+            if (you.CorpseCap > 0)   // corpses (user, 28 Dec): a second resource, next to gold
+                Ui.Layout(Ui.Label(row.transform, Stat("CORPSES", $"{you.Corpses}<size=13><color={Ui.MutedHex}> / {you.CorpseCap}</color></size>"), 20), prefW: 96 * Ui.TextScale);
             Ui.Layout(Ui.Label(row.transform, Stat("POINTS", $"{you.Points} / {session.Game.Rules.PointsToWin}"), 20), prefW: 80 * Ui.TextScale);
             Ui.Layout(Ui.Label(row.transform, Stat("ARMY", you.Army.Count.ToString()), 20), prefW: 60 * Ui.TextScale);
             Ui.Spacer(row.transform, flexW: 1);
@@ -617,6 +619,8 @@ namespace Hommage.UnityUI
                 goldBox.gameObject.AddComponent<Bump>().Peak = 1.1f;
             }
             shownGold = you.Gold;
+            if (you.CorpseCap > 0)   // corpses (user, 28 Dec): a second resource, next to gold
+                Ui.Layout(Ui.Label(row.transform, $"<size=22><b>{you.Corpses}</b></size>\n<size=11><color={Ui.MutedHex}>corpses / {you.CorpseCap}</color></size>", 20, Ui.Ink, TextAnchor.MiddleCenter), prefW: 74 * Ui.TextScale, prefH: 52);
             var score = Ui.Label(row.transform,
                 $"<size=26><b><color={Ui.FactionHex(you.Faction.Name)}>{you.Points}</color> <color={Ui.MutedHex}>–</color> <color={Ui.FactionHex(opp.Faction.Name)}>{opp.Points}</color></b></size>\n" +
                 $"<size=11><color={Ui.MutedHex}>{you.Faction.Name} v {opp.Faction.Name} · first to {session.Game.Rules.PointsToWin}</color></size>", 20, Ui.Ink, TextAnchor.MiddleCenter);
@@ -724,7 +728,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r2812c";
+        const string RulesVersion = "r2812d";
 
         void PollOnline()
         {
@@ -1336,7 +1340,9 @@ namespace Hommage.UnityUI
 
             if (!portrait)
             {
-                if (you.HasExtra(Extras.Graveyard)) Ui.Label(sc.transform, $"Corpses: <b>{you.Corpses}</b> / {game.Rules.GraveyardCap}  <color={Ui.MutedHex}><size=12>({game.Rules.CorpsesPerGold} = 1 gold)</size></color>", 14);
+                if (you.CorpseCap > 0) Ui.Label(sc.transform, $"Corpses: <b>{you.Corpses}</b> / {you.CorpseCap}" + (!you.HasExtra(Extras.BoneMasonry) ? ""
+                    : you.CorpsesForBuildings ? $"  <color={Ui.MutedHex}><size=12>(paying for buildings, {game.Rules.MasonryCorpsesPerGold} = 1 gold)</size></color>"
+                    : $"  <color={Ui.MutedHex}><size=12>(kept for the Graveyard)</size></color>"), 14);
                 var econLine = EconomyStatus(you);
                 if (econLine != null) Ui.Label(sc.transform, econLine, 14);
                 var taken = session.TakenThisTurn;
@@ -1429,8 +1435,8 @@ namespace Hommage.UnityUI
             var head = Ui.Row(col.transform, 10);
             head.childForceExpandWidth = false;
             Ui.Layout(head, prefH: 44, flexH: 0);
-            string goldNote = portrait ? (you.HasExtra(Extras.Graveyard) ? $"{you.Corpses} corpses" : "")
-                : $"you have {you.Gold} gold{(you.HasExtra(Extras.Graveyard) ? $", {you.Corpses} corpses" : "")}";
+            string goldNote = portrait ? (you.CorpseCap > 0 ? $"{you.Corpses} corpses" : "")
+                : $"you have {you.Gold} gold{(you.CorpseCap > 0 ? $", {you.Corpses} corpses" : "")}";
             Ui.Layout(Ui.Title(head.transform, $"Recruit   <color={Ui.MutedHex}><size=15>{goldNote}</size></color>", 24, Ui.Accent), flexW: 1);
             var filter = Ui.Btn(head.transform, portrait ? (recruitAllBuyableOnly ? "Buyable now" : "All units") : recruitAllBuyableOnly ? "Showing: buyable now" : "Showing: all units",
                 () => { recruitAllBuyableOnly = !recruitAllBuyableOnly; recruitAllScroll = 1; Render(); }, Ui.Raised, 14);
@@ -1505,7 +1511,7 @@ namespace Hommage.UnityUI
                             Ui.Layout(max, prefW: 92, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
                         }
                         if (u.IsUpgrade && you.Count(line.Base) > 0) ActionButton(buttons.transform, "Upgrade", TurnAction.Upgrade(line.Base));
-                        if (you.HasExtra(Extras.Graveyard) && t <= 2) CorpseButton(buttons.transform, "Raise", TurnAction.CorpseBuy(u));
+                        if (you.HasExtra(Extras.Graveyard) && session.Game.Rules.GraveyardRaises && t <= 2) CorpseButton(buttons.transform, "Raise", TurnAction.CorpseBuy(u));
                     }
                 }
                 if (units.Count == 1 && !portrait) Ui.Layout(Ui.Node("Empty", row.transform), flexW: 1);
@@ -1650,7 +1656,7 @@ namespace Hommage.UnityUI
                     Ui.Layout(max, prefW: 92, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
                 }
                 if (u.IsUpgrade && you.Count(line.Base) > 0) ActionButton(buttons.transform, "Upgrade", TurnAction.Upgrade(line.Base));
-                if (you.HasExtra(Extras.Graveyard) && t <= 2) CorpseButton(buttons.transform, "Raise", TurnAction.CorpseBuy(u));
+                if (you.HasExtra(Extras.Graveyard) && session.Game.Rules.GraveyardRaises && t <= 2) CorpseButton(buttons.transform, "Raise", TurnAction.CorpseBuy(u));
             }
         }
 
@@ -1675,7 +1681,7 @@ namespace Hommage.UnityUI
             var sold = buildingInfoSells == null ? new List<ExtraDef>()
                 : Extras.For(you.Faction.Name, session.Game.Rules).Where(x => x.Requires == buildingInfoSells && InRecruit(x)).ToList();
             var econ = buildingInfoSells == null ? null : Extras.Named(buildingInfoSells);
-            if (econ != null && !(econ.FactionEconomy && you.HasExtra(econ.Name))) econ = null;
+            if (econ != null && !((econ.FactionEconomy || econ.Name == Extras.Graveyard) && you.HasExtra(econ.Name))) econ = null;
             var col = Modal("Building", portrait ? 820 : sold.Count > 0 ? 760 : 680,
                 portrait ? (sold.Count > 0 ? 1100 : econ != null ? 700 : 640) : sold.Count > 0 ? 760 : econ != null ? 520 : 460, Close);
             col.spacing = 12;
@@ -1814,6 +1820,41 @@ namespace Hommage.UnityUI
                         ActionButton(row.transform, "Buy a crystal", TurnAction.Invest(crystalAmount));
                     }
                     break;
+                case Extras.BoneMasonry:   // user, 28 Dec
+                {
+                    Line($"Corpses: <b>{you.Corpses}</b> / {you.CorpseCap} (1 for each enemy unit that dies in your fights).");
+                    Line(you.CorpsesForBuildings ? $"Corpses pay for your buildings: {rules.MasonryCorpsesPerGold} corpses = 1 gold (the prices you see include it)."
+                        : "Corpses are kept (for the Graveyard's upgrades): buildings cost gold only.");
+                    var row = Buttons();
+                    var b = Ui.Btn(row.transform, you.CorpsesForBuildings ? "Keep corpses instead" : "Pay for buildings with corpses",
+                        () => { if (session.Apply(TurnAction.CorpsePay(!you.CorpsesForBuildings))) Render(); }, Ui.Raised, 15);
+                    Ui.Layout(b, prefW: 280, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
+                    break;
+                }
+                case Extras.MercenaryGuild:   // user, 28 Dec
+                    Line("Three mercenaries for hire: each round the cheapest leaves, the others get 1 gold cheaper and a new one arrives. Hire as many as you like.");
+                    for (int i = 0; i < PlayerState.GuildSlotCount; i++)
+                    {
+                        var m = you.GuildSlots[i];
+                        var row = Buttons();
+                        string tag = i == 0 ? "2 gold off, leaves after this round" : i == 1 ? "1 gold off" : "full price";
+                        if (m == null) { Ui.Layout(Ui.Label(row.transform, $"<color={Ui.MutedHex}>Empty: a new mercenary arrives next round</color>", 14, Ui.Ink), flexW: 1); continue; }
+                        Ui.Layout(Ui.Label(row.transform, $"<b>{m.Name}</b>  <color={Ui.MutedHex}>T{m.TierLabel} · {m.Attack}/{m.Health}{(m.Keywords.Count > 0 ? " · " + string.Join(", ", m.Keywords) : "")} · {tag}</color>", 14, Ui.Ink), flexW: 1);
+                        ActionButton(row.transform, "Hire", TurnAction.GuildHire(i, m));
+                    }
+                    break;
+                case Extras.Graveyard:   // user, 28 Dec: permanent upgrades for corpses
+                    Line($"Corpses: <b>{you.Corpses}</b> / {you.CorpseCap}. Each upgrade is bought once and lasts the whole game.");
+                    foreach (var g in GraveyardUpgrades.All)
+                    {
+                        var row = Buttons();
+                        bool own = you.Items.Contains(g);
+                        string room = !own && g.Corpses > you.CorpseCap ? $" (needs room for {g.Corpses}: build Bone Masonry too)" : "";
+                        Ui.Layout(Ui.Label(row.transform, $"<b>{g.Name}</b>  <color={Ui.MutedHex}>{g.Description}{room}</color>", 14, Ui.Ink), flexW: 1);
+                        if (own) Ui.Label(row.transform, $"<color={Ui.AccentHex}>✓ Yours</color>", 14);
+                        else ActionButton(row.transform, "Buy", TurnAction.GraveUpgrade(g));
+                    }
+                    break;
                 case Extras.OrganHarvester:
                     Line($"Enemy deaths toward the next gold: <b>{you.HarvestDeaths}</b> / {rules.HarvestPer}.");
                     break;
@@ -1835,6 +1876,8 @@ namespace Hommage.UnityUI
                         : you.FrozenMerchant != null ? "Merchant frozen" : "Nothing frozen";
                 case Extras.CrystalCavern: return you.Crystals.Count == 0 ? "Crystal ready" : you.Crystals[0].Due > 0 ? $"{you.Crystals[0].Payout} in round {you.Crystals[0].Due}" : "Crystal on its way";
                 case Extras.OrganHarvester: return $"{you.HarvestDeaths} / {session.Game.Rules.HarvestPer} deaths";
+                case Extras.BoneMasonry: return $"{you.Corpses} / {you.CorpseCap} corpses";
+                case Extras.MercenaryGuild: return $"{you.GuildSlots.Count(m => m != null)} for hire";
                 default: return "Built";
             }
         }
@@ -2319,7 +2362,7 @@ namespace Hommage.UnityUI
             string status = e.Requires != null && !you.HasExtra(e.Requires) ? $"Needs the {e.Requires}. {e.Description}" : e.Description;
             string done = e.Potion ? "Ready for this fight"
                 : e.Name == Extras.TreeOfLife ? $"Level {you.TreeLevel}"
-                : e.Name == Extras.Graveyard ? $"{you.Corpses} / {session.Game.Rules.GraveyardCap} corpses"
+                : e.Name == Extras.Graveyard ? $"{you.Corpses} / {you.CorpseCap} corpses"
                 : e.FactionEconomy ? EconomyDone(you, e)
                 : "Built";
             BuildingTile(parent, $"<b>{e.Name}</b>", status, BuildingArt(you.Faction.Name, e.Name), false, Mono(e.Name), have,
@@ -2434,7 +2477,7 @@ namespace Hommage.UnityUI
                 case TurnActionKind.Build: case TurnActionKind.BuildUpgrade: case TurnActionKind.BuildFaction: return "build";
                 case TurnActionKind.BuildExtra: return Extras.Named(a.Extra)?.Potion ?? false ? "potion" : "build";
                 case TurnActionKind.BuyItem: return "item";
-                case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: return "revive";
+                case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: case TurnActionKind.GraveUpgrade: return "revive";
                 default: return "coins";   // buying, hiring, selling
             }
         }
@@ -3043,12 +3086,20 @@ namespace Hommage.UnityUI
             var name = Ui.Label(row.transform, label, 14, ink, TextAnchor.MiddleLeft);
             name.horizontalOverflow = HorizontalWrapMode.Overflow;
             Ui.Layout(name, prefW: name.preferredWidth); w += name.preferredWidth + 4;
-            if (action.Kind != TurnActionKind.Loan)   // a loan gives gold: no price
+            int corpses = you.CorpseCostOf(action);   // Bone Masonry's share of a building, or a Graveyard upgrade (28 Dec)
+            bool corpsesOnly = action.Kind == TurnActionKind.GraveUpgrade;
+            if (action.Kind != TurnActionKind.Loan && action.Kind != TurnActionKind.CorpsePay && !corpsesOnly)   // a loan gives gold: no price
             {
                 Ui.Layout(Ui.Icon(row.transform, Ui.IconKind.Coin, icon), prefW: icon, prefH: icon); w += icon + 4;
                 var price = Ui.Label(row.transform, $"<b>{cost}</b>", 14, allowed && !ok ? Ui.Bad : ink, TextAnchor.MiddleLeft);
                 price.horizontalOverflow = HorizontalWrapMode.Overflow;
                 Ui.Layout(price, prefW: price.preferredWidth); w += price.preferredWidth;
+            }
+            if (corpses > 0)
+            {
+                var cp = Ui.Label(row.transform, (corpsesOnly ? "" : " + ") + $"<b>{corpses}</b> corpses", 14, allowed && !ok ? Ui.Bad : ink, TextAnchor.MiddleLeft);
+                cp.horizontalOverflow = HorizontalWrapMode.Overflow;
+                Ui.Layout(cp, prefW: cp.preferredWidth); w += cp.preferredWidth + 4;
             }
 
             Ui.Layout(b, prefW: w, flexW: 0, prefH: Ui.Mobile ? 38 : 32);

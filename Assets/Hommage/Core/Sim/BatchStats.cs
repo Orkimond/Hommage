@@ -303,6 +303,8 @@ namespace Hommage.Core.Sim
                             case TurnActionKind.Loan: k = ("economy", "loan"); break;
                             case TurnActionKind.Deposit: k = ("economy", "deposit"); break;
                             case TurnActionKind.Invest: k = ("economy", "crystal"); break;
+                            case TurnActionKind.GuildHire: k = ("guild", a.Unit.Name); break;
+                            case TurnActionKind.GraveUpgrade: k = ("graveyard", a.Item.Name); break;
                             default: continue;
                         }
                         foreach (var f in fs) V(k.kind, f, k.name).Taken++;
