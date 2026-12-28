@@ -211,12 +211,13 @@ namespace Hommage.Core.AI
         /// <summary>
         /// How far each difficulty's values are from plain prices toward the trained values (0 = prices only, 1 = Hard).
         /// Recalibrated 28 Dec for even steps (user: Trivial -> Easy -> Medium -> Hard; TestResults/q48-ladder.txt, 4,000 full
-        /// games per step): Easy beats Trivial 72.5%, Medium beats Easy 73.4%, Hard beats Medium 74.2%. Luck caps the span (Hard
-        /// beats Trivial 95%, Expert beats it 95%), so 75% per step is out of reach with Trivial and Hard as they are.
+        /// games per step). Morning: 72.5% / 73.4% / 74.2%. Evening, after the Undead/Orc economy rework, Immune N and tune 61:
+        /// Easy beats Trivial 67.5%, Medium beats Easy 65.0%, Hard beats Medium 63.9% (the span is narrower now). Luck caps the
+        /// span, so 75% per step is out of reach with Trivial and Hard as they are.
         /// </summary>
-        public const double EasyKnowledge = 0.02, MediumKnowledge = 0.1;
+        public const double EasyKnowledge = 0.0, MediumKnowledge = 0.062;
         /// <summary>Share of turns played with the value plan; the rest are the Trivial AI's (1 = never careless).</summary>
-        public const double EasyValueShare = 0.85, MediumValueShare = 1.0;
+        public const double EasyValueShare = 1.0, MediumValueShare = 1.0;
 
         public static double Knowledge(string id) => id == Easy ? EasyKnowledge : id == Medium ? MediumKnowledge : 1;
 
