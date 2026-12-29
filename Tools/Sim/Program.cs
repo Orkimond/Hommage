@@ -12,8 +12,42 @@ namespace Hommage.Tools
 {
     public static class Program
     {
+        /// <summary>
+        /// 30 Dec (faster sims): games on every core allocate fast, and the default gen0 budget then stops every core for a
+        /// collection very often. A 256 MB budget ran the Expert measurement on 24 threads about 1.7x faster (19.0 s -> 11.4 s,
+        /// identical reports); 128 MB to 1 GB were the same. The runtime reads it only from the environment (not
+        /// runtimeconfig.json), so the simulator starts itself again with it, unless it is set already or
+        /// HOMMAGE_SIM_NO_RELAUNCH=1. The child shares this console, so its output goes where this one's would.
+        /// </summary>
+        static int? RelaunchWithBigGen0(string[] args)
+        {
+            if (Environment.GetEnvironmentVariable("DOTNET_GCgen0size") != null || Environment.GetEnvironmentVariable("COMPlus_GCgen0size") != null
+                || Environment.GetEnvironmentVariable("HOMMAGE_SIM_NO_RELAUNCH") == "1") return null;
+            string host = Environment.ProcessPath, entry = System.Reflection.Assembly.GetEntryAssembly()?.Location;
+            if (string.IsNullOrEmpty(host) || string.IsNullOrEmpty(entry)) return null;
+            var psi = new ProcessStartInfo { FileName = host, UseShellExecute = false };
+            if (Path.GetFileNameWithoutExtension(host).Equals("dotnet", StringComparison.OrdinalIgnoreCase)) psi.ArgumentList.Add(entry);   // dotnet HommageSim.dll ...
+            foreach (var arg in args) psi.ArgumentList.Add(arg);
+            psi.Environment["DOTNET_GCgen0size"] = "10000000";   // hexadecimal: 256 MB
+            try
+            {
+                using (var child = Process.Start(psi))
+                {
+                    child.WaitForExit();
+                    return child.ExitCode;
+                }
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine("(could not restart with the larger gen0 budget, running as is: " + e.Message + ")");
+                return null;
+            }
+        }
+
         public static int Main(string[] args)
         {
+            var relaunched = RelaunchWithBigGen0(args);
+            if (relaunched.HasValue) return relaunched.Value;
             var config = new BatchConfig();
             string outDir = null;
             int tuneRounds = 0;
