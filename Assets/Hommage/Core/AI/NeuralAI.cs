@@ -175,7 +175,7 @@ namespace Hommage.Core.AI
         FactionValues Modulated(TurnContext turn)
         {
             var f = turn.Player.Faction;
-            var v = baseValues.For(f).Clone();
+            var v = baseValues.For(f).TurnCopy();   // 30 Dec: only units, buildings and gold change
             if (brain.Nets.TryGetValue(f.Name, out var net))
             {
                 var outs = net.Forward(NeuralBrain.Features(turn.Player, turn.Opponent, turn.Round, turn.OpponentLastArmy));
@@ -210,7 +210,7 @@ namespace Hommage.Core.AI
             Add(baseValues.For(turn.Player.Faction));
             foreach (double k in new[] { 0.5, 2.0 })
             {
-                var w = v.Clone();
+                var w = v.TurnCopy();
                 w.Gold = new Ramp(v.Gold.Start * k, v.Gold.End * k, v.Gold.From, v.Gold.To);
                 Add(w);
             }
@@ -220,7 +220,7 @@ namespace Hommage.Core.AI
             var vr = new SeededRng(seed ^ 0x5DEECE66DUL);
             for (int k = 0; k < Variations; k++)
             {
-                var w = v.Clone();
+                var w = v.TurnCopy();
                 foreach (var key in w.Units.Keys.ToList())
                 {
                     var r0 = w.Units[key];
