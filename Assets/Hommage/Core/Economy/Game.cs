@@ -160,7 +160,9 @@ namespace Hommage.Core.Economy
 
         // ---------- Step-by-step rounds (for a human player): BeginRound -> BuyTurn / RunController -> BeginFight -> EndRound ----------
 
-        readonly List<RoundModifier> modifierBank = RoundModifier.Bank();
+        /// <summary>The round modifiers, one list for every game (30 Dec, faster sims: each of the AI's look-ahead copies built
+        /// its own). A modifier is a name, a first round and fixed effects, never changed once made.</summary>
+        static readonly List<RoundModifier> modifierBank = RoundModifier.Bank();
         /// <summary>1 = alone, 2 = pair, 3 = triple: Horde units always pair, and make triples once their tier's pairing building is built.</summary>
         public static int StackSizeFor(PlayerState p, UnitDef u)
         {
