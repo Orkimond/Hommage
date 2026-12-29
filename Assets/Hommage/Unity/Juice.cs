@@ -58,6 +58,68 @@ namespace Hommage.UnityUI
         }
     }
 
+    /// <summary>Slides in from an offset and fades in, after a delay (29 Dec: the two sides of the "vs" card). For a node
+    /// whose parent is no layout group (a layout would put it back).</summary>
+    public sealed class SlideIn : MonoBehaviour
+    {
+        public Vector2 From;
+        public float Duration = 0.38f, Delay;
+        float t;
+        CanvasGroup group;
+        RectTransform rt;
+
+        void Start()
+        {
+            rt = (RectTransform)transform;
+            group = GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0;
+            rt.anchoredPosition = From;
+        }
+
+        void Update()
+        {
+            t += Time.unscaledDeltaTime;
+            float x = Mathf.Clamp01((t - Delay) / Duration);
+            rt.anchoredPosition = Vector2.LerpUnclamped(From, Vector2.zero, Ease.OutBack(x, 1.1f));
+            group.alpha = Mathf.Clamp01(x * 2.5f);
+            if (x >= 1) { rt.anchoredPosition = Vector2.zero; group.alpha = 1; Destroy(this); }
+        }
+    }
+
+    /// <summary>A slam (29 Dec: the "VS"): big and faint, it drops to size faster and faster, lands with a thud and a bounce.</summary>
+    public sealed class Slam : MonoBehaviour
+    {
+        public float From = 2.6f, Duration = 0.2f, Delay = 0.3f;
+        public string Sound = "heavyhit";
+        float t;
+        CanvasGroup group;
+
+        void Start()
+        {
+            group = GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0;
+            transform.localScale = Vector3.one * From;
+        }
+
+        void Update()
+        {
+            t += Time.unscaledDeltaTime;
+            if (t < Delay) return;
+            float x = Mathf.Clamp01((t - Delay) / Duration);
+            float s = Mathf.Lerp(From, 1, x * x);
+            transform.localScale = new Vector3(s, s, 1);
+            group.alpha = Mathf.Clamp01(x * 3);
+            if (x >= 1)
+            {
+                transform.localScale = Vector3.one;
+                group.alpha = 1;
+                if (!string.IsNullOrEmpty(Sound)) Sfx.Play(Sound, pitchJitter: 0);
+                gameObject.AddComponent<Bump>().Peak = 1.14f;
+                Destroy(this);
+            }
+        }
+    }
+
     /// <summary>A short bump: 1 → Peak → 1 (a card you just bought, a stat that changed).</summary>
     public sealed class Bump : MonoBehaviour
     {

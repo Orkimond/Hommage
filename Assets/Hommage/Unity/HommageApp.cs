@@ -463,7 +463,8 @@ namespace Hommage.UnityUI
             var open = Factions.Where(FactionOpen).ToArray();
             string mine = yourFaction == "Random" ? open[UnityEngine.Random.Range(0, open.Length)] : yourFaction;
             autoPlay = false;
-            heroIntro = heroChoice == "Random" || yourFaction == "Random";
+            heroWasRandom = heroChoice == "Random" || yourFaction == "Random";
+            heroIntro = true;   // 29 Dec: every game opens on the "vs" card (the enemy hero is news every game)
             session.StartGame(mine, opponent, (ulong)DateTime.Now.Ticks, opponent: MakeOpponent(), yourHero: heroChoice == "Random" || yourFaction == "Random" ? null : heroChoice);
         }
 
@@ -1414,7 +1415,7 @@ namespace Hommage.UnityUI
 
             // One popup at a time, most urgent first.
             bool newBattlefield = game.ActiveBattlefield != null && game.BattlefieldLastRound - Battlefields.Duration + 1 == session.Round;
-            if (heroIntro && you.Hero != null) HeroIntroPopup(you);
+            if (heroIntro && you.Hero != null) HeroIntroPopup(you, session.Player(session.Them));
             else if (you.PendingOffer != null) ItemOffer(you);
             else if (you.CampOffer != null && campSeenRound != session.Round) CampPopup(you);
             else if (you.MerchantOffer != null && merchantSeenRound != session.Round) MerchantPopup(you);
@@ -1920,18 +1921,135 @@ namespace Hommage.UnityUI
             return parts.Count == 0 ? null : string.Join("\n", parts);
         }
 
-        /// <summary>After a random hero (or faction): who you are playing, at the start (user, 26 Dec).</summary>
-        void HeroIntroPopup(PlayerState you)
+        /// <summary>Whether your hero (or faction) was drawn at random this game (the "vs" card says so).</summary>
+        bool heroWasRandom;
+
+        /// <summary>
+        /// The start of a game (user, 26 Dec; "vs" style with the enemy hero, 29 Dec): your hero against theirs, each with
+        /// portrait, faction and rule, sliding in from their side, and a VS that slams down between them.
+        /// </summary>
+        void HeroIntroPopup(PlayerState you, PlayerState them)
         {
             void Close() { heroIntro = false; Render(); }
-            var col = Modal("Your hero", portrait ? 840 : 760, portrait ? 480 : 360, Close);
-            col.spacing = 12;
-            Ui.Title(col.transform, $"You play <color={Ui.FactionHex(you.Faction.Name)}>{you.Faction.Name}</color> with {you.Hero.Name}", 26, Ui.Accent);
-            HeroBanner(col.transform, you);
-            Ui.Layout(Ui.Label(col.transform, $"<color={Ui.MutedHex}>Drawn at random. The hero's portrait in your army keeps this description (hover or hold it).</color>", 14), flexH: 1);
-            var ok = Ui.Btn(col.transform, "Let's go", Close, Ui.Accent, 20, sound: "close");
+            const string name = "Heroes";
+            bool fresh = modalLastRender != name;   // animate only when it opens, not on every redraw
+            if (them?.Hero == null)
+            {
+                var only = Modal(name, portrait ? 840 : 760, portrait ? 480 : 360, Close);
+                Ui.Title(only.transform, $"You play <color={Ui.FactionHex(you.Faction.Name)}>{you.Faction.Name}</color> with {you.Hero.Name}", 26, Ui.Accent);
+                HeroBanner(only.transform, you);
+                Ui.Spacer(only.transform, flexH: 1);
+                LetsGo(only, Close);
+                return;
+            }
+            var col = Modal(name, portrait ? 840 : 1040, portrait ? 880 : 500, Close);
+            col.spacing = portrait ? 8 : 12;
+            var face = portrait ? (HorizontalOrVerticalLayoutGroup)Ui.Column(col.transform, 4) : Ui.Row(col.transform, 0);
+            face.childForceExpandWidth = face.childForceExpandHeight = false;   // the cards take the room, the VS keeps its size
+            face.childControlWidth = face.childControlHeight = true;
+            Ui.Layout(face, flexH: 1, flexW: 1);
+            string theirCaption = session.Online ? "OPPONENT" : "OPPONENT · " + session.OpponentController.Name.ToUpperInvariant();
+            VsSide(face.transform, you, "YOU", false, fresh);
+            var vsSlot = Ui.Node("VS", face.transform);
+            Ui.Layout(vsSlot, prefW: portrait ? -1 : 150, prefH: portrait ? 96 : -1, flexW: portrait ? 1 : 0, flexH: portrait ? 0 : 1);
+            var vsGlow = Ui.Box(vsSlot, new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, 0.5f), "Glow");
+            vsGlow.sprite = Ui.GlowSprite();
+            vsGlow.raycastTarget = false;
+            vsGlow.rectTransform.anchorMin = vsGlow.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            vsGlow.rectTransform.sizeDelta = new Vector2(230, 170);
+            var vs = Ui.Title(vsSlot, "VS", portrait ? 60 : 72, Ui.Accent, TextAnchor.MiddleCenter);
+            vs.font = Ui.LogoFont;
+            vs.horizontalOverflow = HorizontalWrapMode.Overflow;
+            vs.verticalOverflow = VerticalWrapMode.Overflow;
+            Ui.Stretch(vs.rectTransform);
+            var vsShadow = vs.gameObject.AddComponent<Shadow>();
+            vsShadow.effectColor = new Color(0, 0, 0, 0.9f);
+            vsShadow.effectDistance = new Vector2(3, -4);
+            vs.gameObject.AddComponent<Outline>().effectColor = new Color(0.25f, 0.12f, 0.02f, 0.9f);
+            if (fresh) vsSlot.gameObject.AddComponent<Slam>().Delay = 0.42f;   // after both sides have arrived
+            VsSide(face.transform, them, theirCaption, true, fresh);
+            if (heroWasRandom)
+                Ui.Layout(Ui.Label(col.transform, $"<color={Ui.MutedHex}>Your hero was drawn at random. Both portraits stay in the armies: hover or hold one for its rule.</color>", 13, Ui.Ink, TextAnchor.MiddleCenter), prefH: 22);
+            LetsGo(col, Close);
+        }
+
+        void LetsGo(VerticalLayoutGroup col, UnityEngine.Events.UnityAction close)
+        {
+            var ok = Ui.Btn(col.transform, "Let's go", close, Ui.Accent, 20, sound: "close");
             ok.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
-            Ui.Layout(ok, prefH: 52);
+            Ui.Layout(ok, prefH: 52, flexH: 0);
+        }
+
+        /// <summary>One side of the "vs" card: the hero's portrait, who plays it, its name and faction, and its rule.
+        /// Landscape: the portrait on top, all centred. Upright: the portrait beside the text, on the outer side.</summary>
+        void VsSide(Transform parent, PlayerState p, string caption, bool theirs, bool fresh)
+        {
+            var slot = Ui.Node(caption, parent);
+            Ui.Layout(slot, flexW: 1, flexH: 1);
+            var tint = Ui.FactionColor(p.Faction.Name);
+            var card = Ui.Round(Ui.Box(slot, Color.Lerp(Ui.Panel2, tint, 0.22f), "Card"), 14, Ui.Shape.Panel, shadow: true);
+            Ui.Stretch(card.rectTransform, portrait ? 0 : 4, 0, portrait ? 0 : 4, 0);
+            card.raycastTarget = true;
+            card.gameObject.AddComponent<KeywordHover>().Text = $"<b>{p.Hero.Name}</b>: {p.Hero.Text}";
+            if (fresh)   // yours from the left, theirs from the right a beat later
+            {
+                var slide = card.gameObject.AddComponent<SlideIn>();
+                slide.From = portrait ? new Vector2(theirs ? 460 : -460, 0) : new Vector2(theirs ? 600 : -600, 0);
+                slide.Delay = theirs ? 0.12f : 0;
+            }
+            var rt = card.rectTransform;
+            var glow = Ui.Box(rt, new Color(tint.r, tint.g, tint.b, 0.28f), "Glow");
+            glow.sprite = Ui.GlowSprite();
+            glow.raycastTarget = false;
+            var edge = Ui.Box(rt, new Color(tint.r, tint.g, tint.b, 0.9f), "Edge");   // a band of the faction's colour on the outer edge
+            edge.raycastTarget = false;
+            float pic = portrait ? 150 : 132;   // landscape: the rule needs the height under it
+            var frame = Ui.Round(Ui.Box(rt, Color.Lerp(Ui.Panel, tint, 0.45f), "Portrait"), 10, Ui.Shape.Flat, shadow: true);
+            var fr = frame.rectTransform;
+            fr.sizeDelta = new Vector2(pic, pic);
+            frame.gameObject.AddComponent<RectMask2D>();
+            var art = HeroArt(p.Hero.Name);
+            if (art != null)
+            {
+                var raw = Ui.Node("Art", frame.transform).gameObject.AddComponent<RawImage>();
+                raw.texture = art;
+                raw.raycastTarget = false;
+                Ui.Stretch(raw.rectTransform, 3, 3, 3, 3);
+                var fit = raw.gameObject.AddComponent<AspectRatioFitter>();
+                fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                fit.aspectRatio = art.width / (float)art.height;
+            }
+            else Ui.Stretch(Ui.Title(frame.transform, p.Hero.Name.Substring(0, 1), Mathf.RoundToInt(pic * 0.45f), new Color(1, 1, 1, 0.85f), TextAnchor.MiddleCenter).rectTransform);
+            var text = Ui.Column(rt, 2, 0, "Text");
+            var anchor = portrait ? (theirs ? TextAnchor.UpperRight : TextAnchor.UpperLeft) : TextAnchor.UpperCenter;
+            text.childAlignment = anchor;
+            text.childForceExpandHeight = false;
+            if (portrait)
+            {
+                // the portrait on the outer side, the text beside it
+                Ui.Place(glow.rectTransform, theirs ? 0.35f : -0.15f, -0.2f, theirs ? 1.15f : 0.65f, 1.2f);
+                Ui.Place(edge.rectTransform, theirs ? 1 : 0, 0, theirs ? 1 : 0, 1, theirs ? -5 : 0, 10, theirs ? 0 : -5, 10);
+                fr.anchorMin = fr.anchorMax = fr.pivot = new Vector2(theirs ? 1 : 0, 0.5f);
+                fr.anchoredPosition = new Vector2(theirs ? -16 : 16, 0);
+                Ui.Place((RectTransform)text.transform, 0, 0, 1, 1, theirs ? 14 : pic + 30, 10, theirs ? pic + 30 : 14, 12);
+            }
+            else
+            {
+                Ui.Place(glow.rectTransform, -0.2f, 0.25f, 1.2f, 1.15f);
+                Ui.Place(edge.rectTransform, 0, 1, 1, 1, 12, -5, 12, 0);
+                fr.anchorMin = fr.anchorMax = fr.pivot = new Vector2(0.5f, 1);
+                fr.anchoredPosition = new Vector2(0, -18);
+                Ui.Place((RectTransform)text.transform, 0, 0, 1, 1, 16, 12, 16, pic + 30);
+            }
+            // the caption, name and faction keep their heights (squeezed, the faction sat on the name); the rule gets the rest
+            Ui.Layout(Ui.Label(text.transform, caption, 12, Ui.Muted, anchor, FontStyle.Bold), prefH: 16, minH: 16);
+            var heroName = Ui.Title(text.transform, p.Hero.Name, portrait ? 24 : 28, Ui.Ink, anchor);
+            heroName.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Ui.Layout(heroName, prefH: portrait ? 31 : 38, minH: portrait ? 31 : 38);   // the title font's deep descent
+            Ui.Layout(Ui.Label(text.transform, p.Faction.Name, 16, tint, anchor, FontStyle.Bold), prefH: 22, minH: 22);
+            var rule = Ui.Label(text.transform, p.Hero.Text, 14, Ui.Ink, anchor);
+            rule.verticalOverflow = VerticalWrapMode.Truncate;
+            Ui.Layout(rule, flexH: 1);
         }
 
         // ------------------------------------------------------------ the almanac (user, 26 Dec)
@@ -3635,6 +3753,14 @@ namespace Hommage.UnityUI
             if (uiDemo >= 0)
             {
                 int uiRound = uiDemo + 1 < demoArgs.Length && int.TryParse(demoArgs[uiDemo + 1], out int ur) ? ur : 12;
+                heroWasRandom = true; heroIntro = true; Render();   // the "vs" card: sliding in, the VS landing, settled
+                yield return new WaitForSeconds(0.14f);
+                yield return Shot(dir, "ui-vs-a");
+                yield return new WaitForSeconds(0.38f);
+                yield return Shot(dir, "ui-vs-b");
+                yield return new WaitForSeconds(0.6f);
+                yield return Shot(dir, "ui-vs-c");
+                if (Array.IndexOf(demoArgs, "-hommageDemoVsOnly") >= 0) { Application.Quit(); yield break; }
                 heroIntro = false;
                 PlayOn(uiRound - 1);
                 if (session.Phase == SessionPhase.Buying) { session.AutoBuy(); session.EndTurn(); }
