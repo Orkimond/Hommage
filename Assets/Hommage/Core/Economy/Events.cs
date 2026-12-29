@@ -281,12 +281,12 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "The first of your units each fight injured but not killed by an attack is healed 1." },
             new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "When your deck runs out, a 1-attack hit with Sweep on the enemy's front unit." },
             new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 7, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3; 3 rounds after that the Longbowman line too (T1-T4)." },
-            new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 14, Description = "Lets you buy potions for each fight." },
+            new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 15, Description = "Lets you buy potions for each fight." },
             new ExtraDef { Name = Bloodlust, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 5, Description = "This fight: all your units +1 attack against injured enemies." },
             new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 8, Description = "This fight: all your units +1 health." },
-            new ExtraDef { Name = Bravery, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 3, Description = "This fight: all your units have Giant Slayer 1." },
+            new ExtraDef { Name = Bravery, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 4, Description = "This fight: all your units have Giant Slayer 1." },
             // Graveyard (user, 28 Dec): holds 30 corpses; corpses buy permanent upgrades (GraveyardUpgrades), no longer units.
-            new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 14, Description = "Holds up to 30 corpses (1 for each enemy unit that dies in your fights). Spend corpses on permanent upgrades for your units." },
+            new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 15, Description = "Holds up to 30 corpses (1 for each enemy unit that dies in your fights). Spend corpses on permanent upgrades for your units." },
             new ExtraDef { Name = MagesGuild, Faction = "Mages", DefaultCost = 4, Description = "Level 1: at the start of each fight, a random buff on one of your units, and a random enemy gets a debuff that suits it (as Magical Attack)." },
             new ExtraDef { Name = MagesGuild + " II", Faction = "Mages", Requires = MagesGuild, DefaultCost = 5, Description = "Level 2: two buffs and two debuffs at the start of each fight." },
             new ExtraDef { Name = MagesGuild + " III", Faction = "Mages", Requires = MagesGuild + " II", DefaultCost = 6, Description = "Level 3: three buffs and three debuffs at the start of each fight." },
@@ -303,11 +303,11 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = Bank, Faction = "Elves", FactionEconomy = true, DefaultCost = 10,   // user, 28 Dec: 10
                 Description = "+1 gold per turn. Deposit up to 5 gold (one deposit at a time): 3 rounds later you get it back doubled." },
             // Bone Masonry (user, 28 Dec; was the Organ Harvester): corpses, and they pay for buildings.
-            new ExtraDef { Name = BoneMasonry, Faction = "Undead", FactionEconomy = true, DefaultCost = 11,
+            new ExtraDef { Name = BoneMasonry, Faction = "Undead", FactionEconomy = true, DefaultCost = 12,
                 Description = "+1 gold per turn. Holds up to 30 corpses (1 for each enemy unit that dies in your fights). Corpses pay for any building: 5 corpses = 1 gold." },
             // Mercenary Guild (user, 28 Dec; was the Mine): three mercenaries on offer, rotating down in price.
             // 28 Dec (user, after measuring: unlimited hires at -2/-1 put Orcs at 84%): full price, one a round, 16 gold.
-            new ExtraDef { Name = MercenaryGuild, Faction = "Orcs", FactionEconomy = true, DefaultCost = 17,
+            new ExtraDef { Name = MercenaryGuild, Faction = "Orcs", FactionEconomy = true, DefaultCost = 16,
                 Description = "+1 gold per turn. Offers 2 mercenaries, the older at its price and the newer at 1 gold more; hire one a round. Each round the older leaves and a new one arrives. T1.5 mercenaries, T3.5 from round 6, T5.5 from round 14." },
             // Crystal Cavern (user, 28 Dec): no more crystals; skipped camps and merchants are frozen here. 9 gold.
             new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 6,   // user, 28 Dec: 9 -> 7 -> 6
