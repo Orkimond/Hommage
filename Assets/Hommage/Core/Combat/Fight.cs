@@ -46,7 +46,7 @@ namespace Hommage.Core.Combat
         readonly List<FightEvent> events = new List<FightEvent>();
         /// <summary>Off (30 Dec, faster sims) for fights nobody reads the log of: the AI's look-ahead and the judge's test
         /// fights. Only the log changes; the fight is the same.</summary>
-        readonly bool record;
+        readonly bool keepLog;
         bool headshot;   // the attack being dealt is a Headshot (marks its event)
         readonly HashSet<(ulong, ulong)> seenStates = new HashSet<(ulong, ulong)>();
         int nextUid = 1;
@@ -90,7 +90,7 @@ namespace Hommage.Core.Combat
         public Fight(IReadOnlyList<UnitDef> armyA, IReadOnlyList<UnitDef> armyB, int firstSide, SeededRng rng = null,
             int activationCap = DefaultActivationCap, Func<UnitDef, int> stackSize = null, FightBonus[] bonuses = null, bool recordEvents = true)
         {
-            record = recordEvents;
+            keepLog = recordEvents;
             StackSize = stackSize;
             this.bonuses = bonuses;
             statusRng = rng ?? new SeededRng(91);
@@ -389,7 +389,7 @@ namespace Hommage.Core.Combat
 
         void Emit2(FightUnit actor, FightUnit target, string note)
         {
-            if (record) events.Add(new FightEvent(FightEventType.Status, Activations, actor, target, note: note));
+            if (keepLog) events.Add(new FightEvent(FightEventType.Status, Activations, actor, target, note: note));
         }
 
         /// <summary>Strengthen Ally, Toughen Ally, Random Buff: when the unit activates, before attacking (like Heal).</summary>
@@ -807,8 +807,8 @@ namespace Hommage.Core.Combat
             int before = target.Health;
             target.Health -= dmg;
             Emit(kind, source, target, dmg, target.Health);
-            if (record && kind == FightEventType.Attack && headshot) events[events.Count - 1].Headshot = true;   // armor ignored: nothing blocked
-            else if (record && kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = CombatMath.EffectiveArmor(source.Def, target.Def, target.ArmorLoss);
+            if (keepLog && kind == FightEventType.Attack && headshot) events[events.Count - 1].Headshot = true;   // armor ignored: nothing blocked
+            else if (keepLog && kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = CombatMath.EffectiveArmor(source.Def, target.Def, target.ArmorLoss);
             if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
             if (target.Health > 0)
             {
@@ -888,7 +888,7 @@ namespace Hommage.Core.Combat
             // A draw scores for neither player (user, 24 Dec; it was both +1, rule A6).
             Result.PointsA = outcome == FightOutcome.AWins ? 1 : 0;
             Result.PointsB = outcome == FightOutcome.BWins ? 1 : 0;
-            if (!record) return;
+            if (!keepLog) return;
             string what = outcome == FightOutcome.Draw ? "Draw, no points" : $"{(outcome == FightOutcome.AWins ? "A" : "B")} wins, +1 point";
             events.Add(new FightEvent(FightEventType.FightEnd, Activations, null,
                 note: $"Fight over after {Activations} activations ({reason}): {what}"));
@@ -953,7 +953,7 @@ namespace Hommage.Core.Combat
 
         void Emit(FightEventType type, FightUnit actor, FightUnit target = null, int amount = 0, int healthAfter = 0)
         {
-            if (record) events.Add(new FightEvent(type, Activations, actor, target, amount, healthAfter));
+            if (keepLog) events.Add(new FightEvent(type, Activations, actor, target, amount, healthAfter));
         }
 
         public string LogText() => FightLog.ToText(events);
