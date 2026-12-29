@@ -44,8 +44,11 @@ namespace Hommage.Core.Combat
 
         readonly FightSide[] sides = { new FightSide(0), new FightSide(1) };
         readonly List<FightEvent> events = new List<FightEvent>();
+        /// <summary>Off (30 Dec, faster sims) for fights nobody reads the log of: the AI's look-ahead and the judge's test
+        /// fights. Only the log changes; the fight is the same.</summary>
+        readonly bool keepLog;
         bool headshot;   // the attack being dealt is a Headshot (marks its event)
-        readonly HashSet<string> seenStates = new HashSet<string>();
+        readonly HashSet<(ulong, ulong)> seenStates = new HashSet<(ulong, ulong)>();
         int nextUid = 1;
 
         /// <summary>Deaths per side this fight (every unit that died, stack members and revived units dying again included): the Graveyard's corpses.</summary>
@@ -85,8 +88,9 @@ namespace Hommage.Core.Combat
         FightBonus Bonus(int side) => bonuses != null && side < bonuses.Length ? bonuses[side] : null;
 
         public Fight(IReadOnlyList<UnitDef> armyA, IReadOnlyList<UnitDef> armyB, int firstSide, SeededRng rng = null,
-            int activationCap = DefaultActivationCap, Func<UnitDef, int> stackSize = null, FightBonus[] bonuses = null)
+            int activationCap = DefaultActivationCap, Func<UnitDef, int> stackSize = null, FightBonus[] bonuses = null, bool recordEvents = true)
         {
+            keepLog = recordEvents;
             StackSize = stackSize;
             this.bonuses = bonuses;
             statusRng = rng ?? new SeededRng(91);
@@ -383,8 +387,10 @@ namespace Hommage.Core.Combat
             Emit2(giver, to, kind >= 3 ? DebuffNames[kind] : DebuffNames[kind] + " " + amount);
         }
 
-        void Emit2(FightUnit actor, FightUnit target, string note) =>
-            events.Add(new FightEvent(FightEventType.Status, Activations, actor, target, note: note));
+        void Emit2(FightUnit actor, FightUnit target, string note)
+        {
+            if (keepLog) events.Add(new FightEvent(FightEventType.Status, Activations, actor, target, note: note));
+        }
 
         /// <summary>Strengthen Ally, Toughen Ally, Random Buff: when the unit activates, before attacking (like Heal).</summary>
         void Support(FightUnit u)
@@ -801,8 +807,8 @@ namespace Hommage.Core.Combat
             int before = target.Health;
             target.Health -= dmg;
             Emit(kind, source, target, dmg, target.Health);
-            if (kind == FightEventType.Attack && headshot) events[events.Count - 1].Headshot = true;   // armor ignored: nothing blocked
-            else if (kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = CombatMath.EffectiveArmor(source.Def, target.Def, target.ArmorLoss);
+            if (keepLog && kind == FightEventType.Attack && headshot) events[events.Count - 1].Headshot = true;   // armor ignored: nothing blocked
+            else if (keepLog && kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = CombatMath.EffectiveArmor(source.Def, target.Def, target.ArmorLoss);
             if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
             if (target.Health > 0)
             {
@@ -882,31 +888,72 @@ namespace Hommage.Core.Combat
             // A draw scores for neither player (user, 24 Dec; it was both +1, rule A6).
             Result.PointsA = outcome == FightOutcome.AWins ? 1 : 0;
             Result.PointsB = outcome == FightOutcome.BWins ? 1 : 0;
+            if (!keepLog) return;
             string what = outcome == FightOutcome.Draw ? "Draw, no points" : $"{(outcome == FightOutcome.AWins ? "A" : "B")} wins, +1 point";
             events.Add(new FightEvent(FightEventType.FightEnd, Activations, null,
                 note: $"Fight over after {Activations} activations ({reason}): {what}"));
         }
 
-        /// <summary>Everything that determines the future of the fight. A repeat means it would loop forever.</summary>
-        string StateKey()
+        /// <summary>Everything that determines the future of the fight. A repeat means it would loop forever.
+        /// 30 Dec (faster sims): a 128-bit fingerprint of the same fields, in the same order (unit ids are 1 and up, so the
+        /// negative markers keep the parts apart). It was a string built after every activation, with each unit's status
+        /// text: a third of everything the simulator allocated.</summary>
+        (ulong, ulong) StateKey()
         {
-            var sb = new StringBuilder();
-            sb.Append(ActiveSide);
+            var h = new StateHash();
+            h.Add(ActiveSide);
             foreach (var s in sides)
             {
-                sb.Append('|');
-                foreach (var u in s.Deck) sb.Append(u.Uid).Append(',');
-                sb.Append('/');
-                foreach (var u in s.Queue) { foreach (var m in u.Stack()) { sb.Append(m.Uid).Append(':').Append(m.Health).Append('+'); if (m.StatusText.Length > 0) sb.Append(m.StatusText); } sb.Append('f').Append(u.Fallen.Count).Append(','); }
-                sb.Append('/').Append(s.Waiting?.Uid ?? 0).Append('x').Append(s.WaitingAttacks);
-                sb.Append('/').Append(s.SetAsideShield?.Uid ?? 0).Append(s.HasPlayedFirstCard ? 'p' : 'n');
+                h.Add(-1);
+                foreach (var u in s.Deck) h.Add(u.Uid);
+                h.Add(-2);
+                foreach (var u in s.Queue)
+                {
+                    for (var m = u; m != null; m = m.Partner)   // u.Stack(), top first
+                    {
+                        h.Add(m.Uid); h.Add(m.Health);
+                        // The status text's parts (each only when positive, as the text shows them).
+                        h.Add(Math.Max(0, m.Weak)); h.Add(Math.Max(0, m.Vulnerable)); h.Add(Math.Max(0, m.Burn)); h.Add(m.Blind ? 1 : 0);
+                        h.Add(m.Slow ? 1 : 0); h.Add(Math.Max(0, m.Strengthen)); h.Add(Math.Max(0, m.Toughen)); h.Add(m.Haste ? 1 : 0);
+                        h.Add(Math.Max(0, m.Enraged)); h.Add(Math.Max(0, m.Bloodthirst));
+                    }
+                    h.Add(-3); h.Add(u.Fallen.Count);
+                }
+                h.Add(-4); h.Add(s.Waiting?.Uid ?? 0); h.Add(s.WaitingAttacks);
+                h.Add(s.SetAsideShield?.Uid ?? 0); h.Add(s.HasPlayedFirstCard ? 1 : 0);
             }
-            return sb.ToString();
+            return h.Value;
+        }
+
+        /// <summary>Two independent 64-bit hashes (xxHash64 rounds with different seeds and inputs) of a stream of numbers.</summary>
+        struct StateHash
+        {
+            const ulong P1 = 11400714785074694791UL, P2 = 14029467366897019727UL, P3 = 1609587929392839161UL, P4 = 9650029242287828579UL, P5 = 2870177450012600261UL;
+            ulong a, b;
+            int n;
+
+            public void Add(long v)
+            {
+                if (n++ == 0) { a = P5; b = P1 ^ P4; }
+                a = Rotl(a + (ulong)v * P2, 31) * P1;
+                b = Rotl(b ^ (((ulong)v ^ 0x5DEECE66DUL) * P3), 27) * P4 + P5;
+            }
+
+            public (ulong, ulong) Value => (Mix(a ^ (ulong)n), Mix(b + (ulong)n * P2));
+
+            static ulong Rotl(ulong x, int r) => (x << r) | (x >> (64 - r));
+
+            static ulong Mix(ulong x)
+            {
+                x ^= x >> 33; x *= P2;
+                x ^= x >> 29; x *= P3;
+                return x ^ (x >> 32);
+            }
         }
 
         void Emit(FightEventType type, FightUnit actor, FightUnit target = null, int amount = 0, int healthAfter = 0)
         {
-            events.Add(new FightEvent(type, Activations, actor, target, amount, healthAfter));
+            if (keepLog) events.Add(new FightEvent(type, Activations, actor, target, amount, healthAfter));
         }
 
         public string LogText() => FightLog.ToText(events);

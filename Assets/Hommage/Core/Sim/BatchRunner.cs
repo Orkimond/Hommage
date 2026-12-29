@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Hommage.Core.AI;
 using Hommage.Core.Data;
 using Hommage.Core.Economy;
@@ -21,6 +22,11 @@ namespace Hommage.Core.Sim
         public bool UseModifiers { get; set; }
         public Func<IPlayerController> ControllerA { get; set; } = () => new TrivialAI();
         public Func<IPlayerController> ControllerB { get; set; } = () => new TrivialAI();
+        /// <summary>
+        /// Games played at once (29 Dec): 1 = one after another (the default, e.g. in the editor); the simulator uses every
+        /// core. The results are the same either way: each game has its own seed and is counted in order.
+        /// </summary>
+        public int Threads { get; set; } = 1;
 
         /// <summary>Tuning one faction (Mages, 24 Dec): batch runs play only the pairings that include it.</summary>
         public static string OnlyFaction;
@@ -66,24 +72,53 @@ namespace Hommage.Core.Sim
         {
             if (config.Pairings.Count == 0) config.UseAllPairings(data);
             var stats = new BatchStats(data, config);
-            int total = config.Pairings.Count * config.GamesPerPairing, done = 0;
-            for (int p = 0; p < config.Pairings.Count; p++)
+            int per = config.GamesPerPairing, total = config.Pairings.Count * per, done = 0;
+            Game Play(int j)
             {
+                int p = j / per, i = j % per;
                 var (fa, fb) = config.Pairings[p];
-                for (int i = 0; i < config.GamesPerPairing; i++)
-                {
-                    var game = new Game(fa, fb, config.ControllerA(), config.ControllerB(), config.MakeRules(),
-                        new SeededRng(config.GameSeed(p, i)));
-                    game.Run();
-                    stats.Add(game);
-                    done++;
-                    if (progress != null && (done % 10 == 0 || done == total) && !progress(done, total))
-                    {
-                        stats.Cancelled = true;
-                        return stats;
-                    }
-                }
+                var game = new Game(fa, fb, config.ControllerA(), config.ControllerB(), config.MakeRules(), new SeededRng(config.GameSeed(p, i)));
+                game.Run();
+                return game;
             }
+            bool Count(Game game)   // in order; false to stop
+            {
+                stats.Add(game);
+                done++;
+                if (progress != null && (done % 10 == 0 || done == total) && !progress(done, total)) { stats.Cancelled = true; return false; }
+                return true;
+            }
+            int threads = Game.WitchHutRound > 0 ? 1 : Math.Max(1, config.Threads);   // the Witch Hut's counters are shared
+            if (threads == 1)
+            {
+                for (int j = 0; j < total; j++) if (!Count(Play(j))) return stats;
+                return stats;
+            }
+            // Every core (29 Dec): games are handed out one at a time in order, and each is counted as soon as all the games
+            // before it are, so the stats are added in the same order as above and only a few finished games wait.
+            _ = Mercenaries.All;   // built once, before the games share it
+            var finished = new Dictionary<int, Game>();
+            int next = 0;
+            bool stop = false;
+            var gate = new object();
+            System.Threading.Tasks.Parallel.ForEach(
+                System.Collections.Concurrent.Partitioner.Create(Enumerable.Range(0, total), System.Collections.Concurrent.EnumerablePartitionerOptions.NoBuffering),
+                new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = threads },
+                (j, loop) =>
+                {
+                    if (Volatile.Read(ref stop)) { loop.Stop(); return; }
+                    var game = Play(j);
+                    lock (gate)
+                    {
+                        finished[j] = game;
+                        while (!stop && finished.TryGetValue(next, out var ready))
+                        {
+                            finished.Remove(next);
+                            next++;
+                            if (!Count(ready)) { stop = true; loop.Stop(); }
+                        }
+                    }
+                });
             return stats;
         }
     }

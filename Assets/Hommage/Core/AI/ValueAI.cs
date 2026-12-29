@@ -307,6 +307,7 @@ namespace Hommage.Core.AI
             var factionPick = new bool[factionOptions.Count];
             // Variety mechanics (23 Dec): camp hire, merchant item, extra buildings and potions, as extra knapsack groups.
             var varietyGroups = VarietyGroups(p, round, rules, v, g, gold);
+            var tierCache = new List<TierChoice>[lines.Count, 4];   // 30 Dec: each tier's options, once per plan (see BestUnits)
 
             void Recurse(int i, int buildingCost, double buildingGain)
             {
@@ -324,7 +325,7 @@ namespace Hommage.Core.AI
                 }
                 if (i == lines.Count + factionOptions.Count)
                 {
-                    var (gain, spent, choices, extras) = BestUnits(p, lines, pick, gold - buildingCost, round, rules, v, g, varietyGroups);
+                    var (gain, spent, choices, extras) = BestUnits(p, lines, pick, gold - buildingCost, round, rules, v, g, varietyGroups, tierCache, gold);
                     double total = buildingGain + gain;
                     if (!found || total > best.Gain + 1e-9)
                     {
@@ -557,25 +558,72 @@ namespace Hommage.Core.AI
         /// Exact best unit purchases/upgrades for a fixed set of buildings, plus the variety groups:
         /// a multiple-choice knapsack over gold (one option per tier and per group).
         /// </summary>
+        /// <summary>
+        /// The knapsack's arrays, reused (30 Dec, faster sims: they were new at every leaf of the building search). One set per
+        /// thread; BestUnits never runs inside itself. Only cells written in the same call are read back.
+        /// </summary>
+        sealed class KnapsackScratch
+        {
+            public double[] A = new double[0], B = new double[0];
+            public int[][] From = new int[0][], Chosen = new int[0][];
+
+            public void Ensure(int groups, int size)
+            {
+                if (A.Length < size)
+                {
+                    int cap = Math.Max(size, 2 * A.Length);
+                    A = new double[cap]; B = new double[cap];
+                    for (int i = 0; i < From.Length; i++) { From[i] = new int[cap]; Chosen[i] = new int[cap]; }
+                }
+                if (From.Length < groups)
+                {
+                    int old = From.Length;
+                    Array.Resize(ref From, groups);
+                    Array.Resize(ref Chosen, groups);
+                    for (int i = old; i < groups; i++) { From[i] = new int[A.Length]; Chosen[i] = new int[A.Length]; }
+                }
+            }
+        }
+        [ThreadStatic] static KnapsackScratch knapsack;
+
+        /// <param name="tierCache">Each tier's options per building pick, worked out once for <paramref name="fullBudget"/>
+        /// (the plan's whole gold): options costing more than this leaf's budget are never taken, and the rest are exactly
+        /// the options for this budget, in the same order. Not cached when a unit is free (then the counts depend on the budget).</param>
         static (double gain, int spent, TierChoice[] choices, VarietyOption[] extras) BestUnits(IPlanState p, List<UnitLine> lines,
-            (bool buyBase, bool buyUp)[] pick, int budget, int round, GameRules rules, FactionValues v, double g, List<List<VarietyOption>> groups)
+            (bool buyBase, bool buyUp)[] pick, int budget, int round, GameRules rules, FactionValues v, double g, List<List<VarietyOption>> groups,
+            List<TierChoice>[,] tierCache = null, int fullBudget = 0)
         {
             int n = lines.Count, m = groups?.Count ?? 0;
-            var dp = new double[budget + 1];
+            var scratch = knapsack ?? (knapsack = new KnapsackScratch());
+            scratch.Ensure(n + m, budget + 1);
+            var dp = scratch.A;
+            var next = scratch.B;
+            dp[0] = 0;
             for (int c = 1; c <= budget; c++) dp[c] = double.NegativeInfinity;
-            var from = new int[n + m][];        // previous total cost for each reachable cost after group i
-            var chosen = new int[n + m][];      // option index taken in group i
+            var from = scratch.From;            // previous total cost for each reachable cost after group i
+            var chosen = scratch.Chosen;        // option index taken in group i
             var tierOpts = new List<TierChoice>[n];
 
             for (int i = 0; i < n + m; i++)
             {
                 int count;
-                if (i < n) { tierOpts[i] = TierOptions(p, lines[i], pick[i], budget, round, rules, v, g); count = tierOpts[i].Count; }
+                if (i < n)
+                {
+                    int slot = (pick[i].buyBase ? 1 : 0) + (pick[i].buyUp ? 2 : 0);
+                    bool cacheable = tierCache != null && fullBudget >= budget && p.UnitPrice(lines[i].Base) > 0 && p.UnitPrice(lines[i].Upgrade) > 0;
+                    var opts = cacheable ? tierCache[i, slot] : null;
+                    if (opts == null)
+                    {
+                        opts = TierOptions(p, lines[i], pick[i], cacheable ? fullBudget : budget, round, rules, v, g);
+                        if (cacheable) tierCache[i, slot] = opts;
+                    }
+                    tierOpts[i] = opts;
+                    count = opts.Count;
+                }
                 else count = groups[i - n].Count;
-                var next = new double[budget + 1];
                 for (int c = 0; c <= budget; c++) next[c] = double.NegativeInfinity;
-                from[i] = new int[budget + 1];
-                chosen[i] = new int[budget + 1];
+                var fromI = from[i];
+                var chosenI = chosen[i];
                 for (int c = 0; c <= budget; c++)
                 {
                     if (double.IsNegativeInfinity(dp[c])) continue;
@@ -589,12 +637,12 @@ namespace Hommage.Core.AI
                         if (val > next[nc] + 1e-9)
                         {
                             next[nc] = val;
-                            from[i][nc] = c;
-                            chosen[i][nc] = k;
+                            fromI[nc] = c;
+                            chosenI[nc] = k;
                         }
                     }
                 }
-                dp = next;
+                var swap = dp; dp = next; next = swap;
             }
 
             // Best total; on a tie keep the cheaper plan (saves gold).

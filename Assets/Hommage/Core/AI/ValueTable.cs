@@ -96,7 +96,7 @@ namespace Hommage.Core.AI
         /// <summary>This game's values: random strategy tilt (per game) and counters against what the enemy fielded.</summary>
         public FactionValues Adjusted(IReadOnlyList<UnitDef> enemyArmy, Dictionary<string, double> tilt, IEnumerable<string> contexts = null)
         {
-            var c = Clone();
+            var c = TurnCopy();
             var share = new Dictionary<string, double>();
             if (enemyArmy != null && enemyArmy.Count > 0)
                 foreach (var f in Features) share[f] = enemyArmy.Count(u => Has(u, f)) / (double)enemyArmy.Count;
@@ -108,20 +108,26 @@ namespace Hommage.Core.AI
                 return m;
             }
             double Clamp(double m) => Math.Max(MinMultiplier, Math.Min(MaxMultiplier, m));
-            foreach (var key in Units.Keys.ToList())
+            foreach (var kv0 in Units)   // the copy changes, this one is only read (30 Dec: no key lists)
             {
+                string key = kv0.Key;
                 double m = tilt != null && tilt.TryGetValue(key, out var t) ? t : 1;
                 if (share.Count > 0 && Counters.TryGetValue(key, out var w))
-                    m *= Math.Max(0, 1 + w.Sum(kv => share.TryGetValue(kv.Key, out var s) ? s * kv.Value : 0));
+                {
+                    double sum = 0;
+                    foreach (var kv in w) sum += share.TryGetValue(kv.Key, out var s) ? s * kv.Value : 0;
+                    m *= Math.Max(0, 1 + sum);
+                }
                 m = Clamp(m * ContextFactor(key));
-                var r = Units[key];
+                var r = kv0.Value;
                 c.Units[key] = new Ramp(r.Start * m, r.End * m, r.From, r.To);
             }
-            foreach (var key in Buildings.Keys.ToList())
+            foreach (var kv0 in Buildings)
             {
+                string key = kv0.Key;
                 double m = Clamp((tilt != null && tilt.TryGetValue(key, out var t) ? t : 1) * ContextFactor(key));
                 if (Math.Abs(m - 1) < 1e-9) continue;
-                var r = Buildings[key];
+                var r = kv0.Value;
                 c.Buildings[key] = new Ramp(r.Start * m, r.End * m, r.From, r.To);
             }
             double gm = Clamp(ContextFactor("gold"));
@@ -283,6 +289,21 @@ namespace Hommage.Core.AI
         }
 
         internal bool IsSanitised => sanitised;
+
+        /// <summary>
+        /// A copy for one turn's planning (30 Dec, faster sims): its own units, buildings and gold (in the same order as
+        /// <see cref="Clone"/>), but the counters, context and item preferences are this table's own dictionaries, which
+        /// planning only reads. Use <see cref="Clone"/> for a copy whose counters, context or item preferences change.
+        /// </summary>
+        internal FactionValues TurnCopy()
+        {
+            var c = new FactionValues { Faction = Faction, Gold = Gold, Explore = Explore, ItemPrefs = ItemPrefs, Counters = Counters, Context = Context,
+                Units = new Dictionary<string, Ramp>(Units.Count, StringComparer.OrdinalIgnoreCase),
+                Buildings = new Dictionary<string, Ramp>(Buildings.Count, StringComparer.OrdinalIgnoreCase) };
+            foreach (var kv in Units) c.Units[kv.Key] = kv.Value;
+            foreach (var kv in Buildings) c.Buildings[kv.Key] = kv.Value;
+            return c;
+        }
 
         public FactionValues Clone()
         {

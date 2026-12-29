@@ -60,7 +60,7 @@ namespace Hommage.Core.AI
             double va = Math.Max(1, a.Sum(u => u.Cost)), vb = Math.Max(1, b.Sum(u => u.Cost));
             for (int k = 0; k < ProbeFights; k++)
             {
-                var fight = new Fight(a, b, k % 2, new SeededRng(probeSeed + (ulong)k * 7919UL), bonuses: new[] { Game.BonusFor(me), Game.BonusFor(opp) });
+                var fight = new Fight(a, b, k % 2, new SeededRng(probeSeed + (ulong)k * 7919UL), bonuses: new[] { Game.BonusFor(me), Game.BonusFor(opp) }, recordEvents: false);
                 fight.Run();
                 win += fight.Result.Outcome == FightOutcome.AWins ? 1 : fight.Result.Outcome == FightOutcome.Draw ? 0.5 : 0;
                 mine += Left(fight.A) / va;

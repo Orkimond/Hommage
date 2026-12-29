@@ -78,6 +78,50 @@ namespace Hommage.Core.Sim
             return Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2);
         }
 
+        /// <summary>
+        /// <see cref="Score"/> for several candidates on the same games, every game of every candidate in parallel (29 Dec:
+        /// scored one candidate per core, the cores waited for the slowest candidate). Same results as calling Score for each:
+        /// the same seeds, and each candidate's points added up in the same order.
+        /// </summary>
+        public static double[] ScoreAll(GameData data, FactionDef faction, IList<Func<IPlayerController>> candidates, IList<Func<IPlayerController>> opponents,
+            ulong seed, int gamesPerMatch, Func<Game, int, double> bonus = null)
+        {
+            var games = new List<(FactionDef other, Func<IPlayerController> opp, int seat, ulong seed)>();
+            int k = 0;
+            foreach (var other in data.Factions)
+                foreach (var opp in opponents)
+                    for (int seat = 0; seat < 2; seat++)
+                        for (int i = 0; i < gamesPerMatch; i++)
+                            games.Add((other, opp, seat, new SeededRng(seed ^ ((ulong)(++k) * 0x9E3779B97F4A7C15UL)).NextULong()));
+            int n = games.Count;
+            var won = new double[candidates.Count * n];
+            var extra = new double[candidates.Count * n];
+            Parallel.For(0, won.Length, j =>
+            {
+                var (other, opp, seat, gs) = games[j % n];
+                var me = candidates[j / n];
+                var rules = GameRules.Simulation();
+                rules.RoundLimit = 120;
+                var rng = new SeededRng(gs);
+                var g = seat == 0 ? new Game(faction, other, me(), opp(), rules, rng) : new Game(other, faction, opp(), me(), rules, rng);
+                g.Run();
+                won[j] = g.Winner == seat ? 1 : g.Winner < 0 ? 0.5 : 0;
+                if (bonus != null) extra[j] = bonus(g, seat);
+            });
+            var result = new double[candidates.Count];
+            for (int c = 0; c < candidates.Count; c++)
+            {
+                double points = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    points += won[c * n + i];
+                    if (bonus != null) points += extra[c * n + i];
+                }
+                result[c] = n == 0 ? 0 : points / n;
+            }
+            return result;
+        }
+
         /// <summary>Win share of <paramref name="me"/> playing <paramref name="faction"/> against every opponent, every faction, both seats.</summary>
         public static double Score(GameData data, FactionDef faction, Func<IPlayerController> me, IList<Func<IPlayerController>> opponents, ulong seed, int gamesPerMatch,
             Func<Game, int, double> bonus = null)
@@ -120,15 +164,16 @@ namespace Hommage.Core.Sim
                     var opponents = league.Select(m => m.Make).ToList();
                     opponents.Add(() => new NeuralAI(current, baseValues, "neural (self)"));
                     ulong genSeed = rng.NextULong();
-                    var fit = new double[2 * pairs];
-                    Parallel.For(0, 2 * pairs, c =>
+                    var makers = new List<Func<IPlayerController>>();
+                    for (int c = 0; c < 2 * pairs; c++)
                     {
                         var b = brain.Clone();
                         var w = b.Nets[f.Name].W;
                         double sign = c % 2 == 0 ? 1 : -1;
                         for (int j = 0; j < d; j++) w[j] += sign * sigma * eps[c / 2][j];
-                        fit[c] = Score(data, f, () => new NeuralAI(b, baseValues), opponents, genSeed, gamesPerMatch);
-                    });
+                        makers.Add(() => new NeuralAI(b, baseValues));
+                    }
+                    var fit = ScoreAll(data, f, makers, opponents, genSeed, gamesPerMatch);   // every game in parallel (29 Dec)
                     // Rank-normalise fitness to [-0.5, 0.5], then step along the antithetic differences.
                     var order = Enumerable.Range(0, fit.Length).OrderBy(i => fit[i]).ToArray();
                     var rank = new double[fit.Length];

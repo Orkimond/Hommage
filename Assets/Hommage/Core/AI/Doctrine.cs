@@ -58,7 +58,7 @@ namespace Hommage.Core.AI
         /// <summary>The values reshaped: skipped units (and their upgrade buildings) worth nothing, the leaned-on ones more.</summary>
         public FactionValues Apply(FactionValues v, PlayerState me, PlayerState opp, int round)
         {
-            var w = v.Clone();
+            var w = v.TurnCopy();   // 30 Dec: only units and buildings change
             void Scale(Dictionary<string, Ramp> d, string key, double m)
             {
                 if (d.TryGetValue(key, out var r)) d[key] = new Ramp(r.Start * m, r.End * m, r.From, r.To);

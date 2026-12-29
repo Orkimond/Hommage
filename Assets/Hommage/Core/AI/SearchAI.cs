@@ -149,14 +149,14 @@ namespace Hommage.Core.AI
             foreach (var (name, table) in styles) list.Add((name, Plan(Shaped(table.For(f)))));
             foreach (double k in new[] { 0.5, 2.0 })
             {
-                var w = net.Clone();
+                var w = net.TurnCopy();
                 w.Gold = new Ramp(net.Gold.Start * k, net.Gold.End * k, net.Gold.From, net.Gold.To);
                 list.Add((k < 1 ? "spend" : "save", Plan(w)));
             }
             var vr = new SeededRng(seed ^ 0x5DEECE66DUL);
             for (int i = 0; i < Variations; i++)
             {
-                var w = net.Clone();
+                var w = net.TurnCopy();
                 foreach (var key in w.Units.Keys.ToList())
                 {
                     var r0 = w.Units[key];

@@ -160,7 +160,9 @@ namespace Hommage.Core.Economy
 
         // ---------- Step-by-step rounds (for a human player): BeginRound -> BuyTurn / RunController -> BeginFight -> EndRound ----------
 
-        readonly List<RoundModifier> modifierBank = RoundModifier.Bank();
+        /// <summary>The round modifiers, one list for every game (30 Dec, faster sims: each of the AI's look-ahead copies built
+        /// its own). A modifier is a name, a first round and fixed effects, never changed once made.</summary>
+        static readonly List<RoundModifier> modifierBank = RoundModifier.Bank();
         /// <summary>1 = alone, 2 = pair, 3 = triple: Horde units always pair, and make triples once their tier's pairing building is built.</summary>
         public static int StackSizeFor(PlayerState p, UnitDef u)
         {
@@ -420,12 +422,15 @@ namespace Hommage.Core.Economy
             var armyB = players[1].FightArmy();
             var bonuses = new[] { WithFresh(0, BonusFor(players[0], ActiveModifier, ActiveBattlefield)), WithFresh(1, BonusFor(players[1], ActiveModifier, ActiveBattlefield)) };
             for (int i = 0; i < 2; i++) if (curseLeft[i] > 0) bonuses[i].Cast(0, 1, 3);   // Witch's Hut test
-            // what a replay needs, taken before the fight uses any of it
-            var replayBonuses = bonuses.Select(b => b?.Clone()).ToArray();
-            var replayRng = Rng.Copy();
-            int first = current.FirstSide, cap = Rules.FightActivationCap;
-            replay = () => new Fight(armyA.ToList(), armyB.ToList(), first, replayRng.Copy(), cap, bonuses: replayBonuses.Select(b => b?.Clone()).ToArray());
-            currentFight = new Fight(armyA, armyB, current.FirstSide, Rng, Rules.FightActivationCap, bonuses: bonuses);
+            if (!lookahead)   // 30 Dec: an AI's look-ahead is never replayed, and nobody reads its fights' logs
+            {
+                // what a replay needs, taken before the fight uses any of it
+                var replayBonuses = bonuses.Select(b => b?.Clone()).ToArray();
+                var replayRng = Rng.Copy();
+                int first = current.FirstSide, cap = Rules.FightActivationCap;
+                replay = () => new Fight(armyA.ToList(), armyB.ToList(), first, replayRng.Copy(), cap, bonuses: replayBonuses.Select(b => b?.Clone()).ToArray());
+            }
+            currentFight = new Fight(armyA, armyB, current.FirstSide, Rng, Rules.FightActivationCap, bonuses: bonuses, recordEvents: !lookahead);
             return currentFight;
         }
 
