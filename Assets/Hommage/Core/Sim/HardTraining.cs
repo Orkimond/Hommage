@@ -64,15 +64,16 @@ namespace Hommage.Core.Sim
                     if (always != null) opponents.AddRange(always);
                     opponents.Add(() => new NeuralAI(current, baseValues, "hard (self)") { Practice = practice, Book = book });
                     ulong genSeed = rng.NextULong();
-                    var fit = new double[2 * pairs];
-                    Parallel.For(0, 2 * pairs, c =>
+                    var makers = new List<Func<IPlayerController>>();
+                    for (int c = 0; c < 2 * pairs; c++)
                     {
                         var b = brain.Clone();
                         var w = b.Nets[f.Name].W;
                         double sign = c % 2 == 0 ? 1 : -1;
                         for (int j = 0; j < d; j++) w[j] += sign * sigma * eps[c / 2][j];
-                        fit[c] = GrandTraining.Score(data, f, () => new NeuralAI(b, baseValues) { Practice = practice, Book = book }, opponents, genSeed, gamesPerMatch, bonus);
-                    });
+                        makers.Add(() => new NeuralAI(b, baseValues) { Practice = practice, Book = book });
+                    }
+                    var fit = GrandTraining.ScoreAll(data, f, makers, opponents, genSeed, gamesPerMatch, bonus);   // every game in parallel (29 Dec)
                     var order = Enumerable.Range(0, fit.Length).OrderBy(i => fit[i]).ToArray();
                     var rank = new double[fit.Length];
                     for (int r = 0; r < order.Length; r++) rank[order[r]] = r / (double)(order.Length - 1) - 0.5;

@@ -31,6 +31,7 @@ namespace Hommage.Tools
                 switch (args[i])
                 {
                     case "--games": config.GamesPerPairing = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--threads": Threads = Math.Max(1, int.Parse(Next(), CultureInfo.InvariantCulture)); break;   // games at once (29 Dec); 1 = one after another
                     case "--seed": config.Seed = ulong.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--income":
                         string v = Next().ToLowerInvariant();
@@ -283,6 +284,7 @@ namespace Hommage.Tools
             outDir ??= Path.Combine(root, "SimOutput", "report-" + now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
 
             var sw = Stopwatch.StartNew();
+            config.Threads = Threads;
             var stats = BatchRunner.Run(data, config, (done, total) =>
             {
                 if (done % 500 == 0 || done == total) Console.WriteLine($"  {done}/{total} games ({sw.Elapsed.TotalSeconds:0.0}s)");
@@ -467,7 +469,7 @@ namespace Hommage.Tools
                     ("main", () => new Hommage.Core.AI.ValueAI(main)),
                     ("bank", () => new Hommage.Core.AI.LeagueAI(league)) })
                 {
-                    var s = BatchRunner.Run(Data(), new BatchConfig { GamesPerPairing = 500, Seed = seed, ControllerA = make, ControllerB = make });
+                    var s = BatchRunner.Run(Data(), new BatchConfig { GamesPerPairing = 500, Seed = seed, ControllerA = make, ControllerB = make, Threads = Threads });
                     var (w, _) = BalanceTuner.Objective(s);
                     Console.WriteLine($"- {label} vs {label}, seed {seed}: worst {w:P1} · "
                         + string.Join(", ", s.Factions.Values.Select(f => $"{f.Name} {(double)f.WinsVsOthers / Math.Max(1, f.GamesVsOthers):P0}"))
@@ -578,7 +580,7 @@ namespace Hommage.Tools
                 ("main", () => new Hommage.Core.AI.ValueAI(main)),
                 ("neural", () => new Hommage.Core.AI.NeuralAI(brain, main)) })
             {
-                var s = BatchRunner.Run(Data(), new BatchConfig { GamesPerPairing = 1000, Seed = 777, ControllerA = make, ControllerB = make });
+                var s = BatchRunner.Run(Data(), new BatchConfig { GamesPerPairing = 1000, Seed = 777, ControllerA = make, ControllerB = make, Threads = Threads });
                 Report.WriteAll(s, template, Path.Combine(dir, "final-" + label), DateTime.Now);
                 var (w, _) = BalanceTuner.Objective(s);
                 Say($"- final {label} vs {label}: worst {w:P1} · " + string.Join(" | ", BalanceTuner.CrossMatchups(s).Select(m => $"{m.a} {m.rate:P0} vs {m.b}")));
@@ -633,7 +635,7 @@ namespace Hommage.Tools
             void Bench(string label, Func<IPlayerController> a, Func<IPlayerController> b, bool mods, int games)
             {
                 var sw = Stopwatch.StartNew();
-                var cfg = new BatchConfig { GamesPerPairing = games, Seed = 2026, ControllerA = a, ControllerB = b, UseModifiers = mods };
+                var cfg = new BatchConfig { GamesPerPairing = games, Seed = 2026, ControllerA = a, ControllerB = b, UseModifiers = mods, Threads = Threads };
                 var s = BatchRunner.Run(data, cfg);
                 Report.WriteAll(s, template, Path.Combine(dir, label), DateTime.Now);
                 var (w, _) = BalanceTuner.Objective(s);
@@ -764,6 +766,8 @@ namespace Hommage.Tools
         static int Rollouts = 6;
         static double EsSigma = 0.05, EsAlpha = 0.05;
         static int EsGames = 2;
+        /// <summary>Games played at once in batch runs (29 Dec): every core unless --threads says otherwise.</summary>
+        static int Threads = Environment.ProcessorCount;
 
         /// <summary>Hard AI (22 Dec): openings, training with opening practice, the opening book, and the difficulty ladder.</summary>
         static int Hard(string root, Hommage.Core.AI.ValueTable values, string mode, int n, ulong seed)

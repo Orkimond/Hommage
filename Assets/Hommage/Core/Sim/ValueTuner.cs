@@ -50,12 +50,13 @@ namespace Hommage.Core.Sim
                     if (s.OnlyFactions != null && !s.OnlyFactions.Contains(f.Name)) continue;
                     ulong seed = rng.NextULong();
                     var parent = current.For(f);
-                    double parentScore = Score(data, current, f, parent, seed, s);
-
                     var candidates = new FactionValues[s.Candidates];
                     for (int i = 0; i < candidates.Length; i++) candidates[i] = Mutate(parent, new SeededRng(rng.NextULong()), s.Sigma);
-                    var scores = new double[candidates.Length];
-                    Parallel.For(0, candidates.Length, i => scores[i] = Score(data, current, f, candidates[i], seed, s));
+                    // 29 Dec: the parent and every candidate on the same games, all of them in parallel (the parent was scored on
+                    // one core first, then each candidate on one core): the same numbers as Score, much sooner.
+                    var all = ScoreAll(data, current, f, new[] { parent }.Concat(candidates).ToList(), seed, s);
+                    double parentScore = all[0];
+                    var scores = all.Skip(1).ToArray();
 
                     int best = 0;
                     for (int i = 1; i < scores.Length; i++) if (scores[i] > scores[best]) best = i;
@@ -65,6 +66,45 @@ namespace Hommage.Core.Sim
                 }
             }
             return current;
+        }
+
+        /// <summary><see cref="Score"/> for several candidates, every game of every candidate in parallel (each game gets its
+        /// own value AI: one keeps a game's strategy between turns). The same seeds and the same order of adding up.</summary>
+        public static double[] ScoreAll(GameData data, ValueTable table, FactionDef faction, IList<FactionValues> candidates, ulong seed, Settings s)
+        {
+            var tables = candidates.Select(c => { var t = table.Clone(); t.Factions[faction.Name] = c; return t; }).ToList();
+            var opponents = s.Opponents != null
+                ? s.Opponents.Select(o => o.make).ToArray()
+                : new Func<IPlayerController>[] { () => new ValueAI(table), () => new TrivialAI() };
+            var games = new List<(FactionDef other, Func<IPlayerController> opp, int seat, ulong seed)>();
+            int k = 0;
+            foreach (var other in data.Factions)
+                foreach (var opp in opponents)
+                    for (int seat = 0; seat < 2; seat++)
+                        for (int i = 0; i < s.GamesPerMatch * (other.Name == s.FocusOpponent ? s.FocusGames : 1); i++)
+                            games.Add((other, opp, seat, new SeededRng(seed ^ ((ulong)(++k) * 0x9E3779B97F4A7C15UL)).NextULong()));
+            int n = games.Count;
+            var won = new double[candidates.Count * n];
+            Parallel.For(0, won.Length, j =>
+            {
+                var (other, opp, seat, gs) = games[j % n];
+                var me = new ValueAI(tables[j / n], "candidate");
+                var rules = GameRules.Simulation();
+                rules.RoundLimit = 120;
+                var g = seat == 0
+                    ? new Game(faction, other, me, opp(), rules, new SeededRng(gs))
+                    : new Game(other, faction, opp(), me, rules, new SeededRng(gs));
+                g.Run();
+                won[j] = g.Winner == seat ? 1 : g.Winner < 0 ? 0.5 : 0;
+            });
+            var result = new double[candidates.Count];
+            for (int c = 0; c < candidates.Count; c++)
+            {
+                double points = 0;
+                for (int i = 0; i < n; i++) points += won[c * n + i];
+                result[c] = n == 0 ? 0 : points / n;
+            }
+            return result;
         }
 
         /// <summary>Win share of <paramref name="candidate"/> (playing <paramref name="faction"/>) over a fixed set of games.</summary>

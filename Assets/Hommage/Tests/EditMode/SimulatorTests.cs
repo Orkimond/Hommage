@@ -114,5 +114,38 @@ namespace Hommage.Core.Tests
             Assert.That(s.Cancelled, Is.True);
             Assert.That(s.Games, Is.EqualTo(20));
         }
+
+        // 29 Dec (faster sims): the parallel versions must give exactly the old numbers.
+        [Test]
+        public void BatchRunner_ParallelGivesTheSameStats()
+        {
+            BatchStats RunWith(int threads)
+            {
+                var cfg = new BatchConfig { GamesPerPairing = 2, Seed = 11, Threads = threads, ControllerA = () => new TrivialAI(), ControllerB = () => new TrivialAI() };
+                return BatchRunner.Run(T.Data, cfg);
+            }
+            var one = RunWith(1);
+            var many = RunWith(4);
+            Assert.That(many.Games, Is.EqualTo(one.Games));
+            Assert.That(many.Matchups.Select(m => (m.WinsA, m.WinsB, m.RoundLimitDraws, m.Rounds, m.FightActivations)),
+                Is.EqualTo(one.Matchups.Select(m => (m.WinsA, m.WinsB, m.RoundLimitDraws, m.Rounds, m.FightActivations))));
+        }
+
+        [Test]
+        public void TrainingScores_AllAtOnceEqualOneByOne()
+        {
+            var values = ValueTable.Default(T.Data);
+            var f = T.Data.Factions[0];
+            var opponents = new List<Func<IPlayerController>> { () => new TrivialAI(), () => new ValueAI(values) };
+            var makers = new List<Func<IPlayerController>> { () => new ValueAI(values), () => new TrivialAI() };
+            var all = GrandTraining.ScoreAll(T.Data, f, makers, opponents, 77, 1, (g, seat) => 0.1 * g.Round);
+            for (int c = 0; c < makers.Count; c++)
+                Assert.That(all[c], Is.EqualTo(GrandTraining.Score(T.Data, f, makers[c], opponents, 77, 1, (g, seat) => 0.1 * g.Round)), "candidate " + c);
+            var s = new ValueTuner.Settings { GamesPerMatch = 1, Candidates = 2 };
+            var cands = new List<FactionValues> { values.For(f), values.For(f).Clone() };
+            var tuned = ValueTuner.ScoreAll(T.Data, values, f, cands, 5, s);
+            for (int c = 0; c < cands.Count; c++)
+                Assert.That(tuned[c], Is.EqualTo(ValueTuner.Score(T.Data, values, f, cands[c], 5, s)), "value candidate " + c);
+        }
     }
 }
