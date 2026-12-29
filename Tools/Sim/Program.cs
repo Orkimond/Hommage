@@ -117,6 +117,17 @@ namespace Hommage.Tools
                     case "--mage-heroes": Heroes.UseMagesHeroes(Next()); break;   // trivial | concepts
                     case "--guild": { var g = Next().Split(','); Extras.SetGuildCosts(int.Parse(g[0], CultureInfo.InvariantCulture), int.Parse(g[1], CultureInfo.InvariantCulture)); } break;
                     case "--only-faction": BatchConfig.OnlyFaction = Next(); break;   // "Mages", or "Mages+Undead" for that one matchup
+                    case "--start-item":   // e.g. "Undead=Thick Bones": that faction starts every game with the item, free (29 Dec)
+                    {
+                        var kv = Next().Split('=');
+                        var item = Items.All.Concat(GraveyardUpgrades.All).FirstOrDefault(x => string.Equals(x.Name, kv[1], StringComparison.OrdinalIgnoreCase))
+                            ?? throw new ArgumentException("no item " + kv[1]);
+                        Game.StartItems ??= new Dictionary<string, List<ItemDef>>();
+                        if (!Game.StartItems.TryGetValue(kv[0], out var l)) Game.StartItems[kv[0]] = l = new List<ItemDef>();
+                        l.Add(item);
+                    }
+                    break;
+                    case "--start-item-round": Game.StartItemsRound = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // when --start-item arrives (default round 1)
                     case "--corpses-own": GameRules.DefaultCorpses = CorpseSource.Own; break;
                     // Prototypes (27 Dec): debuffs, Wound and Immune outside the Mages; "all" or comma-separated names
                     case "--proto-items": Items.PrototypesOn = new HashSet<string>(Next().Split(','), StringComparer.OrdinalIgnoreCase); break;

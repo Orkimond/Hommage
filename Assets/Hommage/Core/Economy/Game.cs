@@ -82,6 +82,20 @@ namespace Hommage.Core.Economy
                     if (hero == null && choices.Count > 0) hero = choices[Rng.Next(choices.Count)];   // random hero
                     players[i].SetHero(hero);
                 }
+            if (StartItemsRound <= 1) GiveStartItems();
+        }
+
+        /// <summary>Simulator experiments (29 Dec): items a faction gets free at the start of round StartItemsRound
+        /// (e.g. a Graveyard upgrade, to measure what it is worth).</summary>
+        public static Dictionary<string, List<ItemDef>> StartItems;
+        public static int StartItemsRound = 1;
+
+        void GiveStartItems()
+        {
+            if (StartItems == null) return;
+            foreach (var p in players)
+                if (StartItems.TryGetValue(p.Faction.Name, out var free))
+                    foreach (var item in free) if (!p.Items.Contains(item)) p.AddItem(item, Math.Max(1, Round));
         }
 
         /// <summary>Each player's state at the start of the current round (after income, growth and the modifier),
@@ -273,6 +287,7 @@ namespace Hommage.Core.Economy
                 p.GrowPools(Round);
                 p.GuildRoundStart(Round);   // Mercenary Guild (28 Dec): the cheapest offer leaves, a new one arrives
             }
+            if (StartItems != null && Round == StartItemsRound && Round > 1) GiveStartItems();
             int interval = Math.Max(1, Rules.ItemInterval);
             int itemTier = Round % interval == 0 ? Round / interval : 0;
             ActiveModifier = null;

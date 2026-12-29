@@ -73,5 +73,22 @@ namespace Hommage.Core.Tests
             Assert.That(g.Health, Is.EqualTo(5), "no self-heal");
             Assert.That(ally.Health, Is.EqualTo(3), "the ally is healed instead");
         }
+
+        [Test]
+        public void SimulatorStartItems_ArriveFreeInTheirRound()
+        {
+            var bones = GraveyardUpgrades.Named("Thick Bones");
+            Game.StartItems = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<ItemDef>> { ["Undead"] = new System.Collections.Generic.List<ItemDef> { bones } };
+            Game.StartItemsRound = 3;
+            try
+            {
+                var g = new Game(T.Data.Faction("Undead"), T.Data.Faction("Humans"), new PassController(), new PassController(), GameRules.Simulation(), new SeededRng(4));
+                for (int r = 1; r <= 2; r++) { g.PlayRound(); Assert.That(g.Players[0].Items, Has.No.Member(bones), "round " + r); }
+                g.BeginRound();
+                Assert.That(g.Players[0].Items.Count(i => i == bones), Is.EqualTo(1));
+                Assert.That(g.Players[1].Items, Has.No.Member(bones), "only the named faction");
+            }
+            finally { Game.StartItems = null; Game.StartItemsRound = 1; }
+        }
     }
 }
