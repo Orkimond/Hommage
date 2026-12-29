@@ -742,7 +742,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r2912c";
+        const string RulesVersion = "r2912d";
 
         void PollOnline()
         {

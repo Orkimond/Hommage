@@ -105,7 +105,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Galadriel", Faction = "Elves", GoldDelta = 0, UpgradeBuildingAddsUnit = true,
+                Name = "Galadriel", Faction = "Elves", GoldDelta = -1, UpgradeBuildingAddsUnit = true,   // 29 Dec (user): -1
                 Description = "Buying an upgraded building adds 1 unit to that tier's pool.",
             },
             new HeroDef
@@ -122,7 +122,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Bob", Faction = "Orcs", GoldDelta = -1, UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },
+                Name = "Bob", Faction = "Orcs", GoldDelta = -2, UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },   // 29 Dec (user): -1
                 UnitMods = { new UnitMod { Unit = "Warg Rider", Health = 1 } },
                 Description = "Warg Riders +1 health, and their pool grows from the start of the game. Upgraded buildings cost 2 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
             },
@@ -178,7 +178,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Hexblade Mirena", Faction = "Mages", GoldDelta = -2, HexStart = 2,
+                Name = "Hexblade Mirena", Faction = "Mages", GoldDelta = -1, HexStart = 2,   // 29 Dec (user): +1
                 Description = "Hex: at the start of each fight, the enemy's first 2 cards get Weak 1 and Vulnerable 1. Start with {gold} gold.",
             },
             new HeroDef
