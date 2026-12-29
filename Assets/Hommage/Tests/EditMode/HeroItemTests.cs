@@ -110,8 +110,8 @@ namespace Hommage.Core.Tests
             var d = Doctrine.For("Arthur");
             Assert.That(d, Is.Not.Null);
             Assert.That(Doctrine.For("Bob"), Is.Null);
-            Assert.That(Strategies.For("Arthur"), Does.Contain(StrategyKind.Build));
-            Assert.That(Strategies.For("Bob"), Does.Not.Contain(StrategyKind.Build));
+            Assert.That(Strategies.For("Arthur"), Has.Member(StrategyKind.Build));
+            Assert.That(Strategies.For("Bob"), Has.No.Member(StrategyKind.Build));
             Assert.That(Strategies.Network(StrategyKind.Build), Is.EqualTo(StrategyKind.Late));
             Assert.That(Strategies.Parse(Strategies.Name(StrategyKind.Build)), Is.EqualTo(StrategyKind.Build));
             var me = NewGame("Humans", "Arthur", "Elves").Players[0];
