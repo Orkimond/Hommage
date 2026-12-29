@@ -119,8 +119,19 @@ namespace Hommage.Core.Tests
             var orcs = NewGame("Humans", "Arthur", "Orcs").Players[1];
             Assert.That(d.Allows(TurnAction.Buy(Unit("Humans", "Spearman")), me, elves, 3), Is.False);
             Assert.That(d.Allows(TurnAction.Buy(Unit("Humans", "Crossbowman")), me, elves, 3), Is.False);
-            Assert.That(d.Allows(TurnAction.Upgrade(Unit("Humans", "Spearman")), me, elves, 3), Is.False, "no Pikemen");
-            Assert.That(d.Allows(TurnAction.BuildUpgrade(1), me, elves, 3), Is.False, "no Pikeman building");
+            Assert.That(d.Allows(TurnAction.Upgrade(Unit("Humans", "Spearman")), me, elves, 3), Is.False, "no Pikemen without a T1 buff");
+            Assert.That(d.Allows(TurnAction.BuildUpgrade(1), me, elves, 3), Is.False, "nor their building");
+            var buffed = NewGame("Humans", "Arthur", "Elves");   // user, later on 29 Dec: Pikemen with a T1 buff
+            var bp = buffed.Players[0];
+            Assert.That(Doctrine.T1BuffAvailable(bp), Is.False);
+            bp.AddItem(Items.Named("Whetstone"), 3);
+            Assert.That(Doctrine.T1BuffAvailable(bp), Is.True, "an owned T1 item");
+            Assert.That(d.Allows(TurnAction.Buy(Unit("Humans", "Pikeman")), bp, elves, 3), Is.True);
+            Assert.That(d.Allows(TurnAction.BuildUpgrade(1), bp, elves, 3), Is.True);
+            Assert.That(d.Allows(TurnAction.Buy(Unit("Humans", "Spearman")), bp, elves, 3), Is.False, "Spearmen still not");
+            var paired = NewGame("Humans", "Arthur", "Elves");
+            Assert.That(paired.BuyTurn(0).TryApply(TurnAction.BuildFaction(1)), Is.True);
+            Assert.That(Doctrine.T1BuffAvailable(paired.Players[0]), Is.True, "Pairing I: T1 units fight in pairs");
             Assert.That(d.Allows(TurnAction.Build(2), me, elves, 1), Is.True, "the Crossbowmen's building (tier order)");
             Assert.That(d.Allows(TurnAction.Buy(Unit("Humans", "Priest")), me, elves, 1), Is.True);
             Assert.That(d.Allows(TurnAction.Buy(Unit("Humans", "Arbelist")), me, elves, 9), Is.False, "not yet");
@@ -151,7 +162,7 @@ namespace Hommage.Core.Tests
                 Heroes.Named("Arthur"), Heroes.Named("Galadriel"));
             for (int r = 0; r < 8 && g.PlayRound(); r++) { }
             Assert.That(search.Strategy, Is.EqualTo(StrategyKind.Build));
-            var skipped = new[] { "Spearman", "Pikeman", "Crossbowman" };
+            var skipped = new[] { "Spearman", "Crossbowman" };   // Pikemen only with a T1 buff (tested above)
             var mine = g.History.SelectMany(r => r.Actions[0] ?? new TurnAction[0]).ToList();
             Assert.That(mine.Any(a => a.Kind == TurnActionKind.Buy), "it buys units");
             Assert.That(mine.Where(a => (a.Kind == TurnActionKind.Buy && skipped.Contains(a.Unit.Name))

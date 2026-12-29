@@ -19,15 +19,28 @@ namespace Hommage.Core.AI
         public HashSet<string> Skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Bought only against these factions, from this round on.</summary>
         public Dictionary<string, (string[] against, int from)> Only = new Dictionary<string, (string[], int)>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Bought only while this holds for the player (e.g. Arthur's Pikemen with a T1 buff).</summary>
+        public Dictionary<string, Func<PlayerState, bool>> When = new Dictionary<string, Func<PlayerState, bool>>(StringComparer.OrdinalIgnoreCase);
+
+        static bool BuffsT1(ItemDef i) => i != null && i.UnitMods.Any(m => m.Tier == 1);
+
+        /// <summary>
+        /// A T1 buff to hand (user, 29 Dec: when Arthur's Pikemen have a role): an owned item that buffs T1 units (Whetstone,
+        /// Hexing Charm, Getafixian Potion, Big Axe), Pairing I (T1 units fight in pairs), or such an item on offer this turn.
+        /// </summary>
+        public static bool T1BuffAvailable(PlayerState me) =>
+            me.HasFactionBuilding(1) || me.Items.Any(BuffsT1) || (me.PendingOffer?.Any(BuffsT1) ?? false)
+            || (me.MerchantOffer?.Any(o => BuffsT1(o.Item)) ?? false) || (me.FrozenMerchant?.Any(o => BuffsT1(o.Item)) ?? false);
         /// <summary>Value multipliers: a unit name or a building key ("T3.5", "X:" + an extra), until a round (0 = all game).</summary>
         public List<(string key, double times, int until)> Lean = new List<(string, double, int)>();
 
-        public bool Allowed(UnitDef u, PlayerState opp, int round)
+        public bool Allowed(UnitDef u, PlayerState me, PlayerState opp, int round)
         {
             if (u == null) return true;
             string name = (u.Original ?? u).Name;
             if (Skip.Contains(name)) return false;
-            if (Only.TryGetValue(name, out var o)) return round >= o.from && opp != null && o.against.Contains(opp.Faction.Name);
+            if (Only.TryGetValue(name, out var o) && !(round >= o.from && opp != null && o.against.Contains(opp.Faction.Name))) return false;
+            if (When.TryGetValue(name, out var c) && !(me != null && c(me))) return false;
             return true;
         }
 
@@ -35,9 +48,9 @@ namespace Hommage.Core.AI
         {
             switch (a.Kind)
             {
-                case TurnActionKind.Buy: return Allowed(a.Unit, opp, round);
-                case TurnActionKind.Upgrade: return Allowed(a.Unit?.Line?.Upgrade, opp, round);
-                case TurnActionKind.BuildUpgrade: return Allowed(me.Faction.LineForTier(a.Tier)?.Upgrade, opp, round);
+                case TurnActionKind.Buy: return Allowed(a.Unit, me, opp, round);
+                case TurnActionKind.Upgrade: return Allowed(a.Unit?.Line?.Upgrade, me, opp, round);
+                case TurnActionKind.BuildUpgrade: return Allowed(me.Faction.LineForTier(a.Tier)?.Upgrade, me, opp, round);
                 default: return true;
             }
         }
@@ -53,7 +66,7 @@ namespace Hommage.Core.AI
             foreach (var line in me.Faction.Lines)
                 foreach (var u in new[] { line.Base, line.Upgrade })
                 {
-                    if (u == null || Allowed(u, opp, round)) continue;
+                    if (u == null || Allowed(u, me, opp, round)) continue;
                     Scale(w.Units, u.Name, 0);
                     if (u.IsUpgrade) Scale(w.Buildings, "T" + u.TierLabel, 0);
                 }
@@ -83,19 +96,22 @@ namespace Hommage.Core.AI
         public static readonly Dictionary<string, Doctrine> All = new Dictionary<string, Doctrine>(StringComparer.OrdinalIgnoreCase)
         {
             // The user (29 Dec): rush Priests for a decent early game, add the Bank and/or the Recruiting Hall, then Archpriests,
-            // Heavy Swordsmen and Paladins in large numbers. Spearmen, Pikemen and Crossbowmen are skipped (the Crossbowmen's
-            // building is only built because Arthur builds in tier order); Arbelists only late, against the Elves' and Mages' T5s.
+            // Heavy Swordsmen and Paladins in large numbers. Spearmen and Crossbowmen are skipped (the Crossbowmen's building is
+            // only built because Arthur builds in tier order); Arbelists only late, against the Elves' and Mages' T5s; Pikemen
+            // (bought as Pikemen) while a T1 buff is to hand (user, later that night).
             ["Arthur"] = new Doctrine
             {
                 Hero = "Arthur",
-                Summary = "Priests early, then the Bank or Recruiting Hall, then Archpriests, Heavy Swordsmen and Paladins; no Spearmen, Pikemen or Crossbowmen; Arbelists only late against Elves and Mages",
-                Skip = { "Spearman", "Pikeman", "Crossbowman" },
+                Summary = "Priests early, then the Bank or Recruiting Hall, then Archpriests, Heavy Swordsmen and Paladins; no Spearmen or Crossbowmen; Pikemen with a T1 buff; Arbelists only late against Elves and Mages",
+                Skip = { "Spearman", "Crossbowman" },
                 Only = { ["Arbelist"] = (new[] { "Elves", "Mages" }, 10) },
+                When = { ["Pikeman"] = T1BuffAvailable },
                 Lean =
                 {
                     ("Priest", 1.5, 10),
                     ("Archpriest", 1.3, 0), ("Heavy Swordsman", 1.3, 0), ("Paladin", 1.3, 0),
                     ("T3.5", 1.3, 0), ("T4.5", 1.3, 0), ("T5.5", 1.3, 0),
+                    ("Pikeman", 1.3, 0), ("T1.5", 1.3, 0),   // only counts while they are allowed (else they are worth nothing)
                     ("X:Bank", 1.5, 0), ("X:Recruiting Hall", 1.5, 0),
                 },
             },
