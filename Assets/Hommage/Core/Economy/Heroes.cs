@@ -32,6 +32,8 @@ namespace Hommage.Core.Economy
         public string SingleUnit;
         /// <summary>Smaug: each extra copy bought gives the one unit this much attack / health; its building costs this much more.</summary>
         public int SingleUnitAttack = 2, SingleUnitHealth = 3, SingleUnitBuildingExtra;
+        /// <summary>Smaug (user, 29 Dec): each extra copy bought also gives the one unit this much more Burn (Applies Burn).</summary>
+        public int SingleUnitBurn;
         /// <summary>Dracula: the buildings of this tier cost more (base +x, upgrade +y).</summary>
         public int SurchargeTier, SurchargeBase, SurchargeUpgrade;
         /// <summary>Bob: upgrade buildings -1 per lower-tier upgrade building owned; unique building -1 per upgrade building owned.</summary>
@@ -71,7 +73,7 @@ namespace Hommage.Core.Economy
         /// <summary>Rules text with the current tunable numbers filled in.</summary>
         public string Text => Description
             .Replace("{gold}", GoldDelta >= 0 ? "+" + GoldDelta : GoldDelta.ToString())
-            .Replace("{building}", SingleUnitBuildingExtra < 0 ? $"{-SingleUnitBuildingExtra} less" : $"{SingleUnitBuildingExtra} more").Replace("{t5}", SurchargeBase.ToString()).Replace("{t55}", SurchargeUpgrade.ToString()).Replace("{atk}", SingleUnitAttack.ToString()).Replace("{hp}", SingleUnitHealth.ToString());
+            .Replace("{building}", SingleUnitBuildingExtra < 0 ? $"{-SingleUnitBuildingExtra} less" : $"{SingleUnitBuildingExtra} more").Replace("{t5}", SurchargeBase.ToString()).Replace("{t55}", SurchargeUpgrade.ToString()).Replace("{atk}", SingleUnitAttack.ToString()).Replace("{hp}", SingleUnitHealth.ToString()).Replace("{burn}", SingleUnitBurn.ToString());
 
         public override string ToString() => Name;
     }
@@ -82,23 +84,23 @@ namespace Hommage.Core.Economy
         {
             new HeroDef
             {
-                Name = "Gwendalyn", Faction = "Humans", GoldDelta = 0, StartUnits = new[] { "Spearman", "Crossbowman" },
+                Name = "Gwendalyn", Faction = "Humans", GoldDelta = -2, StartUnits = new[] { "Spearman", "Crossbowman" },
                 EarlyGrowthUnits = new[] { "Priest" },
                 Description = "Start with a Spearman and a Crossbowman (not the building) and {gold} gold. Priests' pool grows from the start of the game.",
             },
             new HeroDef
             {
-                Name = "Arthur", Faction = "Humans", GoldDelta = 7, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
+                Name = "Arthur", Faction = "Humans", GoldDelta = 6, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
                 Description = "Start with {gold} gold. Knights' and Swordsmen's pools grow from the start of the game. Buildings must be bought in tier order.",
             },
             new HeroDef
             {
-                Name = "Marshal Edric", Faction = "Humans", GoldDelta = 2, MusterTiers = new[] { 1, 2, 3, 4 },
+                Name = "Marshal Edric", Faction = "Humans", GoldDelta = 0, MusterTiers = new[] { 1, 2, 3, 4 },
                 Description = "Muster: whenever you build a T1, T2, T3 or T4 upgrade building, one of your units of that tier is upgraded free. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Thalia the Warden", Faction = "Elves", GoldDelta = 0, WaystoneTiers = new[] { 3, 4 },
+                Name = "Thalia the Warden", Faction = "Elves", GoldDelta = 1, WaystoneTiers = new[] { 3, 4 },
                 Description = "Waystones: each round you buy a T3 or T4 unit, that pool ticks a round sooner (once per tier per round). Start with {gold} gold.",
             },
             new HeroDef
@@ -108,9 +110,9 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Smaug", Faction = "Elves", GoldDelta = -1, SingleUnit = "Dragon", SingleUnitBuildingExtra = -2,   // user, 26 Dec: 1 dearer (was -4), then 1 more that night
+                Name = "Smaug", Faction = "Elves", GoldDelta = -1, SingleUnit = "Dragon", SingleUnitBuildingExtra = -2, SingleUnitBurn = 1,   // 29 Dec (user): +1 Burn per extra Dragon   // user, 26 Dec: 1 dearer (was -4), then 1 more that night
                 UnitMods = { new UnitMod { Unit = "Dragon", Add = new[] { "Super Cleave" } } },
-                Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building}. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack and +{hp} health instead.",
+                Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building}. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack, +{hp} health and +{burn} Burn instead.",
             },
             new HeroDef
             {
@@ -120,7 +122,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Bob", Faction = "Orcs", GoldDelta = -2, UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },
+                Name = "Bob", Faction = "Orcs", GoldDelta = -1, UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },
                 UnitMods = { new UnitMod { Unit = "Warg Rider", Health = 1 } },
                 Description = "Warg Riders +1 health, and their pool grows from the start of the game. Upgraded buildings cost 2 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
             },
@@ -131,7 +133,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "The Grafter", Faction = "Undead", GoldDelta = 1, GraftUnit = "Abomination",
+                Name = "The Grafter", Faction = "Undead", GoldDelta = 2, GraftUnit = "Abomination",
                 GraftKeywords = { [1] = "Shield", [3] = "Heavy 1", [4] = "Giant Slayer 1", [5] = "Reap" },
                 UnitCostDelta = { ["Abomination"] = -1 }, BuildingCostDelta = { ["Abomination"] = -2 },
                 Description = "Abominations cost 1 less and their building 2 less. Your Abominations gain a keyword for each upgraded building you own: T1.5 Shield, T3.5 Heavy 1, T4.5 Giant Slayer 1, T5.5 Reap.",
@@ -145,7 +147,7 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Dracula", Faction = "Undead", GoldDelta = 3, EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = -1, SurchargeUpgrade = 9,   // tuned 23 Dec (overnight, measured with the Hard AI)
+                Name = "Dracula", Faction = "Undead", GoldDelta = 2, EarlyGrowthUnits = new[] { "Reaper" }, SurchargeTier = 5, SurchargeBase = -1, SurchargeUpgrade = 9,   // tuned 23 Dec (overnight, measured with the Hard AI)
                 UnitMods =
                 {
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 1" }, Remove = new[] { "Revive" } },
@@ -214,6 +216,7 @@ namespace Hommage.Core.Economy
                 case "building": hero.SingleUnitBuildingExtra = v; break;
                 case "atk": hero.SingleUnitAttack = v; break;
                 case "hp": hero.SingleUnitHealth = v; break;
+                case "burn": hero.SingleUnitBurn = v; break;
                 case "base": hero.SurchargeBase = v; break;        // Dracula.base = x (T5 building)
                 case "upgrade": hero.SurchargeUpgrade = v; break;  // Dracula.upgrade = y (T5.5 building)
                 case "order": hero.BuildingsInOrder = v != 0; break; // Arthur.order=0: experiment without the build-order rule
@@ -250,7 +253,7 @@ namespace Hommage.Core.Economy
     /// <summary>
     /// The Graveyard's permanent upgrades (user, 28 Dec), bought with corpses, one of each. They are owned like items (so
     /// fights, the AI's values and the judge treat them alike) but never offered in item rounds or by the merchant.
-    /// The 50- and 60-corpse ones need both corpse buildings (each holds 30).
+    /// Every one (35-60 corpses since 29 Dec) needs both corpse buildings: each holds 30.
     /// </summary>
     public static class GraveyardUpgrades
     {
@@ -258,12 +261,12 @@ namespace Hommage.Core.Economy
 
         public static readonly IReadOnlyList<ItemDef> All = new List<ItemDef>
         {
-            new ItemDef { Name = "Thick Bones", Corpses = 30, UnitMods = { U("Skeleton", 0, 1), U("Skeleton Warrior", 0, 1) }, Description = "Skeletons and Skeleton Warriors +1 health." },
-            new ItemDef { Name = "Bone Blades", Corpses = 40, UnitMods = { U("Skeleton", 0, 0, "First Strike 1"), U("Skeleton Warrior", 0, 0, "First Strike 1") }, Description = "Skeletons and Skeleton Warriors gain First Strike 1." },
-            new ItemDef { Name = "Stitched Flesh", Corpses = 50, UnitMods = { U("Zombie", 0, 1), U("Abomination", 0, 1) }, Description = "Zombies and Abominations +1 health." },
-            new ItemDef { Name = "Dark Rites", Corpses = 50, UnitMods = { U("Lich", 1), U("Demilich", 1) }, Description = "Liches and Demiliches +1 attack." },
-            new ItemDef { Name = "Dead Eyes", Corpses = 60, UnitMods = { U("Wight", 0, 0, "Hunter", "Giant Slayer 1"), U("Banshee", 0, 0, "Hunter", "Giant Slayer 1") }, Description = "Wights and Banshees gain Hunter and Giant Slayer 1." },
-            new ItemDef { Name = "Honed Scythes", Corpses = 60, UnitMods = { U("Reaper", 1), U("Grim", 1) }, Description = "Reapers and Grims +1 attack." },
+            new ItemDef { Name = "Thick Bones", Corpses = 35, UnitMods = { U("Skeleton", 0, 1), U("Skeleton Warrior", 0, 1) }, Description = "Skeletons and Skeleton Warriors +1 health." },
+            new ItemDef { Name = "Bone Blades", Corpses = 45, UnitMods = { U("Skeleton", 0, 0, "First Strike 1"), U("Skeleton Warrior", 0, 0, "First Strike 1") }, Description = "Skeletons and Skeleton Warriors gain First Strike 1." },
+            new ItemDef { Name = "Stitched Flesh", Corpses = 45, UnitMods = { U("Zombie", 0, 1), U("Abomination", 0, 1) }, Description = "Zombies and Abominations +1 health." },
+            new ItemDef { Name = "Dark Rites", Corpses = 45, UnitMods = { U("Lich", 1), U("Demilich", 1) }, Description = "Liches and Demiliches +1 attack." },
+            new ItemDef { Name = "Dead Eyes", Corpses = 50, UnitMods = { U("Wight", 0, 0, "Hunter", "Giant Slayer 1"), U("Banshee", 0, 0, "Hunter", "Giant Slayer 1") }, Description = "Wights and Banshees gain Hunter and Giant Slayer 1." },
+            new ItemDef { Name = "Honed Scythes", Corpses = 60, UnitMods = { U("Reaper", 1, 1), U("Grim", 1, 1) }, Description = "Reapers and Grims +1 attack and +1 health." },
         };
 
         public static ItemDef Named(string name) => All.FirstOrDefault(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));

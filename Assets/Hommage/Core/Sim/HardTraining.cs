@@ -151,12 +151,15 @@ namespace Hommage.Core.Sim
             var main = brains[StrategyKind.Mid];
             int done = 0, missing = 0;
             var counts = new Dictionary<StrategyKind, int>();
+            var planRates = new Dictionary<string, double[]>();
             foreach (var a in heroes)
                 foreach (var b in heroes)
                 {
                     var openings = book.For(a.h.Name, b.h.Name);
                     if (openings == null || openings.Count == 0) { missing++; continue; }
-                    int nS = Strategies.All.Length;
+                    var kinds = Strategies.For(a.h.Name);   // 29 Dec: Build too for a hero with a hand-written build
+                    var doctrine = Doctrine.For(a.h.Name);
+                    int nS = kinds.Length;
                     var wins = new double[openings.Count, nS];
                     var played = new int[openings.Count, nS];
                     var jobs = (from o in Enumerable.Range(0, openings.Count) from s in Enumerable.Range(0, nS) from g in Enumerable.Range(0, games) select (o, s, g)).ToList();
@@ -167,7 +170,8 @@ namespace Hommage.Core.Sim
                         var rules = GameRules.Simulation();
                         rules.RoundLimit = 120;
                         var rng = new SeededRng(new SeededRng(seed ^ mSalt ^ ((ulong)(job.o * 7919 + job.s * 104729 + job.g + 1) * 0x9E3779B97F4A7C15UL)).NextULong());
-                        var me = new NeuralAI(brains.TryGetValue(Strategies.All[job.s], out var br) && br != null ? br : main, baseValues) { Forced = openings[job.o] };
+                        var me = new NeuralAI(brains.TryGetValue(Strategies.Network(kinds[job.s]), out var br) && br != null ? br : main, baseValues)
+                            { Forced = openings[job.o], Doctrine = kinds[job.s] == StrategyKind.Build ? doctrine : null };
                         var them = new NeuralAI(main, baseValues) { Book = book };
                         bool first = job.g % 2 == 0;
                         var game = first ? new Game(a.f, b.f, me, them, rules, rng, a.h, b.h) : new Game(b.f, a.f, them, me, rules, rng, b.h, a.h);
@@ -178,14 +182,26 @@ namespace Hommage.Core.Sim
                     foreach (var (o, s, pts) in res) { wins[o, s] += pts; played[o, s]++; }
                     var rates = new double[openings.Count, nS];
                     for (int o = 0; o < openings.Count; o++) for (int s = 0; s < nS; s++) rates[o, s] = wins[o, s] / Math.Max(1, played[o, s]);
-                    var picks = StrategyBook.Pick(rates);
+                    var picks = StrategyBook.Pick(rates, kinds);
                     result.Entries[OpeningBook.Key(a.h.Name, b.h.Name)] = picks.Select(p => new StrategyBook.Entry
-                        { Opening = openings[p.opening], Strategy = p.strategy, Rate = rates[p.opening, Array.IndexOf(Strategies.All, p.strategy)] }).ToList();
+                        { Opening = openings[p.opening], Strategy = p.strategy, Rate = rates[p.opening, Array.IndexOf(kinds, p.strategy)] }).ToList();
+                    if (doctrine != null)   // how the hand-written build does next to the other plans, per hero
+                    {
+                        if (!planRates.TryGetValue(a.h.Name, out var pr)) planRates[a.h.Name] = pr = new double[nS + 1];
+                        for (int s = 0; s < nS; s++) for (int o = 0; o < openings.Count; o++) pr[s] += rates[o, s] / openings.Count;
+                        pr[nS]++;
+                    }
                     foreach (var p in picks) counts[p.strategy] = counts.TryGetValue(p.strategy, out int c) ? c + 1 : 1;
                     done++;
                     if (done % 25 == 0) log?.Invoke($"   {done} matchups ({a.h.Name} v {b.h.Name}: " + string.Join(", ", picks.Select(p => $"{p.opening + 1}/{Strategies.Name(p.strategy)}")) + ")");
                 }
             log?.Invoke($"   strategy book: {done} matchups ({missing} without book openings); picks " + string.Join(", ", counts.Select(kv => $"{Strategies.Name(kv.Key)} {kv.Value}")));
+            foreach (var kv in planRates)
+            {
+                var kinds = Strategies.For(kv.Key);
+                double n = Math.Max(1, kv.Value[kinds.Length]);
+                log?.Invoke($"   {kv.Key}'s plans (mean win rate over {n} matchups): " + string.Join(", ", kinds.Select((k, s) => $"{Strategies.Name(k)} {100 * kv.Value[s] / n:0}%")));
+            }
             return result;
         }
 

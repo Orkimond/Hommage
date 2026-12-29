@@ -144,6 +144,21 @@ namespace Hommage.Core.Tests
                 Assert.That((T.Data.Unit(ogre).HalfRanged, T.Data.Unit(ogre).Ranged), Is.EqualTo((true, false)), ogre);
             Assert.That(T.Data.Unit("Giant Warrior").Armor, Is.EqualTo(1));
             Assert.That(T.Data.Unit("Berserker").Cost, Is.EqualTo(8));
+            // user, 29 Dec (second list): Giants Hunter and +1 attack, Giant Warriors Super Cleave; Trolls stronger and dearer;
+            // Unicorn Sweep; Mages and Archmages Giant Slayer
+            var giant = T.Data.Unit("Giant"); var gw = T.Data.Unit("Giant Warrior");
+            Assert.That((giant.Attack, giant.Hunter, giant.Cost, giant.Line.BuildingCost), Is.EqualTo((4, true, 13, 17)));
+            Assert.That((gw.Attack, gw.Hunter, gw.SuperCleave, gw.Cost, gw.Line.UpgradeBuildingCost), Is.EqualTo((5, true, true, 20, 22)));
+            var ct = T.Data.Unit("Cave Troll"); var mt = T.Data.Unit("Mountain Troll");
+            Assert.That((ct.Attack, ct.Health, ct.Cost, ct.Line.BuildingCost), Is.EqualTo((3, 5, 9, 9)));
+            Assert.That((mt.Attack, mt.Health, mt.Cost, mt.Line.UpgradeBuildingCost), Is.EqualTo((4, 8, 15, 17)));
+            Assert.That(T.Data.Unit("Berserker").Line.UpgradeBuildingCost, Is.EqualTo(9));
+            Assert.That(T.Data.Unit("Unicorn").Sweep, Is.True);
+            Assert.That(T.Data.Unit("Mage").GiantSlayer + T.Data.Unit("Archmage").GiantSlayer, Is.EqualTo(2));
+            Assert.That((T.Data.Unit("Lich").Line.BuildingCost, T.Data.Unit("Demilich").Line.UpgradeBuildingCost), Is.EqualTo((8, 16)));
+            var r = new GameRules();
+            Assert.That((r.FactionBuildingCosts["Orcs:1"], r.FactionBuildingCosts["Orcs:2"]), Is.EqualTo((10, 11)));
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.MercenaryGuild)), Is.EqualTo(14));
         }
     }
 }

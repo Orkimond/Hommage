@@ -43,7 +43,9 @@ namespace Hommage.Core.AI
         public StrategyBook StrategyBook;
         /// <summary>This game's plan (chosen with the first turn).</summary>
         public StrategyKind Strategy { get; private set; } = StrategyKind.Mid;
-        NeuralBrain Brain => StrategyBrains != null && StrategyBrains.TryGetValue(Strategy, out var b) && b != null ? b : brain;
+        /// <summary>The hero's hand-written build while the plan is Build (29 Dec), else null.</summary>
+        Doctrine doctrine;
+        NeuralBrain Brain => StrategyBrains != null && StrategyBrains.TryGetValue(Strategies.Network(Strategy), out var b) && b != null ? b : brain;
 
         public SearchAI(GameData data, NeuralBrain brain, ValueTable baseValues, ValueNet judge,
             IReadOnlyList<(string name, ValueTable table)> styles, string name = "Hard AI")
@@ -80,8 +82,10 @@ namespace Hommage.Core.AI
                 {
                     var e = plans[turn.Rng.Next(plans.Count)];
                     Strategy = e.Strategy;
+                    doctrine = Strategy == StrategyKind.Build ? Doctrine.For(turn.Player.Hero?.Name) : null;
                     turn.Player.StrategyNote = Strategies.Name(Strategy);
-                    Openings.Play(turn, e.Opening);
+                    if (doctrine != null) doctrine.PlayOpening(turn, e.Opening, new NeuralAI(Brain, baseValues) { Doctrine = doctrine }.ModulatedValues(turn));
+                    else Openings.Play(turn, e.Opening);
                     LastStyle = "book " + Strategies.Name(Strategy);
                     return;
                 }
@@ -100,7 +104,7 @@ namespace Hommage.Core.AI
             {
                 if (Strategy == StrategyKind.Early && turn.Round <= Strategies.EarlyUntil + 1)
                     return Strategies.EarlyLean * ((g.Players[me].Points - p0me) - (g.Players[opp].Points - p0opp));
-                if (Strategy == StrategyKind.Late && turn.Round <= Strategies.LateLeanUntil)
+                if (Strategies.Network(Strategy) == StrategyKind.Late && turn.Round <= Strategies.LateLeanUntil)
                     return Strategies.LateLean * (Strategies.Economy(g.Players[me]) - econ0);
                 return 0;
             }
@@ -111,7 +115,7 @@ namespace Hommage.Core.AI
                 for (int r = 0; r < Rollouts; r++)
                 {
                     ulong rs = seed ^ ((ulong)(r + 1) * 0x9E3779B97F4A7C15UL);
-                    var g = turn.Game.ForLookahead(me, new NeuralAI(myBrain, baseValues), new ValueAI(oppValues), rs);
+                    var g = turn.Game.ForLookahead(me, new NeuralAI(myBrain, baseValues) { Doctrine = doctrine }, new ValueAI(oppValues), rs);
                     var t = g.BuyTurn(me);
                     foreach (var a in cands[c].plan) t.TryApply(a);
                     g.RunController(opp);
@@ -137,11 +141,12 @@ namespace Hommage.Core.AI
             var list = new List<(string, List<TurnAction>)>();
             var f = turn.Player.Faction;
             List<TurnAction> Plan(FactionValues v) => ValueAI.PlanTurn(turn.Player, turn.Round, turn.Rules, v).Actions.ToList();
-            var net = new NeuralAI(Brain, baseValues).ModulatedValues(turn);
+            FactionValues Shaped(FactionValues v) => doctrine == null ? v : doctrine.Apply(v, turn.Player, turn.Opponent, turn.Round);
+            var net = new NeuralAI(Brain, baseValues) { Doctrine = doctrine }.ModulatedValues(turn);
             list.Add(("network", Plan(net)));
             if (list[0].Item2.Any(ValueAI.IsEconomy))   // 27 Dec: the same without the economy, so the play-outs can tell
                 list.Add(("no economy", ValueAI.PlanTurnWithoutEconomy(turn.Player, turn.Round, turn.Rules, net).Actions.ToList()));
-            foreach (var (name, table) in styles) list.Add((name, Plan(table.For(f))));
+            foreach (var (name, table) in styles) list.Add((name, Plan(Shaped(table.For(f)))));
             foreach (double k in new[] { 0.5, 2.0 })
             {
                 var w = net.Clone();
@@ -220,6 +225,8 @@ namespace Hommage.Core.AI
                 if (p.MaxDeposit > 0) With("deposit", TurnAction.Deposit(p.MaxDeposit));
                 if (p.MaxCrystal > 1) With("crystal", TurnAction.Invest(p.MaxCrystal / 2));
             }
+            if (doctrine != null)   // the build's skipped units never go in a plan (29 Dec)
+                list = list.Select(c => (c.Item1, c.Item2.Where(a => doctrine.Allows(a, turn.Player, turn.Opponent, turn.Round)).ToList())).ToList();
             return list.GroupBy(c => string.Join(",", c.Item2.Select(Openings.Encode))).Select(g => g.First()).ToList();
         }
     }

@@ -158,15 +158,21 @@ namespace Hommage.Core.AI
     /// <summary>
     /// The Expert's game plans (user, 29 Dec): Early tries to win the early fights and still win the game, Late builds up its
     /// economy to win later, Mid is in between (the main network). Each plan has its own network per faction; the Expert keeps
-    /// one plan for a whole game, picked together with its first turn from the <see cref="StrategyBook"/>.
+    /// one plan for a whole game, picked together with its first turn from the <see cref="StrategyBook"/>. Build (29 Dec) is a
+    /// hero's hand-written build (<see cref="Doctrine"/>), played with the Late network; only heroes with one have it.
     /// </summary>
-    public enum StrategyKind { Mid, Early, Late }
+    public enum StrategyKind { Mid, Early, Late, Build }
 
     public static class Strategies
     {
         public static readonly StrategyKind[] All = { StrategyKind.Early, StrategyKind.Mid, StrategyKind.Late };
-        public static string Name(StrategyKind s) => s == StrategyKind.Early ? "early" : s == StrategyKind.Late ? "late" : "mid";
-        public static StrategyKind Parse(string s) => s == "early" ? StrategyKind.Early : s == "late" ? StrategyKind.Late : StrategyKind.Mid;
+        static readonly StrategyKind[] WithBuild = { StrategyKind.Early, StrategyKind.Mid, StrategyKind.Late, StrategyKind.Build };
+        /// <summary>This hero's plans: the three, and Build when the hero has a <see cref="Doctrine"/>.</summary>
+        public static StrategyKind[] For(string hero) => Doctrine.For(hero) != null ? WithBuild : All;
+        /// <summary>The network a plan plays with (Build: the Late one).</summary>
+        public static StrategyKind Network(StrategyKind s) => s == StrategyKind.Build ? StrategyKind.Late : s;
+        public static string Name(StrategyKind s) => s == StrategyKind.Early ? "early" : s == StrategyKind.Late ? "late" : s == StrategyKind.Build ? "build" : "mid";
+        public static StrategyKind Parse(string s) => s == "early" ? StrategyKind.Early : s == "late" ? StrategyKind.Late : s == "build" ? StrategyKind.Build : StrategyKind.Mid;
         /// <summary>Training: how much a plan's own goal (0-1) counts next to winning (1).</summary>
         public static double FitnessWeight = 0.3;
         /// <summary>Early's fights are rounds 1..EarlyUntil; Late's goals are its economy building by EconomyBy and the fights from LateFrom.</summary>
@@ -185,6 +191,7 @@ namespace Hommage.Core.AI
         public static double Bonus(StrategyKind s, Game g, int seat)
         {
             if (s == StrategyKind.Mid) return 0;
+            s = Network(s);   // Build's goal is Late's
             int won = 0, fought = 0, wonLate = 0, foughtLate = 0, prev = 0;
             bool econ = false;
             foreach (var r in g.History)
@@ -226,8 +233,9 @@ namespace Hommage.Core.AI
         /// rates; then each plan missing from the picks replaces the pick that loses least, among picks whose plan is chosen more
         /// than once (so no plan drops out) and whose opening doesn't have the missing plan yet.
         /// </summary>
-        public static List<(int opening, StrategyKind strategy)> Pick(double[,] rates)
+        public static List<(int opening, StrategyKind strategy)> Pick(double[,] rates, StrategyKind[] kinds = null)
         {
+            kinds = kinds ?? Strategies.All;
             int nO = rates.GetLength(0), nS = rates.GetLength(1);
             var picks = new List<(int o, int s)>();
             for (int o = 0; o < nO; o++)
@@ -240,7 +248,7 @@ namespace Hommage.Core.AI
                 var c = cands.OrderBy(x => rates[x.p.o, x.p.s] - rates[x.p.o, s]).First();
                 picks[c.i] = (c.p.o, s);
             }
-            return picks.Select(p => (p.o, Strategies.All[p.s])).ToList();
+            return picks.Select(p => (p.o, kinds[p.s])).ToList();
         }
 
         public string ToJson()

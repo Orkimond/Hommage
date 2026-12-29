@@ -442,17 +442,24 @@ namespace Hommage.Core.Tests
             var bones = GraveyardUpgrades.Named("Thick Bones");
             var skeleton = T.Data.Unit("Skeleton");
             int hp = p.FightDef(skeleton).Health;
-            Assert.That(turn.CanApply(TurnAction.GraveUpgrade(GraveyardUpgrades.Named("Stitched Flesh"))), Is.False, "50 corpses: more than the Graveyard holds alone");
+            Assert.That(turn.CanApply(TurnAction.GraveUpgrade(bones)), Is.False, "35 corpses (29 Dec): more than the Graveyard holds alone");
+            p.Gold += 50;
+            Assert.That(turn.TryApply(TurnAction.BuildExtra(Extras.BoneMasonry)));
+            Assert.That(p.CorpseCap, Is.EqualTo(60), "Bone Masonry holds 30 more");
+            p.Corpses = 35;
             Assert.That(turn.TryApply(TurnAction.GraveUpgrade(bones)));
             Assert.That(p.Corpses, Is.EqualTo(0));
             Assert.That(p.Items, Does.Contain(bones));
             Assert.That(p.FightDef(skeleton).Health, Is.EqualTo(hp + 1));
             Assert.That(p.FightDef(T.Data.Unit("Skeleton Warrior")).Health, Is.EqualTo(T.Data.Unit("Skeleton Warrior").Health + 1));
             Assert.That(p.FightDef(T.Data.Unit("Zombie")).Health, Is.EqualTo(T.Data.Unit("Zombie").Health), "only its own line");
-            p.Corpses = 30;
+            p.Corpses = 60;
             Assert.That(turn.CanApply(TurnAction.GraveUpgrade(bones)), Is.False, "one of each");
             Assert.That(turn.CanApply(TurnAction.CorpseBuy(skeleton)), Is.False, "the Graveyard no longer raises units");
             Assert.That(GraveyardUpgrades.Named("Dark Rites").UnitMods.All(m => m.Attack == 1), "the Lich line gets +1 attack, not Revive (user)");
+            // user, 29 Dec: 35 / 45 / 45 / 45 / 50 / 60 corpses; Honed Scythes +1 health too
+            Assert.That(GraveyardUpgrades.All.Select(u => u.Corpses), Is.EqualTo(new[] { 35, 45, 45, 45, 50, 60 }));
+            Assert.That(GraveyardUpgrades.Named("Honed Scythes").UnitMods.All(m => m.Attack == 1 && m.Health == 1));
         }
 
         [Test]
@@ -569,9 +576,10 @@ namespace Hommage.Core.Tests
             g.BeginRound();
             var p = g.Players[0];
             g.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.Graveyard));
-            p.Corpses = 30;
+            g.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.BoneMasonry));   // 29 Dec: every upgrade costs over 30 corpses
+            p.Corpses = 35;
             var plan = ValueAI.PlanTurn(p, g.Round, rules, values.For(undead));
-            Assert.That(plan.Actions.Any(a => a.Kind == TurnActionKind.GraveUpgrade), "30 corpses buy Thick Bones: " + string.Join(", ", plan.Actions));
+            Assert.That(plan.Actions.Any(a => a.Kind == TurnActionKind.GraveUpgrade), "35 corpses buy Thick Bones: " + string.Join(", ", plan.Actions));
         }
 
         [Test]

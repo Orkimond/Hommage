@@ -91,12 +91,86 @@ namespace Hommage.Core.Tests
             Assert.That(t.TryApply(TurnAction.BuildUpgrade(dragon.Tier)), Is.False, "no Elder Dragon building");
             p.AddPool(dragon.Tier, 3);
             Assert.That(t.TryApply(TurnAction.Buy(dragon)), Is.True);
+            Assert.That(p.FightDef(dragon).AppliesBurn, Is.EqualTo(dragon.AppliesBurn), "one Dragon: its own Burn");
             Assert.That(t.TryApply(TurnAction.Buy(dragon)), Is.True);
             Assert.That(p.Count(dragon), Is.EqualTo(1));
             var fd = p.FightDef(dragon);
             Assert.That(fd.SuperCleave, Is.True);
             Assert.That((fd.Attack, fd.Health), Is.EqualTo((dragon.Attack + 2, dragon.Health + 3)));
+            Assert.That(fd.AppliesBurn, Is.EqualTo(dragon.AppliesBurn + 1), "29 Dec (user): +1 Burn for each extra Dragon");
+            Assert.That(t.TryApply(TurnAction.Buy(dragon)), Is.True);
+            Assert.That(p.FightDef(dragon).AppliesBurn, Is.EqualTo(dragon.AppliesBurn + 2));
+            Assert.That(p.Hero.Text, Does.Contain("+1 Burn"));
             Assert.That(p.BuildCost(dragon.Tier, false), Is.EqualTo(dragon.Line.BuildingCost + p.Hero.SingleUnitBuildingExtra), "Smaug's Dragon building costs +x");
+        }
+
+        [Test]
+        public void ArthurBuild_SkipsSpearmenAndCrossbowmen_ArbelistsOnlyLateAgainstElvesAndMages()
+        {
+            var d = Doctrine.For("Arthur");
+            Assert.That(d, Is.Not.Null);
+            Assert.That(Doctrine.For("Bob"), Is.Null);
+            Assert.That(Strategies.For("Arthur"), Does.Contain(StrategyKind.Build));
+            Assert.That(Strategies.For("Bob"), Does.Not.Contain(StrategyKind.Build));
+            Assert.That(Strategies.Network(StrategyKind.Build), Is.EqualTo(StrategyKind.Late));
+            Assert.That(Strategies.Parse(Strategies.Name(StrategyKind.Build)), Is.EqualTo(StrategyKind.Build));
+            var me = NewGame("Humans", "Arthur", "Elves").Players[0];
+            var elves = NewGame("Humans", "Arthur", "Elves").Players[1];
+            var orcs = NewGame("Humans", "Arthur", "Orcs").Players[1];
+            Assert.That(d.Allows(TurnAction.Buy(Unit("Humans", "Spearman")), me, elves, 3), Is.False);
+            Assert.That(d.Allows(TurnAction.Buy(Unit("Humans", "Crossbowman")), me, elves, 3), Is.False);
+            Assert.That(d.Allows(TurnAction.Upgrade(Unit("Humans", "Spearman")), me, elves, 3), Is.False, "no Pikemen");
+            Assert.That(d.Allows(TurnAction.BuildUpgrade(1), me, elves, 3), Is.False, "no Pikeman building");
+            Assert.That(d.Allows(TurnAction.Build(2), me, elves, 1), Is.True, "the Crossbowmen's building (tier order)");
+            Assert.That(d.Allows(TurnAction.Buy(Unit("Humans", "Priest")), me, elves, 1), Is.True);
+            Assert.That(d.Allows(TurnAction.Buy(Unit("Humans", "Arbelist")), me, elves, 9), Is.False, "not yet");
+            Assert.That(d.Allows(TurnAction.Buy(Unit("Humans", "Arbelist")), me, elves, 10), Is.True, "late, against Elves");
+            Assert.That(d.Allows(TurnAction.Upgrade(Unit("Humans", "Crossbowman")), me, orcs, 12), Is.False, "never against Orcs");
+            var v0 = ValueTable.Default(T.Data).For(me.Faction);
+            var v = d.Apply(v0, me, elves, 3);
+            Assert.That(v.Units["Spearman"].At(3), Is.EqualTo(0));
+            Assert.That(v.Units["Priest"].At(3), Is.EqualTo(v0.Units["Priest"].At(3) * 1.5).Within(1e-9));
+            Assert.That(v.Units["Paladin"].At(3), Is.EqualTo(v0.Units["Paladin"].At(3) * 1.3).Within(1e-9));
+            Assert.That(d.Apply(v0, me, elves, 11).Units["Priest"].At(11), Is.EqualTo(v0.Units["Priest"].At(11)).Within(1e-9), "the Priest lean ends");
+        }
+
+        [Test]
+        public void ArthurBuild_TheExpertKeepsToIt()
+        {
+            var values = ValueTable.Default(T.Data);
+            var judge = new ValueNet(new PositionFeatures(T.Data).Count, 8, 2);
+            var styles = new System.Collections.Generic.List<(string, ValueTable)> { ("default", ValueTable.Default(T.Data)) };
+            var book = new StrategyBook();
+            book.Entries["Arthur|Galadriel"] = new System.Collections.Generic.List<StrategyBook.Entry>
+                { new StrategyBook.Entry { Opening = new System.Collections.Generic.List<string> { "B2", "B3", "Y:Spearman" }, Strategy = StrategyKind.Build } };
+            var search = new SearchAI(T.Data, NeuralBrain.Zero(T.Data), values, judge, styles) { Rollouts = 1, Variations = 0, StrategyBook = book };
+            var rules = GameRules.Simulation();
+            rules.UseHeroes = true;
+            rules.RoundLimit = 40;
+            var g = new Game(Fac("Humans"), Fac("Elves"), search, new NeuralAI(NeuralBrain.Zero(T.Data), values), rules, new SeededRng(11),
+                Heroes.Named("Arthur"), Heroes.Named("Galadriel"));
+            for (int r = 0; r < 8 && g.PlayRound(); r++) { }
+            Assert.That(search.Strategy, Is.EqualTo(StrategyKind.Build));
+            var skipped = new[] { "Spearman", "Pikeman", "Crossbowman" };
+            var mine = g.History.SelectMany(r => r.Actions[0] ?? new TurnAction[0]).ToList();
+            Assert.That(mine.Any(a => a.Kind == TurnActionKind.Buy), "it buys units");
+            Assert.That(mine.Where(a => (a.Kind == TurnActionKind.Buy && skipped.Contains(a.Unit.Name))
+                || (a.Kind == TurnActionKind.Upgrade && skipped.Contains(a.Unit.Line.Upgrade.Name))).Select(a => a.ToString()), Is.Empty);
+            Assert.That(Openings.Encode(mine[0]), Is.EqualTo("B2"), "the opening, without its Spearman");
+        }
+
+        [Test]
+        public void ArthurBuild_NetworkAIPlaysAWholeGame()
+        {
+            var values = ValueTable.Default(T.Data);
+            var rules = GameRules.Simulation();
+            rules.UseHeroes = true;
+            rules.RoundLimit = 60;
+            var me = new NeuralAI(NeuralBrain.Zero(T.Data), values) { Doctrine = Doctrine.For("Arthur") };
+            var g = new Game(Fac("Humans"), Fac("Mages"), me, new ValueAI(values), rules, new SeededRng(7), Heroes.Named("Arthur")).Run();
+            Assert.That(g.IsOver);
+            var bought = g.History.SelectMany(r => r.Actions[0] ?? new TurnAction[0]).Where(a => a.Kind == TurnActionKind.Buy).Select(a => a.Unit.Name).ToList();
+            Assert.That(bought, Has.No.Member("Spearman").And.No.Member("Crossbowman"));
         }
 
         [Test]

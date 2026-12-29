@@ -433,8 +433,14 @@ namespace Hommage.Core.Economy
                 foreach (var kv in Hero.GraftKeywords)
                     if (HasUpgradeBuilding(kv.Key)) mods.Add(new UnitMod { Unit = d.Name, Add = new[] { kv.Value } });
             int atk = mods.Sum(m => m.Attack), hp = mods.Sum(m => m.Health);
-            if (Hero?.SingleUnit == d.Name) { atk += Hero.SingleUnitAttack * SingleUnitBuffs; hp += Hero.SingleUnitHealth * SingleUnitBuffs; }
-            f = mods.Count == 0 && atk == 0 && hp == 0 ? d : d.Derive(atk, hp, mods.SelectMany(m => m.Add), mods.SelectMany(m => m.Remove));
+            var add = mods.SelectMany(m => m.Add).ToList();
+            if (Hero?.SingleUnit == d.Name)
+            {
+                atk += Hero.SingleUnitAttack * SingleUnitBuffs;
+                hp += Hero.SingleUnitHealth * SingleUnitBuffs;
+                if (Hero.SingleUnitBurn > 0 && SingleUnitBuffs > 0) add.Add("Applies Burn " + (d.AppliesBurn + Hero.SingleUnitBurn * SingleUnitBuffs));   // Smaug (29 Dec)
+            }
+            f = add.Count == 0 && mods.Count == 0 && atk == 0 && hp == 0 ? d : d.Derive(atk, hp, add, mods.SelectMany(m => m.Remove));
             fightDefs[d] = f;
             return f;
         }

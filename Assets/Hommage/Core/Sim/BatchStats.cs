@@ -279,6 +279,12 @@ namespace Hommage.Core.Sim
                 {
                     foreach (var f in fs) V("strategy", f, p.StrategyNote).Taken++;
                     taken.Add(("strategy", p.StrategyNote));
+                    if (p.Hero != null)   // and per hero (29 Dec: how Arthur's own build does)
+                    {
+                        string hk = p.Hero.Name + ": " + p.StrategyNote;
+                        foreach (var f in fs) V("strategy", f, hk).Taken++;
+                        taken.Add(("strategy", hk));
+                    }
                 }
                 foreach (var r in g.History)
                 {

@@ -133,6 +133,8 @@ namespace Hommage.Core.AI
         public Dictionary<string, List<List<string>>> Practice;
         /// <summary>Evaluation: always open with this.</summary>
         public List<string> Forced;
+        /// <summary>A hero's hand-written build (29 Dec): values reshaped, skipped units never bought.</summary>
+        public Doctrine Doctrine;
 
         /// <summary>
         /// Look-ahead (Hard AI): rounds simulated for each candidate plan, this one included (0 = off, 1 = this round's fight, 2 = this and the next). Each candidate is played
@@ -186,17 +188,18 @@ namespace Hommage.Core.AI
                     else if (v.Buildings.TryGetValue(keys[i], out var rb)) v.Buildings[keys[i]] = new Ramp(rb.Start * m, rb.End * m, rb.From, rb.To);
                 }
             }
-            return v;
+            return Doctrine == null ? v : Doctrine.Apply(v, turn.Player, turn.Opponent, turn.Round);
         }
 
         public void TakeTurn(TurnContext turn)
         {
             var opening = OpeningFor(turn);
+            if (opening != null && Doctrine != null) { Doctrine.PlayOpening(turn, opening, Modulated(turn)); return; }
             if (opening != null) { Openings.Play(turn, opening); return; }
             var v = Modulated(turn);
             var plan = ValueAI.PlanTurn(turn.Player, turn.Round, turn.Rules, v).Actions.ToList();
             if (Lookahead > 0) plan = Choose(turn, v, plan);
-            foreach (var a in plan) turn.TryApply(a);
+            foreach (var a in plan) if (Doctrine == null || Doctrine.Allows(a, turn.Player, turn.Opponent, turn.Round)) turn.TryApply(a);
         }
 
         /// <summary>Candidate plans: the network's, the base values', spend-more and save-more variants, and saving everything.</summary>

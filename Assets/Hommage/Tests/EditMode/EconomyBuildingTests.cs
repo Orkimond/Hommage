@@ -343,13 +343,13 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void Workshop_TwoCheaper_MachinesOneCheaper()
+        public void Workshop_AndMachines_AtTheUsersPrices()
         {
             var r = new GameRules();
-            Assert.That(Extras.Cost(r, Extras.Named(Extras.Workshop)), Is.EqualTo(7));
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.Workshop)), Is.EqualTo(6), "29 Dec: 1 less");
             Assert.That(Extras.Cost(r, Extras.Named(Extras.Ballista)), Is.EqualTo(6));
             Assert.That(Extras.Cost(r, Extras.Named(Extras.FirstAidTent)), Is.EqualTo(3));
-            Assert.That(Extras.Cost(r, Extras.Named(Extras.Catapult)), Is.EqualTo(3));
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.Catapult)), Is.EqualTo(1), "29 Dec: 2 less");
         }
 
         [Test]
