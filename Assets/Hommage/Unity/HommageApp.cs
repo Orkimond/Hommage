@@ -90,7 +90,7 @@ namespace Hommage.UnityUI
         void Start()
         {
             string dir = DemoFolder();
-            if (dir != null) StartCoroutine(Demo(dir));
+            if (dir != null) { Application.runInBackground = true; StartCoroutine(Demo(dir)); }   // a tour keeps going without the window's focus
             var cmd = Environment.GetCommandLineArgs();
             if (Array.IndexOf(cmd, "-hommageNetTest") >= 0) StartCoroutine(NetTest(cmd));
         }
@@ -532,7 +532,8 @@ namespace Hommage.UnityUI
 
         void RenderTopBar()
         {
-            if (portrait && session.Game != null) { CompactTopBar(); return; }
+            // Phones in a game use the compact bar either way up (29 Dec: in landscape the full bar broke words mid-word).
+            if ((portrait || Ui.Mobile) && session.Game != null) { CompactTopBar(); return; }
             RectTransform host = topBar;
             if (portrait)
             {
@@ -591,7 +592,7 @@ namespace Hommage.UnityUI
                 row = Ui.Row(host, 16, 0, "Opponent row");
                 Ui.Layout(row, prefH: 50);
             }
-            Ui.Layout(Ui.Label(row.transform, Stat("OPPONENT · " + session.OpponentController.Name.ToUpperInvariant(), $"<color={Ui.FactionHex(opp.Faction.Name)}>{opp.Faction.Name}</color>"), 20), prefW: 150 * Ui.TextScale);
+            Ui.Layout(Ui.Label(row.transform, Stat("OPPONENT", $"<color={Ui.FactionHex(opp.Faction.Name)}>{opp.Faction.Name}</color><size=12><color={Ui.MutedHex}>  {session.OpponentController.Name}</color></size>"), 20), prefW: 150 * Ui.TextScale);   // the AI's name beside the faction: above it, it wrapped
             Ui.Layout(Ui.Label(row.transform, Stat("POINTS", opp.Points.ToString()), 20), prefW: 64 * Ui.TextScale);
             Ui.Layout(Ui.Label(row.transform, Stat("ARMY", opp.Army.Count.ToString()), 20), prefW: 54 * Ui.TextScale);
             AlmanacButton(row.transform);
@@ -3234,8 +3235,10 @@ namespace Hommage.UnityUI
             bool bfLine = bfName != null && who == "Opponent";
             if (bfLine)
             {
-                var bf = Ui.Label(bg.transform, $"<color={Ui.AccentHex}>Battlefield: {bfName}</color>  <color={Ui.MutedHex}><size=13>{Battlefields.Named(bfName)?.Description}</size></color>", 15, Ui.Ink, portrait ? TextAnchor.UpperLeft : TextAnchor.UpperRight);
-                if (portrait) Ui.Place(bf.rectTransform, 0, 1, 1, 1, 14, -62, 14, 36);   // its own line, under the header
+                var bf = Ui.Label(bg.transform, portrait   // 29 Dec: upright, the rule on its own line so the front card can't cover it
+                    ? $"<color={Ui.AccentHex}>Battlefield: {bfName}</color>\n<color={Ui.MutedHex}><size=12>{Battlefields.Named(bfName)?.Description}</size></color>"
+                    : $"<color={Ui.AccentHex}>Battlefield: {bfName}</color>  <color={Ui.MutedHex}><size=13>{Battlefields.Named(bfName)?.Description}</size></color>", 15, Ui.Ink, portrait ? TextAnchor.UpperLeft : TextAnchor.UpperRight);
+                if (portrait) { bf.lineSpacing = 0.95f; Ui.Place(bf.rectTransform, 0, 1, 1, 1, 14, -74, 14, 36); }   // its own lines, under the header
                 else Ui.Place(bf.rectTransform, 0.4f, 1, 1, 1, 0, -34, 16, 8);
             }
 
@@ -3244,7 +3247,7 @@ namespace Hommage.UnityUI
             Ui.Place(header.rectTransform, 0, 1, 1, 1, 14, -36, 14, 6);
 
             var table = Ui.Node("Table", bg.transform);
-            Ui.Place(table, 0, 0, 1, 1, 10, 8, 10, bfLine && portrait ? 64 : 40);
+            Ui.Place(table, 0, 0, 1, 1, 10, 8, 10, bfLine && portrait ? 76 : 40);
             bool narrow = portrait && Ui.Mobile;
             var front = Ui.Label(table, narrow ? "F\nR\nO\nN\nT" : "FRONT", narrow ? 10 : 12, Ui.Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             Ui.Place(front.rectTransform, 0, 0, 0, 1, 0, 0, narrow ? -22 : -50, 0);
@@ -3283,7 +3286,7 @@ namespace Hommage.UnityUI
             // Log of recent events; the latest activation in full colour.
             var log = Ui.Round(Ui.Box(area, new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 0.9f), "Log"), 12, Ui.Shape.Panel, shadow: true);
             log.gameObject.AddComponent<RectMask2D>();   // older lines scroll off the top instead of spilling over the lanes
-            if (portrait) Ui.Place(log.rectTransform, 0, 0.42f, 1, 1, 0, 4, 0, 0);
+            if (portrait) Ui.Place(log.rectTransform, 0, PortraitControlsShare, 1, 1, 0, 4, 0, 0);
             else Ui.Place(log.rectTransform, 0, 0, 0.62f, 1, 0, 0, 8, 0);
             var lines = new List<string>();
             foreach (var e in f.Events)
@@ -3299,9 +3302,9 @@ namespace Hommage.UnityUI
             Ui.Stretch(logText.rectTransform, 14, 10, 14, 10);
 
             var ctl = Ui.Round(Ui.Box(area, new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 0.9f), "Controls"), 12, Ui.Shape.Panel, shadow: true);
-            if (portrait) Ui.Place(ctl.rectTransform, 0, 0, 1, 0.42f, 0, 0, 0, 4);
+            if (portrait) Ui.Place(ctl.rectTransform, 0, 0, 1, PortraitControlsShare, 0, 0, 0, 4);
             else Ui.Place(ctl.rectTransform, 0.62f, 0, 1, 1, 8, 0, 0, 0);
-            var col = Ui.Column(ctl.transform, 8, 16);
+            var col = Ui.Column(ctl.transform, portrait ? 6 : 8, portrait ? 10 : 16);
             Ui.Stretch((RectTransform)col.transform);
 
             var firstEvent = f.Events.FirstOrDefault(e => e.Type == FightEventType.Played);
@@ -3315,15 +3318,20 @@ namespace Hommage.UnityUI
 
             if (session.Phase == SessionPhase.Fighting)
             {
-                Ui.Title(col.transform, $"Fight · round {session.Round}", 24, Ui.Accent);
-                Ui.Label(col.transform, $"Activation {f.Activations}{first}", 14, Ui.Muted);
+                if (portrait) PortraitHeading(col, $"Fight · round {session.Round}", Ui.Accent, $"activation {f.Activations}{first}");
+                else
+                {
+                    Ui.Title(col.transform, $"Fight · round {session.Round}", 24, Ui.Accent);
+                    Ui.Label(col.transform, $"Activation {f.Activations}{first}", 14, Ui.Muted);
+                }
                 Ui.Spacer(col.transform, flexH: 1);
                 var buttons = Ui.Row(col.transform, 8);
-                Ui.Layout(buttons, prefH: 46);
+                Ui.Layout(buttons, prefH: portrait ? PortraitButtonH : 46);
                 string k(string key) => Ui.Mobile ? "" : " · " + key;
-                Ui.Layout(Ui.Btn(buttons.transform, "Step" + k("Space"), () => { autoPlay = false; session.StepFight(); }, Ui.Raised, 15), flexW: 1);
-                Ui.Layout(Ui.Btn(buttons.transform, (autoPlay ? "Pause" : "Auto-play") + k("P"), ToggleAutoPlay, autoPlay ? Ui.Accent : Ui.Raised, 15), flexW: 1);
-                Ui.Layout(Ui.Btn(buttons.transform, (fastForward ? "Normal speed" : "Fast forward") + k("F"), ToggleFastForward, fastForward ? Ui.Accent : Ui.Raised, 15), flexW: 1);
+                int fs = portrait ? 17 : 15;
+                Ui.Layout(Ui.Btn(buttons.transform, "Step" + k("Space"), () => { autoPlay = false; session.StepFight(); }, Ui.Raised, fs), flexW: 1);
+                Ui.Layout(Ui.Btn(buttons.transform, (autoPlay ? "Pause" : "Auto-play") + k("P"), ToggleAutoPlay, autoPlay ? Ui.Accent : Ui.Raised, fs), flexW: 1);
+                Ui.Layout(Ui.Btn(buttons.transform, (fastForward ? "Normal speed" : "Fast forward") + k("F"), ToggleFastForward, fastForward ? Ui.Accent : Ui.Raised, fs), flexW: 1);
                 return;
             }
 
@@ -3343,26 +3351,73 @@ namespace Hommage.UnityUI
                 headline = o > 0 ? "Fight won" : o < 0 ? "Fight lost" : "Fight drawn";
                 colour = o > 0 ? Ui.Good : o < 0 ? Ui.Bad : Ui.Accent;
             }
+            if (portrait)
+            {
+                // Phones held upright (user, 29 Dec): one heading line, the message, then Replay fight and Next round side by side, tall.
+                PortraitHeading(col, headline, colour, $"{r.Activations} activations");
+                Ui.Label(col.transform, session.Message, 14, Ui.Ink);
+                Ui.Spacer(col.transform, flexH: 1);
+                var row = Ui.Row(col.transform, 8);
+                Ui.Layout(row, prefH: PortraitButtonH);
+                if (session.CanReplayFight) Ui.Layout(Ui.Btn(row.transform, "Replay fight", StartReplay, Ui.Raised, 18, sound: null), flexW: 1);
+                var go = gameOver ? Ui.Btn(row.transform, "New game", NewGameClicked, Ui.Accent, 20)
+                    : Ui.Btn(row.transform, "Next round", NextRound, Ui.Accent, 20, sound: null);
+                go.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+                Ui.Layout(go, flexW: 1.4f);
+                ResultBannerFor(area, f, gameOver);
+                return;
+            }
             Ui.Title(col.transform, headline, 30, colour);
             Ui.Label(col.transform, session.Message, 15, Ui.Ink);
             Ui.Label(col.transform, $"{r.Activations} activations · {ReasonText(r.Reason)}{first}", 13, Ui.Muted);
             Ui.Spacer(col.transform, flexH: 1);
-            if (session.CanReplayFight)
-            {
-                var again = Ui.Btn(col.transform, "Replay fight", StartReplay, Ui.Raised, 16, sound: null);
-                Ui.Layout(again, prefH: 42);
-            }
+            // Side by side (29 Dec): stacked, the panel squeezed both buttons thin.
+            var pair = Ui.Row(col.transform, 8);
+            Ui.Layout(pair, prefH: 52);
+            if (session.CanReplayFight) Ui.Layout(Ui.Btn(pair.transform, "Replay fight", StartReplay, Ui.Raised, 17, sound: null), flexW: 1);
             var next = gameOver
-                ? Ui.Btn(col.transform, "New game", NewGameClicked, Ui.Accent, 20)
-                : Ui.Btn(col.transform, Ui.Mobile ? "Next round" : "Next round  ·  Enter", NextRound, Ui.Accent, 20, sound: null);
+                ? Ui.Btn(pair.transform, "New game", NewGameClicked, Ui.Accent, 20)
+                : Ui.Btn(pair.transform, Ui.Mobile ? "Next round" : "Next round  ·  Enter", NextRound, Ui.Accent, 20, sound: null);
             next.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
-            Ui.Layout(next, prefH: 52);
+            Ui.Layout(next, flexW: 1.4f);
             ResultBannerFor(area, f, gameOver);
+        }
+
+        /// <summary>Phones held upright: the fight panel's share of the middle strip (the log has the rest).</summary>
+        const float PortraitControlsShare = 0.52f;
+        const float PortraitButtonH = 54;
+
+        /// <summary>Phones held upright: the panel's title and its detail on one line, to leave the buttons their height.</summary>
+        void PortraitHeading(VerticalLayoutGroup col, string title, Color colour, string detail)
+        {
+            var t = Ui.Title(col.transform, $"{title}  <size=14><color={Ui.MutedHex}>{detail}</color></size>", 24, colour);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Ui.Layout(t, prefH: 30);
         }
 
         /// <summary>The controls while a fight is replayed: step, auto-play and fast forward; at its end, again or back.</summary>
         void ReplayControls(RectTransform area, VerticalLayoutGroup col, Fight f, string first)
         {
+            if (portrait)
+            {
+                // Phones held upright (29 Dec): one heading line and one row of tall buttons (Stop at the end).
+                PortraitHeading(col, $"Replay · round {session.Round}", Ui.Accent, f.IsOver ? $"over · {f.Result.Activations} activations" : $"activation {f.Activations}");
+                Ui.Spacer(col.transform, flexH: 1);
+                var bar = Ui.Row(col.transform, 6);
+                Ui.Layout(bar, prefH: PortraitButtonH);
+                if (!f.IsOver)
+                {
+                    Ui.Layout(Ui.Btn(bar.transform, "Step", () => { autoPlay = false; StepShown(); }, Ui.Raised, 16), flexW: 1);
+                    Ui.Layout(Ui.Btn(bar.transform, autoPlay ? "Pause" : "Auto-play", ToggleAutoPlay, autoPlay ? Ui.Accent : Ui.Raised, 16), flexW: 1.2f);
+                    Ui.Layout(Ui.Btn(bar.transform, fastForward ? "Normal" : "Fast", ToggleFastForward, fastForward ? Ui.Accent : Ui.Raised, 16), flexW: 1);
+                }
+                else Ui.Layout(Ui.Btn(bar.transform, "Replay again", StartReplay, Ui.Raised, 18, sound: null), flexW: 1);
+                var stop = Ui.Btn(bar.transform, f.IsOver ? "Done" : "Stop", StopReplay, Ui.Accent, f.IsOver ? 20 : 16, sound: "close");
+                stop.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
+                Ui.Layout(stop, flexW: 1);
+                if (f.IsOver) ResultBannerFor(area, f, false);
+                return;
+            }
             Ui.Title(col.transform, $"Replay · round {session.Round}", 24, Ui.Accent);
             Ui.Label(col.transform, f.IsOver ? $"Replay over: {f.Result.Activations} activations{first}" : $"Activation {f.Activations}{first}", 14, Ui.Muted);
             Ui.Spacer(col.transform, flexH: 1);
@@ -3393,7 +3448,7 @@ namespace Hommage.UnityUI
             strip.sprite = Ui.RoundedSprite(14, Ui.Shape.Panel);
             strip.type = Image.Type.Sliced;
             var sr = strip.rectTransform;
-            if (portrait) { sr.anchorMin = new Vector2(0.03f, 0.5f); sr.anchorMax = new Vector2(0.97f, 0.96f); }
+            if (portrait) { sr.anchorMin = new Vector2(0.02f, PortraitControlsShare + 0.01f); sr.anchorMax = new Vector2(0.98f, 1); }   // over the whole log
             else { sr.anchorMin = new Vector2(0.03f, 0.14f); sr.anchorMax = new Vector2(0.59f, 0.86f); }
             sr.offsetMin = sr.offsetMax = Vector2.zero;
             var title = Ui.Label(strip.transform, $"Round {session.Round}", 34, Ui.Accent, TextAnchor.MiddleCenter);
@@ -3426,7 +3481,7 @@ namespace Hommage.UnityUI
             strip.type = Image.Type.Sliced;
             var sr = strip.rectTransform;
             // Over the log, leaving the result controls (Next round / New game) clear.
-            if (portrait) { sr.anchorMin = new Vector2(0.03f, 0.5f); sr.anchorMax = new Vector2(0.97f, 0.96f); }
+            if (portrait) { sr.anchorMin = new Vector2(0.02f, PortraitControlsShare + 0.01f); sr.anchorMax = new Vector2(0.98f, 1); }   // over the whole log
             else { sr.anchorMin = new Vector2(0.03f, 0.14f); sr.anchorMax = new Vector2(0.59f, 0.86f); }
             sr.offsetMin = sr.offsetMax = Vector2.zero;
             var glow = Ui.Box(strip.transform, new Color(c.r, c.g, c.b, 0.35f), "Glow");
@@ -3573,6 +3628,74 @@ namespace Hommage.UnityUI
                 }
                 var tileHover = FindObjectsByType<UnitCardHover>(FindObjectsSortMode.None).FirstOrDefault();
                 if (tileHover != null) { tileHover.OnPointerEnter(null); yield return Shot(dir, "fight-late-tile-hold"); Tooltip.Hide(); }
+                Application.Quit();
+                yield break;
+            }
+            int uiDemo = Array.IndexOf(demoArgs, "-hommageDemoUI");   // 29 Dec: UI iteration shots (crowded Narrow Pass, animation frames, fight over, replay)
+            if (uiDemo >= 0)
+            {
+                int uiRound = uiDemo + 1 < demoArgs.Length && int.TryParse(demoArgs[uiDemo + 1], out int ur) ? ur : 12;
+                heroIntro = false;
+                PlayOn(uiRound - 1);
+                if (session.Phase == SessionPhase.Buying) { session.AutoBuy(); session.EndTurn(); }
+                modifierSeenRound = session.Round;
+                demoBattlefield = "Narrow Pass";
+                fightView = null; Render();
+                yield return new WaitForSeconds(1.6f);
+                yield return Shot(dir, "ui-pass-start");
+                for (int k = 0; k < 2; k++)
+                {
+                    for (int i = 0; i < 2 && session.Phase == SessionPhase.Fighting; i++)
+                    {
+                        session.StepFight();
+                        while (fightView != null && fightView.Busy) yield return null;
+                    }
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Shot(dir, $"ui-pass-step{k}");
+                }
+                if (session.Phase == SessionPhase.Fighting)   // one activation caught mid-animation
+                {
+                    session.StepFight();
+                    yield return new WaitForSeconds(0.12f);
+                    yield return Shot(dir, "ui-anim-a");
+                    yield return new WaitForSeconds(0.18f);
+                    yield return Shot(dir, "ui-anim-b");
+                    yield return new WaitForSeconds(0.25f);
+                    yield return Shot(dir, "ui-anim-c");
+                    while (fightView != null && fightView.Busy) yield return null;
+                }
+                for (int i = 0; i < 80 && session.Phase == SessionPhase.Fighting && !session.Fight.Sides.Any(sd => sd.Queue.Count >= 5); i++)
+                {
+                    session.StepFight();
+                    while (fightView != null && fightView.Busy) yield return null;
+                }
+                yield return new WaitForSeconds(0.6f);
+                yield return Shot(dir, "ui-pass-crowded");
+                var passBadge = FindObjectsByType<KeywordHover>(FindObjectsSortMode.None).FirstOrDefault(h => h.name.StartsWith("Pass badge") && h.gameObject.activeInHierarchy);
+                if (passBadge != null) { passBadge.OnPointerEnter(null); yield return Shot(dir, "ui-pass-badge-hold"); Tooltip.Hide(); }
+                SkipFight();
+                while (fightView != null && fightView.Busy) yield return null;
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot(dir, "ui-fight-over-banner");
+                yield return new WaitForSeconds(1.6f);
+                yield return Shot(dir, "ui-fight-over");
+                if (session.CanReplayFight)
+                {
+                    StartReplay();
+                    autoPlay = false;
+                    for (int i = 0; i < 3 && Replaying; i++)
+                    {
+                        StepShown();
+                        while (fightView != null && fightView.Busy) yield return null;
+                    }
+                    yield return new WaitForSeconds(0.3f);
+                    yield return Shot(dir, "ui-replay");
+                    while (Replaying) replay.Step();
+                    Render();
+                    while (fightView != null && fightView.Busy) yield return null;
+                    yield return new WaitForSeconds(1.6f);
+                    yield return Shot(dir, "ui-replay-over");
+                }
                 Application.Quit();
                 yield break;
             }

@@ -36,6 +36,14 @@ namespace Hommage.UnityUI
         readonly RectTransform[] ridges = new RectTransform[2];
         /// <summary>Per lane: the middle of the gap after the 3rd unit (lane x) and the wall's width there.</summary>
         readonly float[] wallX = new float[2], wallW = new float[2];
+        /// <summary>
+        /// Per lane (user, 29 Dec): units waiting behind the mountain when there is no room to show them beyond it (phones held
+        /// upright), counted on a badge with an arrow; hold it for their names.
+        /// </summary>
+        readonly int[] passCount = new int[2], passShown = new int[2];
+        readonly RectTransform[] passBadges = new RectTransform[2];
+        readonly UnityEngine.UI.Text[] passTexts = new UnityEngine.UI.Text[2];
+        readonly KeywordHover[] passHovers = new KeywordHover[2];
 
         RectTransform layer, fx;
         readonly RectTransform[] tables = new RectTransform[2];
@@ -65,6 +73,8 @@ namespace Hommage.UnityUI
             public RectTransform Root, Lift, Content, Shadows;
             public Image Flash, Back;
             public CanvasGroup Group;
+            /// <summary>Fades the card while it waits behind the Narrow Pass's mountain (apart from Group, which the animations use).</summary>
+            public CanvasGroup Pass;
             public string Key;
             public bool Snap = true;
             /// <summary>Drawn as a compact tile (a unit behind the front card in a crowded lane).</summary>
@@ -87,7 +97,7 @@ namespace Hommage.UnityUI
             headerText[0] = headerTextA; headerText[1] = headerTextB;
             factions[0] = factionA; factions[1] = factionB;
             for (int s = 0; s < 2; s++) decks[s] = MakeDeck(s);
-            if (NarrowPass) for (int s = 0; s < 2; s++) ridges[s] = MakeRidge();
+            if (NarrowPass) for (int s = 0; s < 2; s++) { ridges[s] = MakeRidge(); passBadges[s] = MakePassBadge(s); }
             seen = fight.Events.Count;
             Reconcile(true);
         }
@@ -121,6 +131,26 @@ namespace Hommage.UnityUI
             wallImg.color = new Color(0.92f, 0.9f, 0.88f, 1);
             wallImg.raycastTarget = false;
             return root;
+        }
+
+        /// <summary>The count of units behind the mountain: an arrow into the pass and the number (above the cards' layer of the lane).</summary>
+        RectTransform MakePassBadge(int side)
+        {
+            var pill = Ui.Round(Ui.Box(layer, new Color(0.06f, 0.07f, 0.09f, 0.92f), "Pass badge " + side), 12, Ui.Shape.Panel, shadow: true);
+            var r = pill.rectTransform;
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f);
+            r.sizeDelta = new Vector2(Upright ? 76 : 84, Upright ? 44 : 40);
+            var edge = Ui.Round(Ui.Box(pill.transform, new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, 0.85f), "Edge"), 12, Ui.Shape.Flat);
+            Ui.Stretch(edge.rectTransform);
+            var inner = Ui.Round(Ui.Box(edge.transform, new Color(0.06f, 0.07f, 0.09f, 1), "Inner"), 10, Ui.Shape.Panel);
+            Ui.Stretch(inner.rectTransform, 2, 2, 2, 2);
+            passTexts[side] = Ui.Label(inner.transform, "", Upright ? 22 : 20, Ui.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            passTexts[side].horizontalOverflow = HorizontalWrapMode.Overflow;
+            Ui.Stretch(passTexts[side].rectTransform);
+            passHovers[side] = pill.gameObject.AddComponent<KeywordHover>();
+            pill.raycastTarget = true;
+            r.gameObject.SetActive(false);
+            return r;
         }
 
         static RectTransform CardBack(Transform parent, string faction)
@@ -226,7 +256,7 @@ namespace Hommage.UnityUI
             var w = new Widget
             {
                 Unit = u, Root = root, Lift = lift, Content = content, Shadows = shadows, Flash = flash, Back = back,
-                Group = root.gameObject.AddComponent<CanvasGroup>(), Snap = at == Vector2.zero,
+                Group = root.gameObject.AddComponent<CanvasGroup>(), Pass = lift.gameObject.AddComponent<CanvasGroup>(), Snap = at == Vector2.zero,
             };
             w.Group.blocksRaycasts = true;
             widgets[u] = w;
@@ -328,7 +358,7 @@ namespace Hommage.UnityUI
 
         Vector2 DeckPos(int side) => ToLayer(tables[side], tables[side].rect.width - CardW * DeckScale(side) / 2 - 4);
 
-        struct Slot { public Vector2 Pos; public float Scale; public bool Tile; }
+        struct Slot { public Vector2 Pos; public float Scale; public bool Tile, Hidden; }
         readonly List<Slot>[] slots = { new List<Slot>(), new List<Slot>() };
 
         /// <summary>
@@ -341,6 +371,7 @@ namespace Hommage.UnityUI
         {
             var list = slots[side];
             list.Clear();
+            passCount[side] = 0;
             int n = display[side].Count;
             var table = tables[side];
             float s0 = LaneScale(side), cw = CardW * s0, W = table.rect.width, H = table.rect.height;
@@ -367,6 +398,23 @@ namespace Hommage.UnityUI
                 float end = x0 + 2 * ta + TileGap;
                 wallX[side] = end + (ridge + Gap) / 2;
                 float xb = end + ridge + Gap;
+                if (x0 + areaW - xb < CardW * 0.45f)
+                {
+                    // No room beyond the wall (phones held upright, user 29 Dec): the rest wait behind the mountain, unseen,
+                    // counted on its badge; they go into it and come out of it. The 2 tiles shrink to stay clear of the deck.
+                    float fit = (areaW - TileGap) / 2;
+                    if (ta > fit)
+                    {
+                        ta = fit; sa = ta / CardW;
+                        list.RemoveRange(1, 2);
+                        for (int i = 0; i < 2; i++) list.Add(new Slot { Pos = ToLayer(table, x0 + ta / 2 + i * (ta + TileGap)), Scale = sa, Tile = true });
+                        wallX[side] = x0 + 2 * ta + TileGap + (ridge + Gap) / 2;
+                    }
+                    var into = PassBadgeAt(side);
+                    for (int j = 0; j < rest - 2; j++) list.Add(new Slot { Pos = into, Scale = sa * 0.35f, Tile = true, Hidden = true });
+                    passCount[side] = display[side].Skip(3).Sum(u => u.Stack().Count());   // units, a pair's both
+                    return;
+                }
                 Grid(list, table, xb, Mathf.Max(CardW * MinTile, x0 + areaW - xb), rest - 2, H, s0);
                 return;
             }
@@ -376,6 +424,18 @@ namespace Hommage.UnityUI
                 return;
             }
             Grid(list, table, x0, areaW, rest, H, s0);
+        }
+
+        /// <summary>Where the pass badge sits (layer space): at the wall, on the mountain's peak just above the deck pile.</summary>
+        Vector2 PassBadgeAt(int side)
+        {
+            var table = tables[side];
+            float W = table.rect.width, H = table.rect.height;
+            var size = passBadges[side] != null ? passBadges[side].sizeDelta : new Vector2(76, 44);
+            float bx = Mathf.Min(Mathf.Min(wallX[side], W - 24), W - size.x / 2 - 2), by = H / 2 - size.y / 2 - 2;
+            if (deckCount[side] > 0 && Mathf.Abs(DeckPos(side).x - ToLayer(table, bx).x) < (CardW * DeckScale(side) + size.x) / 2)
+                by = Mathf.Min(by, CardH * DeckScale(side) / 2 + size.y / 2 + 4);   // just above the deck pile
+            return ToLayer(table, bx, by);
         }
 
         /// <summary>Compact tiles for <paramref name="rest"/> units from lane x <paramref name="x0"/>, one to three rows, column by column.</summary>
@@ -437,6 +497,20 @@ namespace Hommage.UnityUI
                     wallR.anchorMin = new Vector2(0, 0); wallR.anchorMax = new Vector2(0, 1);
                     wallR.pivot = new Vector2(0, 0.5f);
                     wallR.offsetMin = Vector2.zero; wallR.offsetMax = new Vector2(ww, 0);
+                    // The badge: on the mountain's peak above the deck pile, an arrow into the pass and how many wait there.
+                    var badge = passBadges[s];
+                    int behind = passCount[s];
+                    badge.gameObject.SetActive(behind > 0);
+                    if (behind != passShown[s]) { if (behind > 0) badge.localScale = Vector3.one * 1.3f; passShown[s] = behind; }   // a pop when the count changes
+                    badge.localScale = Vector3.Lerp(badge.localScale, Vector3.one, k);
+                    if (behind > 0)
+                    {
+                        badge.anchoredPosition = PassBadgeAt(s);
+                        passTexts[s].text = $"► {behind}";   // U+25BA: in the bundled font
+                        var names = display[s].Skip(3).Select(u => { int c = u.Stack().Count(); return c > 1 ? $"{u.Def.Name} ×{c}" : u.Def.Name; }).ToList();
+                        passHovers[s].Text = $"<b>{behind} behind the mountain</b>: {string.Join(", ", names)}. They come out one by one as the front 3 fall; "
+                            + "Ranged and Flying attackers can't reach them there.";
+                    }
                 }
                 for (int i = display[s].Count - 1; i >= 0; i--)
                 {
@@ -445,11 +519,15 @@ namespace Hommage.UnityUI
                     var target = slot.Pos;
                     float sc = slot.Scale;
                     if (w.Tile != slot.Tile) { w.Tile = slot.Tile; w.Key = null; Refresh(w); }
-                    if (w.Snap) { w.Root.anchoredPosition = target; w.Root.localScale = Vector3.one * sc; w.Snap = false; }
+                    bool hide = slot.Hidden && w.Unit != actor;   // behind the mountain, unless it is the one acting
+                    float alpha = hide ? 0 : 1;
+                    w.Pass.blocksRaycasts = !hide;
+                    if (w.Snap) { w.Root.anchoredPosition = target; w.Root.localScale = Vector3.one * sc; w.Pass.alpha = alpha; w.Snap = false; }
                     else
                     {
                         w.Root.anchoredPosition = Vector2.Lerp(w.Root.anchoredPosition, target, k);
                         w.Root.localScale = Vector3.Lerp(w.Root.localScale, Vector3.one * sc, k);
+                        w.Pass.alpha = Mathf.Lerp(w.Pass.alpha, alpha, k);
                     }
                     w.Root.SetAsLastSibling();
                 }
