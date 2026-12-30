@@ -60,11 +60,11 @@ namespace Hommage.Core.Tests
             var f = F(new[] { D("Houndmaster") }, new[] { U("Wall", 0, 99) });
             LayOut(f, 0); LayOut(f, 1);
             var master = f.A.Queue[0];
-            f.Activate(master, false);   // ready, pool short: a Hound instead of an attack
-            Assert.That((Summoned(f, 0).Length, f.B.Queue[0].Health), Is.EqualTo((1, 99)));
-            Assert.That(f.A.Queue.Last().Def.Name, Is.EqualTo("Hound"), "to the back of the table");
-            f.Activate(master, false);   // its pool is full (one Hound per Houndmaster): it attacks
+            f.Activate(master, false);   // ready, pool short: a Hound, and it attacks too (user, 30 Dec)
             Assert.That((Summoned(f, 0).Length, f.B.Queue[0].Health), Is.EqualTo((1, 98)));
+            Assert.That(f.A.Queue.Last().Def.Name, Is.EqualTo("Hound"), "to the back of the table");
+            f.Activate(master, false);   // its pool is full (one Hound per Houndmaster): it only attacks
+            Assert.That((Summoned(f, 0).Length, f.B.Queue[0].Health), Is.EqualTo((1, 97)));
             Kill(f, Summoned(f, 0)[0]);
             f.Activate(master, false);   // the Hound is gone and the summon is ready again
             Assert.That(Summoned(f, 0).Length, Is.EqualTo(1));

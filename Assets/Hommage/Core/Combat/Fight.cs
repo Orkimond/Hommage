@@ -71,8 +71,9 @@ namespace Hommage.Core.Combat
         public static Dictionary<string, UnitDef> SummonDefs = new Dictionary<string, UnitDef>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Variation switch: Brimstone Vents burn the highest-attack enemies first instead of random ones.</summary>
         public static bool VentsHighestAttack;
-        /// <summary>Variation switch: a Kennel unit summons AND attacks on the same turn (the draft: instead of attacking).</summary>
-        public static bool KennelAttacksToo;
+        /// <summary>A Kennel unit summons AND attacks on the same turn (user, 30 Dec); false = the draft's rule, the summon
+        /// instead of the attack (sim --kennel-instead).</summary>
+        public static bool KennelAttacksToo = true;
         /// <summary>Sim counters: attacks by Scorch units, how many hit a burning target, and summons made.</summary>
         public static long ScorchAttacks, ScorchOnBurning, SummonCount;
         readonly bool[] firstSummonDone = new bool[2];

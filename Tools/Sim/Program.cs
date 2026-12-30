@@ -127,7 +127,8 @@ namespace Hommage.Tools
                     case "--judge-epochs": JudgeEpochs = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--judge-out": JudgeOut = Next(); break;   // Inferno branch: write the trained judge here
                     case "--vents-highest": Hommage.Core.Combat.Fight.VentsHighestAttack = true; break;   // Inferno draft, Vents variation B
-                    case "--kennel-attacks": Hommage.Core.Combat.Fight.KennelAttacksToo = true; break;   // Inferno variation
+                    case "--kennel-attacks": Hommage.Core.Combat.Fight.KennelAttacksToo = true; break;   // Inferno: the rule since 30 Dec
+                    case "--kennel-instead": Hommage.Core.Combat.Fight.KennelAttacksToo = false; break;   // Inferno: the draft's rule
                     case "--duels": Duels = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // Inferno branch: equal-gold unit duels, no AI
                     case "--b-dir": BDir = Next(); break;   // seat B = hard2 from this folder (value-net, styles, book, ann)
                     case "--b-rollouts": BRollouts = int.Parse(Next(), CultureInfo.InvariantCulture); break;

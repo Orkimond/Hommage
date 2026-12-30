@@ -88,7 +88,7 @@ namespace Hommage.Core.Data
         public bool OneUse { get; private set; }
         // ---- Inferno (user's design draft, 30 Dec) ----
         /// <summary>Kennel X [N]: on its turn, if its summon is ready and the side has fewer living summoned X than N per living
-        /// unit with Kennel X (N = 1), it summons an X instead of attacking.</summary>
+        /// unit with Kennel X (N = 1), it summons an X, and attacks as well (user, 30 Dec; the draft: instead of attacking).</summary>
         public string KennelUnit { get; private set; }
         public int KennelCount { get; private set; }
         /// <summary>Gate X [N]: N times a fight (1), when another ally dies, it summons an X (Imp).</summary>
