@@ -385,7 +385,7 @@ namespace Hommage.Core.Combat
         public const int StatusCap = 9;
         static int Cap(int n) => Math.Min(StatusCap, n);
 
-        /// <summary>Buff kinds: 0 Strengthen X (+X attack and Sweep X), 1 Toughen X, 2 Haste.</summary>
+        /// <summary>Buff kinds: 0 Strengthen X (+X attack and Sweep X), 1 Toughen X, 2 Haste X (X turns).</summary>
         void GiveBuff(FightUnit giver, FightUnit to, int kind, int amount)
         {
             if (to == null || to.IsDead) return;
@@ -393,19 +393,20 @@ namespace Hommage.Core.Combat
             {
                 case 0: to.Strengthen = Cap(to.Strengthen + amount); break;
                 case 1: to.Toughen = Cap(to.Toughen + amount); break;
-                default: to.Haste = true; break;
+                default: to.Haste = Cap(to.Haste + amount); break;
             }
-            Emit2(giver, to, kind == 2 ? "Haste" : BuffNames[kind] + " " + amount);
+            Emit2(giver, to, BuffNames[kind] + " " + amount);
         }
 
-        /// <summary>Debuff kinds: 0 Weak X, 1 Vulnerable X, 2 Burn X, 3 Blind, 4 Slow.</summary>
+        /// <summary>Debuff kinds: 0 Weak X, 1 Vulnerable X, 2 Burn X, 3 Blind X, 4 Slow X (X turns).</summary>
         void GiveDebuff(FightUnit giver, FightUnit to, int kind, int amount)
         {
             if (to == null || to.IsDead) return;
-            // Immune N (user, 28 Dec): a debuff is N smaller (Vulnerable 2 on Immune 1 is Vulnerable 1); Blind and Slow are blocked
+            // Immune N (user, 28 Dec): a debuff is N smaller (Vulnerable 2 on Immune 1 is Vulnerable 1). Blind and Slow too,
+            // now that they have a number (30 Dec; Blind 1 and Slow 1 are still blocked by Immune 1)
             if (to.Immune > 0)
             {
-                if (kind >= 3 || amount <= to.Immune) { Emit2(giver, to, "Immune"); return; }
+                if (amount <= to.Immune) { Emit2(giver, to, "Immune"); return; }
                 amount -= to.Immune;
             }
             switch (kind)
@@ -413,10 +414,10 @@ namespace Hommage.Core.Combat
                 case 0: to.Weak = Cap(to.Weak + amount); break;
                 case 1: to.Vulnerable = Cap(to.Vulnerable + amount); break;
                 case 2: to.Burn = Cap(to.Burn + amount); break;
-                case 3: to.Blind = true; break;
-                default: to.Slow = true; break;
+                case 3: to.Blind = Cap(to.Blind + amount); break;
+                default: to.Slow = Cap(to.Slow + amount); break;
             }
-            Emit2(giver, to, kind >= 3 ? DebuffNames[kind] : DebuffNames[kind] + " " + amount);
+            Emit2(giver, to, DebuffNames[kind] + " " + amount);
         }
 
         void Emit2(FightUnit actor, FightUnit target, string note)
@@ -451,13 +452,13 @@ namespace Hommage.Core.Combat
             if (d.AppliesWeak > 0) GiveDebuff(u, target, 0, d.AppliesWeak + amp);
             if (d.AppliesVulnerable > 0) GiveDebuff(u, target, 1, d.AppliesVulnerable + amp);
             if (d.AppliesBurn > 0) GiveDebuff(u, target, 2, d.AppliesBurn + amp);
-            if (d.AppliesBlind) GiveDebuff(u, target, 3, 1);
-            if (d.AppliesSlow) GiveDebuff(u, target, 4, 1);
+            if (d.AppliesBlind > 0) GiveDebuff(u, target, 3, d.AppliesBlind + amp);   // 30 Dec: the University adds to Blind and Slow too
+            if (d.AppliesSlow > 0) GiveDebuff(u, target, 4, d.AppliesSlow + amp);
             if (d.MagicalAttack || d.AdvancedMagicalAttack)
             {
                 int kind = MagicChoice(target);
-                // Advanced: Weak, Vulnerable and Burn are 2 instead of 1 (Blind and Slow have no number)
-                GiveDebuff(u, target, kind, (d.AdvancedMagicalAttack && kind <= 2 ? 2 : 1) + amp);
+                // Advanced: 2 instead of 1 (30 Dec: Blind 2 and Slow 2 too)
+                GiveDebuff(u, target, kind, (d.AdvancedMagicalAttack ? 2 : 1) + amp);
             }
         }
 
@@ -556,12 +557,12 @@ namespace Hommage.Core.Combat
         /// <summary>Removes 1 stack of one debuff (Heal, user 27 Dec): Weak, else Vulnerable, else Blind, else Slow.</summary>
         void Cleanse(FightUnit by, FightUnit unit)
         {
-            string what = unit.Weak > 0 ? "Weak" : unit.Vulnerable > 0 ? "Vulnerable" : unit.Blind ? "Blind" : unit.Slow ? "Slow" : null;
+            string what = unit.Weak > 0 ? "Weak" : unit.Vulnerable > 0 ? "Vulnerable" : unit.Blind > 0 ? "Blind" : unit.Slow > 0 ? "Slow" : null;
             if (what == null) return;
             if (unit.Weak > 0) unit.Weak--;
             else if (unit.Vulnerable > 0) unit.Vulnerable--;
-            else if (unit.Blind) unit.Blind = false;
-            else unit.Slow = false;
+            else if (unit.Blind > 0) unit.Blind--;
+            else unit.Slow--;
             Emit2(by, unit, what + " -1");
         }
 
@@ -673,7 +674,18 @@ namespace Hommage.Core.Combat
             }
         }
 
+        /// <summary>A unit's attacks for one turn. Blind, Slow and Haste N last its next N turns (user, 30 Dec): each turn takes 1
+        /// off at its end. A turn that ends waiting for a target ends when the waiting unit strikes.</summary>
         void ResolveAttacks(FightUnit u, int count, FightUnit forcedFirstTarget)
+        {
+            Attacks(u, count, forcedFirstTarget);
+            if (sides[u.Side].Waiting == u) return;
+            if (u.Blind > 0) u.Blind--;
+            if (u.Slow > 0) u.Slow--;
+            if (u.Haste > 0) u.Haste--;
+        }
+
+        void Attacks(FightUnit u, int count, FightUnit forcedFirstTarget)
         {
             bool deadAtStart = u.IsDead;
             int reapAttack = -1;   // index of the extra Reap attack, which hits with 1 less attack
@@ -759,8 +771,8 @@ namespace Hommage.Core.Combat
                 if (u.Def.Reap && reapAttack < 0 && target.IsDead) { reapAttack = count; count++; }
                 AfterAttack(u, target, dmg);
                 PackUp();   // a Pack Hunters unit whose partner this attack killed regroups now
-                // Blind, Slow, Haste and Weak last one attack; Strengthen lasts the whole turn (both of the Djinn's attacks; user, 25 Dec)
-                u.Blind = false; u.Slow = false; u.Haste = false;
+                // Weak lasts one attack; Strengthen the whole turn (both of the Djinn's attacks; user, 25 Dec); Blind, Slow and Haste
+                // N turns (ResolveAttacks)
                 if (i == count - 1) u.Strengthen = 0;
             }
         }
@@ -774,8 +786,9 @@ namespace Hommage.Core.Combat
             if (avoid != null && enemies.Count > 1 && enemies.Contains(avoid)) enemies = enemies.Where(e => e != avoid).ToList();
             var a = attacker.Def;
             // Mages statuses for this attack: Blind loses ranged, Slow loses flying and mounted, Haste gains mounted.
-            bool ranged = a.Ranged && !attacker.Blind, half = a.HalfRanged && !attacker.Blind;
-            bool flying = a.Flying && !attacker.Slow, mounted = (a.Mounted && !attacker.Slow) || attacker.Haste;
+            bool blind = attacker.Blind > 0, slow = attacker.Slow > 0;
+            bool ranged = a.Ranged && !blind, half = a.HalfRanged && !blind;
+            bool flying = a.Flying && !slow, mounted = (a.Mounted && !slow) || attacker.Haste > 0;
             // Narrow Pass (modifier): Ranged and Flying units can only pick among the front 3 enemies.
             var reach = (ranged || flying) && (Bonus(attacker.Side)?.NarrowPass ?? false) ? enemies.Take(3).ToList() : enemies;
 
@@ -867,7 +880,7 @@ namespace Hommage.Core.Combat
                 Emit(FightEventType.Death, target, under);   // Target = the stack member that takes its place
                 if (under.Def.PackHunters && under.Partner == null) packPending.Add(under);   // left single: it regroups after this hit
                 if (dmg - before > 0) DealDamage(source, under, dmg - before, FightEventType.PairSpill);
-                if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive && !((source.Def.Ranged || source.Def.HalfRanged) && !source.Blind))
+                if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive && !((source.Def.Ranged || source.Def.HalfRanged) && source.Blind == 0))
                     DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack + TakeVulnerable(source)), FightEventType.SpearStrike);
                 return;
             }
@@ -887,7 +900,7 @@ namespace Hommage.Core.Combat
 
             // Spear: only when killed by a normal attack from a non-ranged unit. Never chains.
             if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive
-                && !((source.Def.Ranged || source.Def.HalfRanged) && !source.Blind))
+                && !((source.Def.Ranged || source.Def.HalfRanged) && source.Blind == 0))
             {
                 DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack + TakeVulnerable(source)), FightEventType.SpearStrike);
             }
@@ -946,8 +959,8 @@ namespace Hommage.Core.Combat
                     {
                         h.Add(m.Uid); h.Add(m.Health);
                         // The status text's parts (each only when positive, as the text shows them).
-                        h.Add(Math.Max(0, m.Weak)); h.Add(Math.Max(0, m.Vulnerable)); h.Add(Math.Max(0, m.Burn)); h.Add(m.Blind ? 1 : 0);
-                        h.Add(m.Slow ? 1 : 0); h.Add(Math.Max(0, m.Strengthen)); h.Add(Math.Max(0, m.Toughen)); h.Add(m.Haste ? 1 : 0);
+                        h.Add(Math.Max(0, m.Weak)); h.Add(Math.Max(0, m.Vulnerable)); h.Add(Math.Max(0, m.Burn)); h.Add(Math.Max(0, m.Blind));
+                        h.Add(Math.Max(0, m.Slow)); h.Add(Math.Max(0, m.Strengthen)); h.Add(Math.Max(0, m.Toughen)); h.Add(Math.Max(0, m.Haste));
                         h.Add(Math.Max(0, m.Enraged)); h.Add(Math.Max(0, m.Bloodthirst));
                     }
                     h.Add(-3); h.Add(u.Fallen.Count);

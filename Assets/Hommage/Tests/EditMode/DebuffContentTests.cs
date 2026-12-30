@@ -19,21 +19,122 @@ namespace Hommage.Core.Tests
         {
             var f = WithBonus(new[] { U("Me", 1, 3) }, new[] { U("Foot", 1, 3), U("Bow", 1, 3, "Ranged"), U("Ward", 1, 3, "Ranged", "Immune"), U("Bow2", 1, 3, "Ranged") },
                 new FightBonus().Cast(3, 1, 2, d => d.Ranged));
-            Assert.That(f.B.Deck[0].Blind, Is.False, "not ranged");
-            Assert.That(f.B.Deck[1].Blind, Is.True);
-            Assert.That(f.B.Deck[2].Blind, Is.False, "Immune resists (and uses up the cast)");
-            Assert.That(f.B.Deck[3].Blind, Is.False, "only the first 2 ranged cards");
+            Assert.That(f.B.Deck[0].Blind, Is.EqualTo(0), "not ranged");
+            Assert.That(f.B.Deck[1].Blind, Is.EqualTo(1));
+            Assert.That(f.B.Deck[2].Blind, Is.EqualTo(0), "Immune resists (and uses up the cast)");
+            Assert.That(f.B.Deck[3].Blind, Is.EqualTo(0), "only the first 2 ranged cards");
         }
 
         [Test]
         public void AppliesSlowAndBlind_AreKeywords()
         {
-            var d = U("Gorgon", 1, 3, "Applies Slow", "Applies Blind");
-            Assert.That(d.AppliesSlow && d.AppliesBlind && d.UsesStatuses);
+            var d = U("Gorgon", 1, 3, "Applies Slow", "Applies Blind 2");
+            Assert.That((d.AppliesSlow, d.AppliesBlind, d.UsesStatuses), Is.EqualTo((1, 2, true)), "\"Applies Slow\" alone is Slow 1");
             var f = new Fight(new[] { d }, new[] { U("Rider", 1, 9, "Mounted") }, 0);
             LayOut(f, 0); LayOut(f, 1);
             f.Activate(f.A.Queue[0], false);
-            Assert.That(f.B.Queue[0].Slow && f.B.Queue[0].Blind);
+            Assert.That((f.B.Queue[0].Slow, f.B.Queue[0].Blind), Is.EqualTo((1, 2)));
+        }
+
+        [Test]
+        public void Blind_LastsItsNextNTurns_AllTheAttacksOfEach()
+        {
+            // user, 30 Dec: Blind N lasts the unit's next N turns (it was one attack); a turn is all of its attacks
+            var f = F(new[] { U("Archer", 1, 50, "Ranged", "Attacks 2") }, new[] { U("Front", 0, 99), U("Weakling", 0, 1) });
+            LayOut(f, 0); LayOut(f, 1);
+            var archer = f.A.Queue[0];
+            archer.Blind = 2;
+            f.Activate(archer, false);   // blinded: both attacks go to the front, as melee
+            Assert.That((Find(f, "Front").Health, archer.Blind), Is.EqualTo((97, 1)));
+            f.Activate(archer, false);   // still blind
+            Assert.That((Find(f, "Front").Health, archer.Blind), Is.EqualTo((95, 0)));
+            f.Activate(archer, false);   // it sees again: it shoots the one it can kill
+            Assert.That(f.B.Queue.Any(u => u.Def.Name == "Weakling"), Is.False);
+        }
+
+        [Test]
+        public void Haste_And_Slow_LastNTurns()
+        {
+            // Haste 2: two turns of ignoring the protection of the archer, then back to the unit behind it
+            var g = F(new[] { U("Foot", 1, 50) }, new[] { U("Bow", 0, 9, "Ranged"), U("Back", 0, 9) });
+            LayOut(g, 0); LayOut(g, 1);
+            var foot = g.A.Queue[0];
+            foot.Haste = 2;
+            for (int i = 0; i < 3; i++) g.Activate(foot, false);
+            Assert.That((Find(g, "Bow").Health, Find(g, "Back").Health, foot.Haste), Is.EqualTo((7, 8, 0)));
+            // Slow 1 on a flyer: one turn on the ground (it hits the front), then it flies over again
+            var h = F(new[] { U("Bird", 1, 50, "Flying") }, new[] { U("Wall", 0, 9), U("Soft", 0, 9) });
+            LayOut(h, 0); LayOut(h, 1);
+            var bird = h.A.Queue[0];
+            var first = h.ChooseTarget(bird).Def.Name;
+            bird.Slow = 1;
+            var slowed = h.ChooseTarget(bird).Def.Name;
+            h.Activate(bird, false);
+            Assert.That(bird.Slow, Is.EqualTo(0));
+            Assert.That(h.ChooseTarget(bird).Def.Name, Is.EqualTo(first));
+            Assert.That(slowed, Is.EqualTo("Wall"));
+        }
+
+        [Test]
+        public void Blind_WaitingForATarget_LastsUntilTheWaitingStrike()
+        {
+            // a blinded unit that finds nothing to hit waits; its turn (and the Blind) ends when it strikes the next card
+            var f = F(new[] { U("Archer", 1, 50, "Ranged") }, new[] { U("Late", 0, 9) }, 1);
+            LayOut(f, 0);
+            var archer = f.A.Queue[0];
+            archer.Blind = 1;
+            f.Activate(archer, false);
+            Assert.That((f.A.Waiting, archer.Blind), Is.EqualTo((archer, 1)));
+            f.Step();   // B goes first and plays its card: the waiting archer strikes it
+            Assert.That(archer.Blind, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void BlindSlowHaste_AreRaisedByWhatRaisesTheOtherStatuses()
+        {
+            // University (+1 to your units' buffs and debuffs)
+            var uni = WithBonus(new[] { U("Gorgon", 1, 9, "Applies Slow") }, new[] { U("Rider", 0, 20, "Mounted") }, new FightBonus { Amplify = 1 });
+            LayOut(uni, 1);
+            uni.Step();
+            Assert.That(Find(uni, "Rider").Slow, Is.EqualTo(2), "Slow 1 + University");
+            // Advanced Magical Attack: 2 instead of 1
+            var adv = F(new[] { U("Archmage", 1, 5, "Ranged", "Advanced Magical Attack") }, new[] { U("Bow", 0, 2, "Ranged") });
+            LayOut(adv, 1);
+            adv.Step();
+            Assert.That(Find(adv, "Bow").Blind, Is.EqualTo(2));
+            // Brewmaster (buffs +1): Random Buff's Haste is Haste 2
+            bool sawHaste = false;
+            for (int seed = 1; seed < 60 && !sawHaste; seed++)
+            {
+                var f = new Fight(new[] { U("Front", 1, 9), U("Genie", 0, 9, "Random Buff 1") }, new[] { U("Target", 0, 99) }, 0, new SeededRng((ulong)seed),
+                    bonuses: new[] { new FightBonus { BuffBonus = 1 }, null });
+                for (int i = 0; i < 4; i++) f.Step();
+                var notes = f.Events.Where(e => e.Type == FightEventType.Status).Select(e => e.Note).ToList();
+                Assert.That(notes.All(n => n.EndsWith(" 2")), string.Join(", ", notes));
+                sawHaste = notes.Contains("Haste 2");
+            }
+            Assert.That(sawHaste);
+            // a second Blind adds to the first, and a heal takes one turn off
+            var heal = F(new[] { U("Archer", 0, 9, "Ranged"), U("Healer", 0, 9, "Heal 1") }, new[] { U("Wall", 0, 30) });
+            LayOut(heal, 0); LayOut(heal, 1);
+            Find(heal, "Archer").Blind = 3;
+            heal.Step();   // the Healer rotates to the front and heals: Blind 3 -> 2
+            Assert.That(Find(heal, "Archer").Blind, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void SmokeBombs_AndCaltrops_GiveBlind2_AndSlow2()
+        {
+            // user, 30 Dec: the items that give Blind and Slow give 2 (the Fog and Mire battlefields stay at 1)
+            var b = new FightBonus();
+            Items.Named("Smoke Bombs").FightEffect(b);
+            Items.Named("Caltrops").FightEffect(b);
+            var f = WithBonus(new[] { U("Me", 1, 3) }, new[] { U("Bow", 1, 3, "Ranged"), U("Bird", 1, 3, "Flying"), U("Foot", 1, 3) }, b);
+            Assert.That((Find(f, "Bow").Blind, Find(f, "Bird").Slow, Find(f, "Foot").Blind + Find(f, "Foot").Slow), Is.EqualTo((2, 2, 0)));
+            var fog = new FightBonus();
+            Battlefields.All.First(x => x.Name == "Fog").FightEffect(fog);
+            var g = WithBonus(new[] { U("Me", 1, 3) }, new[] { U("Bow", 1, 3, "Ranged") }, fog);
+            Assert.That(Find(g, "Bow").Blind, Is.EqualTo(1));
         }
 
         [Test]

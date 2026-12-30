@@ -87,8 +87,8 @@ namespace Hommage.Core.Economy
             new BattlefieldDef("River Ford", "each side's first card +2 health", b => b.RiverFord = true),
             // user, 27 Dec (S235, S237, S238): debuffs for both sides; Immune units resist them. War Drums removed (S268).
             new BattlefieldDef("Cursed Ground", "each side's first 3 cards start the fight Weak 1", b => b.Cast(0, 1, 3)),
-            new BattlefieldDef("Fog", "each side's first 3 Ranged or Half-Ranged cards start the fight Blind", b => b.Cast(3, 1, 3, d => d.Ranged || d.HalfRanged)),
-            new BattlefieldDef("Mire", "each side's first 3 Flying or Mounted cards start the fight Slowed", b => b.Cast(4, 1, 3, d => d.Flying || d.Mounted)),
+            new BattlefieldDef("Fog", "each side's first 3 Ranged or Half-Ranged cards start the fight with Blind 1", b => b.Cast(3, 1, 3, d => d.Ranged || d.HalfRanged)),
+            new BattlefieldDef("Mire", "each side's first 3 Flying or Mounted cards start the fight with Slow 1", b => b.Cast(4, 1, 3, d => d.Flying || d.Mounted)),
         };
 
         public static BattlefieldDef Named(string name) => Pool.FirstOrDefault(b => string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase));

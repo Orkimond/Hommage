@@ -184,7 +184,7 @@ namespace Hommage.Core.Economy
             new HeroDef
             {
                 Name = "Brewmaster Kael", Faction = "Mages", GoldDelta = 0, BuffBonus = 1,
-                Description = "Potent brews: the buffs your units give are 1 stronger (Strengthen and Toughen). Start with {gold} gold.",
+                Description = "Potent brews: the buffs your units give are 1 stronger (Strengthen, Toughen and Haste). Start with {gold} gold.",
             },
         };
 
@@ -284,7 +284,7 @@ namespace Hommage.Core.Economy
             new ItemDef { Name = "Tree of Plenty", Tier = 1, Cycle = { [2] = 2 }, PoolNow = { [2] = 1 }, Description = "Your T2 pool grows every 2 rounds instead of 3, and gains 1 now." },
             // debuffs and Immune outside the Mages (user, 27 Dec: S211, S212, S248)
             new ItemDef { Name = "Hexing Charm", Tier = 1, UnitMods = { T(1, 0, 0, "Applies Weak 1") }, Description = "Your T1 units gain Applies Weak 1." },
-            new ItemDef { Name = "Smoke Bombs", Tier = 1, FightEffect = b => b.Cast(3, 1, 3, RangedCard), Description = "At the start of each fight, the enemy's first 3 Ranged or Half-Ranged cards are Blind." },
+            new ItemDef { Name = "Smoke Bombs", Tier = 1, FightEffect = b => b.Cast(3, 2, 3, RangedCard), Description = "At the start of each fight, the enemy's first 3 Ranged or Half-Ranged cards get Blind 2 (not ranged for their next 2 turns)." },   // user, 30 Dec: Blind 2
             new ItemDef { Name = "Talisman of Resolve", Tier = 1, FightEffect = b => b.FirstCardImmune = true, Description = "The first card you play each fight has Immune 1." },
             new ItemDef { Name = "Golden Compass", Tier = 1, Compass = true, Description = "Buildings other than unit and economy buildings cost 1 less. Upgrade buildings cost 1 less for each of those you own (the Mages Guild counts once)." },   // user, 28 Dec
             // T2 (round 8)
@@ -292,7 +292,7 @@ namespace Hommage.Core.Economy
             new ItemDef { Name = "Mystic Watch", Tier = 2, MysticWatch = true, Description = "Tick all your pools by 1, by 1 more where the upgraded building is built; otherwise tick 1 when you build it." },
             new ItemDef { Name = "Scroll of Attack", Tier = 2, ScrollOfAttack = true, Description = "When your deck runs out, your first 3 units gain +1 attack for their next attack." },   // S258: was all units
             new ItemDef { Name = "Gold Pile", Tier = 2, GoldNow = 8, Description = "Gain 8 gold." },
-            new ItemDef { Name = "Caltrops", Tier = 2, FightEffect = b => b.Cast(4, 1, 3, FastCard), Description = "At the start of each fight, the enemy's first 3 Flying or Mounted cards are Slowed." },   // S213
+            new ItemDef { Name = "Caltrops", Tier = 2, FightEffect = b => b.Cast(4, 2, 3, FastCard), Description = "At the start of each fight, the enemy's first 3 Flying or Mounted cards get Slow 2 (not flying or mounted for their next 2 turns)." },   // S213; user, 30 Dec: Slow 2
             new ItemDef { Name = "Dragonbane", Tier = 2, UnitMods = { T(2, 0, 0, "Giant Slayer 1"), T(3, 0, 0, "Giant Slayer 1") }, Description = "Your T2 and T3 units gain Giant Slayer 1 (+1 attack against tier 5 units)." },
             // T3 (round 12)
             new ItemDef { Name = "Cornucopia", Tier = 3, Cycle = { [4] = 4, [5] = 5 }, PoolNow = { [4] = 1 }, Description = "Your T4 pool gains 1 now, and your T4 and T5 pools grow every 4 and 5 rounds instead of 5 and 6." },   // S260

@@ -99,13 +99,13 @@ namespace Hommage.Core.Tests
             var f = F(new[] { U("Archer", 1, 5, "Ranged") }, new[] { U("Front", 0, 9), U("Weakling", 0, 1) });
             LayOut(f, 0); LayOut(f, 1);
             Assert.That(f.ChooseTarget(f.A.Queue[0]).Def.Name, Is.EqualTo("Weakling"));
-            f.A.Queue[0].Blind = true;
+            f.A.Queue[0].Blind = 1;
             Assert.That(f.ChooseTarget(f.A.Queue[0]).Def.Name, Is.EqualTo("Front"));
             // A melee unit behind a protected archer: Haste lets it ignore the protection.
             var g = F(new[] { U("Foot", 1, 5) }, new[] { U("Bow", 0, 3, "Ranged"), U("Back", 0, 3) });
             LayOut(g, 0); LayOut(g, 1);
             Assert.That(g.ChooseTarget(g.A.Queue[0]).Def.Name, Is.EqualTo("Back"));
-            g.A.Queue[0].Haste = true;
+            g.A.Queue[0].Haste = 1;
             Assert.That(g.ChooseTarget(g.A.Queue[0]).Def.Name, Is.EqualTo("Bow"));
         }
 
@@ -123,7 +123,7 @@ namespace Hommage.Core.Tests
             // targets that suit exactly one debuff (health 2 and attack 0-1, so neither Vulnerable nor Weak suits)
             var cases = new (UnitDef target, string magic, string advanced)[]
             {
-                (U("Bow", 0, 2, "Ranged"), "Blind", "Blind"), (U("Bird", 0, 2, "Flying"), "Slow", "Slow"), (U("Knight", 0, 2, "Armor 1"), "Burn 1", "Burn 2"),
+                (U("Bow", 0, 2, "Ranged"), "Blind 1", "Blind 2"), (U("Bird", 0, 2, "Flying"), "Slow 1", "Slow 2"), (U("Knight", 0, 2, "Armor 1"), "Burn 1", "Burn 2"),
                 (U("Brute", 3, 2), "Weak 1", "Weak 2"), (U("Big", 1, 9), "Vulnerable 1", "Vulnerable 2"),
             };
             foreach (var (target, magic, advanced) in cases)
@@ -230,7 +230,7 @@ namespace Hommage.Core.Tests
             f.Step();
             var priest = Find(f, "Priest");
             Assert.That(priest.Weak + priest.Vulnerable + priest.Burn, Is.EqualTo(0));
-            Assert.That(priest.Blind || priest.Slow, Is.False);
+            Assert.That(priest.Blind + priest.Slow, Is.EqualTo(0));
             Assert.That(f.Events.Any(e => e.Type == FightEventType.Status && e.Note == "Immune"));
             // the Guild's random debuffs skip an Immune enemy when there's another
             var g = WithBonus(new[] { U("Mine", 1, 3) }, new[] { U("Wall", 0, 9, "Immune"), U("Soft", 0, 9) }, new FightBonus { GuildLevel = 3 });
@@ -240,10 +240,10 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void ImmuneOne_ShrinksDebuffsByOne_BlocksBlindAndSlow_UniversityCountersIt()
+        public void ImmuneOne_ShrinksDebuffsByOne_UniversityCountersIt()
         {
-            // user, 28 Dec: Immune 1 makes each debuff 1 smaller (Vulnerable 2 lands as 1) and blocks Blind and Slow;
-            // the Mages' University (+1 to debuffs) gets through it
+            // user, 28 Dec: Immune 1 makes each debuff 1 smaller (Vulnerable 2 lands as 1); 30 Dec: Blind and Slow too, now
+            // that they have a number (Slow 1 is blocked, Slow 2 lands as 1); the Mages' University (+1 to debuffs) gets through it
             Assert.That(U("Plain", 1, 1, "Immune").Immune, Is.EqualTo(1), "Immune alone is Immune 1");
             var f = F(new[] { U("Hexer", 1, 9, "Applies Vulnerable 2", "Applies Weak 1", "Applies Slow") }, new[] { U("Troll", 0, 20, "Immune 1") });
             LayOut(f, 1);
@@ -251,7 +251,11 @@ namespace Hommage.Core.Tests
             var troll = Find(f, "Troll");
             Assert.That(troll.Vulnerable, Is.EqualTo(1), "Vulnerable 2 lands as 1");
             Assert.That(troll.Weak, Is.EqualTo(0), "Weak 1 is blocked");
-            Assert.That(troll.Slow, Is.False, "Slow is blocked");
+            Assert.That(troll.Slow, Is.EqualTo(0), "Slow 1 is blocked");
+            var f3 = F(new[] { U("Gorgon", 1, 9, "Applies Slow 2") }, new[] { U("Ogre", 0, 20, "Immune 1") });
+            LayOut(f3, 1);
+            f3.Step();
+            Assert.That(Find(f3, "Ogre").Slow, Is.EqualTo(1), "Slow 2 lands as 1");
             var f2 = F(new[] { U("Hexer", 1, 9, "Applies Vulnerable 2") }, new[] { U("Wall", 0, 20, "Immune 2") });
             LayOut(f2, 1);
             f2.Step();

@@ -48,19 +48,19 @@ namespace Hommage.UnityUI
             ["Skyhunter"] = "Skyhunter x: +x attack against Flying units.",
             ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight; once its Armor is gone, Heavy Armor.",
             ["Pack"] = "Pack Hunters: once pairing is active for it, a Pack Hunters unit left on its own (its partner died, or it was played alone and has attacked) joins another single Pack Hunters unit on the table as a pair.",
-            ["Immune"] = "Immune N: debuffs on it are N smaller (Vulnerable 2 on Immune 1 lands as Vulnerable 1); Blind and Slow are blocked. The Plague passes it by.",
+            ["Immune"] = "Immune N: debuffs on it are N smaller (Vulnerable 2 or Slow 2 on Immune 1 lands as 1; Blind 1 is blocked). The Plague passes it by.",
             ["Enrage"] = "Enrage: each time it takes damage and lives, +1 attack for the rest of the fight.",
             ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
             ["Fast"] = "Fast: when this card comes up it acts at once, and your next card plays straight after it in the same turn.",
             ["One"] = "One Use: it fires when it comes up, then leaves the fight. It never goes on the table, so it can't be hit; if nothing is on the enemy table yet, it goes to the bottom of your deck.",
             ["Long"] = "Long Reach: Flying enemies don't protect against it: it attacks a Flying unit instead of attacking past it (Ranged units still protect).",
             ["Headshot"] = "Headshot: if a hit with +1 attack that ignores armor would kill the target, the hit does that; otherwise it hits normally. It counts headshots when looking for an enemy it can kill.",
-            ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: the next hit on it deals X more damage, added before armor. Burn X: it takes X damage after its next turn, ignoring armor; a heal or revive on it puts the burn out instead of healing. Blind: its next attack is not ranged. Slow: its next attack is not flying or mounted.",
+            ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: the next hit on it deals X more damage, added before armor. Burn X: it takes X damage after its next turn, ignoring armor; a heal or revive on it puts the burn out instead of healing. Blind X: for its next X turns its attacks are not ranged. Slow X: for its next X turns its attacks are not flying or mounted. \"Applies Blind\" alone is Blind 1.",
             ["Strengthen"] = "Strengthen Ally X: when it activates, a random other ally gets Strengthen X: its attacks next turn have X more attack and Sweep X (+X damage per other unit in the target's pair or triple).",
             ["Toughen"] = "Toughen Ally X: when it activates, a random other ally gets Toughen X (X more armor against the next hit).",
-            ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1 (+1 attack and Sweep 1 on its attacks next turn), Toughen 1 or Haste (its next attack is mounted).",
-            ["Magical"] = "Magical Attack: each hit applies a random debuff that suits the target: Blind (its next attack is not ranged) if ranged, Slow (its next attack is not flying or mounted) if flying or mounted, Burn 1 if armoured, Weak 1 if 3+ attack, Vulnerable 1 if 3+ health. If none suit it: Weak 1, Vulnerable 1 or Burn 1.",
-            ["Advanced"] = "Advanced Magical Attack: as Magical Attack, but Weak, Vulnerable and Burn are 2 instead of 1.",
+            ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1 (+1 attack and Sweep 1 on its attacks next turn), Toughen 1 or Haste 1 (its attacks next turn are mounted).",
+            ["Magical"] = "Magical Attack: each hit applies a random debuff that suits the target: Blind 1 (its next turn's attacks are not ranged) if ranged, Slow 1 (its next turn's attacks are not flying or mounted) if flying or mounted, Burn 1 if armoured, Weak 1 if 3+ attack, Vulnerable 1 if 3+ health. If none suit it: Weak 1, Vulnerable 1 or Burn 1.",
+            ["Advanced"] = "Advanced Magical Attack: as Magical Attack, but each debuff is 2 instead of 1 (Blind 2 and Slow 2 last 2 turns).",
         };
 
         /// <summary>Short forms so long keywords fit a card chip (the tooltip shows the full rules).</summary>
@@ -77,17 +77,12 @@ namespace Hommage.UnityUI
             string t = Explain(keyword);
             int colon = t.IndexOf(':');
             if (colon <= 0) return $"<b>{keyword}</b>";
-            var applies = System.Text.RegularExpressions.Regex.Match(keyword, @"^Applies (Weak|Vulnerable|Burn) (\d+)$");
+            var applies = System.Text.RegularExpressions.Regex.Match(keyword, @"^Applies (Weak|Vulnerable|Burn|Blind|Slow)(?: (\d+))?$");
             if (applies.Success)
             {
-                string rule = StatusRule(applies.Groups[1].Value, applies.Groups[2].Value);
-                return $"<b>{keyword}</b>: each hit gives the target {applies.Groups[1].Value} {applies.Groups[2].Value} ({rule.Substring(rule.IndexOf(':') + 2).TrimEnd('.')}).";
-            }
-            var plain = System.Text.RegularExpressions.Regex.Match(keyword, @"^Applies (Blind|Slow)$");
-            if (plain.Success)
-            {
-                string rule = StatusRule(plain.Groups[1].Value, "");
-                return $"<b>{keyword}</b>: each hit makes the target {plain.Groups[1].Value} ({rule.Substring(rule.IndexOf(':') + 2).TrimEnd('.')}).";
+                string num = applies.Groups[2].Success ? applies.Groups[2].Value : "1";   // "Applies Slow" alone is Slow 1 (30 Dec)
+                string rule = StatusRule(applies.Groups[1].Value, num);
+                return $"<b>{keyword}</b>: each hit gives the target {applies.Groups[1].Value} {num} ({rule.Substring(rule.IndexOf(':') + 2).TrimEnd('.')}).";
             }
             string body = t.Substring(colon);
             var n = System.Text.RegularExpressions.Regex.Match(keyword, @"(\d+)$");
@@ -175,13 +170,13 @@ namespace Hommage.UnityUI
                 case "Weak": return $"Weak {n}: its next attack has {n} less attack.";
                 case "Vulnerable": return $"Vulnerable {n}: the next hit on it deals {n} more damage, added before armor.";
                 case "Burn": return $"Burn {n}: it takes {n} damage after its next turn, ignoring armor. A heal or revive on it puts the burn out instead of healing.";
-                case "Blind": return "Blind: its next attack is not ranged.";
-                case "Slow": return "Slow: its next attack is not flying or mounted.";
+                case "Blind": return $"Blind {n}: for its next {n} turn(s) its attacks are not ranged.";
+                case "Slow": return $"Slow {n}: for its next {n} turn(s) its attacks are not flying or mounted.";
                 case "Strengthen": return $"Strengthen {n}: its attacks next turn have {n} more attack and Sweep {n} (+{n} per other unit in the target's pair or triple).";
                 case "Toughen": return $"Toughen {n}: {n} more armor against the next hit.";
-                case "Haste": return "Haste: its next attack is mounted (ignores protection).";
+                case "Haste": return $"Haste {n}: for its next {n} turn(s) its attacks are mounted (they ignore protection).";
                 case "Enrage": return $"Enrage: +{n} attack for the rest of the fight (it has taken damage {n} time(s)).";
-                case "Immune": return "Immune 1 this fight (Talisman of Resolve): debuffs on it are 1 smaller; Blind and Slow are blocked.";
+                case "Immune": return "Immune 1 this fight (Talisman of Resolve): debuffs on it are 1 smaller.";
                 case "Bloodthirst": return $"Bloodthirst (Trophy Hall): +{n} attack for the rest of the fight, +1 for each unit it has killed.";
                 default: return kind;
             }

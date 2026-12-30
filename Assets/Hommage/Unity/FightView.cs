@@ -272,15 +272,15 @@ namespace Hommage.UnityUI
             var l = new List<(string, int)>();
             if (u.Strengthen > 0) l.Add(("Strengthen", u.Strengthen));
             if (u.Toughen > 0) l.Add(("Toughen", u.Toughen));
-            if (u.Haste) l.Add(("Haste", 0));
+            if (u.Haste > 0) l.Add(("Haste", u.Haste));
             if (u.Enraged > 0) l.Add(("Enrage", u.Enraged));
             if (u.Bloodthirst > 0) l.Add(("Bloodthirst", u.Bloodthirst));
             if (u.GrantedImmune) l.Add(("Immune", 0));
             if (u.Weak > 0) l.Add(("Weak", u.Weak));
             if (u.Vulnerable > 0) l.Add(("Vulnerable", u.Vulnerable));
             if (u.Burn > 0) l.Add(("Burn", u.Burn));
-            if (u.Blind) l.Add(("Blind", 0));
-            if (u.Slow) l.Add(("Slow", 0));
+            if (u.Blind > 0) l.Add(("Blind", u.Blind));
+            if (u.Slow > 0) l.Add(("Slow", u.Slow));
             return l;
         }
 

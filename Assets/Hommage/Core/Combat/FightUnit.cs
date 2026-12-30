@@ -36,10 +36,11 @@ namespace Hommage.Core.Combat
         public int Burn { get; internal set; }
         /// <summary>Toughen X: X more armor against the next attack that hits it.</summary>
         public int Toughen { get; internal set; }
-        /// <summary>Blind: its next attack is not ranged. Slow: its next attack is not flying or mounted. Haste: its next attack is mounted.</summary>
-        public bool Blind { get; internal set; }
-        public bool Slow { get; internal set; }
-        public bool Haste { get; internal set; }
+        /// <summary>Blind N: for its next N turns its attacks are not ranged. Slow N: not flying or mounted. Haste N: mounted.
+        /// A turn is one activation (both of a Djinn's attacks); each of its turns takes 1 off (user, 30 Dec: they lasted one attack).</summary>
+        public int Blind { get; internal set; }
+        public int Slow { get; internal set; }
+        public int Haste { get; internal set; }
         /// <summary>Enrage (user, 27 Dec): +1 attack for the rest of the fight each time it took damage and lived.</summary>
         public int Enraged { get; internal set; }
         /// <summary>Trophy Hall (Bloodthirst): attack gained from kills this fight (at most the building's cap), for the card.</summary>
@@ -50,7 +51,7 @@ namespace Hommage.Core.Combat
         public int Immune => System.Math.Max(Def.Immune, GrantedImmune ? 1 : 0);
         public bool IsImmune => Immune > 0;
         /// <summary>Has a debuff that a heal can remove a stack of (Weak, Vulnerable, Blind, Slow; Burn is put out instead).</summary>
-        public bool IsDebuffed => Weak > 0 || Vulnerable > 0 || Blind || Slow;
+        public bool IsDebuffed => Weak > 0 || Vulnerable > 0 || Blind > 0 || Slow > 0;
 
         /// <summary>Short text of its current statuses (for the fight table), e.g. "Weak 1 · Burn 1".</summary>
         public string StatusText
@@ -61,11 +62,11 @@ namespace Hommage.Core.Combat
                 if (Weak > 0) parts.Add("Weak " + Weak);
                 if (Vulnerable > 0) parts.Add("Vuln " + Vulnerable);
                 if (Burn > 0) parts.Add("Burn " + Burn);
-                if (Blind) parts.Add("Blind");
-                if (Slow) parts.Add("Slow");
+                if (Blind > 0) parts.Add("Blind " + Blind);
+                if (Slow > 0) parts.Add("Slow " + Slow);
                 if (Strengthen > 0) parts.Add("Str " + Strengthen);
                 if (Toughen > 0) parts.Add("Tough " + Toughen);
-                if (Haste) parts.Add("Haste");
+                if (Haste > 0) parts.Add("Haste " + Haste);
                 if (Enraged > 0) parts.Add("Rage " + Enraged);
                 if (Bloodthirst > 0) parts.Add("Thirst " + Bloodthirst);
                 return string.Join(" · ", parts);

@@ -61,7 +61,7 @@ namespace Hommage.Core.Data
         /// <summary>Taunt (mercenaries, 23 Dec): while it is on the table, enemy Ranged and Flying units must target it.</summary>
         public bool Taunt { get; private set; }
         /// <summary>Immune (user, 24 Dec): it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex).</summary>
-        /// <summary>Immune N (user, 28 Dec): debuffs on it are N smaller; Blind and Slow are blocked. "Immune" alone is Immune 1.</summary>
+        /// <summary>Immune N (user, 28 Dec): debuffs on it are N smaller, Blind and Slow too (30 Dec). "Immune" alone is Immune 1.</summary>
         public int Immune { get; private set; }
         /// <summary>Enrage (Hydra, user 27 Dec): +1 attack for the rest of the fight each time it takes damage and lives.</summary>
         public bool Enrage { get; private set; }
@@ -91,20 +91,21 @@ namespace Hommage.Core.Data
         public int AppliesWeak { get; private set; }
         public int AppliesVulnerable { get; private set; }
         public int AppliesBurn { get; private set; }
-        /// <summary>Applies Blind / Applies Slow (mercenaries, 27 Dec): each hit Blinds / Slows the target.</summary>
-        public bool AppliesBlind { get; private set; }
-        public bool AppliesSlow { get; private set; }
+        /// <summary>Applies Blind X / Applies Slow X (mercenaries, 27 Dec): each hit gives the target Blind X / Slow X (X turns;
+        /// "Applies Slow" alone is 1).</summary>
+        public int AppliesBlind { get; private set; }
+        public int AppliesSlow { get; private set; }
         /// <summary>Strengthen Ally X / Toughen Ally X: when it activates, a random other ally gets Strengthen X / Toughen X.</summary>
         public int StrengthenAlly { get; private set; }
         public int ToughenAlly { get; private set; }
-        /// <summary>Random Buff N: when it activates, N other allies each get a random buff (Strengthen 1, Toughen 1 or Haste).</summary>
+        /// <summary>Random Buff N: when it activates, N other allies each get a random buff (Strengthen 1, Toughen 1 or Haste 1).</summary>
         public int RandomBuffs { get; private set; }
-        /// <summary>Magical Attack: each hit applies a random debuff (Weak 1, Vulnerable 1, Burn 1, Blind or Slow).</summary>
+        /// <summary>Magical Attack: each hit applies a random debuff (Weak 1, Vulnerable 1, Burn 1, Blind 1 or Slow 1).</summary>
         public bool MagicalAttack { get; private set; }
         /// <summary>Advanced Magical Attack: each hit applies the debuff that suits the target's stats.</summary>
         public bool AdvancedMagicalAttack { get; private set; }
         /// <summary>True if the unit gives buffs or debuffs (the University strengthens these).</summary>
-        public bool UsesStatuses => AppliesWeak + AppliesVulnerable + AppliesBurn + StrengthenAlly + ToughenAlly + RandomBuffs > 0 || MagicalAttack || AdvancedMagicalAttack || AppliesBlind || AppliesSlow;
+        public bool UsesStatuses => AppliesWeak + AppliesVulnerable + AppliesBurn + StrengthenAlly + ToughenAlly + RandomBuffs + AppliesBlind + AppliesSlow > 0 || MagicalAttack || AdvancedMagicalAttack;
 
         /// <summary>A neutral mercenary (no line, bank or building; never paired or upgraded).</summary>
         public bool IsMercenary => Faction == MercenaryFaction;
@@ -235,8 +236,8 @@ namespace Hommage.Core.Data
                 case "appliesweak": AppliesWeak = Require(number, text); break;
                 case "appliesvulnerable": AppliesVulnerable = Require(number, text); break;
                 case "appliesburn": AppliesBurn = Require(number, text); break;
-                case "appliesblind": AppliesBlind = true; break;
-                case "appliesslow": AppliesSlow = true; break;
+                case "appliesblind": AppliesBlind = number ?? 1; break;
+                case "appliesslow": AppliesSlow = number ?? 1; break;
                 case "strengthenally": StrengthenAlly = Require(number, text); break;
                 case "toughenally": ToughenAlly = Require(number, text); break;
                 case "randombuff": case "randombuffs": RandomBuffs = Require(number, text); break;

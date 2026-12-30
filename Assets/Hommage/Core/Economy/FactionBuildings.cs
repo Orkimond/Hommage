@@ -100,7 +100,7 @@ namespace Hommage.Core.Economy
                         case UniqueEffect.Bloodthirst3: return "each kill gives the killer +1 attack this fight (max +3)";
                         case UniqueEffect.Undying: return "Horde units +1 health";
                         case UniqueEffect.ReviveBoost: return "Revive units revive 1 more";
-                        case UniqueEffect.Amplify: return "your units' buffs and debuffs +1 (Weak, Vulnerable, Burn, Strengthen, Toughen)";
+                        case UniqueEffect.Amplify: return "your units' buffs and debuffs +1 (Weak, Vulnerable, Burn, Blind, Slow, Strengthen, Toughen, Haste)";
                         default: return "no effect";
                     }
             }
