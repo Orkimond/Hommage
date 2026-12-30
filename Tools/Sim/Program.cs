@@ -945,7 +945,18 @@ namespace Hommage.Tools
                 // the early and late networks (from the main one, the plan's own goal in the fitness: Strategies.Bonus), and the
                 // strategy book (each book first turn with each plan, N games; StrategyBook.Pick).
                 Console.WriteLine($"Game plans: opening book ({n} games per opening, the best 8 get {4 * n} more) [{T()}]");
+                if (TrainFactions != null)   // Inferno (30 Dec): only these factions' heroes' plans; every other entry stays as it was
+                {
+                    var mine = new HashSet<string>(data.Factions.Where(f => TrainFactions.Contains(f.Name)).SelectMany(f => Heroes.For(f.Name)).Select(h => h.Name));
+                    HardTraining.BookFirstHero = h => mine.Contains(h);
+                }
                 var obook = HardTraining.BuildBook(data, brain, annBase, openings, n, 4 * n, 8, seed, s => Console.WriteLine(s + " [" + T() + "]"));
+                if (TrainFactions != null && File.Exists(bookPath))
+                {
+                    var old = Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath));
+                    foreach (var kv in old.Entries)
+                        if (!obook.Entries.ContainsKey(kv.Key)) { obook.Entries[kv.Key] = kv.Value; if (old.Rates.TryGetValue(kv.Key, out var r)) obook.Rates[kv.Key] = r; }
+                }
                 File.WriteAllText(bookPath, obook.ToJson());
                 Console.WriteLine($"Saved {bookPath} ({obook.Entries.Count} matchups) [{T()}]");
                 var bank = new List<GrandTraining.Member>();
@@ -971,6 +982,12 @@ namespace Hommage.Tools
                 }
                 Console.WriteLine($"Building the strategy book: {n} games per first turn and plan [{T()}]");
                 var stb = HardTraining.BuildStrategyBook(data, brains, annBase, obook, n, seed ^ 0x57A7UL, x => Console.WriteLine(x + " [" + T() + "]"));
+                var stbPath = Path.Combine(dir, "strategy-book.json");
+                if (TrainFactions != null && File.Exists(stbPath))
+                {
+                    var old = Hommage.Core.AI.StrategyBook.FromJson(File.ReadAllText(stbPath));
+                    foreach (var kv in old.Entries) if (!stb.Entries.ContainsKey(kv.Key)) stb.Entries[kv.Key] = kv.Value;
+                }
                 File.WriteAllText(Path.Combine(dir, "strategy-book.json"), stb.ToJson());
                 Console.WriteLine($"Saved {Path.Combine(dir, "strategy-book.json")} ({stb.Entries.Count} matchups) [{T()}]");
                 return 0;

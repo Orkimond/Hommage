@@ -241,11 +241,29 @@ namespace Hommage.Core.AI
         const int MaxSells = 4, SellKinds = 5;
 
         /// <summary>
+        /// The Soul market (Inferno, user 30 Dec evening: "teach the AI how to sell"): a sale there only when its gold goes on a
+        /// better unit that turn: the plan after the sale buys a unit of a higher tier than the one sold, and spends more than the
+        /// plan without the sale. (Run 6: without this the AI sold Pit Lords and Imps it needed, 3.6 points.)
+        /// </summary>
+        static bool FundsABetterUnit(UnitDef sold, TurnPlan withSale, TurnPlan without)
+        {
+            if (withSale.Spent <= without.Spent) return false;
+            foreach (var a in withSale.Actions)
+            {
+                UnitDef got = a.Kind == TurnActionKind.Buy || a.Kind == TurnActionKind.Hire || a.Kind == TurnActionKind.GuildHire ? a.Unit
+                    : a.Kind == TurnActionKind.Upgrade ? a.Unit?.Line?.Upgrade : null;
+                if (got != null && got.TierRank > sold.TierRank) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Selling events (user, 26 Dec): sell a unit when the gold it brings back (at the gold value) plus what that gold then
         /// buys is worth more than the unit. Greedy: the best single sale, then the next, while each one improves the plan.
         /// </summary>
         static TurnPlan WithSelling(PlayerState p, int round, GameRules rules, FactionValues v, TurnPlan plan)
         {
+            var noSale = plan;
             double g = v.Gold.At(round), soldGain = 0;
             var sells = new List<TurnAction>();
             var cur = p;
@@ -264,6 +282,7 @@ namespace Hommage.Core.AI
                     var after = cur.Clone(rules);
                     after.Apply(a, round);
                     var rest = PlanTurn(after, round, rules, v, null, null);
+                    if (cur.Selling == SellEvent.SoulMarket && !FundsABetterUnit(u, rest, noSale)) continue;   // Inferno (30 Dec)
                     if (sold + rest.Gain > bestTotal) { bestTotal = sold + rest.Gain; bestSold = sold; bestSell = a; bestRest = rest; bestAfter = after; }
                 }
                 if (bestSell == null) break;
