@@ -39,6 +39,9 @@ namespace Hommage.Core.Tests
             // user, 30 Dec 16:36: Immune 1 on the Gog line instead; the Pit line Sweeps too
             Assert.That((D("Gog").Immune, D("Magog").Immune, D("Pit Fiend").Sweep, D("Pit Lord").Sweep), Is.EqualTo((1, 1, true, true)));
             Assert.That(Fight.SummonDefs["Cerberus"].Sweep);
+            // user, 30 Dec 16:50: the hounds (not their masters) have Pack Hunters and Horde
+            Assert.That((Fight.SummonDefs["Hound"].Horde, Fight.SummonDefs["Hound"].PackHunters, Fight.SummonDefs["Cerberus"].Horde, Fight.SummonDefs["Cerberus"].PackHunters,
+                D("Houndmaster").Horde, D("Kennel Master").PackHunters), Is.EqualTo((true, true, true, true, false, false)));
             var econ = Extras.EconomyFor("Inferno");
             Assert.That((econ?.Name, econ?.FactionEconomy, Extras.Cost(new GameRules(), econ)), Is.EqualTo((Extras.SoulExchange, true, 7)));
             Assert.That((D("Arch Devil").Attack, D("Arch Devil").Health, D("Arch Devil").Cost), Is.EqualTo((4, 7, 18)), "user, 30 Dec");

@@ -136,7 +136,7 @@
     }
   ],
   "summons": [
-    { "name": "Hound",    "tier": 3, "cost": 0, "attack": 2, "health": 2, "keywords": ["Mounted"] },
-    { "name": "Cerberus", "tier": 3, "cost": 0, "attack": 3, "health": 3, "keywords": ["Mounted", "Sweep"] }
+    { "name": "Hound",    "tier": 3, "cost": 0, "attack": 2, "health": 2, "keywords": ["Mounted", "Horde", "Pack Hunters"] },
+    { "name": "Cerberus", "tier": 3, "cost": 0, "attack": 3, "health": 3, "keywords": ["Mounted", "Sweep", "Horde", "Pack Hunters"] }
   ]
 }
