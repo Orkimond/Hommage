@@ -118,6 +118,8 @@ namespace Hommage.Core.Economy
         /// pays for buildings at this many corpses per gold.</summary>
         public int GraveyardCap { get; set; } = 30;
         public int MasonryCap { get; set; } = 30;
+        /// <summary>Soul Exchange's Soul market (Inferno, user 30 Dec): off only to measure what it is worth (sim --rule SoulMarket=false).</summary>
+        public bool SoulMarket { get; set; } = true;
         public int MasonryCorpsesPerGold { get; set; } = 5;
         /// <summary>Mercenary Guild (Orcs, user 28 Dec): gold off per slot toward the cheapest (-2/-1/0), and the rounds the
         /// T3.5 and T5.5 mercenaries join its offers.</summary>

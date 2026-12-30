@@ -288,7 +288,7 @@ namespace Hommage.Core.Economy
         internal void OpenSelling(SellEvent kind) { Selling = kind; SellsLeft = kind == SellEvent.OneAtFullPrice || kind == SellEvent.SoulMarket ? 1 : kind == SellEvent.AnyAtHalfPrice ? int.MaxValue : 0; }
         /// <summary>Soul Exchange (Inferno, user 30 Dec): on a round without a selling day, sell one unit for half its price. Opens at
         /// the start of each round and the moment the Soul Exchange is built.</summary>
-        internal void OpenSoulMarket() { if (Selling == SellEvent.None && HasExtra(Extras.SoulExchange)) OpenSelling(SellEvent.SoulMarket); }
+        internal void OpenSoulMarket() { if (Selling == SellEvent.None && rules.SoulMarket && HasExtra(Extras.SoulExchange)) OpenSelling(SellEvent.SoulMarket); }
         public bool HasExtra(string name) => extras.Contains(name);
         /// <summary>How many of this extra you have: a Workshop machine can be bought again (user, 30 Dec); anything else 0 or 1.</summary>
         public int ExtraCount(string name) => machineCount.TryGetValue(name, out int n) ? n : extras.Contains(name) ? 1 : 0;
