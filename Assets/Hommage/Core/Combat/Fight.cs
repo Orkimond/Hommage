@@ -162,12 +162,13 @@ namespace Hommage.Core.Combat
             }
         }
 
-        /// <summary>Wildfire (hero): a burning enemy that dies passes its Burn to another random enemy on the table.</summary>
+        /// <summary>Wildfire (hero): a burning enemy that dies gives Burn 1 to another random enemy on the table (user, 31 Dec:
+        /// only 1, whatever its own Burn was; it used to pass all of it).</summary>
         void Wildfire(FightUnit dead, int burn)
         {
             if (burn <= 0 || !(Bonus(1 - dead.Side)?.Wildfire ?? false)) return;
             var others = sides[dead.Side].Queue.Where(x => x.IsAlive && x != dead).ToList();
-            if (others.Count > 0) GiveDebuff(null, others[R(others.Count)], 2, burn);
+            if (others.Count > 0) GiveDebuff(null, others[R(others.Count)], 2, 1);
         }
         readonly Dictionary<(UnitDef, int), FightUnit> machines = new Dictionary<(UnitDef, int), FightUnit>();
         /// <summary>A Workshop machine as a fight unit (not on the table) so its hits appear in the event log.</summary>

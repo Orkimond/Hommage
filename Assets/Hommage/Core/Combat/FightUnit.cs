@@ -200,7 +200,7 @@ namespace Hommage.Core.Combat
         public int VentLevel;
         /// <summary>Order of Fire: Burn on enemies burns twice (LongBurn), or (variation) deals 1 more (HotBurn).</summary>
         public bool LongBurn, HotBurn;
-        /// <summary>Heroes: Wildfire (a burning enemy's Burn passes on when it dies), Gate opener (the first summon goes to the
+        /// <summary>Heroes: Wildfire (a burning enemy that dies gives another enemy Burn 1), Gate opener (the first summon goes to the
         /// front), Conductor (the first summoner of each tier skips its first cooldown).</summary>
         public bool Wildfire, FirstSummonFront, SkipFirstCooldownPerTier;
 

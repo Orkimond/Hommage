@@ -242,12 +242,12 @@ namespace Hommage.Core.Tests
         [Test]
         public void Heroes_Wildfire_GateOpener_Conductor()
         {
-            // Wildfire: a burning enemy that dies passes its Burn on
+            // Wildfire: a burning enemy that dies gives another enemy Burn 1, however much it had (user, 31 Dec: only 1)
             var w = WithBonus(new[] { U("Killer", 9, 9) }, new[] { U("Burning", 0, 2), U("Next", 0, 9) }, new FightBonus { Wildfire = true });
             LayOut(w, 0); LayOut(w, 1);
-            w.B.Queue[0].Burn = 2;
+            w.B.Queue[0].Burn = 3;
             w.Activate(w.A.Queue[0], false);
-            Assert.That(Find(w, "Next").Burn, Is.EqualTo(2));
+            Assert.That(Find(w, "Next").Burn, Is.EqualTo(1));
             // Gate opener: the first summon goes to the front of the table
             var g = WithBonus(new[] { D("Houndmaster"), U("Other", 0, 9) }, new[] { U("Wall", 0, 99) }, new FightBonus { FirstSummonFront = true });
             LayOut(g, 0); LayOut(g, 1);
