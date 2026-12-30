@@ -691,7 +691,7 @@ namespace Hommage.UnityUI
                 Render();
             }, Ui.Raised, 18);
             Ui.Layout(a, prefH: 56);
-            var alm = Ui.Btn(col.transform, "Almanac: units, items and keywords", () => { gameMenu = false; almanac = true; Render(); }, Ui.Raised, 18, sound: "open");
+            var alm = Ui.Btn(col.transform, "Almanac: units, heroes, items and keywords", () => { gameMenu = false; almanac = true; Render(); }, Ui.Raised, 18, sound: "open");
             Ui.Layout(alm, prefH: 56);
             if (tutorialOn && tipsHidden)
             {
@@ -2077,7 +2077,7 @@ namespace Hommage.UnityUI
         }
 
         /// <summary>
-        /// Every unit (each faction's, the mercenaries) as cards with their rules, and every keyword and status explained.
+        /// Every unit (each faction's, the mercenaries) as cards with their rules, each faction's heroes, and every keyword and status explained.
         /// Over any screen; it changes nothing in the game.
         /// </summary>
         void AlmanacWindow()
@@ -2150,6 +2150,7 @@ namespace Hommage.UnityUI
                     });
                 }
                 if (f.Name == "Inferno") AlmanacInferno(list.transform, f);   // user, 30 Dec evening
+                AlmanacHeroes(list.transform, f.Name);   // user, 30 Dec evening
             }
         }
 
@@ -2176,6 +2177,43 @@ namespace Hommage.UnityUI
             Ui.Label(list, $"<b>{FactionBuildings.Name(f, k)}</b> ({FactionBuildings.Cost(rules, f, k)} gold): {FactionBuildings.Describe(f, k)}.", 14, Ui.Ink);
             foreach (var e in Extras.All.Where(e => e.Faction == f.Name))
                 Ui.Label(list, $"<b>{e.Name}</b> ({Extras.Cost(rules, e)} gold{(e.Requires != null ? ", needs " + e.Requires : "")}): {e.Description}", 14, Ui.Ink);
+        }
+
+        /// <summary>A faction's heroes (user, 30 Dec evening): portrait, name and rules (with the starting gold change), as the hero menu shows them.</summary>
+        void AlmanacHeroes(Transform list, string faction)
+        {
+            var heroes = Heroes.For(faction).ToList();
+            if (heroes.Count == 0) return;
+            Ui.Label(list, $"<b>Heroes</b>  <color={Ui.MutedHex}><size=14>you pick one when you start a game (or take a random one)</size></color>", 20, Ui.Accent);
+            foreach (var h in heroes)
+            {
+                var row = Ui.Row(list, 10);
+                row.childForceExpandWidth = false;
+                row.childForceExpandHeight = false;
+                row.childAlignment = TextAnchor.MiddleLeft;
+                HeroIcon(row.transform, h.Name, Ui.FactionColor(faction), 64);
+                Ui.Layout(Ui.Label(row.transform, $"<b>{h.Name}</b>\n{h.Text}", 14, Ui.Ink), flexW: 1);
+            }
+        }
+
+        /// <summary>A small hero portrait for a list (its art, else its initial on the faction's colour).</summary>
+        static void HeroIcon(Transform parent, string hero, Color tint, float size)
+        {
+            var frame = Ui.Round(Ui.Box(parent, Color.Lerp(Ui.Panel, tint, 0.45f), "Portrait"), 8, Ui.Shape.Flat);
+            Ui.Layout(frame, prefW: size, minW: size, prefH: size, minH: size, flexW: 0, flexH: 0);
+            frame.gameObject.AddComponent<RectMask2D>();
+            var art = HeroArt(hero);
+            if (art != null)
+            {
+                var raw = Ui.Node("Art", frame.transform).gameObject.AddComponent<RawImage>();
+                raw.texture = art;
+                raw.raycastTarget = false;
+                Ui.Stretch(raw.rectTransform, 3, 3, 3, 3);
+                var fit = raw.gameObject.AddComponent<AspectRatioFitter>();
+                fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                fit.aspectRatio = art.width / (float)art.height;
+            }
+            else Ui.Stretch(Ui.Title(frame.transform, hero.Substring(0, 1), Mathf.RoundToInt(size * 0.45f), new Color(1, 1, 1, 0.85f), TextAnchor.MiddleCenter).rectTransform);
         }
 
         /// <summary>Units as cards with their name, price and rules: two to a row (one on a phone held upright).</summary>
