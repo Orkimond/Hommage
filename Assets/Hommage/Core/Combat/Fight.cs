@@ -71,6 +71,8 @@ namespace Hommage.Core.Combat
         public static Dictionary<string, UnitDef> SummonDefs = new Dictionary<string, UnitDef>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Variation switch: Brimstone Vents burn the highest-attack enemies first instead of random ones.</summary>
         public static bool VentsHighestAttack;
+        /// <summary>Variation switch: a Kennel unit summons AND attacks on the same turn (the draft: instead of attacking).</summary>
+        public static bool KennelAttacksToo;
         /// <summary>Sim counters: attacks by Scorch units, how many hit a burning target, and summons made.</summary>
         public static long ScorchAttacks, ScorchOnBurning, SummonCount;
         readonly bool[] firstSummonDone = new bool[2];
@@ -131,11 +133,11 @@ namespace Hommage.Core.Combat
             if (!m.Def.Summons) { ResolveAttacks(m, m.Def.AttackCount, null); return; }
             bool summoned = false;
             if (m.Def.KennelUnit != null && m.IsAlive && m.SummonCooldown == 0 && KennelShort(m)) summoned = TurnSummon(m, m.Def.KennelUnit);
-            if (!summoned)
+            if (!summoned || KennelAttacksToo)
             {
                 int before = m.AttacksMade;
                 ResolveAttacks(m, m.Def.AttackCount, null);
-                if (m.Def.SummonUnit != null && m.IsAlive && m.AttacksMade > before && m.SummonCooldown == 0
+                if (!summoned && m.Def.SummonUnit != null && m.IsAlive && m.AttacksMade > before && m.SummonCooldown == 0
                     && (m.Def.SummonLimit == 0 || m.SummonsMade < m.Def.SummonLimit))
                     summoned = TurnSummon(m, m.Def.SummonUnit);
             }
