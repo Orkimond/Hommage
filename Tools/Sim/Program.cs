@@ -258,8 +258,9 @@ namespace Hommage.Tools
                 var bookPath = Path.Combine(dir, "opening-book.json");
                 var book = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
                 var judge = Hommage.Core.AI.ValueNet.FromJson(File.ReadAllText(Path.Combine(dir, "value-net.json")));
-                int featureCount = new Hommage.Core.AI.PositionFeatures(gameData).Count;
-                if (judge.Inputs != featureCount)
+                var pf = new Hommage.Core.AI.PositionFeatures(gameData);
+                int featureCount = pf.Count;
+                if (!pf.Accepts(judge.Inputs))
                     throw new InvalidOperationException($"value-net.json has {judge.Inputs} inputs but the game now has {featureCount} judge features (items, battlefields or units changed): run --train-value first.");
                 var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(Path.Combine(dir, "hard-styles.json")));
                 var strat = LoadStrategies(dir, gameData, brain);
@@ -325,6 +326,13 @@ namespace Hommage.Tools
                 return true;
             });
             string report = Report.WriteAll(stats, template, outDir, now);
+            if (Hommage.Core.Combat.Fight.SummonCount > 0 || Hommage.Core.Combat.Fight.ScorchAttacks > 0)   // Inferno (30 Dec): the draft's checks
+            {
+                var lines = new List<string> { $"summons {Hommage.Core.Combat.Fight.SummonCount}; Scorch attacks {Hommage.Core.Combat.Fight.ScorchAttacks}, on a burning target {Hommage.Core.Combat.Fight.ScorchOnBurning} ({(double)Hommage.Core.Combat.Fight.ScorchOnBurning / Math.Max(1, Hommage.Core.Combat.Fight.ScorchAttacks):P0})" };
+                foreach (var kv in Game.FightLengths.OrderBy(k => k.Key)) lines.Add($"fight length {kv.Key}: {kv.Value[1] / (double)Math.Max(1, kv.Value[0]):0.0} activations over {kv.Value[0]} fights, {kv.Value[2]} hit the cap");
+                File.WriteAllLines(Path.Combine(outDir, "inferno.txt"), lines);
+                foreach (var l in lines) Console.WriteLine(l);
+            }
             if (Game.WitchHutRound > 0)
             {
                 var w = Game.WitchHutStats;
@@ -772,8 +780,9 @@ namespace Hommage.Tools
             var bookPath = Path.Combine(dir, "opening-book.json");
             var book = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
             var judge = Hommage.Core.AI.ValueNet.FromJson(File.ReadAllText(Path.Combine(dir, "value-net.json")));
-            int featureCount = new Hommage.Core.AI.PositionFeatures(gameData).Count;
-            if (judge.Inputs != featureCount)
+            var pf = new Hommage.Core.AI.PositionFeatures(gameData);
+            int featureCount = pf.Count;
+            if (!pf.Accepts(judge.Inputs))
                 throw new InvalidOperationException($"{dir}: value-net.json has {judge.Inputs} inputs but the game now has {featureCount} judge features: run --train-value first.");
             var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(Path.Combine(dir, "hard-styles.json")));
             var vPath = Path.Combine(dir, "ai-values.json");
@@ -912,7 +921,7 @@ namespace Hommage.Tools
             {
                 if (!File.Exists(judgePath) || !File.Exists(stylesPath)) return null;
                 var judge = Hommage.Core.AI.ValueNet.FromJson(File.ReadAllText(judgePath));
-                if (judge.Inputs != new Hommage.Core.AI.PositionFeatures(data).Count) return null;   // laid out for older content: leave it out
+                if (!new Hommage.Core.AI.PositionFeatures(data).Accepts(judge.Inputs)) return null;   // laid out for older content: leave it out
                 var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(stylesPath));
                 var b = File.Exists(bookPath) ? Hommage.Core.AI.OpeningBook.FromJson(File.ReadAllText(bookPath)) : null;
                 var strat = LoadStrategies(dir, data, brain);

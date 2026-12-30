@@ -113,6 +113,30 @@
           "base":    { "name": "Genie",             "cost":  9, "building": 11, "attack": 3, "health":  5, "keywords": ["Flying", "Random Buff 1"] },
           "upgrade": { "name": "Djinn",             "cost": 15, "building": 17, "attack": 2, "health":  7, "keywords": ["Flying", "Attacks 2", "Harass", "Applies Burn 1", "Random Buff 2"] } }
       ]
+    },
+    {
+      "name": "Inferno",
+      "lines": [
+        { "tier": 1,
+          "base":    { "name": "Imp",               "cost":  3,                  "attack": 1, "health":  2, "keywords": ["Flying", "Horde", "Pack Hunters"] },
+          "upgrade": { "name": "Familiar",          "cost":  6, "building":  6, "attack": 2, "health":  2, "keywords": ["Flying", "Horde", "Pack Hunters"] } },
+        { "tier": 2,
+          "base":    { "name": "Gog",               "cost":  5, "building":  6, "attack": 2, "health":  2, "keywords": ["Ranged", "Applies Burn 1"] },
+          "upgrade": { "name": "Magog",             "cost":  8, "building":  7, "attack": 2, "health":  4, "keywords": ["Ranged", "Applies Burn 1", "Fireball 1"] } },
+        { "tier": 3,
+          "base":    { "name": "Houndmaster",       "cost":  7, "building":  7, "attack": 1, "health":  4, "keywords": ["Kennel Hound"] },
+          "upgrade": { "name": "Kennel Master",     "cost": 11, "building":  8, "attack": 2, "health":  5, "keywords": ["Kennel Cerberus"] } },
+        { "tier": 4,
+          "base":    { "name": "Pit Fiend",         "cost":  9, "building":  9, "attack": 3, "health":  4, "keywords": ["Armor 1", "Fire Shield 1"] },
+          "upgrade": { "name": "Pit Lord",          "cost": 13, "building": 11, "attack": 3, "health":  6, "keywords": ["Armor 1", "Fire Shield 1", "Gate Imp"] } },
+        { "tier": 5,
+          "base":    { "name": "Devil",             "cost": 13, "building": 14, "attack": 3, "health":  5, "keywords": ["Flying", "Scorch 1", "Summons Imp"] },
+          "upgrade": { "name": "Arch Devil",        "cost": 19, "building": 17, "attack": 4, "health":  6, "keywords": ["Flying", "Scorch 2", "Summons Imp"] } }
+      ]
     }
+  ],
+  "summons": [
+    { "name": "Hound",    "tier": 3, "cost": 0, "attack": 2, "health": 1, "keywords": ["Mounted"] },
+    { "name": "Cerberus", "tier": 3, "cost": 0, "attack": 3, "health": 2, "keywords": ["Mounted"] }
   ]
 }

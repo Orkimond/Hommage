@@ -22,16 +22,35 @@ namespace Hommage.Core.AI
         readonly Dictionary<string, int> itemIndex = new Dictionary<string, int>();
         readonly int perSide, varietyPerSide;
         public int Count { get; }
+        /// <summary>
+        /// Factions laid out after everything else (Inferno, 30 Dec): the five factions' inputs keep their places, so a judge
+        /// trained before Inferno (MainCount inputs) reads exactly what it read before, and Inferno shows only in the tail.
+        /// </summary>
+        public static readonly HashSet<string> TailFactions = new HashSet<string> { "Inferno" };
+        readonly Dictionary<string, int> tailFactionIndex = new Dictionary<string, int>(), tailHeroIndex = new Dictionary<string, int>(),
+            tailUnitIndex = new Dictionary<string, int>();
+        readonly int tailPerSide;
+        /// <summary>The inputs without the tail (what judges trained before Inferno read).</summary>
+        public int MainCount { get; }
+        /// <summary>A judge with this many inputs can be used: all of them, or the main part only.</summary>
+        public bool Accepts(int inputs) => inputs == Count || inputs == MainCount;
         public const int ProbeFights = 2;
 
         public PositionFeatures(GameData data)
         {
             foreach (var f in data.Factions)
             {
-                factionIndex[f.Name] = factionIndex.Count;
-                foreach (var u in f.Units) unitIndex[u.Name] = unitIndex.Count;
+                bool tail = TailFactions.Contains(f.Name);
+                var fi = tail ? tailFactionIndex : factionIndex;
+                var ui = tail ? tailUnitIndex : unitIndex;
+                fi[f.Name] = fi.Count;
+                foreach (var u in f.Units) ui[u.Name] = ui.Count;
             }
-            foreach (var h in Heroes.All) heroIndex[h.Name] = heroIndex.Count;
+            foreach (var h in Heroes.All)
+            {
+                var hi = TailFactions.Contains(h.Faction) ? tailHeroIndex : heroIndex;
+                hi[h.Name] = hi.Count;
+            }
             foreach (var i in Items.All.Concat(GraveyardUpgrades.All)) itemIndex[i.Name] = itemIndex.Count;   // 28 Dec: the Graveyard's upgrades too
             // faction, hero, units, base + upgrade buildings (T1-T5), faction buildings, banks, gold, items, army size and value
             perSide = factionIndex.Count + heroIndex.Count + unitIndex.Count + 10 + FactionBuildings.Count + 5 + 1 + itemIndex.Count + 2;
@@ -39,7 +58,10 @@ namespace Hommage.Core.AI
             // per side the extra buildings, corpses and mercenaries; then the battlefield and the rounds it has left.
             varietyPerSide = Extras.JudgeOrder.Count + 5;   // 28 Dec: + what is frozen in the Crystal Cavern
             // Economy buildings (26 Dec), appended after that: per side the building and the gold on its way.
-            Count = 2 * perSide + 4 + 3 + 2 * varietyPerSide + Battlefields.All.Count + 1 + 2 * (Extras.EconomyBuildings.Count + 1);
+            MainCount = 2 * perSide + 4 + 3 + 2 * varietyPerSide + Battlefields.All.Count + 1 + 2 * (Extras.EconomyBuildings.Count + 1);
+            // the tail (only when a tail faction is in the game): faction, hero, units, Brimstone Vents level
+            tailPerSide = tailFactionIndex.Count == 0 ? 0 : tailFactionIndex.Count + tailHeroIndex.Count + tailUnitIndex.Count + 1;
+            Count = MainCount + 2 * tailPerSide;
         }
 
         /// <summary>Features from <paramref name="me"/>'s point of view, between rounds or in a buy phase.</summary>
@@ -81,6 +103,7 @@ namespace Hommage.Core.AI
                 o += Extras.EconomyBuildings.Count;
                 x[o++] = p.PendingGold / 20.0;   // deposits and crystals on their way, less a loan due
             }
+            if (tailPerSide > 0) { Tail(me, x, ref o); Tail(opp, x, ref o); }
             return x;
         }
 
@@ -98,6 +121,17 @@ namespace Hommage.Core.AI
             x[o++] = mercValue / 40.0;
             x[o++] = (p.FrozenCamp?.Sum(m => (double)m.Cost) ?? 0) / 20.0;   // Crystal Cavern: frozen offers (28 Dec)
             x[o++] = (p.FrozenMerchant?.Where(f => !p.Items.Contains(f.Item)).Sum(f => (double)f.Price) ?? 0) / 20.0;
+        }
+
+        void Tail(PlayerState p, double[] x, ref int o)
+        {
+            if (tailFactionIndex.TryGetValue(p.Faction.Name, out int fi)) x[o + fi] = 1;
+            o += tailFactionIndex.Count;
+            if (p.Hero != null && tailHeroIndex.TryGetValue(p.Hero.Name, out int hi)) x[o + hi] = 1;
+            o += tailHeroIndex.Count;
+            foreach (var u in p.Army) if (tailUnitIndex.TryGetValue(u.Name, out int ui)) x[o + ui] += 0.25;
+            o += tailUnitIndex.Count;
+            x[o++] = p.VentLevel / 3.0;
         }
 
         void Side(PlayerState p, double[] x, ref int o)

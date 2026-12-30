@@ -1,0 +1,195 @@
+using System.Linq;
+using Hommage.Core.AI;
+using Hommage.Core.Combat;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using NUnit.Framework;
+using static Hommage.Core.Tests.T;
+
+namespace Hommage.Core.Tests
+{
+    /// <summary>The Inferno faction (user's design draft, 30 Dec; branch faction-inferno): Summon, Kennel, Gate, Fireball,
+    /// Fire Shield, Scorch, Brimstone Vents, Order of Fire and the three heroes.</summary>
+    public class InfernoTests
+    {
+        static UnitDef D(string name) => T.Data.Unit(name);
+        static Fight WithBonus(UnitDef[] a, UnitDef[] b, FightBonus bonusA = null, FightBonus bonusB = null) =>
+            new Fight(a, b, 0, bonuses: new[] { bonusA, bonusB });
+        static FightUnit[] Summoned(Fight f, int side) => f.Sides[side].Queue.SelectMany(q => q.Stack()).Where(x => x.Summoned && x.IsAlive).ToArray();
+        static void Kill(Fight f, FightUnit u) { u.Health = 0; u.IsDead = true; f.Sides[u.Side].Queue.Remove(u); }
+
+        [Test]
+        public void TheFactionIsInTheGame_TenUnits_TwoSummonOnlyHounds_ThreeHeroes_Buildings()
+        {
+            var inf = T.Data.Faction("Inferno");
+            Assert.That(inf.Units.Select(u => u.Name), Is.EqualTo(new[] { "Imp", "Familiar", "Gog", "Magog", "Houndmaster", "Kennel Master", "Pit Fiend", "Pit Lord", "Devil", "Arch Devil" }));
+            Assert.That(T.Data.Factions.Last().Name, Is.EqualTo("Inferno"), "last, so the five factions' pairings keep their order and seeds");
+            Assert.That((Fight.SummonDefs["Hound"].Attack, Fight.SummonDefs["Hound"].Health, Fight.SummonDefs["Hound"].Mounted), Is.EqualTo((2, 1, true)));
+            Assert.That((Fight.SummonDefs["Cerberus"].Attack, Fight.SummonDefs["Cerberus"].Health), Is.EqualTo((3, 2)));
+            Assert.That(Heroes.For("Inferno").Count(), Is.EqualTo(3));
+            Assert.That(FactionBuildings.Name(inf, 3), Is.EqualTo("Order of Fire"));
+            Assert.That(FactionBuildings.Cost(new GameRules(), inf, 3), Is.EqualTo(30));
+            Assert.That(Extras.For("Inferno", new GameRules { UseExtraBuildings = true }).Select(e => e.Name), Is.SupersetOf(Extras.VentLevels));
+            Assert.That(D("Kennel Master").KennelUnit, Is.EqualTo("Cerberus"));
+            Assert.That((D("Pit Lord").GateUnit, D("Pit Lord").GateUses, D("Pit Lord").FireShield), Is.EqualTo(("Imp", 1, 1)));
+            Assert.That((D("Arch Devil").SummonUnit, D("Arch Devil").SummonLimit, D("Arch Devil").Scorch), Is.EqualTo(("Imp", 0, 2)));
+            Assert.That(D("Magog").Fireball, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TheFrozenJudge_StillReadsItsOwnInputs()
+        {
+            // the five factions' judge (trained before Inferno) reads the main part; Inferno is a tail after it
+            var judge = ValueNet.FromJson(System.IO.File.ReadAllText(DataFile("value-net.json")));
+            var pf = new PositionFeatures(T.Data);
+            Assert.That(pf.MainCount, Is.EqualTo(judge.Inputs));
+            Assert.That(pf.Count, Is.GreaterThan(pf.MainCount));
+            Assert.That(pf.Accepts(judge.Inputs));
+        }
+
+        static string DataFile(string name)
+        {
+            var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+            while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "Assets/Hommage/Data", name))) dir = dir.Parent;
+            return System.IO.Path.Combine(dir.FullName, "Assets/Hommage/Data", name);
+        }
+
+        [Test]
+        public void Houndmaster_Summons_ThenAttacks_ThenSummonsAgainWhenItsHoundIsGone()
+        {
+            var f = F(new[] { D("Houndmaster") }, new[] { U("Wall", 0, 99) });
+            LayOut(f, 0); LayOut(f, 1);
+            var master = f.A.Queue[0];
+            f.Activate(master, false);   // ready, pool short: a Hound instead of an attack
+            Assert.That((Summoned(f, 0).Length, f.B.Queue[0].Health), Is.EqualTo((1, 99)));
+            Assert.That(f.A.Queue.Last().Def.Name, Is.EqualTo("Hound"), "to the back of the table");
+            f.Activate(master, false);   // its pool is full (one Hound per Houndmaster): it attacks
+            Assert.That((Summoned(f, 0).Length, f.B.Queue[0].Health), Is.EqualTo((1, 98)));
+            Kill(f, Summoned(f, 0)[0]);
+            f.Activate(master, false);   // the Hound is gone and the summon is ready again
+            Assert.That(Summoned(f, 0).Length, Is.EqualTo(1));
+            Assert.That(f.Deaths[0], Is.EqualTo(0), "a summoned unit's death gives no corpse");
+        }
+
+        [Test]
+        public void Kennel_CooldownMeansEveryOtherTurn_AndPoolsAreSeparate()
+        {
+            // two Houndmasters (pool 2) and a Kennel Master (pool 1 Cerberus)
+            var f = F(new[] { D("Houndmaster"), D("Houndmaster"), D("Kennel Master") }, new[] { U("Wall", 0, 99) });
+            LayOut(f, 0); LayOut(f, 1);
+            var m1 = f.A.Queue[0];
+            f.Activate(m1, false);   // Hound 1
+            f.Activate(m1, false);   // cooldown: it attacks although the pool has room
+            Assert.That(Summoned(f, 0).Length, Is.EqualTo(1));
+            f.Activate(m1, false);   // Hound 2
+            f.Activate(m1, false);
+            f.Activate(m1, false);   // the Hound pool is full (2): it attacks
+            Assert.That(Summoned(f, 0).Count(x => x.Def.Name == "Hound"), Is.EqualTo(2));
+            f.Activate(f.A.Queue.First(x => x.Def.Name == "Kennel Master"), false);
+            Assert.That(Summoned(f, 0).Count(x => x.Def.Name == "Cerberus"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Devil_SummonsAnImpAfterEveryOtherAttack_AndScorchHitsBurningEnemiesHarder()
+        {
+            var f = F(new[] { D("Devil") }, new[] { U("Wall", 0, 99) });
+            LayOut(f, 0); LayOut(f, 1);
+            var devil = f.A.Queue[0];
+            for (int i = 0; i < 3; i++) f.Activate(devil, false);   // Imps after its 1st and 3rd attacks; no cap
+            Assert.That(Summoned(f, 0).Count(x => x.Def.Name == "Imp"), Is.EqualTo(2));
+            Assert.That(f.B.Queue[0].Health, Is.EqualTo(99 - 3 * 3));
+            f.B.Queue[0].Burn = 1;
+            f.Activate(devil, false);   // Scorch 1 against a burning enemy
+            Assert.That(f.B.Queue[0].Health, Is.EqualTo(99 - 9 - 4));
+        }
+
+        [Test]
+        public void SummonedImps_PairUpAsPackHunters()
+        {
+            var f = new Fight(new[] { D("Devil") }, new[] { U("Wall", 0, 99) }, 0, null, stackSize: d => d.Horde ? 2 : 1);   // Horde: pairs
+            LayOut(f, 0); LayOut(f, 1);
+            for (int i = 0; i < 3; i++) f.Activate(f.A.Queue[0], false);
+            var imps = Summoned(f, 0);
+            Assert.That(imps.Length, Is.EqualTo(2));
+            Assert.That(imps.Any(x => x.Partner != null), "the second Imp joins the first as a pair");
+        }
+
+        [Test]
+        public void Gate_SummonsAnImpWhenAnotherAllyDies_OncePerFight()
+        {
+            var f = F(new[] { D("Pit Lord"), U("Fodder", 0, 1), U("Fodder2", 0, 1) }, new[] { U("Archer", 5, 9, "Ranged") });
+            LayOut(f, 0); LayOut(f, 1);
+            f.Activate(f.B.Queue[0], false);   // the archer kills a Fodder: the Gate opens
+            Assert.That(Summoned(f, 0).Select(x => x.Def.Name), Is.EqualTo(new[] { "Imp" }));
+            f.Activate(f.B.Queue[0], false);   // another death: the Gate is used up
+            f.Activate(f.B.Queue[0], false);
+            Assert.That(f.A.Queue.SelectMany(q => q.Stack()).Count(x => x.Summoned), Is.LessThanOrEqualTo(1));
+            Assert.That(f.A.Queue.Select(q => q).First(x => x.Def.Name == "Pit Lord").GateUsed, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FireShield_BurnsMeleeAttackers_NotRangedOnes_EvenWhenTheHitKills()
+        {
+            var f = F(new[] { D("Pit Fiend") }, new[] { U("Brute", 2, 9), U("Archer", 2, 9, "Ranged") });
+            LayOut(f, 0); LayOut(f, 1);
+            f.Activate(Find(f, "Brute"), false);
+            f.Activate(Find(f, "Archer"), false);
+            Assert.That((Find(f, "Brute").Burn, Find(f, "Archer").Burn), Is.EqualTo((1, 0)), "still burning after its own turn");
+            f.Activate(Find(f, "Brute"), false);   // its next turn: the first burn ticks; this hit's burn waits
+            Assert.That((Find(f, "Brute").Burn, Find(f, "Brute").Health), Is.EqualTo((1, 9 - 1)));
+            var g = F(new[] { D("Pit Fiend") }, new[] { U("Smasher", 20, 9) });
+            LayOut(g, 0); LayOut(g, 1);
+            g.Activate(Find(g, "Smasher"), false);   // the Pit Fiend dies, and still burns it
+            Assert.That(Find(g, "Smasher").Burn, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Fireball_BurnsAnotherEnemyToo()
+        {
+            var f = F(new[] { D("Magog") }, new[] { U("Front", 0, 9), U("Back", 0, 9) });
+            LayOut(f, 0); LayOut(f, 1);
+            f.Activate(f.A.Queue[0], false);
+            Assert.That((Find(f, "Front").Burn, Find(f, "Back").Burn), Is.EqualTo((1, 1)), "the target by Applies Burn, the other by Fireball");
+        }
+
+        [Test]
+        public void BrimstoneVents_BurnDifferentEnemies_AndOrderOfFire_BurnsTwice()
+        {
+            var f = WithBonus(new[] { D("Imp") }, Enumerable.Range(0, 5).Select(i => U("E" + i, 0, 9)).ToArray(), new FightBonus { VentLevel = 3 });
+            Assert.That(f.B.Deck.Count(u => u.Burn == 1), Is.EqualTo(3));
+            foreach (var (longBurn, expected) in new[] { (false, 9 - 2), (true, 9 - 4) })
+            {
+                var g = WithBonus(new[] { U("Mine", 0, 9) }, new[] { U("Burning", 0, 9) }, new FightBonus { LongBurn = longBurn });
+                LayOut(g, 0); LayOut(g, 1);
+                var t = g.B.Queue[0];
+                t.Burn = 2;
+                g.Activate(t, false);
+                g.Activate(t, false);
+                Assert.That(t.Health, Is.EqualTo(expected), longBurn ? "Order of Fire: it burns twice" : "it burns once");
+            }
+        }
+
+        [Test]
+        public void Heroes_Wildfire_GateOpener_Conductor()
+        {
+            // Wildfire: a burning enemy that dies passes its Burn on
+            var w = WithBonus(new[] { U("Killer", 9, 9) }, new[] { U("Burning", 0, 2), U("Next", 0, 9) }, new FightBonus { Wildfire = true });
+            LayOut(w, 0); LayOut(w, 1);
+            w.B.Queue[0].Burn = 2;
+            w.Activate(w.A.Queue[0], false);
+            Assert.That(Find(w, "Next").Burn, Is.EqualTo(2));
+            // Gate opener: the first summon goes to the front of the table
+            var g = WithBonus(new[] { D("Houndmaster"), U("Other", 0, 9) }, new[] { U("Wall", 0, 99) }, new FightBonus { FirstSummonFront = true });
+            LayOut(g, 0); LayOut(g, 1);
+            g.Activate(g.A.Queue.First(x => x.Def.Name == "Houndmaster"), false);
+            Assert.That(g.A.Queue[0].Def.Name, Is.EqualTo("Hound"));
+            // Conductor: the first summoner of a tier skips its first cooldown (two Houndmasters: two Hounds on two turns)
+            var c = WithBonus(new[] { D("Houndmaster"), D("Houndmaster") }, new[] { U("Wall", 0, 99) }, new FightBonus { SkipFirstCooldownPerTier = true });
+            LayOut(c, 0); LayOut(c, 1);
+            var m = c.A.Queue[0];
+            c.Activate(m, false);
+            c.Activate(m, false);
+            Assert.That(Summoned(c, 0).Length, Is.EqualTo(2));
+        }
+    }
+}

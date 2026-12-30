@@ -237,6 +237,10 @@ namespace Hommage.Core.Economy
                 GuildLevel = p.GuildLevel,
                 BuffBonus = p.Hero?.BuffBonus ?? 0,
                 HexStart = p.Hero?.HexStart ?? 0,
+                VentLevel = p.VentLevel,
+                Wildfire = p.Hero?.Wildfire ?? false,
+                FirstSummonFront = p.Hero?.GateOpener ?? false,
+                SkipFirstCooldownPerTier = p.Hero?.Conductor ?? false,
             };
             foreach (var it in p.Items) it.FightEffect?.Invoke(b);   // items that act in fights (27 Dec: Smoke Bombs, Caltrops, Talisman, Golden Fleece)
             if (p.HasFactionBuilding(3))
@@ -253,9 +257,13 @@ namespace Hommage.Core.Economy
                     case UniqueEffect.Undying: b.ExtraHealth = 1; b.ExtraHealthHordeOnly = true; break;
                     case UniqueEffect.ReviveBoost: b.ReviveBonus = 1; break;
                     case UniqueEffect.Amplify: b.Amplify = 1; break;
+                    case UniqueEffect.LongBurn: b.LongBurn = true; break;
+                    case UniqueEffect.HotBurn: b.HotBurn = true; break;
                 }
             return b;
         }
+        /// <summary>Sim: fights, activations and fights that hit the activation cap, by pairing ("Inferno-Orcs").</summary>
+        public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long[]> FightLengths = new System.Collections.Concurrent.ConcurrentDictionary<string, long[]>();
         RoundRecord current;
         TurnContext[] turns;
         Fight currentFight;
@@ -456,6 +464,14 @@ namespace Hommage.Core.Economy
             roundStart = null;
 
             rec.FightResult = fight.Result;
+            {   // Inferno (30 Dec): fight lengths by pairing, to see whether summons make fights run long
+                var key = string.CompareOrdinal(players[0].Faction.Name, players[1].Faction.Name) <= 0
+                    ? players[0].Faction.Name + "-" + players[1].Faction.Name : players[1].Faction.Name + "-" + players[0].Faction.Name;
+                var arr = FightLengths.GetOrAdd(key, _ => new long[3]);
+                System.Threading.Interlocked.Increment(ref arr[0]);
+                System.Threading.Interlocked.Add(ref arr[1], fight.Result.Activations);
+                if (fight.Result.Reason == FightEndReason.ActivationCap) System.Threading.Interlocked.Increment(ref arr[2]);
+            }
             if (Rules.KeepFights) rec.Fight = fight;
             int deaths = fight.Deaths[0] + fight.Deaths[1];
             for (int i = 0; i < players.Length; i++)

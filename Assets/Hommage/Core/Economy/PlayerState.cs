@@ -313,7 +313,10 @@ namespace Hommage.Core.Economy
         public static bool CompassBuilding(ExtraDef e) => e != null && !e.Potion && !e.FactionEconomy && !e.EconomyTest && e.Requires != Extras.Workshop;
         /// <summary>Golden Compass: non-unit, non-economy buildings owned (Pairing I/II, the unique building, extras; the Guild once).</summary>
         public int CompassCount => Enumerable.Range(1, FactionBuildings.Count).Count(k => factionBuilding[k])
-            + extras.Count(n => !Extras.GuildLevels.Contains(n) && CompassBuilding(Extras.Named(n))) + (GuildLevel > 0 ? 1 : 0);
+            + extras.Count(n => !Extras.GuildLevels.Contains(n) && !Extras.VentLevels.Contains(n) && CompassBuilding(Extras.Named(n)))
+            + (GuildLevel > 0 ? 1 : 0) + (VentLevel > 0 ? 1 : 0);
+        /// <summary>Inferno's Brimstone Vents level (0-3).</summary>
+        public int VentLevel => Extras.VentLevels.Count(HasExtra);
         /// <summary>Mages Guild level (0-5).</summary>
         public int GuildLevel => Extras.GuildLevels.Count(HasExtra);
 

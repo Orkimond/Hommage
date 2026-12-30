@@ -62,6 +62,8 @@ namespace Hommage.Core.Economy
         public int BuffBonus;
         /// <summary>Hexblade: at the start of each fight, this many of the enemy's first cards get Weak 1 and Vulnerable 1.</summary>
         public int HexStart;
+        /// <summary>Inferno heroes (draft, 30 Dec): Wildfire, Gate opener, Conductor (see FightBonus).</summary>
+        public bool Wildfire, GateOpener, Conductor;
         /// <summary>Not offered (a candidate set that is switched off: Mages placeholders vs concepts).</summary>
         public bool Disabled;
         /// <summary>
@@ -185,6 +187,22 @@ namespace Hommage.Core.Economy
             {
                 Name = "Brewmaster Kael", Faction = "Mages", GoldDelta = 0, BuffBonus = 1,
                 Description = "Potent brews: the buffs your units give are 1 stronger (Strengthen, Toughen and Haste). Start with {gold} gold.",
+            },
+            // Inferno (user's design draft, 30 Dec): three of its four hero ideas; names are placeholders
+            new HeroDef
+            {
+                Name = "Pyromancer Vesh", Faction = "Inferno", GoldDelta = 0, Wildfire = true,
+                Description = "Wildfire: when a burning enemy dies, its Burn moves to another random enemy. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Gatewarden Azkal", Faction = "Inferno", GoldDelta = 0, GateOpener = true,
+                Description = "Gate opener: your first summon each fight goes to the front of the table. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Conductor Maleth", Faction = "Inferno", GoldDelta = 0, Conductor = true,
+                Description = "Conductor: your first summoner of each tier skips its first cooldown. Start with {gold} gold.",
             },
         };
 

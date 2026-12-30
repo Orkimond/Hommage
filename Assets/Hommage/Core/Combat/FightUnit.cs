@@ -75,6 +75,16 @@ namespace Hommage.Core.Combat
 
         /// <summary>Armor removed by Breaker hits this fight.</summary>
         public int ArmorLoss { get; internal set; }
+        /// <summary>Inferno (30 Dec): summoned this fight (it vanishes after; its death gives no corpse).</summary>
+        public bool Summoned { get; internal set; }
+        /// <summary>Turns left before it can summon again; summons made; Gate uses made.</summary>
+        public int SummonCooldown { get; internal set; }
+        public int SummonsMade { get; internal set; }
+        public int GateUsed { get; internal set; }
+        /// <summary>Order of Fire: its burn has dealt damage once and burns once more.</summary>
+        public bool BurnLingered { get; internal set; }
+        /// <summary>Burn that Fire Shield gave it during its own turn: that much waits for the end of its next turn.</summary>
+        public int BurnHeld { get; internal set; }
         /// <summary>One-off attack bonus for the next attack (Scroll of Attack).</summary>
         public int NextAttackBonus { get; internal set; }
         /// <summary>M6 pairing: the unit stacked underneath this one (attacks with it, takes spilled damage).</summary>
@@ -182,6 +192,15 @@ namespace Hommage.Core.Combat
         public List<StartCast> StartBuffs;
         /// <summary>Talisman of Resolve: the first card this side plays is Immune.</summary>
         public bool FirstCardImmune;
+
+        // ---- Inferno (30 Dec) ----
+        /// <summary>Brimstone Vents level: at the start of each fight, Burn 1 on that many different random enemies.</summary>
+        public int VentLevel;
+        /// <summary>Order of Fire: Burn on enemies burns twice (LongBurn), or (variation) deals 1 more (HotBurn).</summary>
+        public bool LongBurn, HotBurn;
+        /// <summary>Heroes: Wildfire (a burning enemy's Burn passes on when it dies), Gate opener (the first summon goes to the
+        /// front), Conductor (the first summoner of each tier skips its first cooldown).</summary>
+        public bool Wildfire, FirstSummonFront, SkipFirstCooldownPerTier;
 
         public FightBonus Cast(int kind, int amount, int count, System.Func<UnitDef, bool> filter = null, bool random = false)
         {

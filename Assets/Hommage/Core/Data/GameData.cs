@@ -102,6 +102,18 @@ namespace Hommage.Core.Data
                 }
                 factions.Add(new FactionDef(fname, lines));
             }
+            // Summons (Inferno, 30 Dec): any unit by name, and the summon-only units ("summons": Hound, Cerberus)
+            // merged into what earlier loads registered (a test fixture without Inferno must not drop its summons)
+            var summons = new Dictionary<string, UnitDef>(Hommage.Core.Combat.Fight.SummonDefs, StringComparer.OrdinalIgnoreCase);
+            foreach (var f in factions) foreach (var u in f.Units) summons[u.Name] = u;
+            if (root.TryGetValue("summons", out var so) && so != null)
+                foreach (var s in AsList(so, "summons"))
+                {
+                    var o = AsObject(s, "summon");
+                    var d = ReadUnit(o, "Inferno", AsInt(Get(o, "tier"), "summon tier"), false);
+                    summons[d.Name] = d;
+                }
+            Hommage.Core.Combat.Fight.SummonDefs = summons;
             return new GameData(factions);
         }
 
