@@ -36,6 +36,8 @@ namespace Hommage.UnityUI
 
         [Tooltip("Hard AI v2: Data/value-net.json (position judge) and Data/hard-styles.json (strategy portfolio)")]
         public TextAsset valueNet, hardStyles;
+        [Tooltip("Inferno branch: the judge for Inferno's own turns (Data/value-net-inferno.json)")]
+        public TextAsset valueNetInferno;
 
         [Tooltip("Expert game plans (29 Dec): Data/ann-weights-early.json, Data/ann-weights-late.json and Data/strategy-book.json")]
         public TextAsset annWeightsEarly, annWeightsLate, strategyBook;
@@ -43,7 +45,7 @@ namespace Hommage.UnityUI
         [Tooltip("Seconds between activations when auto-playing a fight")]
         public float autoPlayDelay = 0.2f;   // pause after the animations of one step finish
 
-        static readonly string[] Factions = { "Humans", "Elves", "Orcs", "Undead", "Mages" };
+        static readonly string[] Factions = { "Humans", "Elves", "Orcs", "Undead", "Mages", "Inferno" };   // Inferno: branch faction-inferno
 
         static readonly Dictionary<string, string> Blurb = new Dictionary<string, string>
         {
@@ -52,6 +54,7 @@ namespace Hommage.UnityUI
             ["Orcs"] = "Heavy hitters, riders\nand cleaving trolls",
             ["Undead"] = "Endless hordes,\nreviving liches and reapers",
             ["Mages"] = "Gremlins, golems and genies;\nweakening spells and potions",
+            ["Inferno"] = "Summoned imps and hounds,\nfire from range and devils",
         };
 
         GameSession session;
@@ -210,7 +213,7 @@ namespace Hommage.UnityUI
         NeuralBrain hardBrain;
         ValueTable hardValues;
         OpeningBook hardBook;
-        ValueNet hardJudge;
+        ValueNet hardJudge, hardTailJudge;
         List<(string name, ValueTable table)> hardStyleTables;
         Dictionary<StrategyKind, NeuralBrain> hardStrategies;
         StrategyBook hardStrategyBook;
@@ -243,6 +246,8 @@ namespace Hommage.UnityUI
                     string vn = Text(valueNet, "Assets/Hommage/Data/value-net.json");
                     string hs = Text(hardStyles, "Assets/Hommage/Data/hard-styles.json");
                     if (!string.IsNullOrEmpty(vn) && !string.IsNullOrEmpty(hs)) { hardJudge = ValueNet.FromJson(vn); hardStyleTables = ValueTable.StylesFromJson(hs); }
+                    string vni = Text(valueNetInferno, "Assets/Hommage/Data/value-net-inferno.json");   // Inferno branch
+                    if (!string.IsNullOrEmpty(vni)) { var tj = ValueNet.FromJson(vni); if (tj.Inputs == new PositionFeatures(gameData).Count) hardTailJudge = tj; }
                     // the game plans (29 Dec): early and late networks and the strategy book (without them the Expert plays as before)
                     string we = Text(annWeightsEarly, "Assets/Hommage/Data/ann-weights-early.json"), wl = Text(annWeightsLate, "Assets/Hommage/Data/ann-weights-late.json");
                     string sbk = Text(strategyBook, "Assets/Hommage/Data/strategy-book.json");
@@ -255,7 +260,7 @@ namespace Hommage.UnityUI
                 Debug.Log(hardJudge != null ? $"[Hommage] Expert AI (Hard v2): search over {hardStyleTables.Count} styles with the position judge" : "[Hommage] Expert AI (Hard v1): network + opening book");
                 if (hardJudge != null)   // Hard AI v2 (23 Dec): search over strategy styles, judged by the position network
                     return new SearchAI(gameData, hardBrain, hardValues, hardJudge, hardStyleTables, "Expert AI")
-                        { Book = hardBook, OpponentModel = valueTable, Parallel = !Ui.Web, StrategyBrains = hardStrategies, StrategyBook = hardStrategyBook };
+                        { Book = hardBook, OpponentModel = valueTable, Parallel = !Ui.Web, StrategyBrains = hardStrategies, StrategyBook = hardStrategyBook, TailJudge = hardTailJudge };
                 return new NeuralAI(hardBrain, hardValues, "Expert AI") { Book = hardBook, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = valueTable };   // look-ahead: +5-10 points (22 Dec)
             }
             catch (Exception e)
@@ -745,7 +750,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r3012c";
+        const string RulesVersion = "r3012c-inferno";   // branch faction-inferno: never matches the main build online
 
         void PollOnline()
         {

@@ -125,6 +125,9 @@ namespace Hommage.Tools
                     case "--judge-hidden": JudgeHidden = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--judge-expert-weight": JudgeExpertWeight = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--judge-epochs": JudgeEpochs = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                    case "--judge-out": JudgeOut = Next(); break;   // Inferno branch: write the trained judge here
+                    case "--vents-highest": Hommage.Core.Combat.Fight.VentsHighestAttack = true; break;   // Inferno draft, Vents variation B
+                    case "--duels": Duels = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // Inferno branch: equal-gold unit duels, no AI
                     case "--b-dir": BDir = Next(); break;   // seat B = hard2 from this folder (value-net, styles, book, ann)
                     case "--b-rollouts": BRollouts = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--b-depth": BDepth = int.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -203,6 +206,7 @@ namespace Hommage.Tools
             if (explore) return Explore(projectRoot, values);
             if (grand) return Grand(projectRoot, values);
             if (retrainMain > 0) return RetrainMain(projectRoot, values, retrainMain);
+            if (Duels > 0) return RunDuels(projectRoot, Duels, config.Seed, outDir);
             if (hardMode != null) return Hard(projectRoot, values, hardMode, hardN, config.Seed);
             if (rateBank > 0) return RateBank(projectRoot, rateBank);
             if (cycleBank > 0) return CycleBank(projectRoot, values, cycleBank);
@@ -265,9 +269,11 @@ namespace Hommage.Tools
                 var styles = Hommage.Core.AI.ValueTable.StylesFromJson(File.ReadAllText(Path.Combine(dir, "hard-styles.json")));
                 var strat = LoadStrategies(dir, gameData, brain);
                 if (strat.book != null) Console.WriteLine($"Expert game plans: {strat.book.Entries.Count} hero matchups in the strategy book");
+                var tailJudge = TailJudge(dir, gameData);
+                if (tailJudge != null) Console.WriteLine("Inferno's turns: value-net-inferno.json");
                 Func<IPlayerController> make = () => new Hommage.Core.AI.SearchAI(gameData, brain, annBase, judge, styles)
                     { Book = book, OpponentModel = values, Rollouts = Hard2Rollouts, Depth = Hard2Depth, Margin = Hard2Margin, Variations = Hard2Variations,
-                      StrategyBrains = strat.brains, StrategyBook = strat.book };
+                      StrategyBrains = strat.brains, StrategyBook = strat.book, TailJudge = tailJudge };
                 config.ControllerA = make;
                 config.ControllerB = make;
                 BalanceTuner.Controller = make;
@@ -769,6 +775,63 @@ namespace Hommage.Tools
         }
         /// <summary>Judge training (--train-value): hidden units, copies of the Expert in the pool of AIs that make the games, epochs.</summary>
         static int JudgeHidden = 64, JudgeExpertWeight = 3, JudgeEpochs = 12;
+        static int Duels;
+
+        /// <summary>
+        /// Equal-gold duels (Inferno branch, 30 Dec): a unit's strength with no AI and no economy. Each unit fights every unit of
+        /// the same tier and kind (base or upgrade) in the other factions, both armies about GOLD gold (rounded to whole units),
+        /// Horde units in pairs, 100 fights each (alternating first side). Score = wins + half the draws.
+        /// </summary>
+        static int RunDuels(string root, int gold, ulong seed, string outDir)
+        {
+            var data = GameData.FromJson(File.ReadAllText(UnitsFile ?? Path.Combine(root, "Assets/Hommage/Data/units.json")));
+            var units = data.Factions.SelectMany(f => f.Units).ToList();
+            var rows = new System.Collections.Concurrent.ConcurrentBag<(UnitDef u, double score, int fights, string worst, string best)>();
+            System.Threading.Tasks.Parallel.ForEach(units, u =>
+            {
+                double s = 0; int n = 0;
+                var per = new List<(string, double)>();
+                foreach (var v in units)
+                {
+                    if (v.Faction == u.Faction || v.Tier != u.Tier || v.IsUpgrade != u.IsUpgrade) continue;
+                    int na = Math.Max(1, (int)Math.Round(gold / (double)Math.Max(1, u.Cost))), nb = Math.Max(1, (int)Math.Round(gold / (double)Math.Max(1, v.Cost)));
+                    var a = Enumerable.Repeat(u, na).ToArray();
+                    var b = Enumerable.Repeat(v, nb).ToArray();
+                    double sv = 0;
+                    for (int k = 0; k < 100; k++)
+                    {
+                        var fight = new Hommage.Core.Combat.Fight(a, b, k % 2, new SeededRng(seed + (ulong)k * 7919UL), stackSize: d => d.Horde ? 2 : 1, recordEvents: false);
+                        fight.Run();
+                        sv += fight.Result.Outcome == Hommage.Core.Combat.FightOutcome.AWins ? 1 : fight.Result.Outcome == Hommage.Core.Combat.FightOutcome.Draw ? 0.5 : 0;
+                    }
+                    per.Add((v.Name, sv / 100));
+                    s += sv; n += 100;
+                }
+                var sorted = per.OrderBy(p => p.Item2).ToList();
+                rows.Add((u, s / Math.Max(1, n), n, sorted.Count > 0 ? $"{sorted[0].Item1} {sorted[0].Item2:P0}" : "", sorted.Count > 0 ? $"{sorted[^1].Item1} {sorted[^1].Item2:P0}" : ""));
+            });
+            var sb = new System.Text.StringBuilder("faction,tier,unit,cost,score,fights,worst,best\n");
+            foreach (var r in rows.OrderBy(r => r.u.Tier).ThenBy(r => r.u.IsUpgrade).ThenBy(r => r.u.Faction))
+            {
+                string tier = r.u.Tier + (r.u.IsUpgrade ? ".5" : "");
+                Console.WriteLine($"T{tier,-4} {r.u.Faction,-8} {r.u.Name,-22} cost {r.u.Cost,2}  score {r.score:P0}   worst {r.worst,-24} best {r.best}");
+                sb.Append($"{r.u.Faction},{tier},{r.u.Name},{r.u.Cost},{r.score.ToString("0.###", CultureInfo.InvariantCulture)},{r.fights},{r.worst},{r.best}\n");
+            }
+            outDir ??= Path.Combine(root, "SimOutput");
+            Directory.CreateDirectory(outDir);
+            File.WriteAllText(Path.Combine(outDir, "duels.csv"), sb.ToString());
+            return 0;
+        }
+        static string JudgeOut;
+        /// <summary>Inferno branch: the judge for Inferno's turns (value-net-inferno.json beside value-net.json), if there is one
+        /// that reads every input.</summary>
+        static Hommage.Core.AI.ValueNet TailJudge(string dir, GameData data)
+        {
+            var p = Path.Combine(dir, "value-net-inferno.json");
+            if (!File.Exists(p)) return null;
+            var j = Hommage.Core.AI.ValueNet.FromJson(File.ReadAllText(p));
+            return j.Inputs == new Hommage.Core.AI.PositionFeatures(data).Count ? j : null;
+        }
         static double EasyValueShare = Hommage.Core.AI.Difficulty.EasyValueShare, MediumValueShare = Hommage.Core.AI.Difficulty.MediumValueShare;
 
         /// <summary>An Expert (SearchAI) from the AI files in <paramref name="dir"/>.</summary>
@@ -788,9 +851,10 @@ namespace Hommage.Tools
             var vPath = Path.Combine(dir, "ai-values.json");
             var model = File.Exists(vPath) ? Hommage.Core.AI.ValueTable.FromJson(File.ReadAllText(vPath)) : values;
             var strat = LoadStrategies(dir, gameData, brain);
+            var tailJudge = TailJudge(dir, gameData);
             return () => new Hommage.Core.AI.SearchAI(gameData, brain, annBase, judge, styles)
                 { Book = book, OpponentModel = model, Rollouts = rollouts, Depth = depth, Margin = margin, Variations = variations,
-                  StrategyBrains = strat.brains, StrategyBook = strat.book };
+                  StrategyBrains = strat.brains, StrategyBook = strat.book, TailJudge = tailJudge };
         }
         /// <summary>28 Dec: the network AI (Hard v1) for the ladder; with the old Expert's look-ahead when <paramref name="lookahead"/>.</summary>
         static Func<IPlayerController> MakeNeural(string dir, Hommage.Core.AI.ValueTable values, bool lookahead)
@@ -948,8 +1012,8 @@ namespace Hommage.Tools
                 int pi = xs[0].Length - 4;   // points difference feature
                 double accPts = vx.Select((v, k) => (v, k)).Where(t => vy[t.k] != 0.5 && t.v[pi] != 0).Average(t => (t.v[pi] > 0) == (vy[t.k] > 0.5) ? 1.0 : 0.0);
                 Console.WriteLine($"Baseline (whoever leads on points wins): accuracy {accPts:P1} on positions with a leader");
-                File.WriteAllText(judgePath, net.ToJson());
-                Console.WriteLine($"Saved {judgePath} [{T()}]");
+                File.WriteAllText(JudgeOut ?? judgePath, net.ToJson());
+                Console.WriteLine($"Saved {JudgeOut ?? judgePath} [{T()}]");
                 return 0;
             }
             if (mode == "variety")

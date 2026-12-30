@@ -34,6 +34,7 @@ namespace Hommage.EditorTools
             app.annBaseValues = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/ann-base-values.json");
             app.openingBook = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/opening-book.json");
             app.valueNet = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/value-net.json");
+            app.valueNetInferno = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/value-net-inferno.json");   // Inferno branch
             app.hardStyles = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/hard-styles.json");
             app.annWeightsEarly = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/ann-weights-early.json");   // Expert game plans (29 Dec)
             app.annWeightsLate = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/ann-weights-late.json");
@@ -65,7 +66,7 @@ namespace Hommage.EditorTools
             if (Application.isBatchMode) EditorApplication.Exit(s.result == BuildResult.Succeeded ? 0 : 1);
         }
 
-        public const string AndroidPath = "Builds/Android/Hommage.apk";
+        public const string AndroidPath = "Builds/Android/Hommage-Inferno.apk";   // Inferno branch: a separately named build
 
         /// <summary>
         /// Android test build (Plan Advanced M3): APK, IL2CPP, ARM64, debug-signed (no keystore needed), rotates between landscape and portrait.
@@ -75,7 +76,8 @@ namespace Hommage.EditorTools
         public static void BuildAndroid()
         {
             CreateScene();   // always: the scene is generated, and this wires the current data files (units, AI values, Hard AI)
-            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.hommage.prototype");
+            PlayerSettings.productName = "Hommage Inferno";   // Inferno branch: installs beside the main game, with its own saves
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.hommage.inferno");
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
@@ -110,6 +112,7 @@ namespace Hommage.EditorTools
         public static void BuildWebGL()
         {
             CreateScene();   // always: the scene is generated, and this wires the current data files (units, AI values, Hard AI)
+            PlayerSettings.productName = "Hommage Inferno";   // Inferno branch: its own browser storage
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
             PlayerSettings.WebGL.decompressionFallback = false;
             PlayerSettings.WebGL.threadsSupport = false;

@@ -105,7 +105,9 @@ namespace Hommage.Core.Data
             // Summons (Inferno, 30 Dec): any unit by name, and the summon-only units ("summons": Hound, Cerberus)
             // merged into what earlier loads registered (a test fixture without Inferno must not drop its summons)
             var summons = new Dictionary<string, UnitDef>(Hommage.Core.Combat.Fight.SummonDefs, StringComparer.OrdinalIgnoreCase);
-            foreach (var f in factions) foreach (var u in f.Units) summons[u.Name] = u;
+            // a copy of each unit (same stats and keywords, its own identity), so the sim's unit stats count only bought units
+            foreach (var f in factions) foreach (var u in f.Units)
+                summons[u.Name] = new UnitDef(u.Name, u.Faction, u.Tier, u.IsUpgrade, u.Cost, u.Attack, u.Health, u.Keywords) { Line = u.Line };
             if (root.TryGetValue("summons", out var so) && so != null)
                 foreach (var s in AsList(so, "summons"))
                 {
