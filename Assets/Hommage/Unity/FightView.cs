@@ -724,6 +724,19 @@ namespace Hommage.UnityUI
                     }
                     break;
                 }
+                case FightEventType.Spent:
+                {
+                    // A One Use card (the Catapult, user 30 Dec) has fired: it lifts away and leaves the table.
+                    int s = e.Actor.Side;
+                    if (actor == e.Actor) actor = null;
+                    if (!widgets.TryGetValue(e.Actor, out var w)) break;
+                    yield return Tween(0.2f, x => { w.Group.alpha = 1 - x; w.Lift.anchoredPosition = new Vector2(0, 40 * x); w.Lift.localScale = Vector3.one * (1 - 0.15f * x); });
+                    display[s].Remove(e.Actor);
+                    widgets.Remove(e.Actor);
+                    Destroy(w.Root.gameObject);
+                    yield return Wait(0.05f);
+                    break;
+                }
                 case FightEventType.Status:
                 {
                     // A buff or debuff: the card shows it, and a small label floats up.

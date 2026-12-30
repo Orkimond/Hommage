@@ -233,21 +233,26 @@ namespace Hommage.Core.Tests
         [Test]
         public void BoneMasonry_CountsTheEnemysDeathsInTheFight()
         {
-            var rules = Rules();
-            rules.KeepFights = true;
-            var g = new Game(T.Data.Faction("Undead"), T.Data.Faction("Humans"),
-                new ScriptedController(t => { t.TryApply(TurnAction.BuildExtra(Extras.BoneMasonry)); foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
-                new ScriptedController(t => { foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
-                rules, new SeededRng(3));
-            g.BeginRound();
-            g.RunController(0); g.RunController(1);
-            var p = g.Players[0];
-            var fight = g.BeginFight();
-            fight.Run();
-            g.EndRound();
-            int deaths = fight.Deaths[1];
-            Assert.That(deaths, Is.GreaterThan(0));
-            Assert.That(p.Corpses, Is.EqualTo(System.Math.Min(30, deaths)), "a corpse for each enemy unit that died");
+            int fightsWithDeaths = 0;
+            for (ulong seed = 1; seed <= 8; seed++)   // 30 Dec: against Elves (Spearmen 1/2 outlast round-1 Skeletons)
+            {
+                var rules = Rules();
+                rules.KeepFights = true;
+                var g = new Game(T.Data.Faction("Undead"), T.Data.Faction("Elves"),
+                    new ScriptedController(t => { t.TryApply(TurnAction.BuildExtra(Extras.BoneMasonry)); foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
+                    new ScriptedController(t => { foreach (var a in t.LegalActions().Where(a => a.Kind == TurnActionKind.Buy)) t.TryApply(a); }),
+                    rules, new SeededRng(seed));
+                g.BeginRound();
+                g.RunController(0); g.RunController(1);
+                var p = g.Players[0];
+                var fight = g.BeginFight();
+                fight.Run();
+                g.EndRound();
+                int deaths = fight.Deaths[1];
+                if (deaths > 0) fightsWithDeaths++;
+                Assert.That(p.Corpses, Is.EqualTo(System.Math.Min(30, deaths)), "a corpse for each enemy unit that died");
+            }
+            Assert.That(fightsWithDeaths, Is.GreaterThan(0));
         }
 
         [Test]
@@ -350,6 +355,30 @@ namespace Hommage.Core.Tests
             Assert.That(Extras.Cost(r, Extras.Named(Extras.Ballista)), Is.EqualTo(6));
             Assert.That(Extras.Cost(r, Extras.Named(Extras.FirstAidTent)), Is.EqualTo(3));
             Assert.That(Extras.Cost(r, Extras.Named(Extras.Catapult)), Is.EqualTo(1), "29 Dec: 2 less");
+        }
+
+        [Test]
+        public void Machines_CanBeBoughtAgain_EachOneDearer()
+        {
+            var g = NewGame("Humans");
+            g.BeginRound();
+            var p = g.Players[0];
+            var t = g.BuyTurn(0);
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.Workshop)));
+            foreach (int price in new[] { 1, 2, 3 })
+            {
+                Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.Catapult)), Is.EqualTo(price));
+                int gold = p.Gold;
+                Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.Catapult)));
+                Assert.That(gold - p.Gold, Is.EqualTo(price));
+            }
+            Assert.That(p.ExtraCount(Extras.Catapult), Is.EqualTo(3));
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.Ballista)) && t.TryApply(TurnAction.BuildExtra(Extras.Ballista)));
+            Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.Ballista)), Is.EqualTo(8), "6, 7, then 8");
+            Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.FirstAidTent)), Is.EqualTo(3), "each kind counts on its own");
+            var fb = Game.BonusFor(p);
+            Assert.That((fb.Catapults, fb.Ballistas, fb.Tents), Is.EqualTo((3, 2, 0)));
+            Assert.That(t.CanApply(TurnAction.BuildExtra(Extras.Workshop)), Is.False, "the Workshop itself only once");
         }
 
         [Test]

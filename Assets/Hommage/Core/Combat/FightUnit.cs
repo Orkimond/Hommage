@@ -150,12 +150,15 @@ namespace Hommage.Core.Combat
         public bool RiverFord;
 
         // ---- Faction workshop-style buildings (23 Dec) ----
-        /// <summary>Workshop Ballista: the first enemy each fight left on 1 health after being attacked is shot and killed.</summary>
-        public bool Ballista;
-        /// <summary>Workshop First Aid Tent: the first allied unit each fight injured (not killed) by an attack is healed 1.</summary>
-        public bool FirstAidTent;
-        /// <summary>Workshop Catapult: when this side's deck runs out, a 1-attack hit with Sweep on the enemy front unit.</summary>
-        public bool Catapult;
+        /// <summary>Workshop Ballistas: the first enemy each fight left on 1 health after being attacked is shot and killed, one
+        /// enemy per Ballista (user, 30 Dec: machines can be bought more than once).</summary>
+        public int Ballistas;
+        /// <summary>Workshop First Aid Tents: the first allied unit each fight injured (not killed) by an attack is healed 1, one
+        /// unit per Tent.</summary>
+        public int Tents;
+        /// <summary>Workshop Catapults (user, 30 Dec): one card each, shuffled into the deck: Fast and One Use, a 1-attack hit with
+        /// Sweep on the enemy front unit when it comes up (it used to be one hit when the deck ran out).</summary>
+        public int Catapults;
         /// <summary>Elves' Tree of Life: units of tier 1..this get +1 health (0 = none).</summary>
         public int LowTierHealthUpTo;
         /// <summary>Orc potions (this fight only): Bigness (+1 health to all units), Bravery (every unit has at least Giant Slayer 1).</summary>
@@ -222,8 +225,18 @@ namespace Hommage.Core.Combat
         public FightUnit Waiting { get; internal set; }
         public int WaitingAttacks { get; internal set; }
 
-        /// <summary>Out of the fight: nothing on the table and nothing left to play.</summary>
-        public bool IsOut => Queue.Count == 0 && Deck.Count == 0 && SetAsideShield == null;
+        /// <summary>Out of the fight: nothing on the table and nothing left to play but One Use cards (Catapults can't fight on
+        /// their own).</summary>
+        public bool IsOut => Queue.Count == 0 && SetAsideShield == null && !HasUnitCards;
+
+        bool HasUnitCards
+        {
+            get
+            {
+                for (int i = 0; i < Deck.Count; i++) if (!Deck[i].Def.OneUse) return true;
+                return false;
+            }
+        }
 
         internal FightSide(int index) { Index = index; }
     }

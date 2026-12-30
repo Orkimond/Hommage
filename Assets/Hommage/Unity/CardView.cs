@@ -51,6 +51,8 @@ namespace Hommage.UnityUI
             ["Immune"] = "Immune N: debuffs on it are N smaller (Vulnerable 2 on Immune 1 lands as Vulnerable 1); Blind and Slow are blocked. The Plague passes it by.",
             ["Enrage"] = "Enrage: each time it takes damage and lives, +1 attack for the rest of the fight.",
             ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
+            ["Fast"] = "Fast: when this card comes up it acts at once, and your next card plays straight after it in the same turn.",
+            ["One"] = "One Use: it fires when it comes up, then leaves the fight. It never goes on the table, so it can't be hit; if nothing is on the enemy table yet, it goes to the bottom of your deck.",
             ["Long"] = "Long Reach: Flying enemies don't protect against it: it attacks a Flying unit instead of attacking past it (Ranged units still protect).",
             ["Headshot"] = "Headshot: if a hit with +1 attack that ignores armor would kill the target, the hit does that; otherwise it hits normally. It counts headshots when looking for an enemy it can kill.",
             ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: the next hit on it deals X more damage, added before armor. Burn X: it takes X damage after its next turn, ignoring armor; a heal or revive on it puts the burn out instead of healing. Blind: its next attack is not ranged. Slow: its next attack is not flying or mounted.",
@@ -114,6 +116,18 @@ namespace Hommage.UnityUI
 
         /// <summary>The unit's picture from Resources/UnitArt, or null.</summary>
         public static Texture2D ArtFor(string unit) => Art(unit);
+
+        /// <summary>A card's picture: its unit art, or for a machine card (the Workshop's Catapult, 30 Dec) its Workshop picture.</summary>
+        static Texture2D ArtFor(UnitDef u)
+        {
+            var t = Art(u.Name);
+            if (t != null || !IsMachine(u)) return t;
+            if (!art.TryGetValue("machine:" + u.Name, out t)) art["machine:" + u.Name] = t = Resources.Load<Texture2D>("BuildingArt/Humans " + u.Name);
+            return t;
+        }
+
+        /// <summary>A Workshop machine played as a card: no price, no tier.</summary>
+        static bool IsMachine(UnitDef u) => u.Faction == "Machine";
 
         static Texture2D Art(string unit)
         {
@@ -184,7 +198,7 @@ namespace Hommage.UnityUI
 
             // Art first, so the name and cost sit on top of it. The pictures are cut-outs (transparent), so they take the
             // whole top half of the card on a soft glow in the faction's colour (24 Dec: bigger, crisper creature art).
-            var tex = Art(u.Name);
+            var tex = ArtFor(u);
             RectTransform artRect;
             if (tex != null)
             {
@@ -207,7 +221,7 @@ namespace Hommage.UnityUI
                 var box = Ui.Box(card, Color.Lerp(Ui.Page, Ui.CardColor(u.Faction), 0.6f), "Art");
                 artRect = box.rectTransform;
                 Ui.Stretch(Ui.Label(box.transform, $"<b>{Monogram(u.Name)}</b>", small ? 20 : 28, Color.Lerp(Ui.Ink, Ui.FactionColor(u.Faction), 0.25f), TextAnchor.MiddleCenter).rectTransform);
-                var tier = Ui.Label(box.transform, "T" + u.TierLabel, 10, Ui.Muted, TextAnchor.LowerRight);
+                var tier = Ui.Label(box.transform, IsMachine(u) ? "" : "T" + u.TierLabel, 10, Ui.Muted, TextAnchor.LowerRight);
                 Ui.Stretch(tier.rectTransform, 2, 2, 4, 2);
                 Ui.Place(artRect, 0, 0.5f, 1, 0.82f, 4, 2, 4, 2);
             }
@@ -225,7 +239,8 @@ namespace Hommage.UnityUI
             cost.rectTransform.anchorMin = cost.rectTransform.anchorMax = new Vector2(1, 1);
             cost.rectTransform.anchoredPosition = new Vector2(-coin / 2 - 1, -coin / 2 - 1);
             Ui.Stretch(Ui.Label(cost.transform, $"<b>{u.Cost}</b>", Mathf.RoundToInt(coin * 0.5f), new Color(0.25f, 0.16f, 0.02f), TextAnchor.MiddleCenter).rectTransform);
-            if (tex != null)
+            if (IsMachine(u)) cost.gameObject.SetActive(false);
+            if (tex != null && !IsMachine(u))
             {
                 var tierTag = Ui.Label(card, "T" + u.TierLabel, 10, new Color(1, 1, 1, 0.75f), TextAnchor.LowerRight);
                 Ui.Place(tierTag.rectTransform, 0.6f, 0.5f, 1, 0.62f, 0, 2, 6, 0);
@@ -337,7 +352,7 @@ namespace Hommage.UnityUI
                 // the picture fills the top two thirds
                 var artBox = Ui.Box(card, Color.Lerp(Ui.Page, Ui.CardColor(u.Faction), 0.7f), "Art");
                 Ui.Place(artBox.rectTransform, 0, 0.36f, 1, 1, 3, 2, 3, 3);
-                var tex = Art(u.Name);
+                var tex = ArtFor(u);
                 if (tex != null)
                 {
                     var glow = Ui.Box(artBox.transform, Color.Lerp(Ui.CardColor(u.Faction), Color.white, 0.25f) * new Color(1, 1, 1, 0.5f), "Glow");

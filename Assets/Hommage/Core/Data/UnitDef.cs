@@ -80,6 +80,12 @@ namespace Hommage.Core.Data
         public bool LongReach { get; private set; }
         /// <summary>Headshot (user, 27 Dec): if a hit with +1 attack that ignores armor would kill the target, the hit does that.</summary>
         public bool Headshot { get; private set; }
+        /// <summary>Fast (the Workshop's Catapult, user 30 Dec): when this card comes up it acts at once and the side goes on to
+        /// its next card (or its back unit) in the same turn: it doesn't take up the turn.</summary>
+        public bool Fast { get; private set; }
+        /// <summary>One Use (the Catapult, user 30 Dec): the card fires when it comes up and then leaves the fight. It never goes
+        /// on the table, so it can't be hit, and a side left with only One Use cards is out.</summary>
+        public bool OneUse { get; private set; }
         // ---- Mages (24 Dec, the user's Tower-inspired design): debuffs on hit, buffs for allies ----
         /// <summary>Applies Weak X / Vulnerable X / Burn X: each hit gives the target that debuff.</summary>
         public int AppliesWeak { get; private set; }
@@ -224,6 +230,8 @@ namespace Hommage.Core.Data
                 case "harass": Harass = true; break;
                 case "longreach": LongReach = true; break;
                 case "headshot": Headshot = true; break;
+                case "fast": Fast = true; break;
+                case "oneuse": OneUse = true; break;
                 case "appliesweak": AppliesWeak = Require(number, text); break;
                 case "appliesvulnerable": AppliesVulnerable = Require(number, text); break;
                 case "appliesburn": AppliesBurn = Require(number, text); break;

@@ -157,6 +157,8 @@ namespace Hommage.Core.Economy
         readonly HashSet<string> extras = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, int> extraBuiltRound = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         readonly HashSet<string> potions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Workshop machines owned, by name (user, 30 Dec: they can be bought more than once).</summary>
+        readonly Dictionary<string, int> machineCount = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         /// <summary>The battlefield this round (shared by both players; set by the game), and the last round it lasts.</summary>
         public BattlefieldDef Battlefield { get; internal set; }
         public int BattlefieldLastRound { get; internal set; }
@@ -285,6 +287,8 @@ namespace Hommage.Core.Economy
         public int SellPrice(UnitDef unit) => Selling == SellEvent.AnyAtHalfPrice ? Math.Max(1, UnitPrice(unit) / 2) : UnitPrice(unit);
         internal void OpenSelling(SellEvent kind) { Selling = kind; SellsLeft = kind == SellEvent.OneAtFullPrice ? 1 : kind == SellEvent.AnyAtHalfPrice ? int.MaxValue : 0; }
         public bool HasExtra(string name) => extras.Contains(name);
+        /// <summary>How many of this extra you have: a Workshop machine can be bought again (user, 30 Dec); anything else 0 or 1.</summary>
+        public int ExtraCount(string name) => machineCount.TryGetValue(name, out int n) ? n : extras.Contains(name) ? 1 : 0;
         public int ExtraBuiltRound(string name) => extraBuiltRound.TryGetValue(name, out int r) ? r : 0;
         public IEnumerable<string> ExtrasBuilt => extras;
         /// <summary>Potions bought for this round's fight.</summary>
@@ -297,6 +301,7 @@ namespace Hommage.Core.Economy
             var e = Extras.Named(name);
             if (e == null) return 0;
             int c = Extras.Cost(rules, e);
+            if (e.Machine) c += ExtraCount(name);   // each machine 1 dearer for every one of its kind you have (user, 30 Dec)
             if (Hero != null && Hero.ExtraCostDelta.TryGetValue(name, out int d)) c += d;   // e.g. Archmagus: Guild levels cheaper
             if (!e.Potion && HasExtra(Extras.Mine)) c -= rules.MineDiscount;   // Mine: buildings 1 less
             if (CompassBuilding(e) && HasItem(i => i.Compass)) c -= 1;   // Golden Compass
@@ -354,6 +359,7 @@ namespace Hommage.Core.Economy
             foreach (var x in crystals) c.crystals.Add(x.Copy());
             foreach (var e in extras) c.extras.Add(e);
             foreach (var kv in extraBuiltRound) c.extraBuiltRound[kv.Key] = kv.Value;
+            foreach (var kv in machineCount) c.machineCount[kv.Key] = kv.Value;
             foreach (var e in potions) c.potions.Add(e);
             c.army.AddRange(army);
             Array.Copy(building, c.building, building.Length);
@@ -370,6 +376,65 @@ namespace Hommage.Core.Economy
             c.items.AddRange(items);
             c.ItemHistory.AddRange(ItemHistory);
             return c;
+        }
+
+        // ---------- the shop's Undo (user, 30 Dec) ----------
+
+        /// <summary>An exact copy of this player's state, to put back with <see cref="RestoreFrom"/>: the look-ahead's
+        /// <see cref="Clone"/> plus what only the screen uses (this round's pool gains, the AI's plan note).</summary>
+        internal PlayerState Snapshot()
+        {
+            var c = Clone(rules);
+            c.bankGains.AddRange(bankGains);
+            c.StrategyNote = StrategyNote;
+            return c;
+        }
+
+        /// <summary>
+        /// Puts a <see cref="Snapshot"/> of this player back, in place (the screen and the game keep holding this object).
+        /// Every field: a test compares them all by reflection, so a new field must be added here and in Clone.
+        /// </summary>
+        internal void RestoreFrom(PlayerState s)
+        {
+            if (s == null || s == this) return;
+            if (s.Index != Index || s.Faction != Faction) throw new ArgumentException("not a snapshot of this player");
+            Gold = s.Gold; Points = s.Points; Hero = s.Hero; PendingOffer = s.PendingOffer; SingleUnitBuffs = s.SingleUnitBuffs;
+            Round = s.Round; Corpses = s.Corpses; CampOffer = s.CampOffer; MerchantOffer = s.MerchantOffer; Battlefield = s.Battlefield;
+            BattlefieldLastRound = s.BattlefieldLastRound; Selling = s.Selling; SellsLeft = s.SellsLeft; RoundIncome = s.RoundIncome;
+            HarvestDeaths = s.HarvestDeaths; EconomyNews = s.EconomyNews; StrategyNote = s.StrategyNote;
+            FrozenCamp = s.FrozenCamp; FrozenCampRound = s.FrozenCampRound; FrozenMerchant = s.FrozenMerchant; FrozenMerchantRound = s.FrozenMerchantRound;
+            hallNext = s.hallNext; CorpsesForBuildings = s.CorpsesForBuildings; guildHires = s.guildHires; loanRound = s.loanRound;
+            Array.Copy(s.guildSlots, guildSlots, GuildSlotCount);
+            guildRng = s.guildRng?.Copy();
+            hallRng = s.hallRng?.Copy();
+            Refill(army, s.army); Refill(items, s.items); Refill(ItemHistory, s.ItemHistory); Refill(bankGains, s.bankGains);
+            Refill(loans, s.loans); Refill(deposits, s.deposits);
+            crystals.Clear();
+            foreach (var x in s.crystals) crystals.Add(x.Copy());
+            extras.Clear(); extras.UnionWith(s.extras);
+            potions.Clear(); potions.UnionWith(s.potions);
+            waystoneTicked.Clear(); waystoneTicked.UnionWith(s.waystoneTicked);
+            extraBuiltRound.Clear();
+            foreach (var kv in s.extraBuiltRound) extraBuiltRound[kv.Key] = kv.Value;
+            machineCount.Clear();
+            foreach (var kv in s.machineCount) machineCount[kv.Key] = kv.Value;
+            Array.Copy(s.building, building, building.Length);
+            Array.Copy(s.upgradeBuilding, upgradeBuilding, upgradeBuilding.Length);
+            Array.Copy(s.builtRound, builtRound, builtRound.Length);
+            Array.Copy(s.upgradeBuiltRound, upgradeBuiltRound, upgradeBuiltRound.Length);
+            Array.Copy(s.pool, pool, pool.Length);
+            Array.Copy(s.factionBuilding, factionBuilding, factionBuilding.Length);
+            Array.Copy(s.factionBuiltRound, factionBuiltRound, factionBuiltRound.Length);
+            Array.Copy(s.growthStart, growthStart, growthStart.Length);
+            Array.Copy(s.earlyGrowth, earlyGrowth, earlyGrowth.Length);
+            Array.Copy(s.watchPending, watchPending, watchPending.Length);
+            fightDefs.Clear();   // a cache of buffed unit cards: built again when needed
+        }
+
+        static void Refill<T>(List<T> to, List<T> from)
+        {
+            to.Clear();
+            to.AddRange(from);
         }
 
         // ---------- heroes and items ----------
@@ -755,7 +820,7 @@ namespace Hommage.Core.Economy
                     var e = Extras.Named(a.Extra);
                     if (e == null || !Extras.For(Faction.Name, rules).Contains(e)) { reason = $"{a.Extra} is not in this game for {Faction.Name}"; return false; }
                     if (e.Requires != null && !HasExtra(e.Requires)) { reason = $"{e.Name} needs the {e.Requires}"; return false; }
-                    if (e.Potion ? potions.Contains(e.Name) : extras.Contains(e.Name)) { reason = $"{e.Name} already {(e.Potion ? "bought this round" : "built")}"; return false; }
+                    if (e.Potion ? potions.Contains(e.Name) : !e.Machine && extras.Contains(e.Name)) { reason = $"{e.Name} already {(e.Potion ? "bought this round" : "built")}"; return false; }
                     break;
                 }
                 case TurnActionKind.GraveUpgrade:
@@ -843,8 +908,9 @@ namespace Hommage.Core.Economy
                     if (Extras.Named(a.Extra).Potion) potions.Add(a.Extra);
                     else
                     {
+                        if (Extras.Named(a.Extra).Machine) machineCount[a.Extra] = (machineCount.TryGetValue(a.Extra, out int had) ? had : 0) + 1;
+                        if (!extras.Contains(a.Extra)) extraBuiltRound[a.Extra] = round;   // the first one's round
                         extras.Add(a.Extra);
-                        extraBuiltRound[a.Extra] = round;
                         if (string.Equals(a.Extra, Extras.RecruitingHall, StringComparison.OrdinalIgnoreCase)) hallNext = 0;
                         if (string.Equals(a.Extra, Extras.MercenaryGuild, StringComparison.OrdinalIgnoreCase)) FillGuild(round);
                     }

@@ -484,7 +484,7 @@ namespace Hommage.Core.AI
                 }
                 return o;
             }
-            bool Open(ExtraDef e) => e.Potion ? !p.HasPotion(e.Name) : !p.HasExtra(e.Name);
+            bool Open(ExtraDef e) => e.Potion ? !p.HasPotion(e.Name) : e.Machine || !p.HasExtra(e.Name);   // machines: one more a turn at most
             // Anything buyable now (no requirement, or its requirement owned) is a group, together with every subset of what
             // it unlocks next (Workshop + machines, Potion Tent + potions, a Mages Guild level + the next level).
             foreach (var e in extras.Where(x => (x.Requires == null || p.HasExtra(x.Requires)) && Open(x) && !(noEconomy && x.FactionEconomy)))

@@ -75,6 +75,13 @@ namespace Hommage.Core.Economy
             taken.Add(a);
         }
 
+        /// <summary>The shop's Undo (user, 30 Dec): forget the actions after the first <paramref name="count"/> (the player's
+        /// state is put back separately).</summary>
+        internal void UndoTo(int count)
+        {
+            if (count >= 0 && count < taken.Count) taken.RemoveRange(count, taken.Count - count);
+        }
+
         /// <summary>Applies the action if legal; returns whether it did.</summary>
         public bool TryApply(TurnAction a)
         {

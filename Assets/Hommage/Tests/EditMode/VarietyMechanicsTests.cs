@@ -1,5 +1,7 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Hommage.Core.AI;
 using Hommage.Core.Combat;
 using Hommage.Core.Data;
@@ -110,7 +112,7 @@ namespace Hommage.Core.Tests
         [Test]
         public void Ballista_FinishesTheFirstEnemyLeftOnOneHealth_OncePerFight()
         {
-            var f = WithBonus(new[] { U("Hitter", 2, 9) }, new[] { U("T", 0, 3), U("T2", 0, 3) }, new FightBonus { Ballista = true });
+            var f = WithBonus(new[] { U("Hitter", 2, 9) }, new[] { U("T", 0, 3), U("T2", 0, 3) }, new FightBonus { Ballistas = 1 });
             LayOut(f, 1);
             f.Step();
             Assert.That(f.Events.Any(e => e.Type == FightEventType.Machine && e.Actor.Def.Name == "Ballista"));
@@ -121,7 +123,7 @@ namespace Hommage.Core.Tests
         [Test]
         public void FirstAidTent_HealsTheFirstInjuredUnitOnce()
         {
-            var f = WithBonus(new[] { U("Hitter", 1, 9) }, new[] { U("T", 0, 5) }, null, new FightBonus { FirstAidTent = true });
+            var f = WithBonus(new[] { U("Hitter", 1, 9) }, new[] { U("T", 0, 5) }, null, new FightBonus { Tents = 1 });
             LayOut(f, 1);
             f.Step();
             Assert.That(T.Find(f, "T").Health, Is.EqualTo(5), "hit for 1, healed 1");
@@ -129,13 +131,84 @@ namespace Hommage.Core.Tests
             Assert.That(T.Find(f, "T").Health, Is.EqualTo(4), "the tent works once per fight");
         }
 
+        // ---- user, 30 Dec: machines can be bought again; the Catapult is a Fast, One Use card ----
+
         [Test]
-        public void Catapult_HitsTheFrontEnemyWhenTheDeckRunsOut()
+        public void Ballistas_EachShootOneEnemyAFight()
         {
-            var f = WithBonus(new[] { U("Only", 0, 9) }, new[] { U("T", 0, 5) }, new FightBonus { Catapult = true });
+            foreach (int n in new[] { 1, 2 })
+            {
+                var f = WithBonus(new[] { U("Hitter", 2, 9, "Attacks 2") }, new[] { U("T", 0, 3), U("T2", 0, 3), U("T3", 0, 3) }, new FightBonus { Ballistas = n });
+                LayOut(f, 1);
+                f.Step();   // two hits, each leaves its target on 1
+                Assert.That(f.Deaths[1], Is.EqualTo(n), $"{n} Ballista(s)");
+            }
+        }
+
+        [Test]
+        public void FirstAidTents_EachHealOneUnitAFight()
+        {
+            var f = WithBonus(new[] { U("Hitter", 1, 9) }, new[] { U("T", 0, 5) }, null, new FightBonus { Tents = 2 });
             LayOut(f, 1);
-            f.Step();   // A plays its last card: the Catapult fires
-            Assert.That(T.Find(f, "T").Health, Is.EqualTo(4));
+            f.Step(); f.Step(); f.Step();
+            Assert.That(T.Find(f, "T").Health, Is.EqualTo(5), "two hits, both healed");
+            f.Step(); f.Step();
+            Assert.That(T.Find(f, "T").Health, Is.EqualTo(4), "no tent left");
+        }
+
+        [Test]
+        public void Catapults_FromTheWorkshop_AreCardsInTheDeck()
+        {
+            var f = WithBonus(new[] { U("Foot", 1, 9) }, new[] { U("T", 0, 5) }, new FightBonus { Catapults = 2 });
+            Assert.That(f.A.Deck.Count(u => u.Def.OneUse && u.Def.Fast && u.Def.Sweep), Is.EqualTo(2));
+            Assert.That(f.A.Deck.Count, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Catapult_FiresAtTheFront_LeavesTheFight_AndTheNextCardPlaysInTheSameTurn()
+        {
+            var f = F(new[] { Fight.CatapultDef, U("Foot", 1, 9) }, new[] { U("T", 0, 5) });
+            LayOut(f, 1);
+            f.Step();
+            Assert.That(T.Find(f, "T").Health, Is.EqualTo(3), "Catapult 1, then Foot 1, in one turn");
+            Assert.That(QueueNames(f, 0), Is.EqualTo(new[] { "Foot" }), "the Catapult left the fight");
+            Assert.That(f.A.Deck, Is.Empty);
+            Assert.That(f.ActiveSide, Is.EqualTo(1), "one turn used");
+            var kinds = f.Events.Where(e => e.Actor != null && e.Actor.Def == Fight.CatapultDef).Select(e => e.Type).ToArray();
+            Assert.That(kinds, Is.EqualTo(new[] { FightEventType.Played, FightEventType.Machine, FightEventType.Spent }));
+        }
+
+        [Test]
+        public void Catapult_SweepsAPair()
+        {
+            var pair = U("Pair", 0, 5);
+            var f = new Fight(new[] { Fight.CatapultDef, U("Foot", 0, 9) }, new[] { pair, pair }, 1, stackSize: d => d == pair ? 2 : 1);
+            f.Step();   // B plays a pair (nothing to hit: it waits)
+            f.Step();   // A's Catapult hits the pair's top for 1, +1 Sweep
+            Assert.That(f.Events.First(e => e.Type == FightEventType.Machine).Amount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Catapult_WithNothingToHit_GoesToTheBottomOfTheDeck()
+        {
+            var f = F(new[] { Fight.CatapultDef, U("Foot", 1, 9) }, new[] { U("T", 0, 5) });
+            f.Step();   // B's table is empty: the Catapult goes under, Foot plays (and waits)
+            Assert.That(f.A.Deck.Select(u => u.Def.Name), Is.EqualTo(new[] { "Catapult" }));
+            Assert.That(QueueNames(f, 0), Is.EqualTo(new[] { "Foot" }));
+            f.Step();   // B plays T; the waiting Foot strikes it (5 -> 4)
+            f.Step();   // A: the Catapult fires (4 -> 3), then Foot attacks from the back (3 -> 2)
+            Assert.That(f.A.Deck, Is.Empty);
+            Assert.That(T.Find(f, "T").Health, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Catapult_CannotFightOnItsOwn()
+        {
+            var f = F(new[] { U("Foot", 1, 1), Fight.CatapultDef }, new[] { U("Killer", 5, 9) }, 1);
+            LayOut(f, 1);
+            f.Run();   // Killer waits, kills Foot as it is played; A has only the Catapult left
+            Assert.That(f.Result.Outcome, Is.EqualTo(FightOutcome.BWins));
+            Assert.That(f.A.IsOut);
         }
 
         [Test]
@@ -631,6 +704,111 @@ namespace Hommage.Core.Tests
             Assert.That(again.Replay(s.Journal.ToList(), new ValueAI(values)), Is.True);
             Assert.That(again.Player(GameSession.You).Summary(), Is.EqualTo(summary));
             Assert.That(again.Player(GameSession.You).Army, Does.Contain(merc));
+        }
+
+        // ---- the shop's Undo (user, 30 Dec) ----
+
+        [Test]
+        public void Undo_TakesBackTheLastAction()
+        {
+            var values = ValueTable.Default(T.Data);
+            var s = new GameSession(T.Data, new ValueAI(values));
+            s.StartGame("Humans", "Orcs", 77, yourHero: "Arthur");
+            var you = s.Player(GameSession.You);
+            string before = you.Summary();
+            int gold = you.Gold, journal = s.Journal.Count;
+            Assert.That(s.CanUndo, Is.False);
+            Assert.That(s.Apply(TurnAction.BuildExtra(Extras.Workshop)), s.Message);
+            Assert.That(s.UndoLabel, Is.EqualTo("build the Workshop"));
+            Assert.That(s.Undo());
+            Assert.That(you.Gold, Is.EqualTo(gold));
+            Assert.That(you.HasExtra(Extras.Workshop), Is.False);
+            Assert.That(you.Summary(), Is.EqualTo(before));
+            Assert.That(s.TakenThisTurn, Is.Empty);
+            Assert.That(s.Journal.Count, Is.EqualTo(journal), "a saved game resumes without it");
+            Assert.That(s.CanUndo, Is.False);
+            Assert.That(s.Apply(TurnAction.BuildExtra(Extras.Workshop)), s.Message);
+            Assert.That(s.Apply(TurnAction.BuildExtra(Extras.Catapult)), s.Message);
+            Assert.That(s.Undo() && s.Undo(), "two steps back");
+            Assert.That(you.Gold, Is.EqualTo(gold));
+            Assert.That(s.Apply(TurnAction.BuildExtra(Extras.Workshop)), s.Message);
+            s.EndTurn();
+            Assert.That(s.CanUndo, Is.False, "not once the turn has ended");
+        }
+
+        [Test]
+        public void Undo_ThenReplay_GivesTheSameGame()
+        {
+            var values = ValueTable.Default(T.Data);
+            foreach (var faction in new[] { "Humans", "Elves", "Orcs", "Undead", "Mages" })
+            {
+                var s = new GameSession(T.Data, new ValueAI(values));
+                s.StartGame(faction, "Elves", 300 + (ulong)faction.Length);
+                var rng = new SeededRng(5 + (ulong)faction.Length);
+                int undone = 0;
+                for (int round = 0; round < 9 && s.Phase == SessionPhase.Buying; round++)
+                {
+                    var you = s.Player(s.Me);
+                    if (you.PendingOffer != null) s.ChooseItem(0);
+                    for (int k = 0; k < 10; k++)
+                    {
+                        var legal = you.LegalActions().Where(a => you.CanApply(a, out _)).ToList();
+                        if (legal.Count > 0) s.Apply(legal[rng.Next(legal.Count)]);
+                        if (rng.Next(3) == 0 && s.Undo()) undone++;
+                    }
+                    if (rng.Next(2) == 0) { s.AutoBuy(); if (rng.Next(2) == 0 && s.Undo()) undone++; }
+                    s.EndTurn();
+                    if (s.Phase == SessionPhase.Fighting) s.SkipFight();
+                    if (s.Phase == SessionPhase.FightOver) s.NextRound();
+                }
+                Assert.That(undone, Is.GreaterThan(5), faction);
+                var again = new GameSession(T.Data, new ValueAI(values));
+                Assert.That(again.Replay(s.Journal.ToList(), new ValueAI(values)), Is.True, faction);
+                Assert.That(again.StateHash(), Is.EqualTo(s.StateHash()), faction);
+                for (int seat = 0; seat < 2; seat++) AssertSameState(s.Player(seat), again.Player(seat), faction + " seat " + seat);
+            }
+        }
+
+        /// <summary>Every field of two players' states equal (game data by reference, the rest by value), so Undo's
+        /// snapshot misses nothing.</summary>
+        static void AssertSameState(PlayerState a, PlayerState b, string label)
+        {
+            foreach (var f in typeof(PlayerState).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                if (f.Name == "fightDefs" || f.Name == "rules") continue;   // a cache; each game's own rules object
+                Assert.That(Same(f.GetValue(a), f.GetValue(b), 0), Is.True, $"{label}: {f.Name}");
+            }
+        }
+
+        static readonly System.Type[] DataTypes = { typeof(UnitDef), typeof(FactionDef), typeof(HeroDef), typeof(ItemDef), typeof(BattlefieldDef), typeof(ExtraDef), typeof(RoundModifier) };
+
+        static bool Same(object x, object y, int depth)
+        {
+            if (ReferenceEquals(x, y)) return true;
+            if (x == null || y == null || depth > 8) return false;
+            var t = x.GetType();
+            if (t != y.GetType()) return false;
+            if (t.IsPrimitive || t.IsEnum || x is string) return x.Equals(y);
+            if (DataTypes.Contains(t)) return false;   // game data: the same objects in both games
+            if (x is IDictionary dx)
+            {
+                var dy = (IDictionary)y;
+                if (dx.Count != dy.Count) return false;
+                foreach (DictionaryEntry e in dx) if (!dy.Contains(e.Key) || !Same(e.Value, dy[e.Key], depth + 1)) return false;
+                return true;
+            }
+            if (x is IEnumerable ex)
+            {
+                var lx = ex.Cast<object>().ToList();
+                var ly = ((IEnumerable)y).Cast<object>().ToList();
+                if (lx.Count != ly.Count) return false;
+                if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(HashSet<>)) return lx.All(i => ly.Any(j => Same(i, j, depth + 1)));
+                for (int i = 0; i < lx.Count; i++) if (!Same(lx[i], ly[i], depth + 1)) return false;
+                return true;
+            }
+            foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                if (!Same(f.GetValue(x), f.GetValue(y), depth + 1)) return false;
+            return true;
         }
     }
 

@@ -26,6 +26,8 @@ namespace Hommage.Core.Combat
         Status,
         /// <summary>Pack Hunters (29 Dec): Actor, single on the table, leaves its place and pairs up on top of Target, another single one.</summary>
         PackJoined,
+        /// <summary>A One Use card (the Catapult, user 30 Dec) has fired and leaves the fight; Actor is the card.</summary>
+        Spent,
     }
 
     /// <summary>
@@ -67,7 +69,8 @@ namespace Hommage.Core.Combat
             switch (Type)
             {
                 case FightEventType.ShieldSetAside: return $"{a} is set aside as the Shield";
-                case FightEventType.Played: return $"{a} is played to the front ({Actor.Def.StatText})";
+                case FightEventType.Played: return Actor.Def.OneUse ? $"{a} comes up and fires" : $"{a} is played to the front ({Actor.Def.StatText})";
+                case FightEventType.Spent: return $"{a} is used up and leaves the fight";
                 case FightEventType.ShieldPlaced: return $"{a} (Shield) is placed at the back";
                 case FightEventType.Rotated: return $"{a} rotates from the back to the front";
                 case FightEventType.Heal: return $"{a} heals {t} +{Amount} -> {hp}";

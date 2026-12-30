@@ -84,7 +84,7 @@ namespace Hommage.Core.Economy
             ["1"] = 10, ["2"] = 20, ["3"] = 30,
             // then the user's 20 Dec adjustments (Humans I 15, Orcs I 8 / II 15, Undead I 8 / unique 20).
             // overnight tuning 21 Dec (TestResults/overnight-tuning*.txt):
-            ["Humans:1"] = 15, ["Humans:2"] = 24, ["Humans:3"] = 36,   // Pairing II 24: 22 Dec
+            ["Humans:1"] = 11, ["Humans:2"] = 20, ["Humans:3"] = 36,   // Pairing II 24: 22 Dec; 30 Dec (user): Pairing I 15 -> 11, II 24 -> 20
             ["Elves:1"] = 13, ["Elves:2"] = 19, ["Elves:3"] = 33,      // stage A search (21 Dec); Pairing II 15: 22 Dec
             ["Orcs:1"] = 10, ["Orcs:2"] = 11, ["Orcs:3"] = 30,      // Orc Pairing I >= 8 (user); stage C search 10; 29 Dec (user): Pairing I +1, then +1 and Pairing II +2
             ["Undead:1"] = 8, ["Undead:2"] = 13, ["Undead:3"] = 16,    // Undead II 9, III 16

@@ -89,7 +89,7 @@ namespace Hommage.Core.AI
 
         void VarietySide(PlayerState p, double[] x, ref int o)
         {
-            for (int k = 0; k < Extras.JudgeOrder.Count; k++) x[o + k] = p.HasExtra(Extras.JudgeOrder[k].Name) ? 1 : 0;
+            for (int k = 0; k < Extras.JudgeOrder.Count; k++) x[o + k] = p.ExtraCount(Extras.JudgeOrder[k].Name);   // machines: how many (30 Dec)
             o += Extras.JudgeOrder.Count;
             x[o++] = p.Corpses / 30.0;
             int mercs = 0, mercValue = 0;

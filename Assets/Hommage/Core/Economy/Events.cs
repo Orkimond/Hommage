@@ -238,6 +238,9 @@ namespace Hommage.Core.Economy
         public int DefaultCost;
         /// <summary>A potion: bought for one fight, again each round.</summary>
         public bool Potion;
+        /// <summary>A Workshop machine (user, 30 Dec): can be bought again and again, each one 1 gold dearer than the last for
+        /// every one of its kind you already have.</summary>
+        public bool Machine;
         /// <summary>Economy buildings on test (Market, Treasury): only with GameRules.UseEconomyBuildings.</summary>
         public bool EconomyTest;
         /// <summary>
@@ -276,10 +279,11 @@ namespace Hommage.Core.Economy
         public static readonly IReadOnlyList<ExtraDef> All = new List<ExtraDef>
         {
             // Workshop and machines (user, 26 Dec night): building 9 -> 7, each machine 1 cheaper. 29 Dec (user): Workshop 6, Catapult 1.
-            new ExtraDef { Name = Workshop, Faction = "Humans", DefaultCost = 6, Description = "Lets you buy the Ballista, First Aid Tent and Catapult (one of each)." },
-            new ExtraDef { Name = Ballista, Faction = "Humans", Requires = Workshop, DefaultCost = 6, Description = "The first enemy each fight left on 1 health after being attacked is shot and killed." },
-            new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, DefaultCost = 3, Description = "The first of your units each fight injured but not killed by an attack is healed 1." },
-            new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, DefaultCost = 1, Description = "When your deck runs out, a 1-attack hit with Sweep on the enemy's front unit." },
+            // 30 Dec (user): any number of each machine, each 1 dearer for every one of its kind you have; the Catapult is a card.
+            new ExtraDef { Name = Workshop, Faction = "Humans", DefaultCost = 6, Description = "Lets you buy Ballistas, First Aid Tents and Catapults, as many as you like: each costs 1 more for every one of its kind you already have." },
+            new ExtraDef { Name = Ballista, Faction = "Humans", Requires = Workshop, Machine = true, DefaultCost = 6, Description = "Each fight, the first enemy left on 1 health after being attacked is shot and killed (one enemy for each Ballista you have)." },
+            new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, Machine = true, DefaultCost = 3, Description = "Each fight, the first of your units injured but not killed by an attack is healed 1 (one unit for each Tent you have)." },
+            new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, Machine = true, DefaultCost = 1, Description = "A card shuffled into your deck. When it comes up it hits the enemy's front unit for 1 with Sweep, then leaves the fight (One Use). Fast: your next card plays straight after it, in the same turn." },
             new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 7, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3; 3 rounds after that the Longbowman line too (T1-T4)." },
             new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 14, Description = "Lets you buy potions for each fight." },
             new ExtraDef { Name = Bloodlust, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 5, Description = "This fight: all your units +1 attack against injured enemies." },

@@ -359,6 +359,7 @@ namespace Hommage.UnityUI
                 if (kb.pKey.wasPressedThisFrame && stepping) ToggleAutoPlay();
                 if ((kb.sKey.wasPressedThisFrame || kb.fKey.wasPressedThisFrame) && stepping) ToggleFastForward();
                 if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) Continue();
+                if (kb.zKey.wasPressedThisFrame && (kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed) && session.CanUndo) Undo();
                 if (kb.escapeKey.wasPressedThisFrame && setupMenu != null) { setupMenu = null; Render(); }
             }
 
@@ -744,7 +745,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r2912d";
+        const string RulesVersion = "r3012a";
 
         void PollOnline()
         {
@@ -1338,6 +1339,7 @@ namespace Hommage.UnityUI
             Ui.Layout(recruit, prefH: (portrait ? 68 : 102) * Ui.TextScale, flexW: portrait ? 1.5f : 1);
             if (portrait)
             {
+                Ui.Layout(UndoButton(mainRow, 17), prefH: 68 * Ui.TextScale, flexW: 0.55f);
                 var endP = Ui.Btn(mainRow, session.WaitingForOpponent ? "<b>Waiting…</b>" : "<b>End turn</b>", () => { Sfx.Play("card"); session.EndTurn(); }, Ui.Hex("#c98f45"), 21, sound: "confirm");
                 endP.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
                 Ui.Layout(endP, prefH: 68 * Ui.TextScale, flexW: 1);
@@ -1381,7 +1383,10 @@ namespace Hommage.UnityUI
             }
             if (!portrait)
             {
-                var auto = Ui.Btn(sc.transform, "Auto-buy", () => session.AutoBuy(), size: 15);
+                var tools = Ui.Row(sc.transform, 8);
+                Ui.Layout(tools, prefH: 42, flexH: 0);
+                Ui.Layout(UndoButton(tools.transform, 15), prefH: 42, flexW: 1);
+                var auto = Ui.Btn(tools.transform, "Auto-buy", () => session.AutoBuy(), size: 15);
                 Ui.Layout(auto, prefH: 42, flexW: 1);
                 var end = Ui.Btn(sc.transform, session.WaitingForOpponent ? "Waiting for the other turn…" : "End turn · Enter", () => { Sfx.Play("card"); session.EndTurn(); }, Ui.Accent, 20, sound: "confirm");
                 end.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
@@ -2267,6 +2272,20 @@ namespace Hommage.UnityUI
             return list;
         }
 
+        /// <summary>Undo (user, 30 Dec: for when you build something by accident): takes back your last action this turn
+        /// (an Auto-buy is one step). Greyed out when there is nothing to take back. Ctrl+Z does the same.</summary>
+        Button UndoButton(Transform parent, int size)
+        {
+            bool can = session.CanUndo;
+            return Ui.Btn(parent, can ? "Undo" : $"<color={Ui.MutedHex}>Undo</color>", Undo, Ui.Raised, size, dim: !can, sound: null);
+        }
+
+        void Undo()
+        {
+            if (session.Undo()) Sfx.Play("card", 0.8f);
+            else Sfx.Play("error");
+        }
+
         /// <summary>The Workshop's machines (Ballista, First Aid Tent, Catapult): bought in the Recruit window (user, 24 Dec).</summary>
         static bool IsMachine(ExtraDef e) => e.Requires == Extras.Workshop;
 
@@ -2279,9 +2298,10 @@ namespace Hommage.UnityUI
         /// </summary>
         void BoughtExtraCell(Transform parent, PlayerState you, ExtraDef m, float size)
         {
-            bool have = m.Potion ? you.HasPotion(m.Name) : you.HasExtra(m.Name);
+            int owned = m.Machine ? you.ExtraCount(m.Name) : 0;   // machines can be bought again, each 1 dearer (user, 30 Dec)
+            bool have = m.Potion ? you.HasPotion(m.Name) : !m.Machine && you.HasExtra(m.Name);
             bool built = you.HasExtra(m.Requires);
-            var cell = Ui.Round(Ui.Box(parent, have ? Ui.CardColor(you.Faction.Name, 0.3f) : Ui.Panel, m.Name), 8, Ui.Shape.Flat);
+            var cell = Ui.Round(Ui.Box(parent, have || owned > 0 ? Ui.CardColor(you.Faction.Name, 0.3f) : Ui.Panel, m.Name), 8, Ui.Shape.Flat);
             Ui.Layout(cell, flexW: 1, prefH: size + 16);
             var inner = Ui.Row(cell.transform, 8, 4);
             inner.childForceExpandHeight = false;
@@ -2304,12 +2324,12 @@ namespace Hommage.UnityUI
             var info = Ui.Column(inner.transform, 3, 0);
             info.childForceExpandWidth = false;
             Ui.Layout(info, flexW: 1, minW: portrait ? 0 : 200);
-            Ui.Label(info.transform, $"<b>{m.Name}</b>  <color={Ui.MutedHex}><size=12>{(m.Potion ? "potion · this fight only" : "machine")}</size></color>\n<color={Ui.MutedHex}><size=12>{m.Description}</size></color>", 14);
+            Ui.Label(info.transform, $"<b>{m.Name}</b>  <color={Ui.MutedHex}><size=12>{(m.Potion ? "potion · this fight only" : owned > 0 ? $"machine · you have {owned}" : "machine")}</size></color>\n<color={Ui.MutedHex}><size=12>{m.Description}</size></color>", 14);
             var buttons = Ui.Row(info.transform, 6);
             buttons.childForceExpandWidth = false;
             Ui.Layout(buttons, prefH: Ui.Mobile ? 38 : 32, flexH: 0);
             if (have) Ui.Label(buttons.transform, $"<color={Ui.AccentHex}>✓ {(m.Potion ? "Ready for this fight" : "Bought")}</color>", 14);
-            else ActionButton(buttons.transform, "Buy", TurnAction.BuildExtra(m.Name));
+            else ActionButton(buttons.transform, owned > 0 ? "Buy another" : "Buy", TurnAction.BuildExtra(m.Name));
         }
 
         static readonly Dictionary<string, Texture2D> buildingArt = new Dictionary<string, Texture2D>();
@@ -3856,6 +3876,44 @@ namespace Hommage.UnityUI
                     Render();
                     yield return new WaitForSeconds(0.4f);
                     yield return Shot(dir, "economy-build-" + faction.ToLowerInvariant());
+                }
+                Application.Quit();
+                yield break;
+            }
+            if (Array.IndexOf(demoArgs, "-hommageDemoWorkshop") >= 0)   // 30 Dec: machines bought again, Undo, the Catapult card
+            {
+                heroIntro = false;
+                session.StartGame("Humans", "Orcs", 21, opponent: MakeOpponent());
+                PlayOn(5);
+                var me = session.Player(session.Me);
+                for (int k = 0; k < 8 && !me.HasExtra(Extras.Workshop); k++)
+                {
+                    if (session.CanApply(TurnAction.BuildExtra(Extras.Workshop))) session.Apply(TurnAction.BuildExtra(Extras.Workshop));
+                    else PlayOn(session.Round);
+                }
+                for (int k = 0; k < 3; k++) if (session.CanApply(TurnAction.BuildExtra(Extras.Catapult))) session.Apply(TurnAction.BuildExtra(Extras.Catapult));
+                modifierSeenRound = campSeenRound = merchantSeenRound = sellSeenRound = session.Round;
+                recruitAll = true; recruitAllBuyableOnly = false; recruitAllScroll = 0; Render();
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot(dir, "workshop-recruit");
+                recruitAll = false; Render();
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot(dir, "workshop-shop-undo");
+                session.Undo(); Render();
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot(dir, "workshop-after-undo");
+                session.EndTurn();
+                modifierSeenRound = session.Round;
+                fightView = null; Render();
+                yield return new WaitForSeconds(1.2f);
+                int shots = 0;
+                for (int guard = 0; session.Phase == SessionPhase.Fighting && shots < 3 && guard < 200; guard++)
+                {
+                    session.StepFight();
+                    bool fired = session.LastStepEvents.Any(e => e.Type == FightEventType.Spent);
+                    if (fired) { yield return new WaitForSeconds(0.5f); yield return Shot(dir, $"workshop-catapult-{shots}a"); }
+                    while (fightView != null && fightView.Busy) yield return null;
+                    if (fired) { yield return Shot(dir, $"workshop-catapult-{shots}b"); shots++; }
                 }
                 Application.Quit();
                 yield break;

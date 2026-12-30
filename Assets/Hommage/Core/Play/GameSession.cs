@@ -95,6 +95,7 @@ namespace Hommage.Core.Play
                 }
                 Journal.Clear();
                 Journal.AddRange(journal);
+                undo.Clear();
                 return true;
             }
             catch (Exception) { Reset(); return false; }
@@ -130,6 +131,7 @@ namespace Hommage.Core.Play
             ClearOnline();
             if (opponent != null) OpponentController = opponent;
             if (!replaying) Journal.Clear();
+            undo.Clear();
             Record($"start|{yourFaction}|{opponentFaction}|{seed}|{yourHero ?? ""}" + (opponentHero != null ? "|" + opponentHero : ""));
             Game = new Game(Data.Faction(yourFaction), Data.Faction(opponentFaction), new HumanSeat(), OpponentController,
                 rules ?? DefaultRules(), new SeededRng(seed), Heroes.Named(yourHero ?? ""), opponentHero != null ? Heroes.Named(opponentHero) : null);
@@ -153,6 +155,7 @@ namespace Hommage.Core.Play
             OpponentName = string.IsNullOrEmpty(opponentName) ? "your opponent" : opponentName;
             ClearOnline();
             Journal.Clear();   // online games aren't saved for resuming against the AI
+            undo.Clear();
             OpponentController = new RemoteSeat(OpponentName);
             IPlayerController mine = new HumanSeat();
             Game = new Game(Data.Faction(faction0), Data.Faction(faction1), Me == 0 ? mine : OpponentController, Me == 0 ? OpponentController : mine,
@@ -233,7 +236,7 @@ namespace Hommage.Core.Play
                 foreach (var u in p.Army) sb.Append(u.Name).Append(',');
                 foreach (var t in p.Tiers) sb.Append(p.HasBuilding(t) ? 1 : 0).Append(p.HasUpgradeBuilding(t) ? 1 : 0).Append(p.Pool(t)).Append(',');
                 foreach (var i in p.Items) sb.Append(i.Name).Append(',');
-                foreach (var e in p.ExtrasBuilt.OrderBy(x => x)) sb.Append(e).Append(',');
+                foreach (var e in p.ExtrasBuilt.OrderBy(x => x)) sb.Append(e).Append(p.ExtraCount(e)).Append(',');   // machines: how many (30 Dec)
                 sb.Append(p.LoanDue).Append(',').Append(p.HarvestDeaths).Append(',');
                 foreach (var d in p.Deposits) sb.Append('d').Append(d.Payout).Append('@').Append(d.Due).Append(',');
                 foreach (var c in p.Crystals) sb.Append('c').Append(c.Paid).Append('/').Append(c.Payout).Append('@').Append(c.Due).Append(',');
@@ -261,6 +264,7 @@ namespace Hommage.Core.Play
             ClearOnline();
             Fight = null;
             Journal.Clear();
+            undo.Clear();
             Phase = SessionPhase.Setup;
             Message = "";
             Notify();
@@ -289,12 +293,45 @@ namespace Hommage.Core.Play
             int cost = Game.Players[Me].CostOf(action), corpses = Game.Players[Me].CorpseCostOf(action);
             int sold = action.Kind == TurnActionKind.Sell ? Game.Players[Me].SellPrice(action.Unit) : 0;
             int loan = action.Kind == TurnActionKind.Loan ? Game.Players[Me].LoanAmount : 0, repay = Game.Players[Me].LoanRepayment;
+            PushUndo(Describe(action));
             Game.BuyTurn(Me).Apply(action);
             Record("act|" + Openings.Encode(action));
             bool economy = action.Kind == TurnActionKind.Deposit || action.Kind == TurnActionKind.Invest;
             Message = loan > 0 ? $"You take a loan: +{loan} gold now, {repay} less in round {Game.Round + Math.Max(1, Game.Rules.LoanDelay)}."
                 : economy ? $"You {Describe(action)}."
                 : corpses > 0 ? $"You {Describe(action)} for {corpses} corpses." : sold > 0 ? $"You {Describe(action)} and get {sold} gold." : $"You {Describe(action)} for {cost} gold.";
+            Notify();
+            return true;
+        }
+
+        // ---------- undo (user, 30 Dec: for when you build something by accident) ----------
+
+        /// <summary>Your state before each of your actions this buy phase (an Auto-buy is one step), with the journal's length
+        /// and the turn's action count then. Cleared when the turn ends or you take an item (those can't be undone).</summary>
+        readonly List<(PlayerState before, int journal, int taken, string what)> undo = new List<(PlayerState, int, int, string)>();
+
+        public bool CanUndo => Phase == SessionPhase.Buying && !WaitingForOpponent && undo.Count > 0;
+
+        /// <summary>What Undo would take back ("build the Workshop", "auto-buy"), or null.</summary>
+        public string UndoLabel => CanUndo ? undo[undo.Count - 1].what : null;
+
+        void PushUndo(string what)
+        {
+            if (replaying) return;
+            undo.Add((Game.Players[Me].Snapshot(), Journal.Count, Game.BuyTurn(Me).Taken.Count, what));
+        }
+
+        /// <summary>Takes back your last action this buy phase (or your last Auto-buy): gold, buildings, units and all, as if it
+        /// never happened. The journal forgets it too, so a saved game resumes without it.</summary>
+        public bool Undo()
+        {
+            if (!CanUndo) return false;
+            var u = undo[undo.Count - 1];
+            undo.RemoveAt(undo.Count - 1);
+            Game.Players[Me].RestoreFrom(u.before);
+            Game.BuyTurn(Me).UndoTo(u.taken);
+            if (Journal.Count > u.journal) Journal.RemoveRange(u.journal, Journal.Count - u.journal);
+            Message = $"Undone: {u.what}. You have {Game.Players[Me].Gold} gold.";
             Notify();
             return true;
         }
@@ -306,6 +343,7 @@ namespace Hommage.Core.Play
         public void AutoBuy(IPlayerController helper = null)
         {
             if (Phase != SessionPhase.Buying || WaitingForOpponent) return;
+            PushUndo("auto-buy");
             Record("auto");
             int before = Game.BuyTurn(Me).Taken.Count;
             (helper ?? new TrivialAI()).TakeTurn(Game.BuyTurn(Me));
@@ -320,7 +358,7 @@ namespace Hommage.Core.Play
         {
             if (Phase != SessionPhase.Buying || WaitingForOpponent) return;
             var offer = Game.Players[Me].PendingOffer;
-            if (offer != null) Record($"item|{index}");
+            if (offer != null) { Record($"item|{index}"); undo.Clear(); }   // an item can't be undone, nor anything before it
             if (offer != null && Game.ChooseItem(Me, index))
             {
                 Message = $"You take the {offer[index].Name}: {offer[index].Description}";
@@ -333,6 +371,7 @@ namespace Hommage.Core.Play
         {
             if (Phase != SessionPhase.Buying || WaitingForOpponent) return;
             Record("end");
+            undo.Clear();
             if (Online)
             {
                 // Your turn goes to the other player; the fight starts once theirs is here (it may already be).

@@ -55,9 +55,10 @@ namespace Hommage.Core.Combat
         public int[] Deaths { get; } = new int[2];
 
         static readonly UnitDef BallistaDef = new UnitDef("Ballista", "Machine", 0, false, 0, 1, 1, null);
-        static readonly UnitDef CatapultDef = new UnitDef("Catapult", "Machine", 0, false, 0, 1, 1, new[] { "Sweep" });
+        /// <summary>The Workshop's Catapult (user, 30 Dec): a card in the deck that hits for 1 with Sweep, Fast and One Use.</summary>
+        public static readonly UnitDef CatapultDef = new UnitDef("Catapult", "Machine", 0, false, 0, 1, 1, new[] { "Sweep", "Fast", "One Use" });
         static readonly UnitDef TentDef = new UnitDef("First Aid Tent", "Machine", 0, false, 0, 0, 1, null);
-        readonly bool[] ballistaUsed = new bool[2], tentUsed = new bool[2];
+        readonly int[] ballistaUsed = new int[2], tentUsed = new int[2];   // shots and heals used this fight (one per machine)
         static readonly UnitDef BurnDef = new UnitDef("Burn", "Machine", 0, false, 0, 0, 1, null);
         /// <summary>Random choices for buffs and debuffs (the fight's own random numbers; a fixed seed without one).</summary>
         SeededRng statusRng;
@@ -143,16 +144,22 @@ namespace Hommage.Core.Combat
                 }
             }
 
+            // Workshop Catapults (user, 30 Dec): a card each, shuffled in with the units (after the Shield is set aside, so a
+            // Catapult never counts as the card that stays in the deck).
+            int catapults = Bonus(side.Index)?.Catapults ?? 0;
+            for (int i = 0; i < catapults; i++) units.Add(new FightUnit(nextUid++, CatapultDef, side.Index, army.Count + i + 1));
+
             rng?.Shuffle(units);
             side.Deck.AddRange(units);
+            var first = side.Deck.FirstOrDefault(u => !u.Def.OneUse);   // the first unit this side plays (not a Catapult)
             // River Ford (battlefield): the first card this side plays gets +2 health.
-            if ((Bonus(side.Index)?.RiverFord ?? false) && side.Deck.Count > 0)
+            if ((Bonus(side.Index)?.RiverFord ?? false) && first != null)
             {
-                side.Deck[0].MaxHealth += 2;
-                side.Deck[0].Health += 2;
+                first.MaxHealth += 2;
+                first.Health += 2;
             }
             // Talisman of Resolve (item, user 27 Dec): the first card this side plays is Immune.
-            if ((Bonus(side.Index)?.FirstCardImmune ?? false) && side.Deck.Count > 0) side.Deck[0].GrantedImmune = true;
+            if ((Bonus(side.Index)?.FirstCardImmune ?? false) && first != null) first.GrantedImmune = true;
         }
 
         /// <summary>
@@ -227,7 +234,32 @@ namespace Hommage.Core.Combat
             var o = sides[1 - ActiveSide];
             Activations++;
 
-            if (p.Deck.Count > 0)
+            // One Use cards (the Workshop's Catapults, user 30 Dec) at the top of the deck fire as they come up and leave the
+            // fight. Fast: the side then goes straight on to its next card (or its back unit) in the same turn. With nothing on
+            // the enemy table to hit, one goes to the bottom of the deck unused.
+            bool turnUsed = false;
+            for (int looked = 0; !turnUsed && p.Deck.Count > 0 && p.Deck[0].Def.OneUse && looked < p.Deck.Count; )
+            {
+                var c = p.Deck[0];
+                p.Deck.RemoveAt(0);
+                if (o.Queue.Count == 0) { p.Deck.Add(c); looked++; continue; }
+                Emit(FightEventType.Played, c);
+                FireOneUse(c, o.Queue[0]);
+                Emit(FightEventType.Spent, c);
+                if (p.Deck.Count == 0 && !p.LastCardDone)
+                {
+                    p.LastCardDone = true;
+                    LastCardEffects(p);
+                }
+                PackUp();
+                CheckForEnd();
+                if (IsOver) return false;
+                looked = 0;
+                if (!c.Def.Fast) turnUsed = true;
+            }
+
+            if (turnUsed) { }
+            else if (p.Deck.Count > 0 && !p.Deck[0].Def.OneUse)
             {
                 var u = p.Deck[0];
                 p.Deck.RemoveAt(0);
@@ -607,30 +639,31 @@ namespace Hommage.Core.Combat
                 }
             if (b.ShroudRevive > 0)
                 foreach (var s in stacks) if (s.IsAlive) ReviveStack(s, b.ShroudRevive, null);
-            var enemies = sides[1 - p.Index].Queue;
-            if (b.Catapult && enemies.Count > 0)
-            {
-                var t = enemies[0];
-                int members = t.Stack().Count(m => m.IsAlive);
-                int raw = 1 + (members >= 3 ? 2 : members == 2 ? 1 : 0);   // Sweep
-                DealDamage(Machine(CatapultDef, p.Index), t, CombatMath.Damage(CatapultDef, t.Def, raw + TakeVulnerable(t), t.ArmorLoss), FightEventType.Machine);
-            }
+        }
+
+        /// <summary>A One Use card fires (the Catapult): its attack on the enemy front unit, with Sweep against a pair or triple;
+        /// armor counts. A machine's hit: no unit bonuses, and nothing strikes back.</summary>
+        void FireOneUse(FightUnit c, FightUnit target)
+        {
+            int raw = c.Def.Attack;
+            if (c.Def.Sweep) raw += Math.Min(2, Math.Max(0, target.Stack().Count(m => m.IsAlive) - 1));
+            DealDamage(c, target, CombatMath.Damage(c.Def, target.Def, raw + TakeVulnerable(target), target.ArmorLoss), FightEventType.Machine);
         }
 
         /// <summary>Workshop machines that react to a normal attack: the attacker's Ballista and the target's First Aid Tent.</summary>
         void AfterAttack(FightUnit attacker, FightUnit target, int dmg)
         {
             var mine = Bonus(attacker.Side);
-            if (mine != null && mine.Ballista && !ballistaUsed[attacker.Side] && target.IsAlive && target.Health == 1)
+            if (mine != null && ballistaUsed[attacker.Side] < mine.Ballistas && target.IsAlive && target.Health == 1)
             {
-                ballistaUsed[attacker.Side] = true;
+                ballistaUsed[attacker.Side]++;
                 DealDamage(Machine(BallistaDef, attacker.Side), target, target.Health, FightEventType.Machine);
                 return;
             }
             var theirs = Bonus(target.Side);
-            if (theirs != null && theirs.FirstAidTent && !tentUsed[target.Side] && dmg > 0 && target.IsAlive && (target.IsDamaged || target.Burn > 0) && !target.Wounded)
+            if (theirs != null && tentUsed[target.Side] < theirs.Tents && dmg > 0 && target.IsAlive && (target.IsDamaged || target.Burn > 0) && !target.Wounded)
             {
-                tentUsed[target.Side] = true;
+                tentUsed[target.Side]++;
                 var tent = Machine(TentDef, target.Side);
                 if (!PutOutBurn(tent, target))   // the tent puts a burn out instead of healing
                 {
@@ -921,6 +954,7 @@ namespace Hommage.Core.Combat
                 }
                 h.Add(-4); h.Add(s.Waiting?.Uid ?? 0); h.Add(s.WaitingAttacks);
                 h.Add(s.SetAsideShield?.Uid ?? 0); h.Add(s.HasPlayedFirstCard ? 1 : 0);
+                h.Add(ballistaUsed[s.Index]); h.Add(tentUsed[s.Index]);   // 30 Dec: machines used up are part of the state
             }
             return h.Value;
         }
