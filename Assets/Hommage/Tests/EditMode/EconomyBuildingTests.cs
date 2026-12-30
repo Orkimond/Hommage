@@ -351,10 +351,12 @@ namespace Hommage.Core.Tests
         public void Workshop_AndMachines_AtTheUsersPrices()
         {
             var r = new GameRules();
-            Assert.That(Extras.Cost(r, Extras.Named(Extras.Workshop)), Is.EqualTo(5), "29 Dec: 1 less; 30 Dec: 1 less again");
-            Assert.That(Extras.Cost(r, Extras.Named(Extras.Ballista)), Is.EqualTo(6));
-            Assert.That(Extras.Cost(r, Extras.Named(Extras.FirstAidTent)), Is.EqualTo(3));
-            Assert.That(Extras.Cost(r, Extras.Named(Extras.Catapult)), Is.EqualTo(0), "29 Dec: 2 less; 30 Dec: 1 less again (the first one free)");
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.Workshop)), Is.EqualTo(6), "29 Dec: 1 less");
+            // user, 30 Dec: every machine starts at 2 (then 1 more for each of its kind you have)
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.Ballista)), Is.EqualTo(2));
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.FirstAidTent)), Is.EqualTo(2));
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.Catapult)), Is.EqualTo(2));
+            Assert.That(T.Data.Unit("Swordsman").Health, Is.EqualTo(4), "user, 30 Dec: +1 health instead of cheaper machines");
         }
 
         [Test]
@@ -377,7 +379,7 @@ namespace Hommage.Core.Tests
             var p = g.Players[0];
             var t = g.BuyTurn(0);
             Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.Workshop)));
-            foreach (int price in new[] { 0, 1, 2 })
+            foreach (int price in new[] { 2, 3, 4 })
             {
                 Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.Catapult)), Is.EqualTo(price));
                 int gold = p.Gold;
@@ -386,8 +388,8 @@ namespace Hommage.Core.Tests
             }
             Assert.That(p.ExtraCount(Extras.Catapult), Is.EqualTo(3));
             Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.Ballista)) && t.TryApply(TurnAction.BuildExtra(Extras.Ballista)));
-            Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.Ballista)), Is.EqualTo(8), "6, 7, then 8");
-            Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.FirstAidTent)), Is.EqualTo(3), "each kind counts on its own");
+            Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.Ballista)), Is.EqualTo(4), "2, 3, then 4");
+            Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.FirstAidTent)), Is.EqualTo(2), "each kind counts on its own");
             var fb = Game.BonusFor(p);
             Assert.That((fb.Catapults, fb.Ballistas, fb.Tents), Is.EqualTo((3, 2, 0)));
             Assert.That(t.CanApply(TurnAction.BuildExtra(Extras.Workshop)), Is.False, "the Workshop itself only once");

@@ -27,7 +27,7 @@
           "base":    { "name": "Priest",            "cost":  4, "building":  7, "attack": 1, "health":  3, "keywords": ["Ranged", "Heal 1", "Immune 1"] },
           "upgrade": { "name": "Archpriest",        "cost":  9, "building":  7, "attack": 2, "health":  3, "keywords": ["Ranged", "Heal 2", "Immune 1"] } },
         { "tier": 4,
-          "base":    { "name": "Swordsman",         "cost":  7, "building": 10, "attack": 3, "health":  3, "keywords": ["Armor 1", "Shield", "Heavy 1", "Giant Slayer 1"] },
+          "base":    { "name": "Swordsman",         "cost":  7, "building": 10, "attack": 3, "health":  4, "keywords": ["Armor 1", "Shield", "Heavy 1", "Giant Slayer 1"] },
           "upgrade": { "name": "Heavy Swordsman",   "cost": 12, "building":  9, "attack": 3, "health":  6, "keywords": ["Heavy Armor 1", "Shield", "Heavy 1", "Sweep", "Giant Slayer 1"] } },
         { "tier": 5,
           "base":    { "name": "Knight",            "cost": 13, "building": 12, "attack": 3, "health":  5, "keywords": ["Armor 1", "Mounted", "Spear", "Giant Slayer 1"] },
