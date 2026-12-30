@@ -2167,9 +2167,9 @@ namespace Hommage.UnityUI
                 .GroupBy(x => x.pet, StringComparer.OrdinalIgnoreCase)
                 .Select(g => (Fight.SummonDefs[g.Key], $"T{Fight.SummonDefs[g.Key].TierLabel} · summoned by the {string.Join(" and the ", g.Select(x => x.by).Distinct())}"))
                 .ToList();
-            Ui.Label(list, $"<b>Summoned units</b>  <color={Ui.MutedHex}><size=14>never bought: Kennel, Gate and Summons units bring them</size></color>", 20, Ui.Accent);
+            Ui.Label(list, $"<b>Summoned units</b>  <color={Ui.MutedHex}><size=14>never bought: Kennel and Summons units bring them</size></color>", 20, Ui.Accent);
             Ui.Label(list, "A summoned unit appears at the back of your table and fights like any other unit until the fight ends. It leaves no corpse. "
-                + "Imps and Familiars can be summoned too (the Pit Lord's Gate, the Devil and the Arch Devil).", 14, Ui.Muted);
+                + "Imps and Familiars can be summoned too (the Devil and the Arch Devil).", 14, Ui.Muted);
             if (pets.Count > 0) AlmanacUnits(list, pets);
             var rules = session?.Game?.Rules ?? new GameRules();
             Ui.Label(list, "<b>Inferno buildings</b>", 20, Ui.Accent);

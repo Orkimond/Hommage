@@ -31,7 +31,8 @@ namespace Hommage.Core.Tests
             Assert.That(FactionBuildings.Cost(new GameRules(), inf, 3), Is.EqualTo(30));
             Assert.That(Extras.For("Inferno", new GameRules { UseExtraBuildings = true }).Select(e => e.Name), Is.SupersetOf(Extras.VentLevels));
             Assert.That(D("Kennel Master").KennelUnit, Is.EqualTo("Cerberus"));
-            Assert.That((D("Pit Lord").GateUnit, D("Pit Lord").GateUses, D("Pit Lord").FireShield), Is.EqualTo(("Imp", 1, 1)));
+            // user, 31 Dec: the Pit Lord loses its Gate (no Inferno unit has one now)
+            Assert.That(inf.Units.Where(u => u.GateUnit != null), Is.Empty);
             Assert.That((D("Arch Devil").SummonLimit, D("Arch Devil").Scorch), Is.EqualTo((0, 2)));
             Assert.That(D("Magog").Fireball, Is.EqualTo(1));
             // user, 30 Dec: roles (Arch Devil Immune 1, Cerberus Sweep), the Arch Devil summons a Familiar, an economy building
@@ -52,8 +53,11 @@ namespace Hommage.Core.Tests
                 Is.EqualTo((true, true, false, false)));
             Assert.That((D("Devil").Purge, D("Arch Devil").Purge), Is.EqualTo((1, 1)));
             Assert.That(Heroes.For("Inferno").Single(h => h.Wildfire).GoldDelta, Is.EqualTo(-5));   // -1, then 2 more (30 Dec ~21:50), then 2 more with Magog Sweep (31 Dec)
-            // user, 30 Dec ~21:50 (after the what-if round): Pit Fiend Fire Shield 2 (the Pit Lord keeps 1), Devil Sweep (not the Arch Devil)
-            Assert.That((D("Pit Fiend").FireShield, D("Pit Lord").FireShield, D("Devil").Sweep, D("Arch Devil").Sweep), Is.EqualTo((2, 1, true, false)));
+            // user, 30 Dec ~21:50 (after the what-if round): Devil Sweep (not the Arch Devil)
+            Assert.That((D("Devil").Sweep, D("Arch Devil").Sweep), Is.EqualTo((true, false)));
+            // user, 31 Dec: the Pit Fiend shouldn't have more Fire Shield than the Pit Lord: Fiend 1 (cost 9 -> 8), Lord 2; both Shield
+            Assert.That((D("Pit Fiend").FireShield, D("Pit Lord").FireShield, D("Pit Fiend").Cost, D("Pit Lord").Cost), Is.EqualTo((1, 2, 8, 13)));
+            Assert.That((D("Pit Fiend").Shield, D("Pit Lord").Shield), Is.EqualTo((true, true)));
         }
 
         [Test]
@@ -181,30 +185,31 @@ namespace Hommage.Core.Tests
         [Test]
         public void Gate_SummonsAnImpWhenAnotherAllyDies_OncePerFight()
         {
-            var f = F(new[] { D("Pit Lord"), U("Fodder", 0, 1), U("Fodder2", 0, 1) }, new[] { U("Archer", 5, 9, "Ranged") });
+            // no Inferno unit has a Gate since 31 Dec (the Pit Lord lost it); the rule stays, tested on a test unit
+            var f = F(new[] { U("Gatekeeper", 3, 6, "Gate Imp"), U("Fodder", 0, 1), U("Fodder2", 0, 1) }, new[] { U("Archer", 5, 9, "Ranged") });
             LayOut(f, 0); LayOut(f, 1);
             f.Activate(f.B.Queue[0], false);   // the archer kills a Fodder: the Gate opens
             Assert.That(Summoned(f, 0).Select(x => x.Def.Name), Is.EqualTo(new[] { "Imp" }));
             f.Activate(f.B.Queue[0], false);   // another death: the Gate is used up
             f.Activate(f.B.Queue[0], false);
             Assert.That(f.A.Queue.SelectMany(q => q.Stack()).Count(x => x.Summoned), Is.LessThanOrEqualTo(1));
-            Assert.That(f.A.Queue.Select(q => q).First(x => x.Def.Name == "Pit Lord").GateUsed, Is.EqualTo(1));
+            Assert.That(f.A.Queue.Select(q => q).First(x => x.Def.Name == "Gatekeeper").GateUsed, Is.EqualTo(1));
         }
 
         [Test]
         public void FireShield_BurnsMeleeAttackers_NotRangedOnes_EvenWhenTheHitKills()
         {
-            var f = F(new[] { D("Pit Fiend") }, new[] { U("Brute", 2, 9), U("Archer", 2, 9, "Ranged") });
+            var f = F(new[] { D("Pit Lord") }, new[] { U("Brute", 2, 9), U("Archer", 2, 9, "Ranged") });
             LayOut(f, 0); LayOut(f, 1);
             f.Activate(Find(f, "Brute"), false);
             f.Activate(Find(f, "Archer"), false);
-            // the Pit Fiend has Fire Shield 2 (user, 30 Dec ~21:50)
+            // the Pit Lord has Fire Shield 2 (user, 31 Dec; the Pit Fiend 1)
             Assert.That((Find(f, "Brute").Burn, Find(f, "Archer").Burn), Is.EqualTo((2, 0)), "still burning after its own turn");
             f.Activate(Find(f, "Brute"), false);   // its next turn: the first burn ticks; this hit's burn waits
             Assert.That((Find(f, "Brute").Burn, Find(f, "Brute").Health), Is.EqualTo((2, 9 - 2)));
-            var g = F(new[] { D("Pit Fiend") }, new[] { U("Smasher", 20, 9) });
+            var g = F(new[] { D("Pit Lord") }, new[] { U("Smasher", 20, 9) });
             LayOut(g, 0); LayOut(g, 1);
-            g.Activate(Find(g, "Smasher"), false);   // the Pit Fiend dies, and still burns it
+            g.Activate(Find(g, "Smasher"), false);   // the Pit Lord dies, and still burns it
             Assert.That(Find(g, "Smasher").Burn, Is.EqualTo(2));
         }
 
