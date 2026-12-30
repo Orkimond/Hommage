@@ -196,8 +196,14 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Gatewarden Azkal", Faction = "Inferno", GoldDelta = 0, GateOpener = true,
-                Description = "Gate opener: your first summon each fight goes to the front of the table. Start with {gold} gold.",
+                // user, 31 Dec: the Pit line summons instead of shielding (was Gate opener: the first summon each fight went to the front)
+                Name = "Gatewarden Azkal", Faction = "Inferno", GoldDelta = 0,
+                UnitMods =
+                {
+                    new UnitMod { Unit = "Pit Fiend", Add = new[] { "Summons Imp" }, Remove = new[] { "Shield", "Fire Shield" } },
+                    new UnitMod { Unit = "Pit Lord", Add = new[] { "Summons Familiar" }, Remove = new[] { "Shield", "Fire Shield" } },
+                },
+                Description = "Hellgates: your Pit Fiends summon Imps and your Pit Lords summon Familiars, but they lose Shield and Fire Shield. Start with {gold} gold.",
             },
             new HeroDef
             {
