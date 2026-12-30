@@ -4039,8 +4039,9 @@ namespace Hommage.UnityUI
             if (Array.IndexOf(demoArgs, "-hommageDemoAlmanac") >= 0)   // 30 Dec evening: the Inferno page and the keyword list
             {
                 heroIntro = false; Render();
-                var pages = new[] { ("Inferno", 1f, "inferno-1"), ("Inferno", 0.5f, "inferno-2"), ("Inferno", 0f, "inferno-3"),
-                    ("Keywords", 1f, "keywords-1"), ("Keywords", 0.8f, "keywords-2"), ("Keywords", 0.6f, "keywords-3"), ("Keywords", 0.4f, "keywords-4"), ("Keywords", 0.2f, "keywords-5"), ("Keywords", 0f, "keywords-6") };
+                var pages = new[] { ("Inferno", 1f, "inferno-1"), ("Inferno", 0.5f, "inferno-2"), ("Inferno", 0.12f, "inferno-3"), ("Inferno", 0f, "inferno-4"),
+                    ("Humans", 0f, "humans-end"), ("Mages", 0f, "mages-end"), ("Undead", 0f, "undead-end"),
+                    ("Keywords", 1f, "keywords-1"), ("Keywords", 0.6f, "keywords-2"), ("Keywords", 0.3f, "keywords-3"), ("Keywords", 0f, "keywords-4") };
                 foreach (var (tab, scroll, tag) in pages)
                 {
                     almanac = true; almanacTab = tab; almanacArea = null; almanacScroll = 1; Render();
