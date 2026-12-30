@@ -24,8 +24,8 @@ namespace Hommage.Core.Tests
             var inf = T.Data.Faction("Inferno");
             Assert.That(inf.Units.Select(u => u.Name), Is.EqualTo(new[] { "Imp", "Familiar", "Gog", "Magog", "Houndmaster", "Kennel Master", "Pit Fiend", "Pit Lord", "Devil", "Arch Devil" }));
             Assert.That(T.Data.Factions.Last().Name, Is.EqualTo("Inferno"), "last, so the five factions' pairings keep their order and seeds");
-            Assert.That((Fight.SummonDefs["Hound"].Attack, Fight.SummonDefs["Hound"].Health, Fight.SummonDefs["Hound"].Mounted), Is.EqualTo((2, 1, true)));
-            Assert.That((Fight.SummonDefs["Cerberus"].Attack, Fight.SummonDefs["Cerberus"].Health), Is.EqualTo((3, 2)));
+            Assert.That((Fight.SummonDefs["Hound"].Attack, Fight.SummonDefs["Hound"].Health, Fight.SummonDefs["Hound"].Mounted), Is.EqualTo((2, 2, true)), "user, 30 Dec: 2/2");
+            Assert.That((Fight.SummonDefs["Cerberus"].Attack, Fight.SummonDefs["Cerberus"].Health), Is.EqualTo((3, 3)), "user, 30 Dec: 3/3");
             Assert.That(Heroes.For("Inferno").Count(), Is.EqualTo(3));
             Assert.That(FactionBuildings.Name(inf, 3), Is.EqualTo("Order of Fire"));
             Assert.That(FactionBuildings.Cost(new GameRules(), inf, 3), Is.EqualTo(30));
@@ -149,7 +149,7 @@ namespace Hommage.Core.Tests
             var f = F(new[] { D("Magog") }, new[] { U("Front", 0, 9), U("Back", 0, 9) });
             LayOut(f, 0); LayOut(f, 1);
             f.Activate(f.A.Queue[0], false);
-            Assert.That((Find(f, "Front").Burn, Find(f, "Back").Burn), Is.EqualTo((1, 1)), "the target by Applies Burn, the other by Fireball");
+            Assert.That(new[] { Find(f, "Front").Burn, Find(f, "Back").Burn }.OrderBy(x => x), Is.EqualTo(new[] { 1, 2 }), "the target Burn 2 (user, 30 Dec), the other Burn 1 by Fireball");
         }
 
         [Test]
