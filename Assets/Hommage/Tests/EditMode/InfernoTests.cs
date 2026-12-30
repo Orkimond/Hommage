@@ -43,13 +43,15 @@ namespace Hommage.Core.Tests
             Assert.That((Fight.SummonDefs["Hound"].Horde, Fight.SummonDefs["Hound"].PackHunters, Fight.SummonDefs["Cerberus"].Horde, Fight.SummonDefs["Cerberus"].PackHunters,
                 D("Houndmaster").Horde, D("Kennel Master").PackHunters), Is.EqualTo((true, true, true, true, false, false)));
             var econ = Extras.EconomyFor("Inferno");
-            Assert.That((econ?.Name, econ?.FactionEconomy, Extras.Cost(new GameRules(), econ)), Is.EqualTo((Extras.SoulExchange, true, 7)));
+            Assert.That((econ?.Name, econ?.FactionEconomy, Extras.Cost(new GameRules(), econ)), Is.EqualTo((Extras.SoulExchange, true, 8)));   // user, 30 Dec: 7, then 8
             Assert.That((D("Arch Devil").Attack, D("Arch Devil").Health, D("Arch Devil").Cost), Is.EqualTo((4, 7, 18)), "user, 30 Dec");
             // user, 30 Dec evening: the hounds are Mounted, their masters not; the Devils Purge 1; Wildfire -1 gold
             Assert.That((Fight.SummonDefs["Hound"].Mounted, Fight.SummonDefs["Cerberus"].Mounted, D("Houndmaster").Mounted, D("Kennel Master").Mounted),
                 Is.EqualTo((true, true, false, false)));
             Assert.That((D("Devil").Purge, D("Arch Devil").Purge), Is.EqualTo((1, 1)));
-            Assert.That(Heroes.For("Inferno").Single(h => h.Wildfire).GoldDelta, Is.EqualTo(-1));
+            Assert.That(Heroes.For("Inferno").Single(h => h.Wildfire).GoldDelta, Is.EqualTo(-3));   // -1, then 2 more (30 Dec ~21:50)
+            // user, 30 Dec ~21:50 (after the what-if round): Pit Fiend Fire Shield 2 (the Pit Lord keeps 1), Devil Sweep (not the Arch Devil)
+            Assert.That((D("Pit Fiend").FireShield, D("Pit Lord").FireShield, D("Devil").Sweep, D("Arch Devil").Sweep), Is.EqualTo((2, 1, true, false)));
         }
 
         [Test]
@@ -170,13 +172,14 @@ namespace Hommage.Core.Tests
             LayOut(f, 0); LayOut(f, 1);
             f.Activate(Find(f, "Brute"), false);
             f.Activate(Find(f, "Archer"), false);
-            Assert.That((Find(f, "Brute").Burn, Find(f, "Archer").Burn), Is.EqualTo((1, 0)), "still burning after its own turn");
+            // the Pit Fiend has Fire Shield 2 (user, 30 Dec ~21:50)
+            Assert.That((Find(f, "Brute").Burn, Find(f, "Archer").Burn), Is.EqualTo((2, 0)), "still burning after its own turn");
             f.Activate(Find(f, "Brute"), false);   // its next turn: the first burn ticks; this hit's burn waits
-            Assert.That((Find(f, "Brute").Burn, Find(f, "Brute").Health), Is.EqualTo((1, 9 - 1)));
+            Assert.That((Find(f, "Brute").Burn, Find(f, "Brute").Health), Is.EqualTo((2, 9 - 2)));
             var g = F(new[] { D("Pit Fiend") }, new[] { U("Smasher", 20, 9) });
             LayOut(g, 0); LayOut(g, 1);
             g.Activate(Find(g, "Smasher"), false);   // the Pit Fiend dies, and still burns it
-            Assert.That(Find(g, "Smasher").Burn, Is.EqualTo(1));
+            Assert.That(Find(g, "Smasher").Burn, Is.EqualTo(2));
         }
 
         [Test]
