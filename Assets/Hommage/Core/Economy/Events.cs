@@ -114,7 +114,8 @@ namespace Hommage.Core.Economy
         sealed class Spec { public string Name; public int Tier, Cost, Attack, Health; public string[] Keywords; }
 
         // user, 30 Dec (run 77's mercenary report, approved in the reports doc): Nomad Outriders 4, Shieldbearer 5, Hedge Witch 3,
-        // Fire Mephit 3 health, Dwarven Ballista 5, Siege Breaker 7, Witch Doctor 5, Hill Giant 11, Steel Golem 15, Hydra 12, Medusa 11
+        // Fire Mephit 3 health, Dwarven Ballista 5, Siege Breaker 7, Witch Doctor 5, Hill Giant 11, Steel Golem 15, Hydra 12, Medusa 11;
+        // that evening (run 79's report): Steel Golem 16, Fire Elemental 11
         static readonly List<Spec> specs = new List<Spec>
         {
             // Round 2 camp (T1.5); user, 23 Dec: each 1 cheaper so a hire is always affordable (see GameRules.IncomeRange, round 2)
@@ -138,10 +139,10 @@ namespace Hommage.Core.Economy
             // Round 18 camp (T5.5)
             new Spec { Name = "Hill Giant", Tier = 5, Cost = 11, Attack = 5, Health = 10, Keywords = new[] { "Heavy" } },   // S267: was 5/8
             new Spec { Name = "Wyvern", Tier = 5, Cost = 13, Attack = 3, Health = 6, Keywords = new[] { "Flying", "Attacks 2", "Harass", "Wound" } },
-            new Spec { Name = "Steel Golem", Tier = 5, Cost = 15, Attack = 3, Health = 9, Keywords = new[] { "Armor 2", "Taunt", "Immune 1" } },
+            new Spec { Name = "Steel Golem", Tier = 5, Cost = 16, Attack = 3, Health = 9, Keywords = new[] { "Armor 2", "Taunt", "Immune 1" } },
             new Spec { Name = "Oliphaunt", Tier = 5, Cost = 12, Attack = 4, Health = 7, Keywords = new[] { "Half-Ranged", "Sweep" } },
             new Spec { Name = "Hydra", Tier = 5, Cost = 12, Attack = 3, Health = 8, Keywords = new[] { "Cleave", "Wound", "Enrage" } },
-            new Spec { Name = "Fire Elemental", Tier = 5, Cost = 12, Attack = 4, Health = 6, Keywords = new[] { "Immune 1", "Applies Burn 2" } },
+            new Spec { Name = "Fire Elemental", Tier = 5, Cost = 11, Attack = 4, Health = 6, Keywords = new[] { "Immune 1", "Applies Burn 2" } },
             new Spec { Name = "Medusa", Tier = 5, Cost = 11, Attack = 3, Health = 6, Keywords = new[] { "Ranged", "Applies Slow 2", "Applies Vulnerable 2" } },   // user, 30 Dec: Slow 2
         };
 
