@@ -246,7 +246,11 @@ namespace Hommage.Core.Tests
             foreach (var ogre in new[] { "Ogre", "Ogre Rockthrower" })
                 Assert.That((T.Data.Unit(ogre).HalfRanged, T.Data.Unit(ogre).Ranged), Is.EqualTo((true, false)), ogre);
             Assert.That(T.Data.Unit("Giant Warrior").Armor, Is.EqualTo(1));
-            Assert.That(T.Data.Unit("Berserker").Cost, Is.EqualTo(8));
+            Assert.That(T.Data.Unit("Berserker").Cost, Is.EqualTo(7), "user, 31 Dec (run 84 package): 8 -> 7, its building 9 -> 11");
+            // user, 31 Dec (run 84 package): Sniper 13, Banshee 8, Iron Golem 11; Mage, Archmage, Genie and Djinn +1 health and +1 cost
+            Assert.That((T.Data.Unit("Sniper").Cost, T.Data.Unit("Banshee").Cost, T.Data.Unit("Iron Golem").Cost), Is.EqualTo((13, 8, 11)));
+            Assert.That(new[] { "Mage", "Archmage", "Genie", "Djinn" }.Select(n => (T.Data.Unit(n).Cost, T.Data.Unit(n).Health)),
+                Is.EqualTo(new[] { (7, 4), (11, 6), (10, 6), (16, 8) }));
             // user, 29 Dec (second list): Giants Hunter and +1 attack, Giant Warriors Super Cleave; Trolls stronger and dearer;
             // Unicorn Sweep; Mages and Archmages Giant Slayer
             var giant = T.Data.Unit("Giant"); var gw = T.Data.Unit("Giant Warrior");
@@ -260,7 +264,7 @@ namespace Hommage.Core.Tests
             var xb = T.Data.Unit("Crossbowman");
             Assert.That((xb.Pierce, xb.Skyhunter), Is.EqualTo((true, 1)));
             Assert.That((T.Data.Unit("Knight").Cost, T.Data.Unit("Knight").Line.BuildingCost), Is.EqualTo((13, 12)));
-            Assert.That(T.Data.Unit("Berserker").Line.UpgradeBuildingCost, Is.EqualTo(9));
+            Assert.That(T.Data.Unit("Berserker").Line.UpgradeBuildingCost, Is.EqualTo(11), "9, then 11 with the Berserker at 7 (user, 31 Dec)");
             Assert.That(T.Data.Unit("Unicorn").Sweep, Is.True);
             Assert.That(T.Data.Unit("Mage").GiantSlayer + T.Data.Unit("Archmage").GiantSlayer, Is.EqualTo(2));
             Assert.That((T.Data.Unit("Lich").Line.BuildingCost, T.Data.Unit("Demilich").Line.UpgradeBuildingCost), Is.EqualTo((8, 16)));
