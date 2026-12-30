@@ -599,6 +599,8 @@ namespace Hommage.Core.Tests
                 Assert.That(Mercenaries.ForTier(1).Count(), Is.EqualTo(7));   // + Flail Swinger (25 Dec); + Hedge Witch, Fire Mephit (27 Dec)
                 Assert.That(Mercenaries.ForTier(3).Count(), Is.EqualTo(8));   // + Witch Doctor, Basilisk, Inquisitor, Plague Bearer
                 Assert.That(Mercenaries.ForTier(5).Count(), Is.EqualTo(7));   // + Hydra, Fire Elemental, Medusa
+                // user, 30 Dec evening (run 79): Steel Golem 16, Fire Elemental 11
+                Assert.That((Mercenaries.Named("Steel Golem").Cost, Mercenaries.Named("Fire Elemental").Cost), Is.EqualTo((16, 11)));
             }
             finally { Mercenaries.Set("Hill Giant.cost=" + before.Cost); }
         }
