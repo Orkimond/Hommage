@@ -192,6 +192,8 @@ namespace Hommage.Core.Combat
         public List<StartCast> StartBuffs;
         /// <summary>Talisman of Resolve: the first card this side plays is Immune.</summary>
         public bool FirstCardImmune;
+        /// <summary>Orcs' Potion of Resistance (30 Dec): the first this many cards this side plays are Immune 1.</summary>
+        public int FirstCardsImmune;
 
         // ---- Inferno (30 Dec) ----
         /// <summary>Brimstone Vents level: at the start of each fight, Burn 1 on that many different random enemies.</summary>

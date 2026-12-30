@@ -352,9 +352,23 @@ namespace Hommage.Core.Tests
         {
             var r = new GameRules();
             Assert.That(Extras.Cost(r, Extras.Named(Extras.Workshop)), Is.EqualTo(6), "29 Dec: 1 less");
-            Assert.That(Extras.Cost(r, Extras.Named(Extras.Ballista)), Is.EqualTo(6));
-            Assert.That(Extras.Cost(r, Extras.Named(Extras.FirstAidTent)), Is.EqualTo(3));
-            Assert.That(Extras.Cost(r, Extras.Named(Extras.Catapult)), Is.EqualTo(1), "29 Dec: 2 less");
+            // user, 30 Dec: every machine starts at 2 (then 1 more for each of its kind you have)
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.Ballista)), Is.EqualTo(2));
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.FirstAidTent)), Is.EqualTo(2));
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.Catapult)), Is.EqualTo(2));
+            Assert.That(T.Data.Unit("Swordsman").Health, Is.EqualTo(4), "user, 30 Dec: +1 health instead of cheaper machines");
+        }
+
+        [Test]
+        public void PotionOfResistance_TheFirstUnitsPlayedAreImmune()
+        {
+            // user, 30 Dec: an Orc potion; the first n units played are Immune 1 that fight (runs 78/78b: n 4, 2 gold)
+            var e = Extras.Named(Extras.Resistance);
+            Assert.That((e.Faction, e.Potion, e.Requires, Extras.Cost(new GameRules(), e)), Is.EqualTo(("Orcs", true, Extras.PotionTent, 2)));
+            var f = new Combat.Fight(new[] { T.U("A", 1, 3), T.U("B", 1, 3), T.U("C", 1, 3) }, new[] { T.U("X", 1, 3) }, 0,
+                bonuses: new[] { new Combat.FightBonus { FirstCardsImmune = 2 }, null });
+            Assert.That(f.A.Deck.Select(u => u.IsImmune), Is.EqualTo(new[] { true, true, false }));
+            Assert.That(new GameRules().ResistancePotionUnits, Is.EqualTo(4));
         }
 
         [Test]
@@ -365,7 +379,7 @@ namespace Hommage.Core.Tests
             var p = g.Players[0];
             var t = g.BuyTurn(0);
             Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.Workshop)));
-            foreach (int price in new[] { 1, 2, 3 })
+            foreach (int price in new[] { 2, 3, 4 })
             {
                 Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.Catapult)), Is.EqualTo(price));
                 int gold = p.Gold;
@@ -374,8 +388,8 @@ namespace Hommage.Core.Tests
             }
             Assert.That(p.ExtraCount(Extras.Catapult), Is.EqualTo(3));
             Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.Ballista)) && t.TryApply(TurnAction.BuildExtra(Extras.Ballista)));
-            Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.Ballista)), Is.EqualTo(8), "6, 7, then 8");
-            Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.FirstAidTent)), Is.EqualTo(3), "each kind counts on its own");
+            Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.Ballista)), Is.EqualTo(4), "2, 3, then 4");
+            Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.FirstAidTent)), Is.EqualTo(2), "each kind counts on its own");
             var fb = Game.BonusFor(p);
             Assert.That((fb.Catapults, fb.Ballistas, fb.Tents), Is.EqualTo((3, 2, 0)));
             Assert.That(t.CanApply(TurnAction.BuildExtra(Extras.Workshop)), Is.False, "the Workshop itself only once");

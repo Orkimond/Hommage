@@ -267,6 +267,9 @@ namespace Hommage.Core.Combat
             }
             // Talisman of Resolve (item, user 27 Dec): the first card this side plays is Immune.
             if ((Bonus(side.Index)?.FirstCardImmune ?? false) && first != null) first.GrantedImmune = true;
+            // Potion of Resistance (Orcs, user 30 Dec): the first n cards this side plays are Immune 1
+            int ward = Bonus(side.Index)?.FirstCardsImmune ?? 0;
+            if (ward > 0) foreach (var c in side.Deck.Where(u => !u.Def.OneUse).Take(ward)) c.GrantedImmune = true;
         }
 
         /// <summary>

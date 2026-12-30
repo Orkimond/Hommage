@@ -234,6 +234,7 @@ namespace Hommage.Core.Economy
                 LowTierHealthUpTo = p.TreeLevel,
                 PotionHealth = p.HasPotion(Extras.Bigness) ? 1 : 0,
                 MinGiantSlayer = p.HasPotion(Extras.Bravery) ? 1 : 0,
+                FirstCardsImmune = p.HasPotion(Extras.Resistance) ? (p.Rules?.ResistancePotionUnits ?? 4) : 0,
                 GuildLevel = p.GuildLevel,
                 BuffBonus = p.Hero?.BuffBonus ?? 0,
                 HexStart = p.Hero?.HexStart ?? 0,
