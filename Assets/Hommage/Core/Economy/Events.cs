@@ -292,7 +292,7 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 8, Description = "This fight: all your units +1 health." },
             new ExtraDef { Name = Bravery, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 3, Description = "This fight: all your units have Giant Slayer 1." },
             // user, 30 Dec: the Orcs' answer to the Mages' debuffs (n = GameRules.ResistancePotionUnits)
-            new ExtraDef { Name = Resistance, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 4, Description = "This fight: the first 2 units you play are Immune 1 (debuffs on them are 1 smaller)." },
+            new ExtraDef { Name = Resistance, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 2, Description = "This fight: the first 4 units you play are Immune 1 (debuffs on them are 1 smaller)." },   // runs 78/78b: n 4, 2 gold
             // Graveyard (user, 28 Dec): holds 30 corpses; corpses buy permanent upgrades (GraveyardUpgrades), no longer units.
             new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 14, Description = "Holds up to 30 corpses (1 for each enemy unit that dies in your fights). Spend corpses on permanent upgrades for your units." },
             new ExtraDef { Name = MagesGuild, Faction = "Mages", DefaultCost = 4, Description = "Level 1: at the start of each fight, a random buff on one of your units, and a random enemy gets a debuff that suits it (as Magical Attack)." },

@@ -360,13 +360,13 @@ namespace Hommage.Core.Tests
         [Test]
         public void PotionOfResistance_TheFirstUnitsPlayedAreImmune()
         {
-            // user, 30 Dec: an Orc potion; the first n units played (2 by default) are Immune 1 that fight
+            // user, 30 Dec: an Orc potion; the first n units played are Immune 1 that fight (runs 78/78b: n 4, 2 gold)
             var e = Extras.Named(Extras.Resistance);
-            Assert.That((e.Faction, e.Potion, e.Requires, Extras.Cost(new GameRules(), e)), Is.EqualTo(("Orcs", true, Extras.PotionTent, 4)));
+            Assert.That((e.Faction, e.Potion, e.Requires, Extras.Cost(new GameRules(), e)), Is.EqualTo(("Orcs", true, Extras.PotionTent, 2)));
             var f = new Combat.Fight(new[] { T.U("A", 1, 3), T.U("B", 1, 3), T.U("C", 1, 3) }, new[] { T.U("X", 1, 3) }, 0,
                 bonuses: new[] { new Combat.FightBonus { FirstCardsImmune = 2 }, null });
             Assert.That(f.A.Deck.Select(u => u.IsImmune), Is.EqualTo(new[] { true, true, false }));
-            Assert.That(new GameRules().ResistancePotionUnits, Is.EqualTo(2));
+            Assert.That(new GameRules().ResistancePotionUnits, Is.EqualTo(4));
         }
 
         [Test]
