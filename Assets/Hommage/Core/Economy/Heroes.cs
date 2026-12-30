@@ -191,7 +191,7 @@ namespace Hommage.Core.Economy
             // Inferno (user's design draft, 30 Dec): three of its four hero ideas; names are placeholders
             new HeroDef
             {
-                Name = "Pyromancer Vesh", Faction = "Inferno", GoldDelta = -5, Wildfire = true,   // user, 30 Dec evening: -1 (runs 3-4: wins 62%), then -3 (packages: 65-72%); 31 Dec: -5 with Magog Sweep (300-game check: 54-56%)
+                Name = "Pyromancer Vesh", Faction = "Inferno", GoldDelta = -4, Wildfire = true,   // user, 30 Dec evening: -1 (runs 3-4: wins 62%), then -3 (packages: 65-72%); 31 Dec: -5 with Magog Sweep (300-game check: 54-56%), then -4 when Wildfire passed only Burn 1 (Vesh 36% at -5, 39% at -4)
                 Description = "Wildfire: when a burning enemy dies, another random enemy gets Burn 1. Start with {gold} gold.",
             },
             new HeroDef

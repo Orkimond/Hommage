@@ -52,7 +52,7 @@ namespace Hommage.Core.Tests
             Assert.That((Fight.SummonDefs["Hound"].Mounted, Fight.SummonDefs["Cerberus"].Mounted, D("Houndmaster").Mounted, D("Kennel Master").Mounted),
                 Is.EqualTo((true, true, false, false)));
             Assert.That((D("Devil").Purge, D("Arch Devil").Purge), Is.EqualTo((1, 1)));
-            Assert.That(Heroes.For("Inferno").Single(h => h.Wildfire).GoldDelta, Is.EqualTo(-5));   // -1, then 2 more (30 Dec ~21:50), then 2 more with Magog Sweep (31 Dec)
+            Assert.That(Heroes.For("Inferno").Single(h => h.Wildfire).GoldDelta, Is.EqualTo(-4));   // -1, then 2 more (30 Dec ~21:50), then 2 more with Magog Sweep, then 1 back for Wildfire Burn 1 (31 Dec)
             // user, 30 Dec ~21:50 (after the what-if round): Devil Sweep (not the Arch Devil)
             Assert.That((D("Devil").Sweep, D("Arch Devil").Sweep), Is.EqualTo((true, false)));
             // user, 31 Dec: the Pit Fiend shouldn't have more Fire Shield than the Pit Lord: Fiend 1 (cost 9 -> 8), Lord 2; both Shield
