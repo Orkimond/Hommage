@@ -122,7 +122,7 @@
           "upgrade": { "name": "Familiar",          "cost":  6, "building":  6, "attack": 2, "health":  2, "keywords": ["Flying", "Horde", "Pack Hunters"] } },
         { "tier": 2,
           "base":    { "name": "Gog",               "cost":  5, "building":  6, "attack": 2, "health":  2, "keywords": ["Ranged", "Applies Burn 1", "Immune 1"] },
-          "upgrade": { "name": "Magog",             "cost":  8, "building":  7, "attack": 2, "health":  4, "keywords": ["Ranged", "Applies Burn 2", "Fireball 1", "Immune 1"] } },
+          "upgrade": { "name": "Magog",             "cost":  8, "building":  7, "attack": 2, "health":  4, "keywords": ["Ranged", "Applies Burn 2", "Fireball 1", "Immune 1", "Sweep"] } },
         { "tier": 3,
           "base":    { "name": "Houndmaster",       "cost":  7, "building":  7, "attack": 1, "health":  4, "keywords": ["Kennel Hound"] },
           "upgrade": { "name": "Kennel Master",     "cost": 11, "building":  8, "attack": 2, "health":  5, "keywords": ["Kennel Cerberus"] } },

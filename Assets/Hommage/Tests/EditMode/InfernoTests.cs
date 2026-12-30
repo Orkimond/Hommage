@@ -39,6 +39,8 @@ namespace Hommage.Core.Tests
             // user, 30 Dec 16:36: Immune 1 on the Gog line instead; the Pit line Sweeps too
             Assert.That((D("Gog").Immune, D("Magog").Immune, D("Pit Fiend").Sweep, D("Pit Lord").Sweep), Is.EqualTo((1, 1, true, true)));
             Assert.That(Fight.SummonDefs["Cerberus"].Sweep);
+            // user, 31 Dec: the Magog Sweeps too (with Wildfire -5 gold: Inferno vs Undead 39% -> 50% on 300 games)
+            Assert.That((D("Magog").Sweep, D("Gog").Sweep), Is.EqualTo((true, false)));
             // user, 30 Dec 16:50: the hounds (not their masters) have Pack Hunters and Horde
             Assert.That((Fight.SummonDefs["Hound"].Horde, Fight.SummonDefs["Hound"].PackHunters, Fight.SummonDefs["Cerberus"].Horde, Fight.SummonDefs["Cerberus"].PackHunters,
                 D("Houndmaster").Horde, D("Kennel Master").PackHunters), Is.EqualTo((true, true, true, true, false, false)));
@@ -49,7 +51,7 @@ namespace Hommage.Core.Tests
             Assert.That((Fight.SummonDefs["Hound"].Mounted, Fight.SummonDefs["Cerberus"].Mounted, D("Houndmaster").Mounted, D("Kennel Master").Mounted),
                 Is.EqualTo((true, true, false, false)));
             Assert.That((D("Devil").Purge, D("Arch Devil").Purge), Is.EqualTo((1, 1)));
-            Assert.That(Heroes.For("Inferno").Single(h => h.Wildfire).GoldDelta, Is.EqualTo(-3));   // -1, then 2 more (30 Dec ~21:50)
+            Assert.That(Heroes.For("Inferno").Single(h => h.Wildfire).GoldDelta, Is.EqualTo(-5));   // -1, then 2 more (30 Dec ~21:50), then 2 more with Magog Sweep (31 Dec)
             // user, 30 Dec ~21:50 (after the what-if round): Pit Fiend Fire Shield 2 (the Pit Lord keeps 1), Devil Sweep (not the Arch Devil)
             Assert.That((D("Pit Fiend").FireShield, D("Pit Lord").FireShield, D("Devil").Sweep, D("Arch Devil").Sweep), Is.EqualTo((2, 1, true, false)));
         }
