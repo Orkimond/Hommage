@@ -130,7 +130,7 @@ namespace Hommage.Core.Economy
             new Spec { Name = "Battle Mage", Tier = 3, Cost = 7, Attack = 3, Health = 4, Keywords = new[] { "Ranged", "Sweep" } },
             new Spec { Name = "Dwarven Chain Shooter", Tier = 3, Cost = 6, Attack = 1, Health = 5, Keywords = new[] { "Ranged", "Attacks 2", "Pierce", "Sweep" } },
             new Spec { Name = "Witch Doctor", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Magical Attack" } },
-            new Spec { Name = "Basilisk", Tier = 3, Cost = 6, Attack = 2, Health = 6, Keywords = new[] { "Applies Slow", "Applies Vulnerable 1" } },
+            new Spec { Name = "Basilisk", Tier = 3, Cost = 6, Attack = 2, Health = 6, Keywords = new[] { "Applies Slow 2", "Applies Vulnerable 1" } },   // user, 30 Dec: Slow 2
             new Spec { Name = "Inquisitor", Tier = 3, Cost = 7, Attack = 3, Health = 5, Keywords = new[] { "Immune 1", "Applies Weak 1" } },
             new Spec { Name = "Plague Bearer", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Wound", "Applies Burn 1" } },
             // Round 18 camp (T5.5)
@@ -140,7 +140,7 @@ namespace Hommage.Core.Economy
             new Spec { Name = "Oliphaunt", Tier = 5, Cost = 12, Attack = 4, Health = 7, Keywords = new[] { "Half-Ranged", "Sweep" } },
             new Spec { Name = "Hydra", Tier = 5, Cost = 13, Attack = 3, Health = 8, Keywords = new[] { "Cleave", "Wound", "Enrage" } },
             new Spec { Name = "Fire Elemental", Tier = 5, Cost = 12, Attack = 4, Health = 6, Keywords = new[] { "Immune 1", "Applies Burn 2" } },
-            new Spec { Name = "Medusa", Tier = 5, Cost = 12, Attack = 3, Health = 6, Keywords = new[] { "Ranged", "Applies Slow", "Applies Vulnerable 2" } },
+            new Spec { Name = "Medusa", Tier = 5, Cost = 12, Attack = 3, Health = 6, Keywords = new[] { "Ranged", "Applies Slow 2", "Applies Vulnerable 2" } },   // user, 30 Dec: Slow 2
         };
 
         /// <summary>Prototype mercenaries (simulator only, --proto-mercs "all" or names): none at the moment.</summary>

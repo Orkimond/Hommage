@@ -34,6 +34,8 @@ namespace Hommage.Core.Tests
             LayOut(f, 0); LayOut(f, 1);
             f.Activate(f.A.Queue[0], false);
             Assert.That((f.B.Queue[0].Slow, f.B.Queue[0].Blind), Is.EqualTo((1, 2)));
+            // user, 30 Dec: the Basilisk and the Medusa give Slow 2
+            Assert.That((Mercenaries.Named("Basilisk").AppliesSlow, Mercenaries.Named("Medusa").AppliesSlow), Is.EqualTo((2, 2)));
         }
 
         [Test]
