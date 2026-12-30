@@ -115,6 +115,7 @@ namespace Hommage.Tools
                     case "--seat-b": SeatB = Next().ToLowerInvariant(); break;
                     case "--ann-dir": AnnDir = Next(); break;
                     case "--train-factions": TrainFactions = Next().Split(','); break;
+                    case "--book-pairs": BookPairs = Next(); break;   // own | vs | both (with --strategies and --train-factions)
                     case "--focus-opponent": FocusOpponent = Next(); break;
                     case "--lookahead": LookaheadList = Next().Split(',').Select(s => s.Split(':').Select(t => int.Parse(t, CultureInfo.InvariantCulture)).ToArray()).ToArray(); break;   // depth[:variations[:rollouts]]
                     case "--rollouts": Rollouts = int.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -871,6 +872,9 @@ namespace Hommage.Tools
             return () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = book, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = values };
         }
         static string[] TrainFactions;
+        /// <summary>--strategies with --train-factions: own = those factions' heroes' plans; vs = every other hero's plans against
+        /// them (no network trained); both.</summary>
+        static string BookPairs = "own";
         static string FocusOpponent;
         static int[][] LookaheadList;
         static int Rollouts = 6;
@@ -948,7 +952,10 @@ namespace Hommage.Tools
                 if (TrainFactions != null)   // Inferno (30 Dec): only these factions' heroes' plans; every other entry stays as it was
                 {
                     var mine = new HashSet<string>(data.Factions.Where(f => TrainFactions.Contains(f.Name)).SelectMany(f => Heroes.For(f.Name)).Select(h => h.Name));
-                    HardTraining.BookFirstHero = h => mine.Contains(h);
+                    HardTraining.BookPair = BookPairs == "vs" ? (x, y) => !mine.Contains(x) && mine.Contains(y)
+                        : BookPairs == "both" ? (x, y) => mine.Contains(x) || mine.Contains(y)
+                        : (Func<string, string, bool>)((x, y) => mine.Contains(x));
+                    Console.WriteLine($"   books for {(BookPairs == "vs" ? "every other hero against" : BookPairs == "both" ? "matchups with" : "the heroes of")} {string.Join(", ", TrainFactions)}");
                 }
                 var obook = HardTraining.BuildBook(data, brain, annBase, openings, n, 4 * n, 8, seed, s => Console.WriteLine(s + " [" + T() + "]"));
                 if (TrainFactions != null && File.Exists(bookPath))
@@ -970,12 +977,22 @@ namespace Hommage.Tools
                 var brains = new Dictionary<Hommage.Core.AI.StrategyKind, Hommage.Core.AI.NeuralBrain> { [Hommage.Core.AI.StrategyKind.Mid] = brain };
                 foreach (var s in new[] { Hommage.Core.AI.StrategyKind.Early, Hommage.Core.AI.StrategyKind.Late })
                 {
+                    if (TrainFactions != null && BookPairs == "vs" && File.Exists(StrategyPath(dir, s)))   // their plans against these factions: the networks as they are
+                    {
+                        brains[s] = HardTraining.Fit(Hommage.Core.AI.NeuralBrain.FromJson(File.ReadAllText(StrategyPath(dir, s))), data);
+                        continue;
+                    }
                     Console.WriteLine($"Training the {Hommage.Core.AI.Strategies.Name(s)} network: {StrategyGens} generations from the main one [{T()}]");
                     var mainBrain = brain;
                     var always = new List<Func<IPlayerController>> { () => new Hommage.Core.AI.ValueAI(values, "medium"), () => new Hommage.Core.AI.NeuralAI(mainBrain, annBase, "main") { Book = obook } };
                     var kind = s;
                     var sb = HardTraining.Train(data, annBase, brain, bank, openings, StrategyGens, 12, EsSigma, EsAlpha, 4, EsGames, seed + (ulong)(7919 * (int)s), x => Console.WriteLine(x),
                         always, obook, TrainFactions, (g, seat) => Hommage.Core.AI.Strategies.Bonus(kind, g, seat));
+                    if (TrainFactions != null && File.Exists(StrategyPath(dir, s)))   // the other factions keep their own plan networks
+                    {
+                        var had = Hommage.Core.AI.NeuralBrain.FromJson(File.ReadAllText(StrategyPath(dir, s)));
+                        foreach (var kv in had.Nets) if (!TrainFactions.Contains(kv.Key)) sb.Nets[kv.Key] = kv.Value;
+                    }
                     brains[s] = sb;
                     File.WriteAllText(StrategyPath(dir, s), sb.ToJson());
                     Console.WriteLine($"Saved {StrategyPath(dir, s)} [{T()}]");
