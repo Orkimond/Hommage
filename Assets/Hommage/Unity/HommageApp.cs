@@ -3998,6 +3998,23 @@ namespace Hommage.UnityUI
                 Application.Quit();
                 yield break;
             }
+            if (Array.IndexOf(demoArgs, "-hommageDemoAlmanac") >= 0)   // 30 Dec evening: the Inferno page and the keyword list
+            {
+                heroIntro = false; Render();
+                var pages = new[] { ("Inferno", 1f, "inferno-1"), ("Inferno", 0.5f, "inferno-2"), ("Inferno", 0f, "inferno-3"),
+                    ("Keywords", 1f, "keywords-1"), ("Keywords", 0.8f, "keywords-2"), ("Keywords", 0.6f, "keywords-3"), ("Keywords", 0.4f, "keywords-4"), ("Keywords", 0.2f, "keywords-5"), ("Keywords", 0f, "keywords-6") };
+                foreach (var (tab, scroll, tag) in pages)
+                {
+                    almanac = true; almanacTab = tab; almanacArea = null; almanacScroll = 1; Render();
+                    yield return null;   // the page is laid out: now scroll it
+                    var sr = almanacArea != null ? almanacArea.GetComponent<ScrollRect>() : null;
+                    if (sr != null) { Canvas.ForceUpdateCanvases(); sr.verticalNormalizedPosition = scroll; }
+                    yield return new WaitForSeconds(0.5f);
+                    yield return Shot(dir, "almanac-" + tag);
+                }
+                Application.Quit();
+                yield break;
+            }
             if (demoNew)
             {
                 yield return new WaitForSeconds(0.4f);
