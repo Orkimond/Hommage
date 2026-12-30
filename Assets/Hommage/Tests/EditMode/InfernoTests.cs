@@ -40,7 +40,8 @@ namespace Hommage.Core.Tests
             Assert.That((D("Gog").Immune, D("Magog").Immune, D("Pit Fiend").Sweep, D("Pit Lord").Sweep), Is.EqualTo((1, 1, true, true)));
             Assert.That(Fight.SummonDefs["Cerberus"].Sweep);
             var econ = Extras.EconomyFor("Inferno");
-            Assert.That((econ?.Name, econ?.FactionEconomy, Extras.Cost(new GameRules(), econ)), Is.EqualTo((Extras.SoulExchange, true, 5)));
+            Assert.That((econ?.Name, econ?.FactionEconomy, Extras.Cost(new GameRules(), econ)), Is.EqualTo((Extras.SoulExchange, true, 7)));
+            Assert.That((D("Arch Devil").Attack, D("Arch Devil").Health, D("Arch Devil").Cost), Is.EqualTo((4, 7, 18)), "user, 30 Dec");
         }
 
         [Test]
