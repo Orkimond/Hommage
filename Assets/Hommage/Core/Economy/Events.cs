@@ -113,34 +113,36 @@ namespace Hommage.Core.Economy
     {
         sealed class Spec { public string Name; public int Tier, Cost, Attack, Health; public string[] Keywords; }
 
+        // user, 30 Dec (run 77's mercenary report, approved in the reports doc): Nomad Outriders 4, Shieldbearer 5, Hedge Witch 3,
+        // Fire Mephit 3 health, Dwarven Ballista 5, Siege Breaker 7, Witch Doctor 5, Hill Giant 11, Steel Golem 15, Hydra 12, Medusa 11
         static readonly List<Spec> specs = new List<Spec>
         {
             // Round 2 camp (T1.5); user, 23 Dec: each 1 cheaper so a hire is always affordable (see GameRules.IncomeRange, round 2)
-            new Spec { Name = "Nomad Outriders", Tier = 1, Cost = 3, Attack = 2, Health = 3, Keywords = new[] { "Mounted", "First Strike 1" } },
-            new Spec { Name = "Shieldbearer", Tier = 1, Cost = 4, Attack = 1, Health = 4, Keywords = new[] { "Armor 1", "Taunt" } },   // S264: was 1/5
+            new Spec { Name = "Nomad Outriders", Tier = 1, Cost = 4, Attack = 2, Health = 3, Keywords = new[] { "Mounted", "First Strike 1" } },
+            new Spec { Name = "Shieldbearer", Tier = 1, Cost = 5, Attack = 1, Health = 4, Keywords = new[] { "Armor 1", "Taunt" } },   // S264: was 1/5
             new Spec { Name = "Field Surgeon", Tier = 1, Cost = 3, Attack = 0, Health = 3, Keywords = new[] { "Ranged", "Heal 2" } },
             new Spec { Name = "Gargoyle", Tier = 1, Cost = 4, Attack = 2, Health = 2, Keywords = new[] { "Flying", "Armor 1", "Immune 1" } },
             new Spec { Name = "Flail Swinger", Tier = 1, Cost = 3, Attack = 1, Health = 4, Keywords = new[] { "Sweep" } },   // user, 25 Dec (S183); 27 Dec (S266): was 4 gold, 1/3
             // debuffs, Wound and Immune for everyone (user, 27 Dec: S224-S233)
-            new Spec { Name = "Hedge Witch", Tier = 1, Cost = 4, Attack = 1, Health = 3, Keywords = new[] { "Ranged", "Applies Weak 1" } },
-            new Spec { Name = "Fire Mephit", Tier = 1, Cost = 3, Attack = 1, Health = 2, Keywords = new[] { "Flying", "Applies Burn 1" } },
+            new Spec { Name = "Hedge Witch", Tier = 1, Cost = 3, Attack = 1, Health = 3, Keywords = new[] { "Ranged", "Applies Weak 1" } },
+            new Spec { Name = "Fire Mephit", Tier = 1, Cost = 3, Attack = 1, Health = 3, Keywords = new[] { "Flying", "Applies Burn 1" } },
             // Round 10 camp (T3.5)
-            new Spec { Name = "Dwarven Ballista", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Pierce", "Skyhunter 2", "Immune 1" } },
-            new Spec { Name = "Siege Breaker", Tier = 3, Cost = 6, Attack = 3, Health = 5, Keywords = new[] { "Heavy 1", "Breaker" } },
+            new Spec { Name = "Dwarven Ballista", Tier = 3, Cost = 5, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Pierce", "Skyhunter 2", "Immune 1" } },
+            new Spec { Name = "Siege Breaker", Tier = 3, Cost = 7, Attack = 3, Health = 5, Keywords = new[] { "Heavy 1", "Breaker" } },
             new Spec { Name = "Battle Mage", Tier = 3, Cost = 7, Attack = 3, Health = 4, Keywords = new[] { "Ranged", "Sweep" } },
             new Spec { Name = "Dwarven Chain Shooter", Tier = 3, Cost = 6, Attack = 1, Health = 5, Keywords = new[] { "Ranged", "Attacks 2", "Pierce", "Sweep" } },
-            new Spec { Name = "Witch Doctor", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Magical Attack" } },
+            new Spec { Name = "Witch Doctor", Tier = 3, Cost = 5, Attack = 2, Health = 4, Keywords = new[] { "Ranged", "Magical Attack" } },
             new Spec { Name = "Basilisk", Tier = 3, Cost = 6, Attack = 2, Health = 6, Keywords = new[] { "Applies Slow 2", "Applies Vulnerable 1" } },   // user, 30 Dec: Slow 2
             new Spec { Name = "Inquisitor", Tier = 3, Cost = 7, Attack = 3, Health = 5, Keywords = new[] { "Immune 1", "Applies Weak 1" } },
             new Spec { Name = "Plague Bearer", Tier = 3, Cost = 6, Attack = 2, Health = 4, Keywords = new[] { "Wound", "Applies Burn 1" } },
             // Round 18 camp (T5.5)
-            new Spec { Name = "Hill Giant", Tier = 5, Cost = 12, Attack = 5, Health = 10, Keywords = new[] { "Heavy" } },   // S267: was 5/8
+            new Spec { Name = "Hill Giant", Tier = 5, Cost = 11, Attack = 5, Health = 10, Keywords = new[] { "Heavy" } },   // S267: was 5/8
             new Spec { Name = "Wyvern", Tier = 5, Cost = 13, Attack = 3, Health = 6, Keywords = new[] { "Flying", "Attacks 2", "Harass", "Wound" } },
-            new Spec { Name = "Steel Golem", Tier = 5, Cost = 13, Attack = 3, Health = 9, Keywords = new[] { "Armor 2", "Taunt", "Immune 1" } },
+            new Spec { Name = "Steel Golem", Tier = 5, Cost = 15, Attack = 3, Health = 9, Keywords = new[] { "Armor 2", "Taunt", "Immune 1" } },
             new Spec { Name = "Oliphaunt", Tier = 5, Cost = 12, Attack = 4, Health = 7, Keywords = new[] { "Half-Ranged", "Sweep" } },
-            new Spec { Name = "Hydra", Tier = 5, Cost = 13, Attack = 3, Health = 8, Keywords = new[] { "Cleave", "Wound", "Enrage" } },
+            new Spec { Name = "Hydra", Tier = 5, Cost = 12, Attack = 3, Health = 8, Keywords = new[] { "Cleave", "Wound", "Enrage" } },
             new Spec { Name = "Fire Elemental", Tier = 5, Cost = 12, Attack = 4, Health = 6, Keywords = new[] { "Immune 1", "Applies Burn 2" } },
-            new Spec { Name = "Medusa", Tier = 5, Cost = 12, Attack = 3, Health = 6, Keywords = new[] { "Ranged", "Applies Slow 2", "Applies Vulnerable 2" } },   // user, 30 Dec: Slow 2
+            new Spec { Name = "Medusa", Tier = 5, Cost = 11, Attack = 3, Health = 6, Keywords = new[] { "Ranged", "Applies Slow 2", "Applies Vulnerable 2" } },   // user, 30 Dec: Slow 2
         };
 
         /// <summary>Prototype mercenaries (simulator only, --proto-mercs "all" or names): none at the moment.</summary>
@@ -259,7 +261,7 @@ namespace Hommage.Core.Economy
     {
         public const string Workshop = "Workshop", Ballista = "Ballista", FirstAidTent = "First Aid Tent", Catapult = "Catapult",
             TreeOfLife = "Tree of Life", PotionTent = "Potion Tent", Bloodlust = "Potion of Bloodlust", Bigness = "Potion of Bigness",
-            Bravery = "Potion of Bravery", Graveyard = "Graveyard", RecruitingHall = "Recruiting Hall", Market = "Market", Treasury = "Treasury",
+            Bravery = "Potion of Bravery", Resistance = "Potion of Resistance", Graveyard = "Graveyard", RecruitingHall = "Recruiting Hall", Market = "Market", Treasury = "Treasury",
             MagesGuild = "Mages Guild",
             MoneyLender = "Money Lender", Bank = "Bank", OrganHarvester = "Organ Harvester", Mine = "Mine", CrystalCavern = "Crystal Cavern",
             BoneMasonry = "Bone Masonry", MercenaryGuild = "Mercenary Guild";   // 28 Dec: Bone Masonry and the Guild replace the Organ Harvester and the Mine
@@ -280,15 +282,17 @@ namespace Hommage.Core.Economy
         {
             // Workshop and machines (user, 26 Dec night): building 9 -> 7, each machine 1 cheaper. 29 Dec (user): Workshop 6, Catapult 1.
             // 30 Dec (user): any number of each machine, each 1 dearer for every one of its kind you have; the Catapult is a card.
-            new ExtraDef { Name = Workshop, Faction = "Humans", DefaultCost = 6, Description = "Lets you buy Ballistas, First Aid Tents and Catapults, as many as you like: each costs 1 more for every one of its kind you already have." },
+            new ExtraDef { Name = Workshop, Faction = "Humans", DefaultCost = 5 /* user, 30 Dec: 6 -> 5 */, Description = "Lets you buy Ballistas, First Aid Tents and Catapults, as many as you like: each costs 1 more for every one of its kind you already have." },
             new ExtraDef { Name = Ballista, Faction = "Humans", Requires = Workshop, Machine = true, DefaultCost = 6, Description = "Each fight, the first enemy left on 1 health after being attacked is shot and killed (one enemy for each Ballista you have)." },
             new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, Machine = true, DefaultCost = 3, Description = "Each fight, the first of your units injured but not killed by an attack is healed 1 (one unit for each Tent you have)." },
-            new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, Machine = true, DefaultCost = 1, Description = "A card shuffled into your deck. When it comes up it hits the enemy's front unit for 1 with Sweep, then leaves the fight (One Use). Fast: your next card plays straight after it, in the same turn." },
+            new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, Machine = true, DefaultCost = 0 /* user, 30 Dec: 1 -> 0 (the first free, then 1, 2...) */, Description = "A card shuffled into your deck. When it comes up it hits the enemy's front unit for 1 with Sweep, then leaves the fight (One Use). Fast: your next card plays straight after it, in the same turn." },
             new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 7, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3; 3 rounds after that the Longbowman line too (T1-T4)." },
             new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 14, Description = "Lets you buy potions for each fight." },
             new ExtraDef { Name = Bloodlust, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 5, Description = "This fight: all your units +1 attack against injured enemies." },
             new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 8, Description = "This fight: all your units +1 health." },
             new ExtraDef { Name = Bravery, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 3, Description = "This fight: all your units have Giant Slayer 1." },
+            // user, 30 Dec: the Orcs' answer to the Mages' debuffs (n = GameRules.ResistancePotionUnits)
+            new ExtraDef { Name = Resistance, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 4, Description = "This fight: the first 2 units you play are Immune 1 (debuffs on them are 1 smaller)." },
             // Graveyard (user, 28 Dec): holds 30 corpses; corpses buy permanent upgrades (GraveyardUpgrades), no longer units.
             new ExtraDef { Name = Graveyard, Faction = "Undead", DefaultCost = 14, Description = "Holds up to 30 corpses (1 for each enemy unit that dies in your fights). Spend corpses on permanent upgrades for your units." },
             new ExtraDef { Name = MagesGuild, Faction = "Mages", DefaultCost = 4, Description = "Level 1: at the start of each fight, a random buff on one of your units, and a random enemy gets a debuff that suits it (as Magical Attack)." },
@@ -319,7 +323,8 @@ namespace Hommage.Core.Economy
         };
 
         /// <summary>The extras the Hard AI's judge reads in its original inputs block (all but the economy buildings, which come last).</summary>
-        public static readonly IReadOnlyList<ExtraDef> JudgeOrder = All.Where(e => !e.FactionEconomy).ToList();
+        // the Potion of Resistance (30 Dec) is left out, so the judge keeps its inputs (a potion lasts one fight; the judge sees between rounds)
+        public static readonly IReadOnlyList<ExtraDef> JudgeOrder = All.Where(e => !e.FactionEconomy && e.Name != Resistance).ToList();
         /// <summary>The faction economy buildings, in order.</summary>
         public static readonly IReadOnlyList<ExtraDef> EconomyBuildings = All.Where(e => e.FactionEconomy).ToList();
         /// <summary>This faction's economy building (null if none).</summary>

@@ -351,10 +351,22 @@ namespace Hommage.Core.Tests
         public void Workshop_AndMachines_AtTheUsersPrices()
         {
             var r = new GameRules();
-            Assert.That(Extras.Cost(r, Extras.Named(Extras.Workshop)), Is.EqualTo(6), "29 Dec: 1 less");
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.Workshop)), Is.EqualTo(5), "29 Dec: 1 less; 30 Dec: 1 less again");
             Assert.That(Extras.Cost(r, Extras.Named(Extras.Ballista)), Is.EqualTo(6));
             Assert.That(Extras.Cost(r, Extras.Named(Extras.FirstAidTent)), Is.EqualTo(3));
-            Assert.That(Extras.Cost(r, Extras.Named(Extras.Catapult)), Is.EqualTo(1), "29 Dec: 2 less");
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.Catapult)), Is.EqualTo(0), "29 Dec: 2 less; 30 Dec: 1 less again (the first one free)");
+        }
+
+        [Test]
+        public void PotionOfResistance_TheFirstUnitsPlayedAreImmune()
+        {
+            // user, 30 Dec: an Orc potion; the first n units played (2 by default) are Immune 1 that fight
+            var e = Extras.Named(Extras.Resistance);
+            Assert.That((e.Faction, e.Potion, e.Requires, Extras.Cost(new GameRules(), e)), Is.EqualTo(("Orcs", true, Extras.PotionTent, 4)));
+            var f = new Combat.Fight(new[] { T.U("A", 1, 3), T.U("B", 1, 3), T.U("C", 1, 3) }, new[] { T.U("X", 1, 3) }, 0,
+                bonuses: new[] { new Combat.FightBonus { FirstCardsImmune = 2 }, null });
+            Assert.That(f.A.Deck.Select(u => u.IsImmune), Is.EqualTo(new[] { true, true, false }));
+            Assert.That(new GameRules().ResistancePotionUnits, Is.EqualTo(2));
         }
 
         [Test]
@@ -365,7 +377,7 @@ namespace Hommage.Core.Tests
             var p = g.Players[0];
             var t = g.BuyTurn(0);
             Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.Workshop)));
-            foreach (int price in new[] { 1, 2, 3 })
+            foreach (int price in new[] { 0, 1, 2 })
             {
                 Assert.That(p.CostOf(TurnAction.BuildExtra(Extras.Catapult)), Is.EqualTo(price));
                 int gold = p.Gold;

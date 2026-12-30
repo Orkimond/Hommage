@@ -41,6 +41,8 @@ namespace Hommage.Core.Economy
         }
 
         public int StartingGold { get; set; } = 10;
+        /// <summary>Orcs' Potion of Resistance (user, 30 Dec): this many of the first units played are Immune 1 that fight.</summary>
+        public int ResistancePotionUnits { get; set; } = 2;
         public int PointsToWin { get; set; } = 10;
         public IncomeMode Income { get; set; } = IncomeMode.Fixed;
         /// <summary>

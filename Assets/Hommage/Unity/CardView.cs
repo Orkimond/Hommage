@@ -176,7 +176,7 @@ namespace Hommage.UnityUI
                 case "Toughen": return $"Toughen {n}: {n} more armor against the next hit.";
                 case "Haste": return $"Haste {n}: for its next {n} turn(s) its attacks are mounted (they ignore protection).";
                 case "Enrage": return $"Enrage: +{n} attack for the rest of the fight (it has taken damage {n} time(s)).";
-                case "Immune": return "Immune 1 this fight (Talisman of Resolve): debuffs on it are 1 smaller.";
+                case "Immune": return "Immune 1 this fight (Talisman of Resolve or Potion of Resistance): debuffs on it are 1 smaller.";
                 case "Bloodthirst": return $"Bloodthirst (Trophy Hall): +{n} attack for the rest of the fight, +1 for each unit it has killed.";
                 default: return kind;
             }

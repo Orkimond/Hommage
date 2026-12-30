@@ -182,6 +182,8 @@ namespace Hommage.Core.Combat
         public List<StartCast> StartBuffs;
         /// <summary>Talisman of Resolve: the first card this side plays is Immune.</summary>
         public bool FirstCardImmune;
+        /// <summary>Orcs' Potion of Resistance (30 Dec): the first this many cards this side plays are Immune 1.</summary>
+        public int FirstCardsImmune;
 
         public FightBonus Cast(int kind, int amount, int count, System.Func<UnitDef, bool> filter = null, bool random = false)
         {

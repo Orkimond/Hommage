@@ -305,7 +305,7 @@ namespace Hommage.Core.Economy
             if (Hero != null && Hero.ExtraCostDelta.TryGetValue(name, out int d)) c += d;   // e.g. Archmagus: Guild levels cheaper
             if (!e.Potion && HasExtra(Extras.Mine)) c -= rules.MineDiscount;   // Mine: buildings 1 less
             if (CompassBuilding(e) && HasItem(i => i.Compass)) c -= 1;   // Golden Compass
-            return Math.Max(1, c);
+            return Math.Max(e.Machine ? 0 : 1, c);   // a machine can be free (user, 30 Dec: the first Catapult costs 0)
         }
 
         /// <summary>Golden Compass (user, 28 Dec): the buildings it makes 1 cheaper and counts for upgrade buildings: the faction
