@@ -724,6 +724,19 @@ namespace Hommage.UnityUI
                     }
                     break;
                 }
+                case FightEventType.Summoned:
+                {
+                    // Inferno (branch): a summoned unit appears beside its summoner and joins the back of its table
+                    int s = e.Actor.Side;
+                    if (widgets.ContainsKey(e.Actor)) break;
+                    Sound("card", 0.6f);
+                    var from = WidgetFor(e.Target);
+                    var w = Make(e.Actor, from != null ? from.Root.anchoredPosition : DeckPos(s), false);
+                    display[s].Add(e.Actor);
+                    Float(w, "Summoned", Ui.Good, 0);
+                    yield return Wait(0.25f);
+                    break;
+                }
                 case FightEventType.Spent:
                 {
                     // A One Use card (the Catapult, user 30 Dec) has fired: it lifts away and leaves the table.

@@ -54,7 +54,7 @@ namespace Hommage.UnityUI
             ["Orcs"] = "Heavy hitters, riders\nand cleaving trolls",
             ["Undead"] = "Endless hordes,\nreviving liches and reapers",
             ["Mages"] = "Gremlins, golems and genies;\nweakening spells and potions",
-            ["Inferno"] = "Summoned imps and hounds,\nfire from range and devils",
+            ["Inferno"] = "Summoned imps and hounds,\nburning and devils",
         };
 
         GameSession session;

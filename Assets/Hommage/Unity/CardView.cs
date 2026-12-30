@@ -234,7 +234,7 @@ namespace Hommage.UnityUI
             cost.rectTransform.anchorMin = cost.rectTransform.anchorMax = new Vector2(1, 1);
             cost.rectTransform.anchoredPosition = new Vector2(-coin / 2 - 1, -coin / 2 - 1);
             Ui.Stretch(Ui.Label(cost.transform, $"<b>{u.Cost}</b>", Mathf.RoundToInt(coin * 0.5f), new Color(0.25f, 0.16f, 0.02f), TextAnchor.MiddleCenter).rectTransform);
-            if (IsMachine(u)) cost.gameObject.SetActive(false);
+            if (IsMachine(u) || u.Cost == 0) cost.gameObject.SetActive(false);   // machines; Inferno's summon-only Hound and Cerberus
             if (tex != null && !IsMachine(u))
             {
                 var tierTag = Ui.Label(card, "T" + u.TierLabel, 10, new Color(1, 1, 1, 0.75f), TextAnchor.LowerRight);
