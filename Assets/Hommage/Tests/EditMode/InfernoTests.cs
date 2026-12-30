@@ -142,6 +142,30 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void SoulExchange_SoulMarket_OneUnitAtHalfPrice_EachRoundWithoutASellingDay()
+        {
+            var g = new Game(T.Data.Faction("Inferno"), T.Data.Faction("Orcs"), new PassController(), new PassController(),
+                new GameRules { StartingGold = 100, UseExtraBuildings = true, UseFactionBuildings = true, KeepFights = false }, new Hommage.Core.Sim.SeededRng(7));
+            g.BeginRound();
+            var p = g.Players[0];
+            var imp = p.Faction.Lines[0].Base;
+            var t = g.BuyTurn(0);
+            Assert.That(t.TryApply(TurnAction.Buy(imp)) && t.TryApply(TurnAction.Buy(imp)), Is.True);
+            Assert.That(t.CanApply(TurnAction.Sell(imp)), Is.False, "no market without the Soul Exchange");
+            Assert.That(t.TryApply(TurnAction.BuildExtra(Extras.SoulExchange)), Is.True);
+            Assert.That((p.Selling, p.SellsLeft), Is.EqualTo((SellEvent.SoulMarket, 1)), "it opens the round it is built");
+            int gold = p.Gold, bank = p.Pool(imp.Tier);
+            Assert.That(t.TryApply(TurnAction.Sell(imp)), Is.True);
+            Assert.That((p.Gold, p.Pool(imp.Tier), p.Count(imp)), Is.EqualTo((gold + System.Math.Max(1, p.UnitPrice(imp) / 2), bank + 1, 1)), "half price, back to its pool");
+            Assert.That(t.CanApply(TurnAction.Sell(imp)), Is.False, "one a round");
+            g.BeginFight().Run();
+            g.EndRound();
+            g.BeginRound();
+            Assert.That((p.Selling, p.SellsLeft), Is.EqualTo((SellEvent.SoulMarket, 1)), "open again the next round");
+            Assert.That(g.Players[1].Selling, Is.Not.EqualTo(SellEvent.SoulMarket), "only with the Soul Exchange");
+        }
+
+        [Test]
         public void SummonedImps_PairUpAsPackHunters()
         {
             var f = new Fight(new[] { D("Devil") }, new[] { U("Wall", 0, 99) }, 0, null, stackSize: d => d.Horde ? 2 : 1);   // Horde: pairs

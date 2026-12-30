@@ -374,6 +374,7 @@ namespace Hommage.Core.Economy
                     ActiveModifier = m;
                 }
             }
+            foreach (var p in players) p.OpenSoulMarket();   // Inferno's Soul Exchange (user, 30 Dec): after the day's selling event, if any
             turns = new[] { new TurnContext(this, 0), new TurnContext(this, 1) };
             roundStart = new[] { players[0].Clone(Rules), players[1].Clone(Rules) };
         }

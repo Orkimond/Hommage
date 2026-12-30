@@ -331,7 +331,8 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 6,   // user, 28 Dec: 9 -> 7 -> 6
                 Description = "+1 gold per turn. Skip a mercenary camp or the merchant and its offer is frozen here: choose from it later, 1 gold cheaper for each round it has been frozen." },
             // Inferno (user, 30 Dec): a plain economy building for testing, last so the others keep their places
-            new ExtraDef { Name = SoulExchange, Faction = "Inferno", FactionEconomy = true, DefaultCost = 8, Description = "+1 gold per turn." },   // user, 30 Dec: 5 -> 7 -> 8
+            new ExtraDef { Name = SoulExchange, Faction = "Inferno", FactionEconomy = true, DefaultCost = 8,   // user, 30 Dec: 5 -> 7 -> 8; the Soul market that evening
+                Description = "+1 gold per turn. Soul market: on a round without a selling day, sell one unit for half its price (rounded down, at least 1)." },
         };
 
         /// <summary>The extras the Hard AI's judge reads in its original inputs block (all but the economy buildings, which come last).</summary>

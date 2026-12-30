@@ -1429,7 +1429,7 @@ namespace Hommage.UnityUI
             else if (you.PendingOffer != null) ItemOffer(you);
             else if (you.CampOffer != null && campSeenRound != session.Round) CampPopup(you);
             else if (you.MerchantOffer != null && merchantSeenRound != session.Round) MerchantPopup(you);
-            else if (you.Selling != SellEvent.None && you.SellsLeft > 0 && you.Army.Count > 0 && sellSeenRound != session.Round) SellPopup(you);
+            else if (you.Selling != SellEvent.None && you.Selling != SellEvent.SoulMarket && you.SellsLeft > 0 && you.Army.Count > 0 && sellSeenRound != session.Round) SellPopup(you);   // the Soul market waits for its button
             else if ((game.ActiveModifier != null || newBattlefield) && modifierSeenRound != session.Round)
                 ModifierPopup(string.Join("\n\n", new[]
                 {
@@ -2964,7 +2964,7 @@ namespace Hommage.UnityUI
         /// </summary>
         void SellPopup(PlayerState you)
         {
-            bool full = you.Selling == SellEvent.OneAtFullPrice;
+            bool full = you.Selling == SellEvent.OneAtFullPrice, soul = you.Selling == SellEvent.SoulMarket;
             void Close() { sellSeenRound = modifierSeenRound = session.Round; Render(); }
             var groups = you.Army.GroupBy(u => u).OrderBy(g => g.Key.TierRank).ThenBy(g => g.Key.Name).ToList();
             int cols = portrait ? 4 : 6;
@@ -2972,9 +2972,10 @@ namespace Hommage.UnityUI
             int rows = (groups.Count + cols - 1) / cols;
             var col = Modal("Selling", 860, Mathf.Min(portrait ? 980 : 720, 250 + rows * (rowH + 8)), Close);   // as tall as the army needs
             col.spacing = 10;
-            Ui.Title(col.transform, $"Round {session.Round}: {(full ? "Market day" : "Clearance")}", 28, Ui.Accent);
+            Ui.Title(col.transform, $"Round {session.Round}: {(full ? "Market day" : soul ? "Soul market" : "Clearance")}", 28, Ui.Accent);
             Ui.Label(col.transform, full
                 ? "You may sell 1 unit for its full price (optional). It goes back to its pool, so it can be bought again."
+                : soul ? "Soul Exchange: you may sell 1 unit for half its price, rounded down (optional), on any round without a selling day. It goes back to its pool; mercenaries just leave."
                 : "You may sell any number of units for half their price, rounded down (optional). They go back to their pools; mercenaries just leave.", 15, Ui.Muted);
             var area = Ui.Node("Army", col.transform);
             Ui.Layout(area, flexH: 1, flexW: 1);
@@ -3010,7 +3011,7 @@ namespace Hommage.UnityUI
                     Ui.Layout(b, prefW: cell + 8, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
                 }
             }
-            var done = Ui.Btn(col.transform, full ? "Keep them all" : "Done", Close, Ui.Raised, 16, sound: "close");
+            var done = Ui.Btn(col.transform, full || soul ? "Keep them all" : "Done", Close, Ui.Raised, 16, sound: "close");
             Ui.Layout(done, prefH: 44);
         }
 
