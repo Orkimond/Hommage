@@ -60,6 +60,13 @@ namespace Hommage.UnityUI
             ["Toughen"] = "Toughen Ally X: when it activates, a random other ally gets Toughen X (X more armor against the next hit).",
             ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1 (+1 attack and Sweep 1 on its attacks next turn), Toughen 1 or Haste 1 (its attacks next turn are mounted).",
             ["Magical"] = "Magical Attack: each hit applies a random debuff that suits the target: Blind 1 (its next turn's attacks are not ranged) if ranged, Slow 1 (its next turn's attacks are not flying or mounted) if flying or mounted, Burn 1 if armoured, Weak 1 if 3+ attack, Vulnerable 1 if 3+ health. If none suit it: Weak 1, Vulnerable 1 or Burn 1.",
+            // Inferno (30 Dec): summoning, fire. No "x" for a unit's name: ExplainBold puts the keyword's number in place of x.
+            ["Kennel"] = "Kennel: on its turn, if its summon is ready and you have fewer living summoned hounds of its kind than living units with its Kennel (on the table or still to come), it first summons one (Kennel Hound: a Hound; Kennel Cerberus: a Cerberus) to the back of your table, then attacks. After summoning it waits a turn before it can summon again.",
+            ["Gate"] = "Gate: once a fight, when another of your units dies, it summons the named unit (Gate Imp: an Imp) to the back of your table. One Gate opens per death.",
+            ["Summons"] = "Summons: after a turn in which it attacked, it summons the named unit (Summons Imp: an Imp) to the back of your table. After summoning it waits a turn before it can summon again.",
+            ["Fireball"] = "Fireball x: each of its attacks also gives Burn x to one other random enemy on the table.",
+            ["Fire"] = "Fire Shield x: an enemy that hits it in melee gets Burn x, even if the hit kills it. The burn waits for that enemy's next turn.",
+            ["Scorch"] = "Scorch x: +x attack against a burning enemy.",
             ["Purge"] = "Purge x: when it activates, before attacking, the enemy on the table with the most different buffs (Strengthen, Toughen, Haste; ties at random) loses x stacks of each.",
             ["Advanced"] = "Advanced Magical Attack: as Magical Attack, but each debuff is 2 instead of 1 (Blind 2 and Slow 2 last 2 turns).",
         };

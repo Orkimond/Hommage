@@ -2149,7 +2149,33 @@ namespace Hommage.UnityUI
                         (line.Upgrade, $"T{line.Upgrade.TierLabel} · {line.Upgrade.Cost} gold · or upgrade for {line.UpgradeCost}"),
                     });
                 }
+                if (f.Name == "Inferno") AlmanacInferno(list.transform, f);   // user, 30 Dec evening
             }
+        }
+
+        /// <summary>
+        /// Inferno's page (user, 30 Dec evening): after its lines, the units only its summoners bring (never bought), then its
+        /// buildings (Order of Fire, Brimstone Vents, Soul Exchange) with their prices.
+        /// </summary>
+        void AlmanacInferno(Transform list, FactionDef f)
+        {
+            var units = f.Lines.SelectMany(l => new[] { l.Base, l.Upgrade }).ToList();
+            var buyable = new HashSet<string>(units.Select(u => u.Name), StringComparer.OrdinalIgnoreCase);
+            var pets = units.SelectMany(u => new[] { u.KennelUnit, u.GateUnit, u.SummonUnit }.Where(p => p != null).Select(p => (by: u.Name, pet: p)))
+                .Where(x => !buyable.Contains(x.pet) && Fight.SummonDefs.ContainsKey(x.pet))
+                .GroupBy(x => x.pet, StringComparer.OrdinalIgnoreCase)
+                .Select(g => (Fight.SummonDefs[g.Key], $"T{Fight.SummonDefs[g.Key].TierLabel} · summoned by the {string.Join(" and the ", g.Select(x => x.by).Distinct())}"))
+                .ToList();
+            Ui.Label(list, $"<b>Summoned units</b>  <color={Ui.MutedHex}><size=14>never bought: Kennel, Gate and Summons units bring them</size></color>", 20, Ui.Accent);
+            Ui.Label(list, "A summoned unit appears at the back of your table and fights like any other unit until the fight ends. It leaves no corpse. "
+                + "Imps and Familiars can be summoned too (the Pit Lord's Gate, the Devil and the Arch Devil).", 14, Ui.Muted);
+            if (pets.Count > 0) AlmanacUnits(list, pets);
+            var rules = session?.Game?.Rules ?? new GameRules();
+            Ui.Label(list, "<b>Inferno buildings</b>", 20, Ui.Accent);
+            int k = FactionBuildings.Count;
+            Ui.Label(list, $"<b>{FactionBuildings.Name(f, k)}</b> ({FactionBuildings.Cost(rules, f, k)} gold): {FactionBuildings.Describe(f, k)}.", 14, Ui.Ink);
+            foreach (var e in Extras.All.Where(e => e.Faction == f.Name))
+                Ui.Label(list, $"<b>{e.Name}</b> ({Extras.Cost(rules, e)} gold{(e.Requires != null ? ", needs " + e.Requires : "")}): {e.Description}", 14, Ui.Ink);
         }
 
         /// <summary>Units as cards with their name, price and rules: two to a row (one on a phone held upright).</summary>
