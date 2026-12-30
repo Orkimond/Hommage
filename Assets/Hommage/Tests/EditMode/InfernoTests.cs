@@ -35,7 +35,9 @@ namespace Hommage.Core.Tests
             Assert.That((D("Arch Devil").SummonLimit, D("Arch Devil").Scorch), Is.EqualTo((0, 2)));
             Assert.That(D("Magog").Fireball, Is.EqualTo(1));
             // user, 30 Dec: roles (Arch Devil Immune 1, Cerberus Sweep), the Arch Devil summons a Familiar, an economy building
-            Assert.That((D("Arch Devil").Immune, D("Arch Devil").SummonUnit), Is.EqualTo((1, "Familiar")));
+            Assert.That((D("Arch Devil").Immune, D("Arch Devil").SummonUnit), Is.EqualTo((0, "Familiar")));
+            // user, 30 Dec 16:36: Immune 1 on the Gog line instead; the Pit line Sweeps too
+            Assert.That((D("Gog").Immune, D("Magog").Immune, D("Pit Fiend").Sweep, D("Pit Lord").Sweep), Is.EqualTo((1, 1, true, true)));
             Assert.That(Fight.SummonDefs["Cerberus"].Sweep);
             var econ = Extras.EconomyFor("Inferno");
             Assert.That((econ?.Name, econ?.FactionEconomy, Extras.Cost(new GameRules(), econ)), Is.EqualTo((Extras.SoulExchange, true, 5)));
