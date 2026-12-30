@@ -263,7 +263,8 @@ namespace Hommage.Core.Economy
             MagesGuild = "Mages Guild",
             MoneyLender = "Money Lender", Bank = "Bank", OrganHarvester = "Organ Harvester", Mine = "Mine", CrystalCavern = "Crystal Cavern",
             BoneMasonry = "Bone Masonry", MercenaryGuild = "Mercenary Guild",
-            BrimstoneVents = "Brimstone Vents";   // Inferno (draft, 30 Dec)
+            BrimstoneVents = "Brimstone Vents",   // Inferno (draft, 30 Dec)
+            SoulExchange = "Soul Exchange";       // Inferno's economy building, for testing (user, 30 Dec)
 
         /// <summary>Inferno's Brimstone Vents levels in order (each needs the one before).</summary>
         public static readonly string[] VentLevels = { BrimstoneVents, BrimstoneVents + " II", BrimstoneVents + " III" };   // 28 Dec: Bone Masonry and the Guild replace the Organ Harvester and the Mine
@@ -324,6 +325,8 @@ namespace Hommage.Core.Economy
             // Crystal Cavern (user, 28 Dec): no more crystals; skipped camps and merchants are frozen here. 9 gold.
             new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 6,   // user, 28 Dec: 9 -> 7 -> 6
                 Description = "+1 gold per turn. Skip a mercenary camp or the merchant and its offer is frozen here: choose from it later, 1 gold cheaper for each round it has been frozen." },
+            // Inferno (user, 30 Dec): a plain economy building for testing, last so the others keep their places
+            new ExtraDef { Name = SoulExchange, Faction = "Inferno", FactionEconomy = true, DefaultCost = 5, Description = "+1 gold per turn." },
         };
 
         /// <summary>The extras the Hard AI's judge reads in its original inputs block (all but the economy buildings, which come last).</summary>

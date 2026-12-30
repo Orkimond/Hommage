@@ -131,12 +131,12 @@
           "upgrade": { "name": "Pit Lord",          "cost": 13, "building": 11, "attack": 3, "health":  6, "keywords": ["Armor 1", "Fire Shield 1", "Gate Imp"] } },
         { "tier": 5,
           "base":    { "name": "Devil",             "cost": 13, "building": 14, "attack": 3, "health":  5, "keywords": ["Flying", "Scorch 1", "Summons Imp"] },
-          "upgrade": { "name": "Arch Devil",        "cost": 19, "building": 17, "attack": 4, "health":  6, "keywords": ["Flying", "Scorch 2", "Summons Imp"] } }
+          "upgrade": { "name": "Arch Devil",        "cost": 19, "building": 17, "attack": 4, "health":  6, "keywords": ["Flying", "Scorch 2", "Summons Familiar", "Immune 1"] } }
       ]
     }
   ],
   "summons": [
     { "name": "Hound",    "tier": 3, "cost": 0, "attack": 2, "health": 2, "keywords": ["Mounted"] },
-    { "name": "Cerberus", "tier": 3, "cost": 0, "attack": 3, "health": 3, "keywords": ["Mounted"] }
+    { "name": "Cerberus", "tier": 3, "cost": 0, "attack": 3, "health": 3, "keywords": ["Mounted", "Sweep"] }
   ]
 }

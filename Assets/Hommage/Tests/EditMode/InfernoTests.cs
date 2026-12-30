@@ -32,8 +32,13 @@ namespace Hommage.Core.Tests
             Assert.That(Extras.For("Inferno", new GameRules { UseExtraBuildings = true }).Select(e => e.Name), Is.SupersetOf(Extras.VentLevels));
             Assert.That(D("Kennel Master").KennelUnit, Is.EqualTo("Cerberus"));
             Assert.That((D("Pit Lord").GateUnit, D("Pit Lord").GateUses, D("Pit Lord").FireShield), Is.EqualTo(("Imp", 1, 1)));
-            Assert.That((D("Arch Devil").SummonUnit, D("Arch Devil").SummonLimit, D("Arch Devil").Scorch), Is.EqualTo(("Imp", 0, 2)));
+            Assert.That((D("Arch Devil").SummonLimit, D("Arch Devil").Scorch), Is.EqualTo((0, 2)));
             Assert.That(D("Magog").Fireball, Is.EqualTo(1));
+            // user, 30 Dec: roles (Arch Devil Immune 1, Cerberus Sweep), the Arch Devil summons a Familiar, an economy building
+            Assert.That((D("Arch Devil").Immune, D("Arch Devil").SummonUnit), Is.EqualTo((1, "Familiar")));
+            Assert.That(Fight.SummonDefs["Cerberus"].Sweep);
+            var econ = Extras.EconomyFor("Inferno");
+            Assert.That((econ?.Name, econ?.FactionEconomy, Extras.Cost(new GameRules(), econ)), Is.EqualTo((Extras.SoulExchange, true, 5)));
         }
 
         [Test]

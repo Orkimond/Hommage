@@ -30,6 +30,8 @@ namespace Hommage.Core.AI
         readonly Dictionary<string, int> tailFactionIndex = new Dictionary<string, int>(), tailHeroIndex = new Dictionary<string, int>(),
             tailUnitIndex = new Dictionary<string, int>();
         readonly int tailPerSide;
+        /// <summary>The economy buildings in the main inputs (a tail faction's own is read in the tail).</summary>
+        readonly List<ExtraDef> mainEconomy;
         /// <summary>The inputs without the tail (what judges trained before Inferno read).</summary>
         public int MainCount { get; }
         /// <summary>A judge with this many inputs can be used: all of them, or the main part only.</summary>
@@ -58,9 +60,10 @@ namespace Hommage.Core.AI
             // per side the extra buildings, corpses and mercenaries; then the battlefield and the rounds it has left.
             varietyPerSide = Extras.JudgeOrder.Count + 5;   // 28 Dec: + what is frozen in the Crystal Cavern
             // Economy buildings (26 Dec), appended after that: per side the building and the gold on its way.
-            MainCount = 2 * perSide + 4 + 3 + 2 * varietyPerSide + Battlefields.All.Count + 1 + 2 * (Extras.EconomyBuildings.Count + 1);
+            mainEconomy = Extras.EconomyBuildings.Where(e => !TailFactions.Contains(e.Faction ?? "")).ToList();
+            MainCount = 2 * perSide + 4 + 3 + 2 * varietyPerSide + Battlefields.All.Count + 1 + 2 * (mainEconomy.Count + 1);
             // the tail (only when a tail faction is in the game): faction, hero, units, Brimstone Vents level
-            tailPerSide = tailFactionIndex.Count == 0 ? 0 : tailFactionIndex.Count + tailHeroIndex.Count + tailUnitIndex.Count + 1;
+            tailPerSide = tailFactionIndex.Count == 0 ? 0 : tailFactionIndex.Count + tailHeroIndex.Count + tailUnitIndex.Count + 2;
             Count = MainCount + 2 * tailPerSide;
         }
 
@@ -99,8 +102,8 @@ namespace Hommage.Core.AI
             x[o++] = me.BattlefieldRoundsLeft / 3.0;
             foreach (var p in new[] { me, opp })
             {
-                for (int k = 0; k < Extras.EconomyBuildings.Count; k++) x[o + k] = p.HasExtra(Extras.EconomyBuildings[k].Name) ? 1 : 0;
-                o += Extras.EconomyBuildings.Count;
+                for (int k = 0; k < mainEconomy.Count; k++) x[o + k] = p.HasExtra(mainEconomy[k].Name) ? 1 : 0;
+                o += mainEconomy.Count;
                 x[o++] = p.PendingGold / 20.0;   // deposits and crystals on their way, less a loan due
             }
             if (tailPerSide > 0) { Tail(me, x, ref o); Tail(opp, x, ref o); }
@@ -132,6 +135,7 @@ namespace Hommage.Core.AI
             foreach (var u in p.Army) if (tailUnitIndex.TryGetValue(u.Name, out int ui)) x[o + ui] += 0.25;
             o += tailUnitIndex.Count;
             x[o++] = p.VentLevel / 3.0;
+            x[o++] = Extras.EconomyBuildings.Any(e => TailFactions.Contains(e.Faction ?? "") && p.HasExtra(e.Name)) ? 1 : 0;   // its economy building
         }
 
         void Side(PlayerState p, double[] x, ref int o)
