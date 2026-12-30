@@ -337,6 +337,7 @@ namespace Hommage.Tools
             if (Hommage.Core.Combat.Fight.SummonCount > 0 || Hommage.Core.Combat.Fight.ScorchAttacks > 0)   // Inferno (30 Dec): the draft's checks
             {
                 var lines = new List<string> { $"summons {Hommage.Core.Combat.Fight.SummonCount}; Scorch attacks {Hommage.Core.Combat.Fight.ScorchAttacks}, on a burning target {Hommage.Core.Combat.Fight.ScorchOnBurning} ({(double)Hommage.Core.Combat.Fight.ScorchOnBurning / Math.Max(1, Hommage.Core.Combat.Fight.ScorchAttacks):P0})" };
+                lines.Add($"Purge: {Hommage.Core.Combat.Fight.PurgeCount} purges found a buffed enemy, {Hommage.Core.Combat.Fight.PurgeStacks} buff stacks removed");
                 foreach (var kv in Game.FightLengths.OrderBy(k => k.Key)) lines.Add($"fight length {kv.Key}: {kv.Value[1] / (double)Math.Max(1, kv.Value[0]):0.0} activations over {kv.Value[0]} fights, {kv.Value[2]} hit the cap");
                 File.WriteAllLines(Path.Combine(outDir, "inferno.txt"), lines);
                 foreach (var l in lines) Console.WriteLine(l);

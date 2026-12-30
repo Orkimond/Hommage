@@ -76,6 +76,8 @@ namespace Hommage.Core.Combat
         public static bool KennelAttacksToo = true;
         /// <summary>Sim counters: attacks by Scorch units, how many hit a burning target, and summons made.</summary>
         public static long ScorchAttacks, ScorchOnBurning, SummonCount;
+        /// <summary>Sim counters: Purge activations that found a buffed enemy, and the buff stacks they removed.</summary>
+        public static long PurgeCount, PurgeStacks;
         readonly bool[] firstSummonDone = new bool[2];
         readonly HashSet<int>[] cooldownSkipped = { new HashSet<int>(), new HashSet<int>() };
         readonly List<int> gatePending = new List<int>();
@@ -454,6 +456,7 @@ namespace Hommage.Core.Combat
             if (u.IsDead && !allowDead) return;
             var stack = played ?? u.Stack();
             acting = stack;
+            Purge(u);
             Support(u);
             if (u.Def.Heal > 0) Heal(u);
             if (u.Def.Revive > 0) ReviveHeal(u);
@@ -463,6 +466,7 @@ namespace Hommage.Core.Combat
             foreach (var member in stack.Skip(1))
             {
                 if (!member.IsAlive && played == null) continue;
+                Purge(member);
                 Support(member);
                 if (member.Def.Heal > 0) Heal(member);
                 if (member.Def.Revive > 0) ReviveHeal(member);
@@ -543,6 +547,30 @@ namespace Hommage.Core.Combat
         void Emit2(FightUnit actor, FightUnit target, string note)
         {
             if (keepLog) events.Add(new FightEvent(FightEventType.Status, Activations, actor, target, note: note));
+        }
+
+        /// <summary>
+        /// Purge N (Inferno, user 30 Dec evening): when it activates, before attacking, the enemy on the table with the most
+        /// different buffs (Strengthen, Toughen, Haste; ties broken at random) loses N stacks of each of them. No buffed enemy, nothing
+        /// happens (and no random draw, so fights without a buffed enemy play out as before).
+        /// </summary>
+        void Purge(FightUnit u)
+        {
+            int n = u.Def.Purge;
+            if (n <= 0) return;
+            int Kinds(FightUnit t) => (t.Strengthen > 0 ? 1 : 0) + (t.Toughen > 0 ? 1 : 0) + (t.Haste > 0 ? 1 : 0);
+            var foes = sides[1 - u.Side].Queue.SelectMany(s => s.Stack()).Distinct().Where(t => t.IsAlive && Kinds(t) > 0).ToList();
+            if (foes.Count == 0) return;
+            int most = foes.Max(Kinds);
+            var top = foes.Where(t => Kinds(t) == most).ToList();
+            var target = top.Count == 1 ? top[0] : top[R(top.Count)];
+            int removed = Math.Min(n, target.Strengthen) + Math.Min(n, target.Toughen) + Math.Min(n, target.Haste);
+            target.Strengthen = Math.Max(0, target.Strengthen - n);
+            target.Toughen = Math.Max(0, target.Toughen - n);
+            target.Haste = Math.Max(0, target.Haste - n);
+            System.Threading.Interlocked.Increment(ref PurgeCount);
+            System.Threading.Interlocked.Add(ref PurgeStacks, removed);
+            Emit2(u, target, "Purge " + n);
         }
 
         /// <summary>Strengthen Ally, Toughen Ally, Random Buff: when the unit activates, before attacking (like Heal).</summary>

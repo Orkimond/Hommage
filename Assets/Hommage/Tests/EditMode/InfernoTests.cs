@@ -45,6 +45,11 @@ namespace Hommage.Core.Tests
             var econ = Extras.EconomyFor("Inferno");
             Assert.That((econ?.Name, econ?.FactionEconomy, Extras.Cost(new GameRules(), econ)), Is.EqualTo((Extras.SoulExchange, true, 7)));
             Assert.That((D("Arch Devil").Attack, D("Arch Devil").Health, D("Arch Devil").Cost), Is.EqualTo((4, 7, 18)), "user, 30 Dec");
+            // user, 30 Dec evening: the hounds are Mounted, their masters not; the Devils Purge 1; Wildfire -1 gold
+            Assert.That((Fight.SummonDefs["Hound"].Mounted, Fight.SummonDefs["Cerberus"].Mounted, D("Houndmaster").Mounted, D("Kennel Master").Mounted),
+                Is.EqualTo((true, true, false, false)));
+            Assert.That((D("Devil").Purge, D("Arch Devil").Purge), Is.EqualTo((1, 1)));
+            Assert.That(Heroes.For("Inferno").Single(h => h.Wildfire).GoldDelta, Is.EqualTo(-1));
         }
 
         [Test]
@@ -112,6 +117,26 @@ namespace Hommage.Core.Tests
             f.B.Queue[0].Burn = 1;
             f.Activate(devil, false);   // Scorch 1 against a burning enemy
             Assert.That(f.B.Queue[0].Health, Is.EqualTo(99 - 9 - 4));
+        }
+
+        [Test]
+        public void Purge_TakesAStackOfEveryBuffFromTheMostBuffedEnemy()
+        {
+            var f = F(new[] { U("Purger", 1, 9, "Purge 1") }, new[] { U("Wall", 0, 99), U("Buffed", 0, 9), U("Haste", 0, 9) });
+            LayOut(f, 0); LayOut(f, 1);
+            var (wall, buffed, haste) = (f.B.Queue[0], f.B.Queue[1], f.B.Queue[2]);
+            buffed.Strengthen = 2; buffed.Toughen = 1;   // two kinds
+            haste.Haste = 3;                             // one kind, more stacks
+            f.Activate(f.A.Queue[0], false);
+            Assert.That((buffed.Strengthen, buffed.Toughen, haste.Haste), Is.EqualTo((1, 0, 3)), "the enemy with the most different buffs");
+            f.Activate(f.A.Queue[0], false);   // a tie (one kind each): one of the two, at random
+            Assert.That(buffed.Strengthen + haste.Haste, Is.EqualTo(3));
+            f.Activate(f.A.Queue[0], false);
+            f.Activate(f.A.Queue[0], false);
+            f.Activate(f.A.Queue[0], false);
+            Assert.That((buffed.Strengthen, haste.Haste, wall.Health), Is.EqualTo((0, 0, 99 - 5)), "every buff gone; it still attacks");
+            f.Activate(f.A.Queue[0], false);   // nothing to purge
+            Assert.That(wall.Health, Is.EqualTo(99 - 6));
         }
 
         [Test]

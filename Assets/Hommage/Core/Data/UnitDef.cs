@@ -106,6 +106,9 @@ namespace Hommage.Core.Data
         public int FireShield { get; private set; }
         /// <summary>Scorch X: X more attack against a burning enemy.</summary>
         public int Scorch { get; private set; }
+        /// <summary>Purge N (user, 30 Dec evening): when it activates, before attacking, the enemy on the table with the most
+        /// different buffs (Strengthen, Toughen, Haste; ties at random) loses N stacks of each.</summary>
+        public int Purge { get; private set; }
         public bool Summons => KennelUnit != null || SummonUnit != null;
         // ---- Mages (24 Dec, the user's Tower-inspired design): debuffs on hit, buffs for allies ----
         /// <summary>Applies Weak X / Vulnerable X / Burn X: each hit gives the target that debuff.</summary>
@@ -228,6 +231,7 @@ namespace Hommage.Core.Data
                 case "fireball": Fireball = number ?? 1; break;
                 case "fireshield": FireShield = number ?? 1; break;
                 case "scorch": Scorch = number ?? 1; break;
+                case "purge": Purge = number ?? 1; break;
                 case "armor": case "armour": Armor = Require(number, text); break;
                 case "heavy": Heavy = number ?? HeavyAll; break;
                 case "heavyarmor": case "heavyarmour": HeavyArmor = Require(number, text); break;
