@@ -160,7 +160,7 @@ namespace Hommage.Core.Tests
             rules.RoundLimit = 40;
             var g = new Game(Fac("Humans"), Fac("Elves"), search, new NeuralAI(NeuralBrain.Zero(T.Data), values), rules, new SeededRng(11),
                 Heroes.Named("Arthur"), Heroes.Named("Galadriel"));
-            for (int r = 0; r < 8 && g.PlayRound(); r++) { }
+            for (int r = 0; r < 12 && g.PlayRound(); r++) { }   // 1 Jan: 12 rounds (was 8): with Arthur at 5 gold it builds until round 8
             Assert.That(search.Strategy, Is.EqualTo(StrategyKind.Build));
             var skipped = new[] { "Spearman", "Crossbowman" };   // Pikemen only with a T1 buff (tested above)
             var mine = g.History.SelectMany(r => r.Actions[0] ?? new TurnAction[0]).ToList();
@@ -486,11 +486,11 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void WitchKingSurcharges()
+        public void WitchKingSurcharges_PairingIIOnly()
         {
             var p = NewGame("Undead", "Witch King").Players[0];
             var wight = Unit("Undead", "Wight");
-            Assert.That(p.CostOf(TurnAction.Buy(wight)), Is.EqualTo(wight.Cost + 1));
+            Assert.That(p.CostOf(TurnAction.Buy(wight)), Is.EqualTo(wight.Cost), "1 Jan (user, b7): no surcharge on Wights any more");
             Assert.That(p.FactionBuildingCost(2), Is.EqualTo(FactionBuildings.Cost(p.Rules, p.Faction, 2) + 1));
             Assert.That(p.FactionBuildingCost(1), Is.EqualTo(FactionBuildings.Cost(p.Rules, p.Faction, 1)));
         }

@@ -94,7 +94,8 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Arthur", Faction = "Humans", GoldDelta = 6, EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
+                Name = "Arthur", Faction = "Humans", GoldDelta = 5,   // 1 Jan (user, b8): was 6
+                EarlyGrowthUnits = new[] { "Knight", "Swordsman" }, BuildingsInOrder = true,
                 Description = "Start with {gold} gold. Knights' and Swordsmen's pools grow from the start of the game. Buildings must be bought in tier order.",
             },
             new HeroDef
@@ -104,17 +105,18 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Thalia the Warden", Faction = "Elves", GoldDelta = 1, WaystoneTiers = new[] { 3, 4 },
+                Name = "Thalia the Warden", Faction = "Elves", GoldDelta = 2,   // 1 Jan (user, b6): was 1
+                WaystoneTiers = new[] { 3, 4 },
                 Description = "Waystones: each round you buy a T3 or T4 unit, that pool ticks a round sooner (once per tier per round). Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Galadriel", Faction = "Elves", GoldDelta = 0, UpgradeBuildingAddsUnit = true,   // 29 Dec (user): -1; 31 Dec (user, run 89 n2): 0
+                Name = "Galadriel", Faction = "Elves", GoldDelta = 1, UpgradeBuildingAddsUnit = true,   // 29 Dec (user): -1; 31 Dec (user, run 89 n2): 0; 1 Jan (b6): 1
                 Description = "Buying an upgraded building adds 1 unit to that tier's pool. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Smaug", Faction = "Elves", GoldDelta = 0,   // 31 Dec (user, run 89 n2): was -1
+                Name = "Smaug", Faction = "Elves", GoldDelta = 1,   // 31 Dec (user, run 89 n2): was -1; 1 Jan (b6): was 0
                 SingleUnit = "Dragon", SingleUnitBuildingExtra = -2, SingleUnitBurn = 1,   // 29 Dec (user): +1 Burn per extra Dragon   // user, 26 Dec: 1 dearer (was -4), then 1 more that night
                 UnitMods = { new UnitMod { Unit = "Dragon", Add = new[] { "Super Cleave" } } },
                 Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building}. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack, +{hp} health and +{burn} Burn instead. Start with {gold} gold.",
@@ -147,8 +149,8 @@ namespace Hommage.Core.Economy
             {
                 Name = "Witch King", Faction = "Undead", GoldDelta = -1,
                 UnitMods = { new UnitMod { Unit = "Wight", Add = new[] { "Horde" } }, new UnitMod { Unit = "Banshee", Add = new[] { "Horde" } } },
-                UnitCostDelta = { ["Wight"] = 1, ["Banshee"] = 1 }, FactionBuildingCostDelta = { [2] = 1 },
-                Description = "Wights and Banshees have Horde, but cost 1 more, and Pairing II costs 1 more. Start with {gold} gold.",
+                FactionBuildingCostDelta = { [2] = 1 },   // 1 Jan (user, b7): Wights and Banshees no longer cost 1 more
+                Description = "Wights and Banshees have Horde, and Pairing II costs 1 more. Start with {gold} gold.",
             },
             new HeroDef
             {

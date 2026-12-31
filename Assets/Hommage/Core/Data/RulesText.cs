@@ -140,7 +140,7 @@ namespace Hommage.Core.Data
                 case "Blind": return $"Blind {n}: for its next {n} turn(s) its attacks are not ranged.";
                 case "Slow": return $"Slow {n}: for its next {n} turn(s) its attacks are not flying or mounted.";
                 case "Strengthen": return $"Strengthen {n}: its attacks next turn have {n} more attack.";
-                case "Toughen": return $"Toughen {n}: {n} more armor against the next hit.";
+                case "Toughen": return $"Toughen {n}: {n} more armor against the next attack that hits it. Its own attacks don't use it up.";
                 case "Haste": return $"Haste {n}: for its next {n} turn(s) its attacks are mounted (they ignore protection) and have Sweep (+1 against a pair, +2 against a triple).";
                 case "Sunder": return $"Sunder {n}: for its next {n} turn(s) its attacks have Cleave and Heavy 1 (they ignore 1 armor; leftover damage from a kill carries into the unit behind).";
                 case "Enrage": return $"Enrage: +{n} attack for the rest of the fight (it has taken damage {n} time(s)).";

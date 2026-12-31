@@ -97,6 +97,21 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void Toughen_LastsThroughItsOwnAttacks_AndGoesOnTheNextHitOnIt()   // user, 1 Jan
+        {
+            var f = WithBonus(new[] { U("Mino", 2, 9) }, new[] { U("Dummy", 0, 30), U("Hitter", 3, 30) });
+            LayOut(f, 0); LayOut(f, 1);
+            var mino = Find(f, "Mino");
+            mino.Toughen = 2;
+            f.Activate(mino, false);
+            f.Activate(mino, false);
+            Assert.That(mino.Toughen, Is.EqualTo(2), "its own attacks don't use it up");
+            f.Activate(Find(f, "Hitter"), false);
+            Assert.That(mino.Health, Is.EqualTo(9 - 1), "3 attack against 2 more armor");
+            Assert.That(mino.Toughen, Is.EqualTo(0), "the hit on it used it up");
+        }
+
+        [Test]
         public void Tunnels_PutTheSturdiestOnTop_AndLevelTwoBringsTheFirstRetreatBackNext()
         {
             for (ulong seed = 1; seed <= 8; seed++)
