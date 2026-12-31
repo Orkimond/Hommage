@@ -82,6 +82,10 @@ namespace Hommage.Core.Combat
         // ---------- Dungeon and Fortress (design draft, 31 Dec; built 1 Jan) ----------
         /// <summary>Enrage reworded (1 Jan): Burn doesn't trigger it. False = the old rule (sim --enrage-burn, for the frozen check).</summary>
         public static bool EnrageIgnoresBurn = true;
+        /// <summary>The draft's variations to test (sim switches): only an undamaged unit can retreat; a retreat keeps every debuff;
+        /// Enrage gives at most this much attack a fight.</summary>
+        public static bool RetreatUndamagedOnly, RetreatKeepsDebuffs;
+        public static int EnrageCap = StatusCap;
         /// <summary>Sim counters: retreats made.</summary>
         public static long RetreatCount;
         readonly bool[] frenzyDone = new bool[2], firstRetreatDone = new bool[2];
@@ -523,6 +527,7 @@ namespace Hommage.Core.Combat
             var side = sides[stack[0].Side];
             var top = side.Queue.FirstOrDefault(q => stack.Contains(q));   // the stack's top on the table now (its first may have died)
             if (top == null || !top.IsAlive || !top.Def.Retreat || top.Retreated || side.Waiting == top) return;
+            if (RetreatUndamagedOnly && top.Stack().Any(m => m.IsAlive && m.IsDamaged)) return;
             if (!side.Queue.Any(q => q != top && q.IsAlive)) return;
             side.Queue.Remove(top);
             var members = top.Stack().Where(m => m.IsAlive).ToList();
@@ -533,7 +538,7 @@ namespace Hommage.Core.Combat
             {
                 m.Partner = null;
                 m.Fallen.Clear();
-                m.Weak = 0; m.Vulnerable = 0; m.Blind = 0; m.Slow = 0;
+                if (!RetreatKeepsDebuffs) { m.Weak = 0; m.Vulnerable = 0; m.Blind = 0; m.Slow = 0; }
                 m.Retreated = true;
                 m.FreshFromDeck = true;
                 if (b != null && b.Labyrinth) m.Toughen = Math.Max(m.Toughen, 2);   // Labyrinth
@@ -563,7 +568,7 @@ namespace Hommage.Core.Combat
             Emit(FightEventType.Heal, u, u, add, u.Health);
         }
 
-        static bool CanEnrage(FightUnit u, bool obelisk) => u.Enraged < StatusCap && (u.Def.Enrage || (obelisk && u.Enraged < 1));
+        static bool CanEnrage(FightUnit u, bool obelisk) => u.Enraged < Math.Min(StatusCap, EnrageCap) && (u.Def.Enrage || (obelisk && u.Enraged < 1));
 
         /// <summary>Enrage (Hydra, user 27 Dec; reworded 1 Jan so that Burn doesn't trigger it): +1 attack for the rest of the fight
         /// each time it takes damage and lives. Fortress: the Blood Obelisk (every unit, +1 at most for those without Enrage; Enrage

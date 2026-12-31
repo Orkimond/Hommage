@@ -156,7 +156,10 @@ namespace Hommage.Tools
                     case "--cycle-bank": cycleBank = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--rate-bank": rateBank = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--hero": foreach (var s in Next().Split(',')) Heroes.Set(s); break;
-                    case "--enrage-burn": Hommage.Core.Combat.Fight.EnrageIgnoresBurn = false; break;   // 1 Jan: the old Enrage (Burn triggers it), for the frozen check   // e.g. "Arthur.gold=3,Smaug.building=2"
+                    case "--enrage-burn": Hommage.Core.Combat.Fight.EnrageIgnoresBurn = false; break;
+                    case "--retreat-undamaged": Hommage.Core.Combat.Fight.RetreatUndamagedOnly = true; break;     // the draft's variations (1 Jan)
+                    case "--retreat-keeps-debuffs": Hommage.Core.Combat.Fight.RetreatKeepsDebuffs = true; break;
+                    case "--enrage-cap": Hommage.Core.Combat.Fight.EnrageCap = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // 1 Jan: the old Enrage (Burn triggers it), for the frozen check   // e.g. "Arthur.gold=3,Smaug.building=2"
                     case "--full-game": GameRules.SimulateFullGame = true; config.UseModifiers = true; break;
                     // Variety mechanics (user's round 5-6 answers, 23 Dec): calendar events, battlefields, extra buildings.
                     case "--events": GameRules.SimulateVariety = true; Hommage.Core.AI.ValueTable.IncludeVarietyKeys = true; break;
