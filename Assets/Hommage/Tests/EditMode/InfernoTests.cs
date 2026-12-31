@@ -52,11 +52,12 @@ namespace Hommage.Core.Tests
             Assert.That((Fight.SummonDefs["Hound"].Mounted, Fight.SummonDefs["Cerberus"].Mounted, D("Houndmaster").Mounted, D("Kennel Master").Mounted),
                 Is.EqualTo((true, true, false, false)));
             Assert.That((D("Devil").Purge, D("Arch Devil").Purge), Is.EqualTo((1, 1)));
-            Assert.That(Heroes.For("Inferno").Single(h => h.Wildfire).GoldDelta, Is.EqualTo(-4));   // -1, then 2 more (30 Dec ~21:50), then 2 more with Magog Sweep, then 1 back for Wildfire Burn 1 (31 Dec)
+            Assert.That(Heroes.For("Inferno").Single(h => h.Wildfire).GoldDelta, Is.EqualTo(-2));   // -1, then 2 more (30 Dec ~21:50), then 2 more with Magog Sweep, then 1 back for Wildfire Burn 1, then 2 more back (31 Dec)
             // user, 30 Dec ~21:50 (after the what-if round): Devil Sweep (not the Arch Devil)
-            Assert.That((D("Devil").Sweep, D("Arch Devil").Sweep), Is.EqualTo((true, false)));
+            Assert.That((D("Devil").Sweep, D("Arch Devil").Sweep), Is.EqualTo((false, false)), "31 Dec: the Devil loses Sweep (the Pit line has it)");
             // user, 31 Dec: the Pit Fiend shouldn't have more Fire Shield than the Pit Lord: Fiend 1 (cost 9 -> 8), Lord 2; both Shield
-            Assert.That((D("Pit Fiend").FireShield, D("Pit Lord").FireShield, D("Pit Fiend").Cost, D("Pit Lord").Cost), Is.EqualTo((1, 2, 8, 13)));
+            Assert.That((D("Pit Fiend").FireShield, D("Pit Lord").FireShield, D("Pit Fiend").Cost, D("Pit Lord").Cost), Is.EqualTo((1, 2, 9, 14)));   // 31 Dec ~10:40: 9 and 14
+            Assert.That(D("Magog").Cost, Is.EqualTo(9), "31 Dec ~10:40");
             Assert.That((D("Pit Fiend").Shield, D("Pit Lord").Shield), Is.EqualTo((true, true)));
         }
 
