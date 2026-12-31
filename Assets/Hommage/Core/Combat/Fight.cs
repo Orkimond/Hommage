@@ -531,8 +531,11 @@ namespace Hommage.Core.Combat
             // now that they have a number (30 Dec; Blind 1 and Slow 1 are still blocked by Immune 1)
             if (to.Immune > 0)
             {
-                if (amount <= to.Immune) { Emit2(giver, to, "Immune"); return; }
-                amount -= to.Immune;
+                // Order of Fire (user, 31 Dec): Immune can't drop Burn given by your units below 1 (not the Vents' or Wildfire's: no unit gives those)
+                var gb = giver != null ? Bonus(giver.Side) : null;
+                bool fireOrder = kind == 2 && amount > 0 && gb != null && (gb.LongBurn || gb.HotBurn);
+                if (amount <= to.Immune && !fireOrder) { Emit2(giver, to, "Immune"); return; }
+                amount = fireOrder ? System.Math.Max(1, amount - to.Immune) : amount - to.Immune;
             }
             switch (kind)
             {

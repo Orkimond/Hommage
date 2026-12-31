@@ -750,7 +750,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r3112a";   // 31 Dec: Inferno joins the main build (Wildfire Burn 1, the new Gatewarden, the package)
+        const string RulesVersion = "r3112b";   // 31 Dec: Inferno joins the main build (r3112a); the Order of Fire gets Burn through Immune (r3112b)
 
         void PollOnline()
         {

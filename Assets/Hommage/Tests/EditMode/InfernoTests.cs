@@ -215,6 +215,24 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void OrderOfFire_ImmuneCantDropYourUnitsBurnBelowOne()
+        {
+            // user, 31 Dec: with the Order of Fire, Immune 1 turns a unit's Burn 1 into Burn 1 (not 0) and Burn 2 into Burn 1
+            var f = WithBonus(new[] { U("Torch", 1, 9, "Applies Burn 1"), U("Brand", 1, 9, "Applies Burn 2") }, new[] { U("Golem", 0, 50, "Immune 1"), U("Golem2", 0, 50, "Immune 1") },
+                new FightBonus { LongBurn = true });
+            LayOut(f, 0); LayOut(f, 1);
+            f.Activate(Find(f, "Torch"), false);
+            Assert.That(f.B.Queue.Sum(x => x.Burn), Is.EqualTo(1), "Burn 1 gets through Immune 1");
+            f.Activate(Find(f, "Brand"), false);
+            Assert.That(f.B.Queue.Sum(x => x.Burn), Is.EqualTo(2), "Burn 2 is still 1 smaller");
+            // without the Order of Fire, Immune 1 blocks Burn 1
+            var g = F(new[] { U("Torch", 1, 9, "Applies Burn 1") }, new[] { U("Golem", 0, 50, "Immune 1") });
+            LayOut(g, 0); LayOut(g, 1);
+            g.Activate(Find(g, "Torch"), false);
+            Assert.That(Find(g, "Golem").Burn, Is.EqualTo(0));
+        }
+
+        [Test]
         public void Fireball_BurnsAnotherEnemyToo()
         {
             var f = F(new[] { D("Magog") }, new[] { U("Front", 0, 9), U("Back", 0, 9) });
