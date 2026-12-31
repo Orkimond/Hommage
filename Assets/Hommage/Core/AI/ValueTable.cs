@@ -193,7 +193,7 @@ namespace Hommage.Core.AI
         public static bool IsShareExtra(string name) =>
             name == Extras.Ballista || name == Extras.FirstAidTent || name == Extras.Catapult || name == Extras.TreeOfLife
             || name == Extras.Bloodlust || name == Extras.Bigness || name == Extras.Bravery || name == Extras.Resistance || name.StartsWith(Extras.MagesGuild)
-            || name.StartsWith(Extras.BrimstoneVents);
+            || name.StartsWith(Extras.BrimstoneVents) || name.StartsWith(Extras.Tunnels) || name == Extras.ScarPit;   // Dungeon and Fortress (1 Jan)
 
         public static Ramp DefaultExtra(string name)
         {
@@ -211,6 +211,10 @@ namespace Hommage.Core.AI
                     return Ramp.Flat(0.06);   // each level: a buff and a debuff every fight
                 case Extras.BrimstoneVents: case Extras.BrimstoneVents + " II": case Extras.BrimstoneVents + " III":
                     return Ramp.Flat(0.04);   // each level: Burn 1 on an enemy every fight
+                case Extras.Tunnels: case Extras.Tunnels + " II": return Ramp.Flat(0.04);   // Dungeon (1 Jan): starting guesses, training refines them
+                case Extras.ScarPit: return Ramp.Flat(0.05);                                // Fortress
+                case Extras.DenOfThieves: return new Ramp(12, 2, 2, 15);
+                case Extras.TollCauseway: return new Ramp(10, 1, 2, 15);
                 case Extras.Graveyard: return new Ramp(12, 4, 2, 14);
                 case Extras.RecruitingHall: return new Ramp(8, 2, 2, 14);
                 case Extras.Market: return new Ramp(16, 3, 2, 15);
