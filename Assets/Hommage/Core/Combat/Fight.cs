@@ -79,6 +79,12 @@ namespace Hommage.Core.Combat
         /// <summary>Sim counters: Purge activations that found a buffed enemy, and the buff stacks they removed.</summary>
         public static long PurgeCount, PurgeStacks;
         readonly bool[] firstSummonDone = new bool[2];
+        // ---------- Dungeon and Fortress (design draft, 31 Dec; built 1 Jan) ----------
+        /// <summary>Enrage reworded (1 Jan): Burn doesn't trigger it. False = the old rule (sim --enrage-burn, for the frozen check).</summary>
+        public static bool EnrageIgnoresBurn = true;
+        /// <summary>Sim counters: retreats made.</summary>
+        public static long RetreatCount;
+        readonly bool[] frenzyDone = new bool[2], firstRetreatDone = new bool[2];
         readonly HashSet<int>[] cooldownSkipped = { new HashSet<int>(), new HashSet<int>() };
         readonly List<int> gatePending = new List<int>();
         /// <summary>The stack whose turn it is (Activate), for Fire Shield's burn timing.</summary>
@@ -235,6 +241,8 @@ namespace Hommage.Core.Combat
                     if (sb.LowTierHealthUpTo > 0 && army[i].Tier <= sb.LowTierHealthUpTo) fu.MaxHealth += 1;   // Tree of Life
                     fu.MaxHealth += sb.PotionHealth;                                                         // Potion of Bigness
                 }
+                if (sb?.ScarCounts != null && sb.ScarCounts.TryGetValue(army[i].Name, out int scar) && scar > 0)   // Scar Pit (Fortress)
+                { fu.MaxHealth += 1; sb.ScarCounts[army[i].Name] = scar - 1; }
                 fu.Health = fu.MaxHealth;
                 units.Add(fu);
             }
@@ -260,6 +268,12 @@ namespace Hommage.Core.Combat
             for (int i = 0; i < catapults; i++) units.Add(new FightUnit(nextUid++, CatapultDef, side.Index, army.Count + i + 1));
 
             rng?.Shuffle(units);
+            // Tunnels (Dungeon, 1 Jan): the unit with the most health starts on top of the deck
+            if ((Bonus(side.Index)?.Tunnels ?? 0) >= 1)
+            {
+                var big = units.Where(u => !u.Def.OneUse).OrderByDescending(u => u.MaxHealth).FirstOrDefault();
+                if (big != null) { units.Remove(big); units.Insert(0, big); }
+            }
             side.Deck.AddRange(units);
             var first = side.Deck.FirstOrDefault(u => !u.Def.OneUse);   // the first unit this side plays (not a Catapult)
             // River Ford (battlefield): the first card this side plays gets +2 health.
@@ -457,10 +471,12 @@ namespace Hommage.Core.Combat
             if (u.IsDead && !allowDead) return;
             var stack = played ?? u.Stack();
             acting = stack;
+            int attacksBefore = stack.Sum(m => m.AttacksMade);
             Purge(u);
             Support(u);
             if (u.Def.Heal > 0) Heal(u);
             if (u.Def.Revive > 0) ReviveHeal(u);
+            if (u.Def.Regenerate > 0) Regenerate(u);
             AttackTurn(u);
             // A pair/triple: the units underneath act too. The stack waits as one (the top is the waiter).
             var side = sides[u.Side];
@@ -471,6 +487,7 @@ namespace Hommage.Core.Combat
                 Support(member);
                 if (member.Def.Heal > 0) Heal(member);
                 if (member.Def.Revive > 0) ReviveHeal(member);
+                if (member.Def.Regenerate > 0) Regenerate(member);
                 var (waiting, waitingAttacks) = (side.Waiting, side.WaitingAttacks);
                 AttackTurn(member);
                 if (waiting != null && side.Waiting == member) { side.Waiting = waiting; side.WaitingAttacks = waitingAttacks; }
@@ -490,8 +507,90 @@ namespace Hommage.Core.Combat
                     DealDamage(Machine(BurnDef, 1 - m.Side), m, b, FightEventType.Machine);
                 }
             }
+            if (stack.Sum(m => m.AttacksMade) > attacksBefore) TryRetreat(stack);
             acting = null;
             PackUp();
+        }
+
+        /// <summary>
+        /// Retreat (Dungeon, 1 Jan): after a turn in which it attacked, a Retreat unit goes to the bottom of its deck (the top with
+        /// Tunnels II, for the side's first retreat each fight), if another unit of its side stays on the table. Once per fight. A pair
+        /// or triple goes back whole (its living members; they pair up again when played). It drops Weak, Vulnerable, Blind and
+        /// Slow, keeps Burn and its damage, and its First Strike is ready again. The side's Rearguard units get Toughen.
+        /// </summary>
+        void TryRetreat(List<FightUnit> stack)
+        {
+            var side = sides[stack[0].Side];
+            var top = side.Queue.FirstOrDefault(q => stack.Contains(q));   // the stack's top on the table now (its first may have died)
+            if (top == null || !top.IsAlive || !top.Def.Retreat || top.Retreated || side.Waiting == top) return;
+            if (!side.Queue.Any(q => q != top && q.IsAlive)) return;
+            side.Queue.Remove(top);
+            var members = top.Stack().Where(m => m.IsAlive).ToList();
+            var b = Bonus(top.Side);
+            bool toTop = b != null && b.Tunnels >= 2 && !firstRetreatDone[top.Side];
+            firstRetreatDone[top.Side] = true;
+            foreach (var m in members)
+            {
+                m.Partner = null;
+                m.Fallen.Clear();
+                m.Weak = 0; m.Vulnerable = 0; m.Blind = 0; m.Slow = 0;
+                m.Retreated = true;
+                m.FreshFromDeck = true;
+                if (b != null && b.Labyrinth) m.Toughen = Math.Max(m.Toughen, 2);   // Labyrinth
+            }
+            if (toTop) side.Deck.InsertRange(0, members); else side.Deck.AddRange(members);
+            Emit(FightEventType.Retreated, top, amount: members.Count, healthAfter: toTop ? 1 : 0);
+            System.Threading.Interlocked.Increment(ref RetreatCount);
+            foreach (var g in side.Queue.SelectMany(q => q.Stack()))   // Rearguard X: Toughen X, renewed rather than stacked
+                if (g.IsAlive && g.Def.Rearguard > 0 && g.Toughen < g.Def.Rearguard) { g.Toughen = g.Def.Rearguard; Emit2(g, g, "Toughen " + g.Def.Rearguard); }
+        }
+
+        /// <summary>Regenerate X (Fortress, 1 Jan): before attacking, 1 stack of every debuff comes off; a burning unit puts the Burn
+        /// out instead of healing; otherwise it heals itself X, unless Wounded.</summary>
+        void Regenerate(FightUnit u)
+        {
+            if (!u.IsAlive) return;
+            bool cleansed = u.IsDebuffed;
+            if (u.Weak > 0) u.Weak--;
+            if (u.Vulnerable > 0) u.Vulnerable--;
+            if (u.Blind > 0) u.Blind--;
+            if (u.Slow > 0) u.Slow--;
+            if (cleansed) Emit2(u, u, "Debuffs -1");
+            if (PutOutBurn(u, u)) return;
+            if (u.Wounded || u.Health >= u.MaxHealth) return;
+            int add = Math.Min(u.Def.Regenerate, u.MaxHealth - u.Health);
+            u.Health += add;
+            Emit(FightEventType.Heal, u, u, add, u.Health);
+        }
+
+        static bool CanEnrage(FightUnit u, bool obelisk) => u.Enraged < StatusCap && (u.Def.Enrage || (obelisk && u.Enraged < 1));
+
+        /// <summary>Enrage (Hydra, user 27 Dec; reworded 1 Jan so that Burn doesn't trigger it): +1 attack for the rest of the fight
+        /// each time it takes damage and lives. Fortress: the Blood Obelisk (every unit, +1 at most for those without Enrage; Enrage
+        /// units heal 1 on their first enrage) and Warlord Gorrak (the side's first enrage enrages its other Enrage units).</summary>
+        void Enrage(FightUnit source, FightUnit target)
+        {
+            if (EnrageIgnoresBurn && source != null && source.Def == BurnDef) return;
+            var b = Bonus(target.Side);
+            bool obelisk = b != null && b.BloodObelisk;
+            if (!CanEnrage(target, obelisk)) return;
+            target.Enraged++;
+            Emit2(target, target, "Enrage +1");
+            if (obelisk && target.Def.Enrage && !target.ObeliskHealed)
+            {
+                target.ObeliskHealed = true;
+                if (!target.Wounded && !PutOutBurn(target, target) && target.Health < target.MaxHealth)
+                {
+                    target.Health += 1;
+                    Emit(FightEventType.Heal, target, target, 1, target.Health);
+                }
+            }
+            if (b != null && b.BloodFrenzy && !frenzyDone[target.Side])
+            {
+                frenzyDone[target.Side] = true;
+                foreach (var m in sides[target.Side].Queue.SelectMany(q => q.Stack()).ToList())
+                    if (m != target && m.IsAlive && (m.Def.Enrage || obelisk) && CanEnrage(m, obelisk)) { m.Enraged++; Emit2(m, m, "Enrage +1"); }
+            }
         }
 
         // ---------- Mages statuses (24 Dec) ----------
@@ -564,7 +663,7 @@ namespace Hommage.Core.Combat
         /// </summary>
         void Purge(FightUnit u)
         {
-            int n = u.Def.Purge;
+            int n = u.Def.Purge + u.Def.Steal;   // Steal N (Dungeon, 1 Jan): as Purge N, and the thief gains what it removes
             if (n <= 0) return;
             int Kinds(FightUnit t) => (t.Strengthen > 0 ? 1 : 0) + (t.Toughen > 0 ? 1 : 0) + (t.Haste > 0 ? 1 : 0) + (t.Sunder > 0 ? 1 : 0);
             var foes = sides[1 - u.Side].Queue.SelectMany(s => s.Stack()).Distinct().Where(t => t.IsAlive && Kinds(t) > 0).ToList();
@@ -573,13 +672,20 @@ namespace Hommage.Core.Combat
             var top = foes.Where(t => Kinds(t) == most).ToList();
             var target = top.Count == 1 ? top[0] : top[R(top.Count)];
             int removed = Math.Min(n, target.Strengthen) + Math.Min(n, target.Toughen) + Math.Min(n, target.Haste) + Math.Min(n, target.Sunder);
+            if (u.Def.Steal > 0)
+            {
+                u.Strengthen = Cap(u.Strengthen + Math.Min(n, target.Strengthen));
+                u.Toughen = Cap(u.Toughen + Math.Min(n, target.Toughen));
+                u.Haste = Cap(u.Haste + Math.Min(n, target.Haste));
+                u.Sunder = Cap(u.Sunder + Math.Min(n, target.Sunder));
+            }
             target.Strengthen = Math.Max(0, target.Strengthen - n);
             target.Toughen = Math.Max(0, target.Toughen - n);
             target.Haste = Math.Max(0, target.Haste - n);
             target.Sunder = Math.Max(0, target.Sunder - n);
             System.Threading.Interlocked.Increment(ref PurgeCount);
             System.Threading.Interlocked.Add(ref PurgeStacks, removed);
-            Emit2(u, target, "Purge " + n);
+            Emit2(u, target, (u.Def.Steal > 0 ? "Steal " : "Purge ") + n);
         }
 
         /// <summary>Strengthen Ally, Toughen Ally, Buff Ally, Random Buff: when the unit activates, before attacking (like Heal).</summary>
@@ -609,6 +715,11 @@ namespace Hommage.Core.Combat
             var d = u.Def;
             int amp = Amp(u.Side);
             if (d.AppliesWeak > 0) GiveDebuff(u, target, 0, d.AppliesWeak + amp);
+            if (d.AppliesWeak > 0 && d.Flying && d.Faction == "Fortress" && (Bonus(u.Side)?.FlyCloud ?? false))   // Flykeeper Ossa: a cloud of flies
+            {
+                var others = sides[1 - u.Side].Queue.Where(e => e.IsAlive && e != target).ToList();
+                if (others.Count > 0) GiveDebuff(u, others[R(others.Count)], 0, 1);
+            }
             if (d.AppliesVulnerable > 0) GiveDebuff(u, target, 1, d.AppliesVulnerable + amp);
             if (d.AppliesBurn > 0) GiveDebuff(u, target, 2, d.AppliesBurn + amp);
             if (d.AppliesBlind > 0) GiveDebuff(u, target, 3, d.AppliesBlind + amp);   // 30 Dec: the University adds to Blind and Slow too
@@ -885,7 +996,8 @@ namespace Hommage.Core.Combat
 
                 int attack = (i == reapAttack ? u.Def.Attack - 1 : u.Def.Attack) + u.Enraged;   // Enrage: +1 per time it was damaged
                 if (attack <= 0) return;
-                if (u.AttacksMade == 0) attack += u.Def.FirstStrike;
+                bool firstStrike = u.FreshFromDeck && u.Def.FirstStrike > 0;   // 1 Jan: its first attack after it comes up from the deck
+                if (u.FreshFromDeck) attack += u.Def.FirstStrike;
                 attack += u.NextAttackBonus;
                 u.NextAttackBonus = 0;
                 attack = Math.Max(0, attack + u.Strengthen - u.Weak);   // Mages statuses
@@ -901,6 +1013,7 @@ namespace Hommage.Core.Combat
                     if (bonus.WarDrums && sides[u.Side].Queue.SelectMany(s => s.Stack()).Any(m => m != u && m.IsAlive && m.Def.Original == u.Def.Original)) attack += 1;
                     if (bonus.OpenPlains && u.AttacksMade == 0 && (u.Def.Mounted || u.Def.Flying)) attack += 1;
                     if (bonus.Marsh && u.Def.Mounted) attack = Math.Max(0, attack - 1);
+                    if (bonus.MazeMinotaurs && u.Def.Original.Name.StartsWith("Minotaur") && sides[u.Side].Deck.Any(d => d.Retreated)) attack += 1;   // Mazewarden Torvak
                 }
                 if (target.Def.Tier == 5) attack += Math.Max(u.Def.GiantSlayer, bonus?.MinGiantSlayer ?? 0);
                 if (target.Def.Flying) attack += u.Def.Skyhunter;
@@ -916,6 +1029,7 @@ namespace Hommage.Core.Combat
                     attack += sweep * Math.Min(2, Math.Max(0, members - 1));
                 }
                 u.AttacksMade++;
+                u.FreshFromDeck = false;
                 int raw = attack + TakeVulnerable(target);
                 int dmg = CombatMath.Damage(u.Def, target.Def, raw, target.ArmorLoss - target.Toughen, u.Sunder > 0 ? 1 : 0);   // Sunder: Heavy 1
                 target.Toughen = 0;
@@ -927,6 +1041,8 @@ namespace Hommage.Core.Combat
                 if (headshot) dmg = raw + 1;
                 DealDamage(u, target, dmg, FightEventType.Attack);
                 headshot = false;
+                if (firstStrike && target.IsAlive && (bonus?.FirstBlood ?? false)) GiveDebuff(u, target, 1, 1);   // Nightblade Ysra
+                if (target.Def.Taunt && u.IsAlive && (Bonus(target.Side)?.SuckingMud ?? false)) GiveDebuff(target, u, 0, 1);   // Bogwitch Tazma
                 if (u.Def.Breaker && target.ArmorLoss < target.Def.Armor + target.Def.HeavyArmor) target.ArmorLoss++;   // 29 Dec: Heavy Armor too, once the Armor is gone
                 if (target.IsAlive) ApplyOnHit(u, target);
                 if (u.Def.Fireball > 0)   // Fireball X (Inferno): Burn X on one other random enemy
@@ -1050,8 +1166,7 @@ namespace Hommage.Core.Combat
             }
             if (target.Health > 0)
             {
-                // Enrage (Hydra, user 27 Dec): +1 attack for the rest of the fight each time it takes damage and lives
-                if (dmg > 0 && target.Def.Enrage && target.Enraged < StatusCap) { target.Enraged++; Emit2(target, target, "Enrage +1"); }
+                if (dmg > 0) Enrage(source, target);   // Enrage, the Blood Obelisk, Warlord Gorrak
                 return;
             }
 
@@ -1147,7 +1262,11 @@ namespace Hommage.Core.Combat
             foreach (var s in sides)
             {
                 h.Add(-1);
-                foreach (var u in s.Deck) h.Add(u.Uid);
+                foreach (var u in s.Deck)
+                {
+                    h.Add(u.Uid);
+                    if (u.Retreated) { h.Add(-5); h.Add(u.Health); h.Add(u.Burn); h.Add(u.Toughen); h.Add(u.FreshFromDeck ? 1 : 0); }   // Dungeon (1 Jan)
+                }
                 h.Add(-2);
                 foreach (var u in s.Queue)
                 {
@@ -1159,12 +1278,16 @@ namespace Hommage.Core.Combat
                         h.Add(Math.Max(0, m.Slow)); h.Add(Math.Max(0, m.Strengthen)); h.Add(Math.Max(0, m.Toughen)); h.Add(Math.Max(0, m.Haste)); h.Add(Math.Max(0, m.Sunder));
                         h.Add(Math.Max(0, m.Enraged)); h.Add(Math.Max(0, m.Bloodthirst));
                         h.Add(m.SummonCooldown); h.Add(m.SummonsMade); h.Add(m.GateUsed); h.Add(m.BurnLingered ? 1 : 0);   // Inferno
+                        if (m.Retreated) { h.Add(-5); h.Add(m.FreshFromDeck ? 1 : 0); }   // Dungeon and Fortress (1 Jan): only when set, so
+                        if (m.ObeliskHealed) h.Add(-6);                                     // other factions' fights hash as before
                     }
                     h.Add(-3); h.Add(u.Fallen.Count);
                 }
                 h.Add(-4); h.Add(s.Waiting?.Uid ?? 0); h.Add(s.WaitingAttacks);
                 h.Add(s.SetAsideShield?.Uid ?? 0); h.Add(s.HasPlayedFirstCard ? 1 : 0);
                 h.Add(ballistaUsed[s.Index]); h.Add(tentUsed[s.Index]);   // 30 Dec: machines used up are part of the state
+                if (frenzyDone[s.Index]) h.Add(-7);
+                if (firstRetreatDone[s.Index]) h.Add(-8);
             }
             return h.Value;
         }

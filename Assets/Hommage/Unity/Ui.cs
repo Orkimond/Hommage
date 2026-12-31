@@ -335,6 +335,8 @@ namespace Hommage.UnityUI
                 case "Mercenary": return Hex("#c99a5b");
                 case "Mages": return Hex("#d070e8");
                 case "Inferno": return Hex("#ff5a2a");
+                case "Dungeon": return Hex("#b07cf0");
+                case "Fortress": return Hex("#7cc46a");
                 default: return Muted;
             }
         }
@@ -351,6 +353,8 @@ namespace Hommage.UnityUI
                 case "Mercenary": return Hex("#a8743a");   // bronze: neutral hired swords
                 case "Mages": return Hex("#6a3fa8");       // arcane violet
                 case "Inferno": return Hex("#8e2412");     // ember red
+                case "Dungeon": return Hex("#3e2463");     // deep violet
+                case "Fortress": return Hex("#2f5a2a");    // swamp green
                 default: return Panel2;
             }
         }

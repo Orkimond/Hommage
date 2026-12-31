@@ -64,6 +64,8 @@ namespace Hommage.Core.Economy
         public int HexStart;
         /// <summary>Inferno heroes (draft, 30 Dec): Wildfire, Gate opener, Conductor (see FightBonus).</summary>
         public bool Wildfire, GateOpener, Conductor;
+        /// <summary>Dungeon and Fortress heroes (design draft 31 Dec, built 1 Jan): see FightBonus.</summary>
+        public bool FirstBlood, MazeMinotaurs, BloodFrenzy, SuckingMud, FlyCloud;
         /// <summary>Not offered (a candidate set that is switched off: Mages placeholders vs concepts).</summary>
         public bool Disabled;
         /// <summary>
@@ -210,6 +212,38 @@ namespace Hommage.Core.Economy
             {
                 Name = "Conductor Maleth", Faction = "Inferno", GoldDelta = 0, Conductor = true,
                 Description = "Conductor: your first summoner of each tier skips its first cooldown. Start with {gold} gold.",
+            },
+            // Dungeon and Fortress (design draft, 31 Dec; built 1 Jan). Last, so the other heroes keep their places.
+            new HeroDef
+            {
+                Name = "Nightblade Ysra", Faction = "Dungeon", GoldDelta = 0, FirstBlood = true,
+                Description = "First blood: your units' First Strike hits apply Vulnerable 1. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Mazewarden Torvak", Faction = "Dungeon", GoldDelta = 0, MazeMinotaurs = true,
+                Description = "Lost in the maze: while a unit that retreated is waiting in your deck, your Minotaurs have +1 attack. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Tunneller Grix", Faction = "Dungeon", GoldDelta = 0,
+                UnitMods = { new UnitMod { Unit = "Troglodyte", Add = new[] { "Retreat" } }, new UnitMod { Unit = "Deep Troglodyte", Add = new[] { "Retreat" } } },
+                Description = "Sappers: your Troglodytes have Retreat. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Warlord Gorrak", Faction = "Fortress", GoldDelta = 0, BloodFrenzy = true,
+                Description = "Blood frenzy: the first time one of your units enrages each fight, all your other Enrage units on the table do too. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Bogwitch Tazma", Faction = "Fortress", GoldDelta = 0, SuckingMud = true,
+                Description = "Sucking mud: an enemy that attacks one of your Taunt units gets Weak 1. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Flykeeper Ossa", Faction = "Fortress", GoldDelta = 0, FlyCloud = true,
+                Description = "Cloud of flies: when one of your Flies applies Weak, one other random enemy gets Weak 1 too. Start with {gold} gold.",
             },
         };
 

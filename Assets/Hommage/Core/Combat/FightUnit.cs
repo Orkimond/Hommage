@@ -90,6 +90,12 @@ namespace Hommage.Core.Combat
         public int BurnHeld { get; internal set; }
         /// <summary>One-off attack bonus for the next attack (Scroll of Attack).</summary>
         public int NextAttackBonus { get; internal set; }
+        /// <summary>Dungeon (1 Jan): it has retreated this fight (Retreat works once a fight).</summary>
+        public bool Retreated { get; internal set; }
+        /// <summary>First Strike is ready: true until its first attack after it comes up from the deck (Retreat sets it again).</summary>
+        public bool FreshFromDeck { get; internal set; } = true;
+        /// <summary>Blood Obelisk: it has had its heal for its first enrage this fight.</summary>
+        public bool ObeliskHealed { get; internal set; }
         /// <summary>M6 pairing: the unit stacked underneath this one (attacks with it, takes spilled damage).</summary>
         public FightUnit Partner { get; internal set; }
         /// <summary>Dead members of this unit's stack (pair/triple), which Revive can bring back.</summary>
@@ -126,6 +132,7 @@ namespace Hommage.Core.Combat
         {
             var c = (FightBonus)MemberwiseClone();
             if (FreshCounts != null) c.FreshCounts = new System.Collections.Generic.Dictionary<UnitDef, int>(FreshCounts);
+            if (ScarCounts != null) c.ScarCounts = new System.Collections.Generic.Dictionary<string, int>(ScarCounts);
             return c;
         }
 
@@ -206,6 +213,24 @@ namespace Hommage.Core.Combat
         /// <summary>Heroes: Wildfire (a burning enemy that dies gives another enemy Burn 1), Gate opener (the first summon goes to the
         /// front), Conductor (the first summoner of each tier skips its first cooldown).</summary>
         public bool Wildfire, FirstSummonFront, SkipFirstCooldownPerTier;
+
+        // ---- Dungeon and Fortress (1 Jan) ----
+        /// <summary>Labyrinth (Dungeon): a unit that retreats comes back with Toughen 2.</summary>
+        public bool Labyrinth;
+        /// <summary>Tunnels level (Dungeon): 1 = the unit with the most health starts on top of the deck; 2 = also, the first unit
+        /// to retreat each fight goes to the top of the deck (it comes back as the next card).</summary>
+        public int Tunnels;
+        /// <summary>Heroes: Nightblade Ysra (First Strike hits apply Vulnerable 1), Mazewarden Torvak (Minotaurs +1 attack while a
+        /// retreated unit waits in the deck).</summary>
+        public bool FirstBlood, MazeMinotaurs;
+        /// <summary>Blood Obelisk (Fortress): every unit can enrage (+1 at most for those without Enrage); Enrage units heal 1 the
+        /// first time they enrage each fight.</summary>
+        public bool BloodObelisk;
+        /// <summary>Heroes: Warlord Gorrak (the first enrage each fight enrages the side's other Enrage units on the table),
+        /// Bogwitch Tazma (an enemy that attacks a Taunt unit gets Weak 1), Flykeeper Ossa (a Fly's Weak also hits another enemy).</summary>
+        public bool BloodFrenzy, SuckingMud, FlyCloud;
+        /// <summary>Scar Pit (Fortress): unit name -> how many of those cards fight with +1 health (used up as the cards are set up).</summary>
+        public Dictionary<string, int> ScarCounts;
 
         public FightBonus Cast(int kind, int amount, int count, System.Func<UnitDef, bool> filter = null, bool random = false)
         {

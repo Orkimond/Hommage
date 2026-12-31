@@ -30,7 +30,7 @@ namespace Hommage.Core.Data
             ["Revive"] = "Revive x: before attacking, heals the first damaged stack by x (top first, never itself); healing beyond full health brings dead members of that stack back with the leftover.",
             ["Wound"] = "Wound: enemies this unit damages can't be healed or revived for the rest of the fight.",
             ["Leech"] = "Leech x: after each of its attacks it heals itself x.",
-            ["First"] = "First Strike x: +x attack on its first attack of each fight.",
+            ["First"] = "First Strike x: +x attack on its first attack after it comes up from the deck (each fight; again after a Retreat).",
             ["Hunter"] = "Hunter: attacks a tier 5 enemy if one is on the table, preferring one it can kill.",
             ["Giant"] = "Giant Slayer x: +x attack against tier 5 units.",
             ["Sweep"] = "Sweep: +1 damage against a pair, +2 against a triple.",
@@ -40,7 +40,7 @@ namespace Hommage.Core.Data
             ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight; once its Armor is gone, Heavy Armor.",
             ["Pack"] = "Pack Hunters: once pairing is active for it, a Pack Hunters unit left on its own (its partner died, or it was played alone and has attacked) joins another single Pack Hunters unit on the table as a pair.",
             ["Immune"] = "Immune N: debuffs on it are N smaller (Vulnerable 2 or Slow 2 on Immune 1 lands as 1; Blind 1 is blocked). The Plague passes it by.",
-            ["Enrage"] = "Enrage: each time it takes damage and lives, +1 attack for the rest of the fight.",
+            ["Enrage"] = "Enrage: each time an attack damages it and it lives, +1 attack for the rest of the fight (Burn doesn't count).",
             ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
             ["Fast"] = "Fast: when this card comes up it acts at once, and your next card plays straight after it in the same turn.",
             ["One"] = "One Use: it fires when it comes up, then leaves the fight. It never goes on the table, so it can't be hit; if nothing is on the enemy table yet, it goes to the bottom of your deck.",
@@ -61,6 +61,11 @@ namespace Hommage.Core.Data
             ["Fire"] = "Fire Shield x: an enemy that hits it in melee gets Burn x, even if the hit kills it. The burn waits for that enemy's next turn.",
             ["Scorch"] = "Scorch x: +x attack against a burning enemy.",
             ["Purge"] = "Purge x: when it activates, before attacking, the enemy on the table with the most different buffs (Strengthen, Toughen, Haste, Sunder; ties at random) has each of those buffs reduced by x.",
+            // Dungeon and Fortress (design draft 31 Dec, built 1 Jan)
+            ["Retreat"] = "Retreat: after a turn in which it attacked, it goes to the bottom of your deck, if you have another unit on the table. It drops Weak, Vulnerable, Blind and Slow, but keeps Burn and its damage. Once per fight.",
+            ["Steal"] = "Steal x: when it activates, before attacking, the enemy on the table with the most different buffs (Strengthen, Toughen, Haste, Sunder; ties at random) has each of those buffs reduced by x, and this unit gains what it removes.",
+            ["Rearguard"] = "Rearguard x: each time another of your units retreats, it gets Toughen x. It doesn't stack: another retreat only renews it.",
+            ["Regenerate"] = "Regenerate x: before attacking, it loses 1 stack of every debuff on it and heals itself x. If it is burning, it puts the Burn out instead of healing. Wound stops the healing.",
             ["Advanced"] = "Advanced Magical Attack: as Magical Attack, but each debuff is 2 instead of 1 (Blind 2 and Slow 2 last 2 turns).",
         };
 
@@ -72,6 +77,8 @@ namespace Hommage.Core.Data
             ["Undead"] = "Endless hordes,\nreviving liches and reapers",
             ["Mages"] = "Gremlins, golems and genies;\nweakening spells and potions",
             ["Inferno"] = "Summoned imps and hounds,\nburning and devils",
+            ["Dungeon"] = "Ambushers that strike\nand slip back into the deck",
+            ["Fortress"] = "Swamp beasts that grow\nstronger with every hit",
         };
 
         /// <summary>The statuses, in the order the almanac lists them.</summary>

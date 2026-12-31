@@ -45,7 +45,7 @@ namespace Hommage.UnityUI
         [Tooltip("Seconds between activations when auto-playing a fight")]
         public float autoPlayDelay = 0.2f;   // pause after the animations of one step finish
 
-        static readonly string[] Factions = { "Humans", "Elves", "Orcs", "Undead", "Mages", "Inferno" };   // Inferno joined the main build on 31 Dec
+        static readonly string[] Factions = { "Humans", "Elves", "Orcs", "Undead", "Mages", "Inferno", "Dungeon", "Fortress" };   // Dungeon and Fortress: 1 Jan   // Inferno joined the main build on 31 Dec
 
         static Dictionary<string, string> Blurb => RulesText.FactionBlurb;   // in Core since 31 Dec (the almanac export)
 
@@ -239,7 +239,7 @@ namespace Hommage.UnityUI
                     string hs = Text(hardStyles, "Assets/Hommage/Data/hard-styles.json");
                     if (!string.IsNullOrEmpty(vn) && !string.IsNullOrEmpty(hs)) { hardJudge = ValueNet.FromJson(vn); hardStyleTables = ValueTable.StylesFromJson(hs); }
                     string vni = Text(valueNetInferno, "Assets/Hommage/Data/value-net-inferno.json");   // Inferno's judge
-                    if (!string.IsNullOrEmpty(vni)) { var tj = ValueNet.FromJson(vni); if (tj.Inputs == new PositionFeatures(gameData).Count) hardTailJudge = tj; }
+                    if (!string.IsNullOrEmpty(vni)) { var tj = ValueNet.FromJson(vni); var tpf = new PositionFeatures(gameData); if (tj.Inputs == tpf.Count || tj.Inputs == tpf.Tail1Count) hardTailJudge = tj; }
                     // the game plans (29 Dec): early and late networks and the strategy book (without them the Expert plays as before)
                     string we = Text(annWeightsEarly, "Assets/Hommage/Data/ann-weights-early.json"), wl = Text(annWeightsLate, "Assets/Hommage/Data/ann-weights-late.json");
                     string sbk = Text(strategyBook, "Assets/Hommage/Data/strategy-book.json");
@@ -2141,7 +2141,7 @@ namespace Hommage.UnityUI
                         (line.Upgrade, $"T{line.Upgrade.TierLabel} · {line.Upgrade.Cost} gold · or upgrade for {line.UpgradeCost}"),
                     });
                 }
-                if (f.Name == "Inferno") AlmanacInferno(list.transform, f);   // user, 30 Dec evening
+                if (f.Name == "Inferno" || f.Name == "Dungeon" || f.Name == "Fortress") AlmanacInferno(list.transform, f);   // user, 30 Dec evening; 1 Jan: the new factions' buildings too
                 AlmanacHeroes(list.transform, f.Name);   // user, 30 Dec evening
             }
         }
@@ -2159,12 +2159,15 @@ namespace Hommage.UnityUI
                 .GroupBy(x => x.pet, StringComparer.OrdinalIgnoreCase)
                 .Select(g => (Fight.SummonDefs[g.Key], $"T{Fight.SummonDefs[g.Key].TierLabel} · summoned by the {string.Join(" and the ", g.Select(x => x.by).Distinct())}"))
                 .ToList();
-            Ui.Label(list, $"<b>Summoned units</b>  <color={Ui.MutedHex}><size=14>never bought: Kennel and Summons units bring them</size></color>", 20, Ui.Accent);
-            Ui.Label(list, "A summoned unit appears at the back of your table and fights like any other unit until the fight ends. It leaves no corpse. "
-                + "Imps and Familiars can be summoned too (the Devil and the Arch Devil).", 14, Ui.Muted);
-            if (pets.Count > 0) AlmanacUnits(list, pets);
+            if (pets.Count > 0)
+            {
+                Ui.Label(list, $"<b>Summoned units</b>  <color={Ui.MutedHex}><size=14>never bought: Kennel and Summons units bring them</size></color>", 20, Ui.Accent);
+                Ui.Label(list, "A summoned unit appears at the back of your table and fights like any other unit until the fight ends. It leaves no corpse. "
+                    + "Imps and Familiars can be summoned too (the Devil and the Arch Devil).", 14, Ui.Muted);
+                AlmanacUnits(list, pets);
+            }
             var rules = session?.Game?.Rules ?? new GameRules();
-            Ui.Label(list, "<b>Inferno buildings</b>", 20, Ui.Accent);
+            Ui.Label(list, $"<b>{f.Name} buildings</b>", 20, Ui.Accent);
             int k = FactionBuildings.Count;
             Ui.Label(list, $"<b>{FactionBuildings.Name(f, k)}</b> ({FactionBuildings.Cost(rules, f, k)} gold): {FactionBuildings.Describe(f, k)}.", 14, Ui.Ink);
             foreach (var e in Extras.All.Where(e => e.Faction == f.Name))

@@ -1,0 +1,189 @@
+using System.Linq;
+using Hommage.Core.Combat;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Sim;
+using NUnit.Framework;
+using static Hommage.Core.Tests.T;
+
+namespace Hommage.Core.Tests
+{
+    /// <summary>Dungeon and Fortress (the design draft of 31 Dec, built 1 Jan 2027): Retreat, Rearguard, Steal, Regenerate, the
+    /// reworded First Strike and Enrage, their buildings and heroes.</summary>
+    public class DungeonFortressTests
+    {
+        static Fight WithBonus(UnitDef[] a, UnitDef[] b, FightBonus bonusA = null, FightBonus bonusB = null) =>
+            new Fight(a, b, 0, bonuses: new[] { bonusA, bonusB });
+
+        [Test]
+        public void BothFactionsAreInTheGame_TenUnits_ThreeHeroes_Buildings()
+        {
+            foreach (var (name, unique, cost) in new[] { ("Dungeon", "Labyrinth", 28), ("Fortress", "Blood Obelisk", 30) })
+            {
+                var f = T.Data.Faction(name);
+                Assert.That(f.Units.Count, Is.EqualTo(10), name);
+                Assert.That(Heroes.For(name).Count(), Is.EqualTo(3), name);
+                Assert.That(FactionBuildings.Name(f, 3), Is.EqualTo(unique));
+                Assert.That(FactionBuildings.Cost(new GameRules(), f, 3), Is.EqualTo(cost));
+                Assert.That((FactionBuildings.Cost(new GameRules(), f, 1), FactionBuildings.Cost(new GameRules(), f, 2)), Is.EqualTo((10, 16)));
+            }
+            var rules = new GameRules { UseExtraBuildings = true, UseFactionEconomy = true };
+            Assert.That(Extras.For("Dungeon", rules).Select(e => e.Name), Is.SupersetOf(new[] { "Tunnels", "Tunnels II", "Den of Thieves" }));
+            Assert.That(Extras.For("Fortress", rules).Select(e => e.Name), Is.SupersetOf(new[] { "Scar Pit", "Toll Causeway" }));
+            Assert.That(T.Data.Unit("Harpy Hag").Steal, Is.EqualTo(1));
+            Assert.That(T.Data.Unit("Chaos Hydra").Regenerate, Is.EqualTo(1));
+            Assert.That(T.Data.Unit("Minotaur King").Rearguard, Is.EqualTo(2));
+            Assert.That(T.Data.Unit("Scorpicore").Retreat, Is.True);
+            Assert.That(Mercenaries.Named("Chimera").Enrage, Is.True, "the Hydra mercenary is the Chimera now");
+        }
+
+        [Test]
+        public void Retreat_AfterAttacking_GoesToTheBottomOfTheDeck_OncePerFight()
+        {
+            var f = F(new[] { U("Harpy", 1, 3, "Retreat", "First Strike 2"), U("Wall", 0, 9), U("Reserve", 0, 9) }, new[] { U("Dummy", 0, 30) });
+            LayOut(f, 0, 2); LayOut(f, 1);
+            var harpy = Find(f, "Harpy");
+            var dummy = Find(f, "Dummy");
+            harpy.Health = 2; harpy.Blind = 2; harpy.Slow = 3; harpy.Burn = 0;
+            f.Activate(harpy, false);
+            Assert.That(dummy.Health, Is.EqualTo(30 - 3), "First Strike 2");
+            Assert.That(QueueNames(f, 0), Is.EqualTo(new[] { "Wall" }));
+            Assert.That(f.Sides[0].Deck.Select(u => u.Def.Name), Is.EqualTo(new[] { "Reserve", "Harpy" }), "to the bottom");
+            Assert.That((harpy.Health, harpy.Blind, harpy.Slow, harpy.Retreated, harpy.FreshFromDeck), Is.EqualTo((2, 0, 0, true, true)));
+            // back on the table: First Strike again, but no second retreat
+            f.Sides[0].Deck.Remove(harpy); f.Sides[0].Queue.Insert(0, harpy);
+            f.Activate(harpy, false);
+            Assert.That(dummy.Health, Is.EqualTo(27 - 3), "First Strike is ready again after coming up from the deck");
+            Assert.That(QueueNames(f, 0), Is.EqualTo(new[] { "Harpy", "Wall" }), "once per fight");
+        }
+
+        [Test]
+        public void Retreat_NeedsAnotherUnitOnTheTable()
+        {
+            var f = F(new[] { U("Harpy", 1, 3, "Retreat"), U("Reserve", 0, 9) }, new[] { U("Dummy", 0, 30) });
+            LayOut(f, 0, 1); LayOut(f, 1);
+            f.Activate(Find(f, "Harpy"), false);
+            Assert.That(QueueNames(f, 0), Is.EqualTo(new[] { "Harpy" }));
+            Assert.That(Find(f, "Harpy").Retreated, Is.False);
+        }
+
+        [Test]
+        public void Rearguard_And_Labyrinth_GiveToughen_OnARetreat()
+        {
+            var f = WithBonus(new[] { U("Harpy", 1, 3, "Retreat"), U("Mino", 0, 9, "Rearguard 2") }, new[] { U("Dummy", 0, 30) }, new FightBonus { Labyrinth = true });
+            LayOut(f, 0); LayOut(f, 1);
+            var harpy = Find(f, "Harpy");
+            var mino = Find(f, "Mino");
+            f.Activate(harpy, false);
+            Assert.That(mino.Toughen, Is.EqualTo(2), "Rearguard 2");
+            Assert.That(harpy.Toughen, Is.EqualTo(2), "Labyrinth: back with Toughen 2");
+        }
+
+        [Test]
+        public void Tunnels_PutTheSturdiestOnTop_AndLevelTwoBringsTheFirstRetreatBackNext()
+        {
+            for (ulong seed = 1; seed <= 8; seed++)
+            {
+                var f = new Fight(new[] { U("Small", 1, 1), U("Big", 1, 9), U("Mid", 1, 4) }, new[] { U("Dummy", 0, 30) }, 0, new SeededRng(seed),
+                    bonuses: new[] { new FightBonus { Tunnels = 1 }, null });
+                Assert.That(f.Sides[0].Deck[0].Def.Name, Is.EqualTo("Big"), "seed " + seed);
+            }
+            var g = WithBonus(new[] { U("Harpy", 1, 3, "Retreat"), U("Harpy2", 1, 3, "Retreat"), U("Wall", 0, 9), U("Reserve", 0, 9) }, new[] { U("Dummy", 0, 30) },
+                new FightBonus { Tunnels = 2 });
+            LayOut(g, 0, 3); LayOut(g, 1);
+            g.Activate(Find(g, "Harpy"), false);
+            g.Activate(Find(g, "Harpy2"), false);
+            Assert.That(g.Sides[0].Deck.Select(u => u.Def.Name), Is.EqualTo(new[] { "Harpy", "Reserve", "Harpy2" }), "the first retreat comes back next; later ones go to the bottom");
+        }
+
+        [Test]
+        public void Steal_TakesTheBuffsItRemoves()
+        {
+            var f = F(new[] { U("Thief", 1, 9, "Steal 1") }, new[] { U("Buffed", 0, 30) });
+            LayOut(f, 0); LayOut(f, 1);
+            var thief = Find(f, "Thief");
+            var buffed = Find(f, "Buffed");
+            buffed.Strengthen = 2; buffed.Toughen = 1; buffed.Haste = 1;
+            f.Activate(thief, false);
+            Assert.That((buffed.Strengthen, buffed.Toughen, buffed.Haste), Is.EqualTo((1, 0, 0)));
+            Assert.That(thief.Haste, Is.EqualTo(0), "its Haste turn is used by its own attack");
+            Assert.That(thief.Toughen, Is.EqualTo(1), "it keeps the stolen Toughen");
+            Assert.That(buffed.Health, Is.EqualTo(30 - 2), "1 + the stolen Strengthen 1, with Sweep from the stolen Haste on a single unit: +0");
+        }
+
+        [Test]
+        public void Regenerate_HealsAndShedsDebuffs_PutsBurnOut_AndWoundStopsIt()
+        {
+            var f = F(new[] { U("Regen", 0, 6, "Regenerate 1") }, new[] { U("Dummy", 0, 30) });
+            LayOut(f, 0); LayOut(f, 1);
+            var r = Find(f, "Regen");
+            r.Health = 4; r.Weak = 2; r.Vulnerable = 1;
+            f.Activate(r, false);
+            Assert.That((r.Health, r.Weak, r.Vulnerable), Is.EqualTo((5, 1, 0)));
+            r.Burn = 2;
+            f.Activate(r, false);
+            Assert.That((r.Health, r.Burn), Is.EqualTo((5, 0)), "a burning unit puts the Burn out instead of healing");
+            r.Wounded = true;
+            f.Activate(r, false);
+            Assert.That(r.Health, Is.EqualTo(5), "Wound stops the healing");
+        }
+
+        [Test]
+        public void Enrage_IsNotTriggeredByBurn()
+        {
+            var f = F(new[] { U("Rager", 0, 9, "Enrage") }, new[] { U("Dummy", 0, 30) });
+            LayOut(f, 0); LayOut(f, 1);
+            var r = Find(f, "Rager");
+            r.Burn = 2;
+            f.Activate(r, false);
+            Assert.That((r.Health, r.Enraged), Is.EqualTo((7, 0)));
+            var g = F(new[] { U("Hitter", 1, 9) }, new[] { U("Rager", 0, 9, "Enrage") });
+            LayOut(g, 0); LayOut(g, 1);
+            g.Activate(Find(g, "Hitter"), false);
+            Assert.That(Find(g, "Rager").Enraged, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void BloodObelisk_EveryoneEnragesOnce_EnrageUnitsHealOnTheirFirst()
+        {
+            var f = WithBonus(new[] { U("Hitter", 2, 30) }, new[] { U("Plain", 0, 9), U("Rager", 0, 9, "Enrage") }, null, new FightBonus { BloodObelisk = true });
+            LayOut(f, 0); LayOut(f, 1);
+            var hitter = Find(f, "Hitter");
+            var plain = Find(f, "Plain");
+            var rager = Find(f, "Rager");
+            f.Activate(hitter, false); f.Activate(hitter, false);
+            Assert.That(plain.Enraged, Is.EqualTo(1), "+1 at most without Enrage");
+            plain.Health = 0; plain.IsDead = true; f.Sides[1].Queue.Remove(plain);
+            f.Activate(hitter, false);
+            Assert.That((rager.Enraged, rager.Health), Is.EqualTo((1, 8)), "2 damage, then the first enrage heals 1");
+            f.Activate(hitter, false);
+            Assert.That((rager.Enraged, rager.Health), Is.EqualTo((2, 6)), "no heal after the first");
+        }
+
+        [Test]
+        public void WarlordGorrak_TheFirstEnrageEnragesTheOthers()
+        {
+            var f = WithBonus(new[] { U("Hitter", 1, 30) }, new[] { U("Rager1", 0, 9, "Enrage"), U("Rager2", 0, 9, "Enrage"), U("Plain", 0, 9) }, null, new FightBonus { BloodFrenzy = true });
+            LayOut(f, 0); LayOut(f, 1);
+            var hitter = Find(f, "Hitter");
+            f.Activate(hitter, false);
+            Assert.That((Find(f, "Rager1").Enraged, Find(f, "Rager2").Enraged, Find(f, "Plain").Enraged), Is.EqualTo((1, 1, 0)));
+            f.Activate(hitter, false);
+            Assert.That((Find(f, "Rager1").Enraged, Find(f, "Rager2").Enraged), Is.EqualTo((2, 1)), "only the first enrage each fight");
+        }
+
+        [Test]
+        public void NightbladeYsra_FirstStrikeHitsApplyVulnerable_AndTazmaWeakensTauntAttackers()
+        {
+            var f = WithBonus(new[] { U("Striker", 1, 9, "First Strike 1") }, new[] { U("Dummy", 0, 30) }, new FightBonus { FirstBlood = true });
+            LayOut(f, 0); LayOut(f, 1);
+            var striker = Find(f, "Striker");
+            f.Activate(striker, false);
+            Assert.That(Find(f, "Dummy").Vulnerable, Is.EqualTo(1));
+            var g = WithBonus(new[] { U("Hitter", 2, 9) }, new[] { U("Gorgon", 0, 30, "Taunt") }, null, new FightBonus { SuckingMud = true });
+            LayOut(g, 0); LayOut(g, 1);
+            g.Activate(Find(g, "Hitter"), false);
+            Assert.That(Find(g, "Hitter").Weak, Is.EqualTo(1));
+        }
+    }
+}

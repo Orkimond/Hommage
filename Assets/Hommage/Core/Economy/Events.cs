@@ -141,7 +141,7 @@ namespace Hommage.Core.Economy
             new Spec { Name = "Wyvern", Tier = 5, Cost = 13, Attack = 3, Health = 6, Keywords = new[] { "Flying", "Attacks 2", "Harass", "Wound" } },
             new Spec { Name = "Steel Golem", Tier = 5, Cost = 16, Attack = 3, Health = 9, Keywords = new[] { "Armor 2", "Taunt", "Immune 1" } },
             new Spec { Name = "Oliphaunt", Tier = 5, Cost = 12, Attack = 4, Health = 7, Keywords = new[] { "Half-Ranged", "Sweep" } },
-            new Spec { Name = "Hydra", Tier = 5, Cost = 12, Attack = 3, Health = 8, Keywords = new[] { "Cleave", "Wound", "Enrage" } },
+            new Spec { Name = "Chimera", Tier = 5, Cost = 12, Attack = 3, Health = 8, Keywords = new[] { "Cleave", "Wound", "Enrage" } },
             new Spec { Name = "Fire Elemental", Tier = 5, Cost = 11, Attack = 4, Health = 6, Keywords = new[] { "Immune 1", "Applies Burn 2" } },
             new Spec { Name = "Medusa", Tier = 5, Cost = 11, Attack = 3, Health = 6, Keywords = new[] { "Ranged", "Applies Slow 2", "Applies Vulnerable 2" } },   // user, 30 Dec: Slow 2
         };
@@ -267,7 +267,9 @@ namespace Hommage.Core.Economy
             MoneyLender = "Money Lender", Bank = "Bank", OrganHarvester = "Organ Harvester", Mine = "Mine", CrystalCavern = "Crystal Cavern",
             BoneMasonry = "Bone Masonry", MercenaryGuild = "Mercenary Guild",
             BrimstoneVents = "Brimstone Vents",   // Inferno (draft, 30 Dec)
-            SoulExchange = "Soul Exchange";       // Inferno's economy building, for testing (user, 30 Dec)
+            SoulExchange = "Soul Exchange",       // Inferno's economy building, for testing (user, 30 Dec)
+            Tunnels = "Tunnels", DenOfThieves = "Den of Thieves",   // Dungeon (design draft 31 Dec, built 1 Jan)
+            ScarPit = "Scar Pit", TollCauseway = "Toll Causeway";   // Fortress
 
         /// <summary>Inferno's Brimstone Vents levels in order (each needs the one before).</summary>
         public static readonly string[] VentLevels = { BrimstoneVents, BrimstoneVents + " II", BrimstoneVents + " III" };   // 28 Dec: Bone Masonry and the Guild replace the Organ Harvester and the Mine
@@ -333,12 +335,21 @@ namespace Hommage.Core.Economy
             // Inferno (user, 30 Dec): a plain economy building for testing, last so the others keep their places
             new ExtraDef { Name = SoulExchange, Faction = "Inferno", FactionEconomy = true, DefaultCost = 8,   // user, 30 Dec: 5 -> 7 -> 8; the Soul market that evening
                 Description = "+1 gold per turn. Soul market: on a round without a selling day, sell one unit for half its price (rounded down, at least 1)." },
+            // Dungeon and Fortress (design draft 31 Dec, built 1 Jan): last, so the others keep their places
+            new ExtraDef { Name = Tunnels, Faction = "Dungeon", DefaultCost = 5, Description = "At the start of each fight, your unit with the most health goes to the top of your deck, so your strikers have an ally to leave behind." },
+            new ExtraDef { Name = Tunnels + " II", Faction = "Dungeon", Requires = Tunnels, DefaultCost = 5, Description = "Level 2: the first of your units to retreat each fight comes back as your next card." },
+            new ExtraDef { Name = DenOfThieves, Faction = "Dungeon", FactionEconomy = true, DefaultCost = 10,
+                Description = "+1 gold per turn. Stolen plans: your unit building or upgrade building for a tier costs 2 less if your opponent already has theirs." },
+            new ExtraDef { Name = ScarPit, Faction = "Fortress", DefaultCost = 8, Description = "After each fight, one random unit of yours that was damaged and survived gains 1 health for the rest of the game. Each unit can gain this once." },
+            new ExtraDef { Name = TollCauseway, Faction = "Fortress", FactionEconomy = true, DefaultCost = 9, Description = "+1 gold per turn, and 1 more after a fight you lose." },
         };
+        /// <summary>The factions whose extras the judge reads in its tails, not its main inputs.</summary>
+        static readonly HashSet<string> TailFactionNames = new HashSet<string> { "Inferno", "Dungeon", "Fortress" };
 
         /// <summary>The extras the Hard AI's judge reads in its original inputs block (all but the economy buildings, which come last).</summary>
         // the Potion of Resistance (30 Dec) is left out, so the judge keeps its inputs (a potion lasts one fight; the judge sees between rounds);
         // Inferno's extras are read in the judge's tail
-        public static readonly IReadOnlyList<ExtraDef> JudgeOrder = All.Where(e => !e.FactionEconomy && e.Name != Resistance && e.Faction != "Inferno").ToList();
+        public static readonly IReadOnlyList<ExtraDef> JudgeOrder = All.Where(e => !e.FactionEconomy && e.Name != Resistance && !TailFactionNames.Contains(e.Faction ?? "")).ToList();
         /// <summary>The faction economy buildings, in order.</summary>
         public static readonly IReadOnlyList<ExtraDef> EconomyBuildings = All.Where(e => e.FactionEconomy).ToList();
         /// <summary>This faction's economy building (null if none).</summary>

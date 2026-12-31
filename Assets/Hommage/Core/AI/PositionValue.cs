@@ -27,6 +27,15 @@ namespace Hommage.Core.AI
         /// trained before Inferno (MainCount inputs) reads exactly what it read before, and Inferno shows only in the tail.
         /// </summary>
         public static readonly HashSet<string> TailFactions = new HashSet<string> { "Inferno" };
+        /// <summary>Dungeon and Fortress (1 Jan): a second tail after Inferno's, so judges trained on six factions (main part and
+        /// Inferno's tail) still read their own inputs.</summary>
+        public static readonly HashSet<string> Tail2Factions = new HashSet<string> { "Dungeon", "Fortress" };
+        public static bool IsTail(string faction) => TailFactions.Contains(faction ?? "") || Tail2Factions.Contains(faction ?? "");
+        readonly Dictionary<string, int> tail2FactionIndex = new Dictionary<string, int>(), tail2HeroIndex = new Dictionary<string, int>(),
+            tail2UnitIndex = new Dictionary<string, int>();
+        readonly int tail2PerSide;
+        /// <summary>The main part and Inferno's tail (what judges trained on six factions read).</summary>
+        public int Tail1Count { get; }
         readonly Dictionary<string, int> tailFactionIndex = new Dictionary<string, int>(), tailHeroIndex = new Dictionary<string, int>(),
             tailUnitIndex = new Dictionary<string, int>();
         readonly int tailPerSide;
@@ -35,22 +44,22 @@ namespace Hommage.Core.AI
         /// <summary>The inputs without the tail (what judges trained before Inferno read).</summary>
         public int MainCount { get; }
         /// <summary>A judge with this many inputs can be used: all of them, or the main part only.</summary>
-        public bool Accepts(int inputs) => inputs == Count || inputs == MainCount;
+        public bool Accepts(int inputs) => inputs == Count || inputs == MainCount || inputs == Tail1Count;
         public const int ProbeFights = 2;
 
         public PositionFeatures(GameData data)
         {
             foreach (var f in data.Factions)
             {
-                bool tail = TailFactions.Contains(f.Name);
-                var fi = tail ? tailFactionIndex : factionIndex;
-                var ui = tail ? tailUnitIndex : unitIndex;
+                bool tail = TailFactions.Contains(f.Name), tail2 = Tail2Factions.Contains(f.Name);
+                var fi = tail2 ? tail2FactionIndex : tail ? tailFactionIndex : factionIndex;
+                var ui = tail2 ? tail2UnitIndex : tail ? tailUnitIndex : unitIndex;
                 fi[f.Name] = fi.Count;
                 foreach (var u in f.Units) ui[u.Name] = ui.Count;
             }
             foreach (var h in Heroes.All)
             {
-                var hi = TailFactions.Contains(h.Faction) ? tailHeroIndex : heroIndex;
+                var hi = Tail2Factions.Contains(h.Faction) ? tail2HeroIndex : TailFactions.Contains(h.Faction) ? tailHeroIndex : heroIndex;
                 hi[h.Name] = hi.Count;
             }
             foreach (var i in Items.All.Concat(GraveyardUpgrades.All)) itemIndex[i.Name] = itemIndex.Count;   // 28 Dec: the Graveyard's upgrades too
@@ -60,11 +69,14 @@ namespace Hommage.Core.AI
             // per side the extra buildings, corpses and mercenaries; then the battlefield and the rounds it has left.
             varietyPerSide = Extras.JudgeOrder.Count + 5;   // 28 Dec: + what is frozen in the Crystal Cavern
             // Economy buildings (26 Dec), appended after that: per side the building and the gold on its way.
-            mainEconomy = Extras.EconomyBuildings.Where(e => !TailFactions.Contains(e.Faction ?? "")).ToList();
+            mainEconomy = Extras.EconomyBuildings.Where(e => !IsTail(e.Faction)).ToList();
             MainCount = 2 * perSide + 4 + 3 + 2 * varietyPerSide + Battlefields.All.Count + 1 + 2 * (mainEconomy.Count + 1);
             // the tail (only when a tail faction is in the game): faction, hero, units, Brimstone Vents level
             tailPerSide = tailFactionIndex.Count == 0 ? 0 : tailFactionIndex.Count + tailHeroIndex.Count + tailUnitIndex.Count + 2;
-            Count = MainCount + 2 * tailPerSide;
+            Tail1Count = MainCount + 2 * tailPerSide;
+            // the second tail (Dungeon and Fortress): faction, hero, units, Tunnels level, Scar Pit and its scars, economy building
+            tail2PerSide = tail2FactionIndex.Count == 0 ? 0 : tail2FactionIndex.Count + tail2HeroIndex.Count + tail2UnitIndex.Count + 4;
+            Count = Tail1Count + 2 * tail2PerSide;
         }
 
         /// <summary>Features from <paramref name="me"/>'s point of view, between rounds or in a buy phase.</summary>
@@ -107,6 +119,7 @@ namespace Hommage.Core.AI
                 x[o++] = p.PendingGold / 20.0;   // deposits and crystals on their way, less a loan due
             }
             if (tailPerSide > 0) { Tail(me, x, ref o); Tail(opp, x, ref o); }
+            if (tail2PerSide > 0) { Tail2(me, x, ref o); Tail2(opp, x, ref o); }
             return x;
         }
 
@@ -136,6 +149,20 @@ namespace Hommage.Core.AI
             o += tailUnitIndex.Count;
             x[o++] = p.VentLevel / 3.0;
             x[o++] = Extras.EconomyBuildings.Any(e => TailFactions.Contains(e.Faction ?? "") && p.HasExtra(e.Name)) ? 1 : 0;   // its economy building
+        }
+
+        void Tail2(PlayerState p, double[] x, ref int o)
+        {
+            if (tail2FactionIndex.TryGetValue(p.Faction.Name, out int fi)) x[o + fi] = 1;
+            o += tail2FactionIndex.Count;
+            if (p.Hero != null && tail2HeroIndex.TryGetValue(p.Hero.Name, out int hi)) x[o + hi] = 1;
+            o += tail2HeroIndex.Count;
+            foreach (var u in p.Army) if (tail2UnitIndex.TryGetValue(u.Name, out int ui)) x[o + ui] += 0.25;
+            o += tail2UnitIndex.Count;
+            x[o++] = p.TunnelsLevel / 2.0;
+            x[o++] = p.HasExtra(Extras.ScarPit) ? 1 : 0;
+            x[o++] = p.ScarCounts.Values.Sum() / 5.0;
+            x[o++] = Extras.EconomyBuildings.Any(e => Tail2Factions.Contains(e.Faction ?? "") && p.HasExtra(e.Name)) ? 1 : 0;
         }
 
         void Side(PlayerState p, double[] x, ref int o)

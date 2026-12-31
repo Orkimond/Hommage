@@ -66,6 +66,7 @@ namespace Hommage.Core.Economy
             Rules = rules ?? new GameRules();
             Rng = rng ?? throw new ArgumentNullException(nameof(rng));
             players = new[] { new PlayerState(0, factionA, Rules), new PlayerState(1, factionB, Rules) };
+            players[0].Rival = players[1]; players[1].Rival = players[0];   // Den of Thieves (Dungeon) looks at the rival's buildings
             for (int i = 0; i < 2; i++) players[i].SeedGuild(Rng.Seed * 0x9E3779B97F4A7C15UL + (ulong)i + 1);   // the Guild's own draws (28 Dec)
             for (int i = 0; i < 2; i++) players[i].SeedHall(Rng.Seed * 0xD6E8FEB86659FD93UL + (ulong)i + 7);    // the Recruiting Hall's (29 Dec)
             controllers = new[]
@@ -113,6 +114,7 @@ namespace Hommage.Core.Economy
             players = new PlayerState[2];
             players[me] = from.players[me].Clone(Rules);
             players[opp] = (from.roundStart?[opp] ?? from.players[opp]).Clone(Rules);
+            players[me].Rival = players[opp]; players[opp].Rival = players[me];
             controllers = new IPlayerController[2];
             controllers[me] = myController;
             controllers[opp] = opponentController;
@@ -242,6 +244,13 @@ namespace Hommage.Core.Economy
                 Wildfire = p.Hero?.Wildfire ?? false,
                 FirstSummonFront = p.Hero?.GateOpener ?? false,
                 SkipFirstCooldownPerTier = p.Hero?.Conductor ?? false,
+                Tunnels = p.TunnelsLevel,                                   // Dungeon and Fortress (1 Jan)
+                FirstBlood = p.Hero?.FirstBlood ?? false,
+                MazeMinotaurs = p.Hero?.MazeMinotaurs ?? false,
+                BloodFrenzy = p.Hero?.BloodFrenzy ?? false,
+                SuckingMud = p.Hero?.SuckingMud ?? false,
+                FlyCloud = p.Hero?.FlyCloud ?? false,
+                ScarCounts = p.ScarCounts.Count > 0 ? new Dictionary<string, int>(p.ScarCounts) : null,
             };
             foreach (var it in p.Items) it.FightEffect?.Invoke(b);   // items that act in fights (27 Dec: Smoke Bombs, Caltrops, Talisman, Golden Fleece)
             if (p.HasFactionBuilding(3))
@@ -260,6 +269,8 @@ namespace Hommage.Core.Economy
                     case UniqueEffect.Amplify: b.Amplify = 1; break;
                     case UniqueEffect.LongBurn: b.LongBurn = true; break;
                     case UniqueEffect.HotBurn: b.HotBurn = true; break;
+                    case UniqueEffect.Labyrinth: b.Labyrinth = true; break;
+                    case UniqueEffect.BloodObelisk: b.BloodObelisk = true; break;
                 }
             return b;
         }
@@ -480,6 +491,7 @@ namespace Hommage.Core.Economy
             {
                 players[i].AddCorpses(Rules.Corpses == CorpseSource.Enemy ? fight.Deaths[1 - i] : Rules.Corpses == CorpseSource.All ? deaths : fight.Deaths[i]);
                 players[i].AddHarvest(fight.Deaths[1 - i]);   // Organ Harvester (26 Dec)
+                players[i].AfterFight(fight, Rng);            // Fortress (1 Jan): Toll Causeway, Scar Pit
                 players[i].EndOfRound();
             }
             for (int i = 0; i < 2; i++)

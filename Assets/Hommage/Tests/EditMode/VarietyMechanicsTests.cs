@@ -598,7 +598,7 @@ namespace Hommage.Core.Tests
                 Assert.That(Mercenaries.Named("Hill Giant").Cost, Is.EqualTo(21));
                 Assert.That(Mercenaries.ForTier(1).Count(), Is.EqualTo(7));   // + Flail Swinger (25 Dec); + Hedge Witch, Fire Mephit (27 Dec)
                 Assert.That(Mercenaries.ForTier(3).Count(), Is.EqualTo(8));   // + Witch Doctor, Basilisk, Inquisitor, Plague Bearer
-                Assert.That(Mercenaries.ForTier(5).Count(), Is.EqualTo(7));   // + Hydra, Fire Elemental, Medusa
+                Assert.That(Mercenaries.ForTier(5).Count(), Is.EqualTo(7));   // + Chimera (was the Hydra), Fire Elemental, Medusa
                 // user, 30 Dec evening (run 79): Steel Golem 16, Fire Elemental 11
                 Assert.That((Mercenaries.Named("Steel Golem").Cost, Mercenaries.Named("Fire Elemental").Cost), Is.EqualTo((16, 11)));
             }
@@ -777,7 +777,7 @@ namespace Hommage.Core.Tests
         {
             foreach (var f in typeof(PlayerState).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             {
-                if (f.Name == "fightDefs" || f.Name == "rules") continue;   // a cache; each game's own rules object
+                if (f.Name == "fightDefs" || f.Name == "rules" || f.Name.Contains("Rival")) continue;   // Rival: the other player's object (1 Jan)   // a cache; each game's own rules object
                 Assert.That(Same(f.GetValue(a), f.GetValue(b), 0), Is.True, $"{label}: {f.Name}");
             }
         }

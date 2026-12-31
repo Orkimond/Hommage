@@ -23,7 +23,8 @@ namespace Hommage.Core.Tests
         {
             var inf = T.Data.Faction("Inferno");
             Assert.That(inf.Units.Select(u => u.Name), Is.EqualTo(new[] { "Imp", "Familiar", "Gog", "Magog", "Houndmaster", "Kennel Master", "Pit Fiend", "Pit Lord", "Devil", "Arch Devil" }));
-            Assert.That(T.Data.Factions.Last().Name, Is.EqualTo("Inferno"), "last, so the five factions' pairings keep their order and seeds");
+            // after the five factions, so their pairings keep their order and seeds; Dungeon and Fortress (1 Jan) come after it
+            Assert.That(T.Data.Factions.Select(f => f.Name), Is.EqualTo(new[] { "Humans", "Elves", "Orcs", "Undead", "Mages", "Inferno", "Dungeon", "Fortress" }));
             Assert.That((Fight.SummonDefs["Hound"].Attack, Fight.SummonDefs["Hound"].Health, Fight.SummonDefs["Hound"].Mounted), Is.EqualTo((2, 2, true)), "user, 30 Dec: 2/2");
             Assert.That((Fight.SummonDefs["Cerberus"].Attack, Fight.SummonDefs["Cerberus"].Health), Is.EqualTo((3, 3)), "user, 30 Dec: 3/3");
             Assert.That(Heroes.For("Inferno").Count(), Is.EqualTo(3));
@@ -68,7 +69,7 @@ namespace Hommage.Core.Tests
             // so on all the inputs; Inferno is a tail after the main part either way
             var judge = ValueNet.FromJson(System.IO.File.ReadAllText(DataFile("value-net.json")));
             var pf = new PositionFeatures(T.Data);
-            Assert.That(judge.Inputs, Is.EqualTo(pf.MainCount).Or.EqualTo(pf.Count));
+            Assert.That(judge.Inputs, Is.EqualTo(pf.MainCount).Or.EqualTo(pf.Tail1Count).Or.EqualTo(pf.Count));   // 1 Jan: + Dungeon and Fortress's tail
             Assert.That(pf.Count, Is.GreaterThan(pf.MainCount));
             Assert.That(pf.Accepts(judge.Inputs));
         }

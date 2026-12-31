@@ -738,6 +738,23 @@ namespace Hommage.UnityUI
                     yield return Wait(0.25f);
                     break;
                 }
+                case FightEventType.Retreated:
+                {
+                    // Dungeon (1 Jan): the stack slips back into its deck (Retreat), to come back later
+                    int s = e.Actor.Side;
+                    if (actor == e.Actor) actor = null;
+                    deckCount[s] += Math.Max(1, e.Amount);
+                    display[s].Remove(e.Actor);
+                    if (!widgets.TryGetValue(e.Actor, out var w)) break;
+                    Float(w, "Retreat", Ui.Accent, 0);
+                    Sound("card", 0.6f);
+                    var from = w.Root.anchoredPosition;
+                    var to = DeckPos(s);
+                    yield return Tween(0.28f, x => { w.Root.anchoredPosition = Vector2.Lerp(from, to, x); w.Group.alpha = 1 - 0.8f * x; w.Lift.localScale = Vector3.one * (1 - 0.3f * x); });
+                    widgets.Remove(e.Actor);
+                    Destroy(w.Root.gameObject);
+                    break;
+                }
                 case FightEventType.Spent:
                 {
                     // A One Use card (the Catapult, user 30 Dec) has fired: it lifts away and leaves the table.

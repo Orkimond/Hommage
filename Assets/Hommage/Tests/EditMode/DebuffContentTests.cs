@@ -188,7 +188,7 @@ namespace Hommage.Core.Tests
             Assert.That(f.A.Queue[0].Enraged, Is.EqualTo(1));
             f.Activate(f.A.Queue[0], false);
             Assert.That(f.B.Queue[0].Health, Is.EqualTo(20 - 2));
-            Assert.That(Mercenaries.Named("Hydra").Enrage, Is.True);
+            Assert.That(Mercenaries.Named("Chimera").Enrage, Is.True);
         }
 
         [Test]
@@ -230,7 +230,7 @@ namespace Hommage.Core.Tests
             Assert.That(Items.Named("Arcane Focus").ExcludedFaction, Is.EqualTo("Mages"));
             Assert.That(Battlefields.All.Select(b => b.Name), Has.No.Member("War Drums"));
             foreach (var name in new[] { "Cursed Ground", "Fog", "Mire" }) Assert.That(Battlefields.All.Any(b => b.Name == name), name);
-            foreach (var name in new[] { "Hedge Witch", "Fire Mephit", "Witch Doctor", "Basilisk", "Inquisitor", "Plague Bearer", "Hydra", "Fire Elemental", "Medusa" })
+            foreach (var name in new[] { "Hedge Witch", "Fire Mephit", "Witch Doctor", "Basilisk", "Inquisitor", "Plague Bearer", "Chimera", "Fire Elemental", "Medusa" })
                 Assert.That(Mercenaries.Named(name), Is.Not.Null, name);
             Assert.That(T.Data.Unit("Stone Golem").Immune, Is.EqualTo(1));
             Assert.That(T.Data.Unit("Iron Golem").Immune, Is.EqualTo(1));

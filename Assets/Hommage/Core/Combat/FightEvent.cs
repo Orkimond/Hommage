@@ -30,6 +30,9 @@ namespace Hommage.Core.Combat
         Spent,
         /// <summary>Inferno (30 Dec): Actor, a new unit, is summoned by Target and joins the table.</summary>
         Summoned,
+        /// <summary>Dungeon (1 Jan): Actor's stack (Amount units) leaves the table for its deck (Retreat); HealthAfter 1 = to the top
+        /// (Tunnels II), 0 = the bottom.</summary>
+        Retreated,
     }
 
     /// <summary>
@@ -74,6 +77,7 @@ namespace Hommage.Core.Combat
                 case FightEventType.Played: return Actor.Def.OneUse ? $"{a} comes up and fires" : $"{a} is played to the front ({Actor.Def.StatText})";
                 case FightEventType.Spent: return $"{a} is used up and leaves the fight";
                 case FightEventType.Summoned: return $"{t} summons {a}";
+                case FightEventType.Retreated: return $"{a} retreats to the {(HealthAfter == 1 ? "top" : "bottom")} of its deck";
                 case FightEventType.ShieldPlaced: return $"{a} (Shield) is placed at the back";
                 case FightEventType.Rotated: return $"{a} rotates from the back to the front";
                 case FightEventType.Heal: return $"{a} heals {t} +{Amount} -> {hp}";

@@ -48,7 +48,8 @@ namespace Hommage.Core.Data
         public bool Reap { get; private set; }
         /// <summary>Leech x: after each of its attacks it heals itself x.</summary>
         public int Leech { get; private set; }
-        /// <summary>First Strike x: +x attack on its first attack of each fight.</summary>
+        /// <summary>First Strike x: +x attack on its first attack after it comes up from the deck (1 Jan: reworded for Retreat;
+        /// a unit that never goes back plays as before).</summary>
         public int FirstStrike { get; private set; }
         /// <summary>Rally x: when its side's deck runs out, +x attack on its next attack (Whetstone).</summary>
         public int Rally { get; private set; }
@@ -109,6 +110,17 @@ namespace Hommage.Core.Data
         /// <summary>Purge N (user, 30 Dec evening): when it activates, before attacking, the enemy on the table with the most
         /// different buffs (Strengthen, Toughen, Haste, Sunder; ties at random) loses N stacks of each.</summary>
         public int Purge { get; private set; }
+        // ---- Dungeon and Fortress (design draft, 31 Dec; built 1 Jan) ----
+        /// <summary>Retreat: after its turn, if it attacked and another unit of its side is on the table, it goes to the bottom of
+        /// its deck (once per fight). It drops Weak, Vulnerable, Blind and Slow, but keeps Burn and its damage.</summary>
+        public bool Retreat { get; private set; }
+        /// <summary>Steal N: as Purge N, but it gains the buffs it removes.</summary>
+        public int Steal { get; private set; }
+        /// <summary>Rearguard X: each time another unit of its side retreats, it gets Toughen X (no stacking: it renews).</summary>
+        public int Rearguard { get; private set; }
+        /// <summary>Regenerate X: before attacking it loses 1 stack of every debuff and heals itself X (a burning one puts the
+        /// Burn out instead of healing; Wound stops the healing).</summary>
+        public int Regenerate { get; private set; }
         public bool Summons => KennelUnit != null || SummonUnit != null;
         // ---- Mages (24 Dec, the user's Tower-inspired design): debuffs on hit, buffs for allies ----
         /// <summary>Applies Weak X / Vulnerable X / Burn X: each hit gives the target that debuff.</summary>
@@ -234,6 +246,10 @@ namespace Hommage.Core.Data
                 case "fireshield": FireShield = number ?? 1; break;
                 case "scorch": Scorch = number ?? 1; break;
                 case "purge": Purge = number ?? 1; break;
+                case "retreat": Retreat = true; break;
+                case "steal": Steal = number ?? 1; break;
+                case "rearguard": Rearguard = number ?? 1; break;
+                case "regenerate": Regenerate = number ?? 1; break;
                 case "armor": case "armour": Armor = Require(number, text); break;
                 case "heavy": Heavy = number ?? HeavyAll; break;
                 case "heavyarmor": case "heavyarmour": HeavyArmor = Require(number, text); break;

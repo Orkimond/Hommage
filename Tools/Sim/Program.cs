@@ -155,7 +155,8 @@ namespace Hommage.Tools
                     case "--item-interval": GameRules.DefaultItemInterval = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--cycle-bank": cycleBank = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--rate-bank": rateBank = int.Parse(Next(), CultureInfo.InvariantCulture); break;
-                    case "--hero": foreach (var s in Next().Split(',')) Heroes.Set(s); break;   // e.g. "Arthur.gold=3,Smaug.building=2"
+                    case "--hero": foreach (var s in Next().Split(',')) Heroes.Set(s); break;
+                    case "--enrage-burn": Hommage.Core.Combat.Fight.EnrageIgnoresBurn = false; break;   // 1 Jan: the old Enrage (Burn triggers it), for the frozen check   // e.g. "Arthur.gold=3,Smaug.building=2"
                     case "--full-game": GameRules.SimulateFullGame = true; config.UseModifiers = true; break;
                     // Variety mechanics (user's round 5-6 answers, 23 Dec): calendar events, battlefields, extra buildings.
                     case "--events": GameRules.SimulateVariety = true; Hommage.Core.AI.ValueTable.IncludeVarietyKeys = true; break;
@@ -845,7 +846,8 @@ namespace Hommage.Tools
             var p = Path.Combine(dir, "value-net-inferno.json");
             if (!File.Exists(p)) return null;
             var j = Hommage.Core.AI.ValueNet.FromJson(File.ReadAllText(p));
-            return j.Inputs == new Hommage.Core.AI.PositionFeatures(data).Count ? j : null;
+            var tpf = new Hommage.Core.AI.PositionFeatures(data);
+            return j.Inputs == tpf.Count || j.Inputs == tpf.Tail1Count ? j : null;   // 1 Jan: a six-faction one still loads
         }
         static double EasyValueShare = Hommage.Core.AI.Difficulty.EasyValueShare, MediumValueShare = Hommage.Core.AI.Difficulty.MediumValueShare;
 
