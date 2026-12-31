@@ -541,6 +541,30 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void Flying_ReachesOnlyTheLastThreeEnemies()
+        {
+            // user, 31 Dec: Flying can only attack the last 3 enemies on the table; among them it picks like Ranged
+            UnitDef[] five(string soft) => new[] { U(soft == "E1" ? "Soft" : "E1", 0, soft == "E1" ? 1 : 5), U("E2", 0, 5), U("E3", 0, 5), U("E4", 0, 5), U(soft == "E5" ? "Soft" : "E5", 0, soft == "E5" ? 1 : 5) };
+            Fight Lay(UnitDef attacker, UnitDef[] b, FightBonus bonus = null)
+            {
+                var f = new Fight(new[] { attacker }, b, 0, null, bonuses: new[] { bonus, null });
+                LayOut(f, 0); LayOut(f, 1);
+                return f;
+            }
+            var bird = U("Bird", 1, 9, "Flying");
+            Assert.That(Lay(bird, five("E1")).ChooseTarget(Lay(bird, five("E1")).A.Queue[0]).Def.Name, Is.EqualTo("E3"), "the killable front unit is out of reach: the nearest of the last 3");
+            var f2 = Lay(bird, five("E5"));
+            Assert.That(f2.ChooseTarget(f2.A.Queue[0]).Def.Name, Is.EqualTo("Soft"), "a kill among the last 3");
+            var both = U("Gunship", 1, 9, "Flying", "Ranged");
+            var f3 = Lay(both, five("E1"));
+            Assert.That(f3.ChooseTarget(f3.A.Queue[0]).Def.Name, Is.EqualTo("Soft"), "Ranged too: full reach");
+            var f4 = Lay(bird, five("E5"), new FightBonus { NarrowPass = true });
+            Assert.That(f4.ChooseTarget(f4.A.Queue[0]).Def.Name, Is.EqualTo("E1"), "Narrow Pass: the front 3 instead");
+            var f5 = Lay(bird, new[] { U("Front", 0, 5), U("Soft", 0, 1) });
+            Assert.That(f5.ChooseTarget(f5.A.Queue[0]).Def.Name, Is.EqualTo("Soft"), "3 or fewer enemies: all in reach");
+        }
+
+        [Test]
         public void WarDrumsNarrowPassFreshRecruits()
         {
             var twin = U("Twin", 1, 9);

@@ -972,7 +972,11 @@ namespace Hommage.Core.Combat
             bool ranged = a.Ranged && !blind, half = a.HalfRanged && !blind;
             bool flying = a.Flying && !slow, mounted = (a.Mounted && !slow) || attacker.Haste > 0;
             // Narrow Pass (modifier): Ranged and Flying units can only pick among the front 3 enemies.
-            var reach = (ranged || flying) && (Bonus(attacker.Side)?.NarrowPass ?? false) ? enemies.Take(3).ToList() : enemies;
+            // Flying (user, 31 Dec): otherwise only among the last 3 enemies on the table (a unit that is also Ranged keeps its full reach).
+            bool narrow = (ranged || flying) && (Bonus(attacker.Side)?.NarrowPass ?? false);
+            var reach = narrow ? enemies.Take(3).ToList()
+                : flying && !ranged && enemies.Count > 3 ? enemies.Skip(enemies.Count - 3).ToList()
+                : enemies;
 
             // Taunt: enemy Ranged and Flying units must target a Taunt unit on the table (the nearest one they can reach).
             if (ranged || flying)
@@ -996,8 +1000,8 @@ namespace Hommage.Core.Combat
                 if (kill != null || first != null) return kill ?? first;
             }
 
-            // Ranged and Flying (balance change 2): kill something if possible, wasting the least damage;
-            // ties go to the unit nearest the front. Nothing killable: hit the front unit (no protection redirect).
+            // Ranged and Flying (balance change 2): kill something within reach if possible, wasting the least damage;
+            // ties go to the unit nearest the front. Nothing killable: hit the front unit of its reach (no protection redirect).
             if (ranged || flying)
             {
                 FightUnit best = null;
@@ -1007,7 +1011,7 @@ namespace Hommage.Core.Combat
                     int waste = CombatMath.Hit(a, e.Def, a.Attack + (e.Def.Flying ? a.Skyhunter : 0), e.ArmorLoss, e.Health) - e.Health;
                     if (waste >= 0 && waste < bestWaste) { best = e; bestWaste = waste; }
                 }
-                return best ?? enemies[0];
+                return best ?? reach[0];
             }
 
             // Half-Ranged: the first unit from the front it can kill, skipping Ranged units (Flying allowed since 19 Dec).
