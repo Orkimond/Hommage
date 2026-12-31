@@ -107,7 +107,7 @@ namespace Hommage.Core.Data
         /// <summary>Scorch X: X more attack against a burning enemy.</summary>
         public int Scorch { get; private set; }
         /// <summary>Purge N (user, 30 Dec evening): when it activates, before attacking, the enemy on the table with the most
-        /// different buffs (Strengthen, Toughen, Haste; ties at random) loses N stacks of each.</summary>
+        /// different buffs (Strengthen, Toughen, Haste, Sunder; ties at random) loses N stacks of each.</summary>
         public int Purge { get; private set; }
         public bool Summons => KennelUnit != null || SummonUnit != null;
         // ---- Mages (24 Dec, the user's Tower-inspired design): debuffs on hit, buffs for allies ----
@@ -122,14 +122,16 @@ namespace Hommage.Core.Data
         /// <summary>Strengthen Ally X / Toughen Ally X: when it activates, a random other ally gets Strengthen X / Toughen X.</summary>
         public int StrengthenAlly { get; private set; }
         public int ToughenAlly { get; private set; }
-        /// <summary>Random Buff N: when it activates, N other allies each get a random buff (Strengthen 1, Toughen 1 or Haste 1).</summary>
+        /// <summary>Buff Ally X (user, 31 Dec): when it activates, a random other ally gets one random buff at X.</summary>
+        public int BuffAlly { get; private set; }
+        /// <summary>Random Buff N: when it activates, N other allies each get a random buff (Strengthen 1, Toughen 1, Haste 1 or Sunder 1).</summary>
         public int RandomBuffs { get; private set; }
         /// <summary>Magical Attack: each hit applies a random debuff (Weak 1, Vulnerable 1, Burn 1, Blind 1 or Slow 1).</summary>
         public bool MagicalAttack { get; private set; }
         /// <summary>Advanced Magical Attack: each hit applies the debuff that suits the target's stats.</summary>
         public bool AdvancedMagicalAttack { get; private set; }
         /// <summary>True if the unit gives buffs or debuffs (the University strengthens these).</summary>
-        public bool UsesStatuses => AppliesWeak + AppliesVulnerable + AppliesBurn + StrengthenAlly + ToughenAlly + RandomBuffs + AppliesBlind + AppliesSlow > 0 || MagicalAttack || AdvancedMagicalAttack;
+        public bool UsesStatuses => AppliesWeak + AppliesVulnerable + AppliesBurn + StrengthenAlly + ToughenAlly + BuffAlly + RandomBuffs + AppliesBlind + AppliesSlow > 0 || MagicalAttack || AdvancedMagicalAttack;
 
         /// <summary>A neutral mercenary (no line, bank or building; never paired or upgraded).</summary>
         public bool IsMercenary => Faction == MercenaryFaction;
@@ -274,6 +276,7 @@ namespace Hommage.Core.Data
                 case "appliesslow": AppliesSlow = number ?? 1; break;
                 case "strengthenally": StrengthenAlly = Require(number, text); break;
                 case "toughenally": ToughenAlly = Require(number, text); break;
+                case "buffally": BuffAlly = Require(number, text); break;
                 case "randombuff": case "randombuffs": RandomBuffs = Require(number, text); break;
                 case "magicalattack": MagicalAttack = true; break;
                 case "advancedmagicalattack": AdvancedMagicalAttack = true; break;

@@ -27,7 +27,7 @@ namespace Hommage.Core.Combat
         /// <summary>Damaged by a Wounding enemy: can't be healed or revived this fight.</summary>
         public bool Wounded { get; internal set; }
         // ---- Statuses (Mages, 24 Dec). Numbers stack; each is used up as described. ----
-        /// <summary>Weak X: its next attack has X less attack. Strengthen X: its next attack has X more, and Sweep X (user, 24 Dec).</summary>
+        /// <summary>Weak X: its next attack has X less attack. Strengthen X: its attacks next turn have X more (31 Dec: no longer Sweep X).</summary>
         public int Weak { get; internal set; }
         public int Strengthen { get; internal set; }
         /// <summary>Vulnerable X: the next hit on it has X more damage, added before armor (user, 26 Dec).</summary>
@@ -36,11 +36,13 @@ namespace Hommage.Core.Combat
         public int Burn { get; internal set; }
         /// <summary>Toughen X: X more armor against the next attack that hits it.</summary>
         public int Toughen { get; internal set; }
-        /// <summary>Blind N: for its next N turns its attacks are not ranged. Slow N: not flying or mounted. Haste N: mounted.
+        /// <summary>Blind N: for its next N turns its attacks are not ranged. Slow N: not flying or mounted. Haste N: mounted and Sweep (31 Dec).
         /// A turn is one activation (both of a Djinn's attacks); each of its turns takes 1 off (user, 30 Dec: they lasted one attack).</summary>
         public int Blind { get; internal set; }
         public int Slow { get; internal set; }
         public int Haste { get; internal set; }
+        /// <summary>Sunder X (user, 31 Dec): its attacks next turn have Cleave and Heavy X.</summary>
+        public int Sunder { get; internal set; }
         /// <summary>Enrage (user, 27 Dec): +1 attack for the rest of the fight each time it took damage and lived.</summary>
         public int Enraged { get; internal set; }
         /// <summary>Trophy Hall (Bloodthirst): attack gained from kills this fight (at most the building's cap), for the card.</summary>
@@ -67,6 +69,7 @@ namespace Hommage.Core.Combat
                 if (Strengthen > 0) parts.Add("Str " + Strengthen);
                 if (Toughen > 0) parts.Add("Tough " + Toughen);
                 if (Haste > 0) parts.Add("Haste " + Haste);
+                if (Sunder > 0) parts.Add("Sunder " + Sunder);
                 if (Enraged > 0) parts.Add("Rage " + Enraged);
                 if (Bloodthirst > 0) parts.Add("Thirst " + Bloodthirst);
                 return string.Join(" · ", parts);

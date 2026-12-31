@@ -106,7 +106,7 @@ namespace Hommage.Core.Economy
                         case UniqueEffect.Bloodthirst3: return "each kill gives the killer +1 attack this fight (max +3)";
                         case UniqueEffect.Undying: return "Horde units +1 health";
                         case UniqueEffect.ReviveBoost: return "Revive units revive 1 more";
-                        case UniqueEffect.Amplify: return "your units' buffs and debuffs +1 (Weak, Vulnerable, Burn, Blind, Slow, Strengthen, Toughen, Haste)";
+                        case UniqueEffect.Amplify: return "your units' buffs and debuffs +1 (Weak, Vulnerable, Burn, Blind, Slow, Strengthen, Toughen, Haste, Sunder)";
                         case UniqueEffect.LongBurn: return "Burn on enemies lasts one extra turn: it deals its damage twice. Immune can't drop your Burn below 1 (from your units, the Brimstone Vents and Wildfire)";
                         case UniqueEffect.HotBurn: return "Burn on enemies deals 1 more damage. Immune can't drop your Burn below 1 (from your units, the Brimstone Vents and Wildfire)";
                         default: return "no effect";

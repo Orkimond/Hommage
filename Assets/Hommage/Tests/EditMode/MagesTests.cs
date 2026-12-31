@@ -161,24 +161,67 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void Strengthen_AddsAttackAndSweep_OnTheNextAttack()
+        public void Strengthen_AddsAttack_HasteBringsSweep()
         {
+            // user, 31 Dec evening: Strengthen is +attack only; Haste brings Sweep (not on top of the unit's own)
             var skel = U("Skel", 0, 9, "Horde");
             var f = new Fight(new[] { U("Hitter", 2, 30) }, new[] { skel, skel, skel }, 0, null, stackSize: d => d.Horde ? 3 : 1);
             f.A.Deck[0].Strengthen = 2;   // e.g. Strengthen 1 + University
             f.Step();
-            f.Step();   // the triple arrives; the hitter strikes: 2 + 2 attack, then Sweep 2 x the 2 others
-            Assert.That(f.B.Queue[0].Health, Is.EqualTo(9 - 8));
+            f.Step();   // the triple arrives; the hitter strikes: 2 + 2 attack, no Sweep
+            Assert.That(f.B.Queue[0].Health, Is.EqualTo(9 - 4));
             Assert.That(Find(f, "Hitter").Strengthen, Is.EqualTo(0), "used up");
-            var g = new Fight(new[] { U("Troll", 2, 30, "Sweep") }, new[] { skel, skel, skel }, 0, null, stackSize: d => d.Horde ? 3 : 1);
-            g.A.Deck[0].Strengthen = 1;   // the keyword's Sweep 1 + Strengthen 1's = Sweep 2
+            var g = new Fight(new[] { U("Hitter", 2, 30) }, new[] { skel, skel, skel }, 0, null, stackSize: d => d.Horde ? 3 : 1);
+            g.A.Deck[0].Haste = 1;   // Haste 1: Sweep against the triple, +2
             g.Step();
             g.Step();
-            Assert.That(g.B.Queue[0].Health, Is.EqualTo(9 - (2 + 1 + 2 * 2)));
+            Assert.That(g.B.Queue[0].Health, Is.EqualTo(9 - (2 + 2)));
+            Assert.That(Find(g, "Hitter").Haste, Is.EqualTo(0), "one turn");
+            var h = new Fight(new[] { U("Troll", 2, 30, "Sweep") }, new[] { skel, skel, skel }, 0, null, stackSize: d => d.Horde ? 3 : 1);
+            h.A.Deck[0].Haste = 1;   // its own Sweep: Haste adds no more
+            h.Step();
+            h.Step();
+            Assert.That(h.B.Queue[0].Health, Is.EqualTo(9 - (2 + 2)));
         }
 
         [Test]
-        public void RandomBuffs_AreStrengthenToughenOrHaste()
+        public void Sunder_GivesCleaveAndHeavy_ForOneTurn()
+        {
+            // user, 31 Dec evening: Sunder X = Cleave and Heavy X on its attacks next turn
+            var f = F(new[] { U("Hitter", 3, 30) }, new[] { U("Front", 0, 1, "Armor 2"), U("Back", 0, 9, "Armor 1") });
+            LayOut(f, 0); LayOut(f, 1);
+            var hitter = Find(f, "Hitter");
+            var front = Find(f, "Front");
+            var back = Find(f, "Back");
+            hitter.Sunder = 1;
+            f.Activate(hitter, false);   // 3 - (2 - 1) = 2 on Front (1 health): dies, 1 left over cleaves into Back through Armor 1 - Heavy 1
+            Assert.That(front.IsDead, Is.True);
+            Assert.That(back.Health, Is.EqualTo(9 - 1));
+            Assert.That(hitter.Sunder, Is.EqualTo(0), "used up");
+            var g = F(new[] { U("Hitter", 3, 30) }, new[] { U("Front", 0, 1, "Armor 2"), U("Back", 0, 9, "Armor 1") });
+            LayOut(g, 0); LayOut(g, 1);
+            var back2 = Find(g, "Back");
+            g.Activate(Find(g, "Hitter"), false);   // without it: 3 - 2 = 1 kills Front, nothing carries on
+            Assert.That(back2.Health, Is.EqualTo(9));
+        }
+
+        [Test]
+        public void BuffAlly_GivesOneRandomBuffAtItsNumber()
+        {
+            var seen = new System.Collections.Generic.HashSet<string>();
+            for (int seed = 1; seed < 60; seed++)
+            {
+                var f = new Fight(new[] { U("Front", 1, 9), U("Potion Master", 0, 9, "Buff Ally 2") }, new[] { U("Target", 0, 99) }, 0, new SeededRng((ulong)seed));
+                for (int i = 0; i < 4; i++) f.Step();
+                var notes = f.Events.Where(e => e.Type == FightEventType.Status).Select(e => e.Note).ToList();
+                Assert.That(notes.Count, Is.LessThanOrEqualTo(2));
+                foreach (var n in notes) { Assert.That(n, Does.EndWith(" 2")); seen.Add(n.Split(' ')[0]); }
+            }
+            Assert.That(seen, Is.EquivalentTo(new[] { "Strengthen", "Toughen", "Haste", "Sunder" }));
+        }
+
+        [Test]
+        public void RandomBuffs_AreStrengthenToughenHasteOrSunder()
         {
             var seen = new System.Collections.Generic.HashSet<string>();
             for (int seed = 1; seed < 60; seed++)
@@ -187,7 +230,7 @@ namespace Hommage.Core.Tests
                 for (int i = 0; i < 4; i++) f.Step();
                 foreach (var e in f.Events.Where(e => e.Type == FightEventType.Status)) seen.Add(e.Note.Split(' ')[0]);
             }
-            Assert.That(seen, Is.EquivalentTo(new[] { "Strengthen", "Toughen", "Haste" }));
+            Assert.That(seen, Is.EquivalentTo(new[] { "Strengthen", "Toughen", "Haste", "Sunder" }));
         }
 
         [Test]

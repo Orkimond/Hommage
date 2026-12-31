@@ -498,9 +498,10 @@ namespace Hommage.Core.Combat
 
         int Amp(int side) => Bonus(side)?.Amplify ?? 0;
         int BuffAmp(int side) => Amp(side) + (Bonus(side)?.BuffBonus ?? 0);
-        static readonly string[] BuffNames = { "Strengthen", "Toughen", "Haste" };
-        /// <summary>How many kinds a random buff (Random Buff, the Mages Guild) picks from: Strengthen (which carries Sweep), Toughen, Haste.</summary>
-        const int RandomBuffKinds = 3;
+        static readonly string[] BuffNames = { "Strengthen", "Toughen", "Haste", "Sunder" };
+        /// <summary>How many kinds a random buff (Random Buff, Buff Ally, the Mages Guild) picks from: Strengthen, Toughen, Haste (which
+        /// carries Sweep), Sunder (user, 31 Dec: Sweep moved from Strengthen to Haste; Sunder new).</summary>
+        const int RandomBuffKinds = 4;
         static readonly string[] DebuffNames = { "Weak", "Vulnerable", "Burn", "Blind", "Slow" };
 
         /// <summary>
@@ -510,7 +511,8 @@ namespace Hommage.Core.Combat
         public const int StatusCap = 9;
         static int Cap(int n) => Math.Min(StatusCap, n);
 
-        /// <summary>Buff kinds: 0 Strengthen X (+X attack and Sweep X), 1 Toughen X, 2 Haste X (X turns).</summary>
+        /// <summary>Buff kinds: 0 Strengthen X (+X attack next turn), 1 Toughen X, 2 Haste X (mounted and Sweep for X turns),
+        /// 3 Sunder X (Cleave and Heavy X next turn).</summary>
         void GiveBuff(FightUnit giver, FightUnit to, int kind, int amount)
         {
             if (to == null || to.IsDead) return;
@@ -518,7 +520,8 @@ namespace Hommage.Core.Combat
             {
                 case 0: to.Strengthen = Cap(to.Strengthen + amount); break;
                 case 1: to.Toughen = Cap(to.Toughen + amount); break;
-                default: to.Haste = Cap(to.Haste + amount); break;
+                case 2: to.Haste = Cap(to.Haste + amount); break;
+                default: to.Sunder = Cap(to.Sunder + amount); break;
             }
             Emit2(giver, to, BuffNames[kind] + " " + amount);
         }
@@ -556,38 +559,41 @@ namespace Hommage.Core.Combat
 
         /// <summary>
         /// Purge N (Inferno, user 30 Dec evening): when it activates, before attacking, the enemy on the table with the most
-        /// different buffs (Strengthen, Toughen, Haste; ties broken at random) loses N stacks of each of them. No buffed enemy, nothing
+        /// different buffs (Strengthen, Toughen, Haste, Sunder; ties broken at random) loses N stacks of each of them. No buffed enemy, nothing
         /// happens (and no random draw, so fights without a buffed enemy play out as before).
         /// </summary>
         void Purge(FightUnit u)
         {
             int n = u.Def.Purge;
             if (n <= 0) return;
-            int Kinds(FightUnit t) => (t.Strengthen > 0 ? 1 : 0) + (t.Toughen > 0 ? 1 : 0) + (t.Haste > 0 ? 1 : 0);
+            int Kinds(FightUnit t) => (t.Strengthen > 0 ? 1 : 0) + (t.Toughen > 0 ? 1 : 0) + (t.Haste > 0 ? 1 : 0) + (t.Sunder > 0 ? 1 : 0);
             var foes = sides[1 - u.Side].Queue.SelectMany(s => s.Stack()).Distinct().Where(t => t.IsAlive && Kinds(t) > 0).ToList();
             if (foes.Count == 0) return;
             int most = foes.Max(Kinds);
             var top = foes.Where(t => Kinds(t) == most).ToList();
             var target = top.Count == 1 ? top[0] : top[R(top.Count)];
-            int removed = Math.Min(n, target.Strengthen) + Math.Min(n, target.Toughen) + Math.Min(n, target.Haste);
+            int removed = Math.Min(n, target.Strengthen) + Math.Min(n, target.Toughen) + Math.Min(n, target.Haste) + Math.Min(n, target.Sunder);
             target.Strengthen = Math.Max(0, target.Strengthen - n);
             target.Toughen = Math.Max(0, target.Toughen - n);
             target.Haste = Math.Max(0, target.Haste - n);
+            target.Sunder = Math.Max(0, target.Sunder - n);
             System.Threading.Interlocked.Increment(ref PurgeCount);
             System.Threading.Interlocked.Add(ref PurgeStacks, removed);
             Emit2(u, target, "Purge " + n);
         }
 
-        /// <summary>Strengthen Ally, Toughen Ally, Random Buff: when the unit activates, before attacking (like Heal).</summary>
+        /// <summary>Strengthen Ally, Toughen Ally, Buff Ally, Random Buff: when the unit activates, before attacking (like Heal).</summary>
         void Support(FightUnit u)
         {
             var d = u.Def;
-            if (d.StrengthenAlly + d.ToughenAlly + d.RandomBuffs == 0) return;
+            if (d.StrengthenAlly + d.ToughenAlly + d.BuffAlly + d.RandomBuffs == 0) return;
             var allies = sides[u.Side].Queue.Where(t => t.IsAlive && !t.Stack().Contains(u)).ToList();
             if (allies.Count == 0) return;
             int amp = BuffAmp(u.Side);
             if (d.StrengthenAlly > 0) GiveBuff(u, allies[R(allies.Count)], 0, d.StrengthenAlly + amp);
             if (d.ToughenAlly > 0) GiveBuff(u, allies[R(allies.Count)], 1, d.ToughenAlly + amp);
+            // Buff Ally X (user, 31 Dec: Alchemist 1, Potion Master 2): one random buff at X on a random other ally
+            if (d.BuffAlly > 0) { var to = allies[R(allies.Count)]; GiveBuff(u, to, R(RandomBuffKinds), d.BuffAlly + amp); }
             var pool = allies.ToList();
             for (int i = 0; i < d.RandomBuffs && pool.Count > 0; i++)
             {
@@ -902,7 +908,7 @@ namespace Hommage.Core.Combat
                     System.Threading.Interlocked.Increment(ref ScorchAttacks);
                     if (target.Burn > 0) { attack += u.Def.Scorch; System.Threading.Interlocked.Increment(ref ScorchOnBurning); }
                 }
-                int sweep = (u.Def.Sweep ? 1 : 0) + u.Strengthen;   // Sweep X: +X for each other living member of the target's stack (Strengthen X brings Sweep X)
+                int sweep = u.Def.Sweep || u.Haste > 0 ? 1 : 0;   // Sweep: +1 for each other living member of the target's stack (31 Dec: Haste brings Sweep; Strengthen no longer does)
                 if (sweep > 0)
                 {
                     int members = target.Stack().Count(m => m.IsAlive);
@@ -910,7 +916,7 @@ namespace Hommage.Core.Combat
                 }
                 u.AttacksMade++;
                 int raw = attack + TakeVulnerable(target);
-                int dmg = CombatMath.Damage(u.Def, target.Def, raw, target.ArmorLoss - target.Toughen);
+                int dmg = CombatMath.Damage(u.Def, target.Def, raw, target.ArmorLoss - target.Toughen, u.Sunder);   // Sunder X: Heavy X
                 target.Toughen = 0;
                 // Tower Shield: the target side's T1-T4 units take 1 less from T5 attackers.
                 var guard = Bonus(target.Side);
@@ -948,7 +954,7 @@ namespace Hommage.Core.Combat
                 PackUp();   // a Pack Hunters unit whose partner this attack killed regroups now
                 // Weak lasts one attack; Strengthen the whole turn (both of the Djinn's attacks; user, 25 Dec); Blind, Slow and Haste
                 // N turns (ResolveAttacks)
-                if (i == count - 1) u.Strengthen = 0;
+                if (i == count - 1) { u.Strengthen = 0; u.Sunder = 0; }   // Sunder too (31 Dec)
             }
         }
 
@@ -1077,12 +1083,12 @@ namespace Hommage.Core.Combat
             // Cleave: leftover damage carries to the unit behind, through its armor. Can chain.
             int overflow = dmg - before;
             // Cleave carries into the unit behind once; Super Cleave (or CleaveChains) keeps going while it keeps killing.
-            bool cleaves = source.Def.Cleave && kind != FightEventType.SpearStrike
+            bool cleaves = (source.Def.Cleave || source.Sunder > 0) && kind != FightEventType.SpearStrike   // Sunder brings Cleave (31 Dec)
                 && (kind != FightEventType.Cleave || source.Def.SuperCleave || CleaveChains);
             if (cleaves && overflow > 0 && index >= 0 && index < queue.Count)
             {
                 var next = queue[index];
-                DealDamage(source, next, CombatMath.Damage(source.Def, next.Def, overflow + TakeVulnerable(next)), FightEventType.Cleave);
+                DealDamage(source, next, CombatMath.Damage(source.Def, next.Def, overflow + TakeVulnerable(next), 0, source.Sunder), FightEventType.Cleave);
             }
 
             // Spear: only when killed by a normal attack from a non-ranged unit. Never chains.
@@ -1147,7 +1153,7 @@ namespace Hommage.Core.Combat
                         h.Add(m.Uid); h.Add(m.Health);
                         // The status text's parts (each only when positive, as the text shows them).
                         h.Add(Math.Max(0, m.Weak)); h.Add(Math.Max(0, m.Vulnerable)); h.Add(Math.Max(0, m.Burn)); h.Add(Math.Max(0, m.Blind));
-                        h.Add(Math.Max(0, m.Slow)); h.Add(Math.Max(0, m.Strengthen)); h.Add(Math.Max(0, m.Toughen)); h.Add(Math.Max(0, m.Haste));
+                        h.Add(Math.Max(0, m.Slow)); h.Add(Math.Max(0, m.Strengthen)); h.Add(Math.Max(0, m.Toughen)); h.Add(Math.Max(0, m.Haste)); h.Add(Math.Max(0, m.Sunder));
                         h.Add(Math.Max(0, m.Enraged)); h.Add(Math.Max(0, m.Bloodthirst));
                         h.Add(m.SummonCooldown); h.Add(m.SummonsMade); h.Add(m.GateUsed); h.Add(m.BurnLingered ? 1 : 0);   // Inferno
                     }
@@ -1201,9 +1207,10 @@ namespace Hommage.Core.Combat
     {
         /// <summary>Damage after armor: max(0, raw − heavyArmor − max(0, armor − armorLoss − heavy)); Pierce makes it at least 1.
         /// <paramref name="armorLoss"/> is the Armor removed by Breaker hits this fight.</summary>
-        public static int Damage(UnitDef attacker, UnitDef target, int raw, int armorLoss = 0)
+        /// <param name="extraHeavy">Heavy on top of the attacker's own (Sunder X).</param>
+        public static int Damage(UnitDef attacker, UnitDef target, int raw, int armorLoss = 0, int extraHeavy = 0)
         {
-            int dmg = Math.Max(0, raw - EffectiveArmor(attacker, target, armorLoss));
+            int dmg = Math.Max(0, raw - EffectiveArmor(attacker, target, armorLoss, extraHeavy));
             return attacker.Pierce && raw > 0 ? Math.Max(1, dmg) : dmg;
         }
 
@@ -1211,10 +1218,10 @@ namespace Hommage.Core.Combat
         /// The armor a hit meets: Heavy Armor, plus Armor less the attacker's Heavy. <paramref name="armorLoss"/> (Breaker hits) comes
         /// off Armor first, then off Heavy Armor (user, 29 Dec); a negative loss (Toughen) adds Armor.
         /// </summary>
-        public static int EffectiveArmor(UnitDef attacker, UnitDef target, int armorLoss)
+        public static int EffectiveArmor(UnitDef attacker, UnitDef target, int armorLoss, int extraHeavy = 0)
         {
             int offArmor = Math.Min(armorLoss, target.Armor), offHeavy = Math.Max(0, armorLoss - target.Armor);
-            return Math.Max(0, target.HeavyArmor - offHeavy) + Math.Max(0, Math.Max(0, target.Armor - offArmor) - attacker.Heavy);
+            return Math.Max(0, target.HeavyArmor - offHeavy) + Math.Max(0, Math.Max(0, target.Armor - offArmor) - (attacker.Heavy + extraHeavy));
         }
 
         /// <summary>Headshot (user, 27 Dec): the hit would not kill a unit with <paramref name="health"/> left,

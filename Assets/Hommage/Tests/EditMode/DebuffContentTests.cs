@@ -246,7 +246,13 @@ namespace Hommage.Core.Tests
             foreach (var ogre in new[] { "Ogre", "Ogre Rockthrower" })
                 Assert.That((T.Data.Unit(ogre).HalfRanged, T.Data.Unit(ogre).Ranged), Is.EqualTo((true, false)), ogre);
             Assert.That(T.Data.Unit("Giant Warrior").Armor, Is.EqualTo(1));
-            Assert.That(T.Data.Unit("Berserker").Cost, Is.EqualTo(7), "user, 31 Dec (run 84 package): 8 -> 7, its building 9 -> 11");
+            Assert.That(T.Data.Unit("Berserker").Cost, Is.EqualTo(8), "user, 31 Dec (run 84 package): 8 -> 7, its building 9 -> 11; run 89 n1: back to 8");
+            // user, 31 Dec evening: Alchemist one random buff, Potion Master one random buff at 2 and 1 cheaper
+            Assert.That((T.Data.Unit("Alchemist").BuffAlly, T.Data.Unit("Alchemist").StrengthenAlly), Is.EqualTo((1, 0)));
+            Assert.That((T.Data.Unit("Potion Master").BuffAlly, T.Data.Unit("Potion Master").ToughenAlly, T.Data.Unit("Potion Master").Cost), Is.EqualTo((2, 0, 8)));
+            // run 89 n2 and n4 (user, 31 Dec): Smaug and Galadriel +1 gold, Archmagus Solenne -1
+            Assert.That((Heroes.Named("Smaug").GoldDelta, Heroes.Named("Galadriel").GoldDelta, Heroes.Named("Archmagus Solenne").GoldDelta), Is.EqualTo((0, 0, 2)));
+            foreach (var h in new[] { "Galadriel", "Grog", "Bob" }) Assert.That(Heroes.Named(h).Description, Does.Contain("Start with {gold} gold"), h);
             // user, 31 Dec (run 84 package): Sniper 13, Banshee 8, Iron Golem 11; Mage, Archmage, Genie and Djinn +1 health and +1 cost
             Assert.That((T.Data.Unit("Sniper").Cost, T.Data.Unit("Banshee").Cost, T.Data.Unit("Iron Golem").Cost), Is.EqualTo((13, 8, 11)));
             Assert.That(new[] { "Mage", "Archmage", "Genie", "Djinn" }.Select(n => (T.Data.Unit(n).Cost, T.Data.Unit(n).Health)),

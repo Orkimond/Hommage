@@ -23,7 +23,7 @@ namespace Hommage.UnityUI
 
         /// <summary>Short forms so long keywords fit a card chip (the tooltip shows the full rules).</summary>
         static string ChipText(string k) => k.Replace("Applies Vulnerable", "Vuln").Replace("Applies Weak", "Weaken").Replace("Applies Burn", "Burn").Replace("Applies Blind", "Blinds").Replace("Applies Slow", "Slows")
-            .Replace("Advanced Magical Attack", "Adv. Magic").Replace("Magical Attack", "Magic").Replace("Strengthen Ally", "Str. ally").Replace("Toughen Ally", "Tough ally").Replace("Random Buff", "Buffs")
+            .Replace("Advanced Magical Attack", "Adv. Magic").Replace("Magical Attack", "Magic").Replace("Strengthen Ally", "Str. ally").Replace("Toughen Ally", "Tough ally").Replace("Buff Ally", "Buff ally").Replace("Random Buff", "Buffs")
             .Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng").Replace("Heavy Armor", "Hvy Armor").Replace("Pack Hunters", "Pack")
             .Replace("Fire Shield", "F.Shield").Replace("Summons ", "Sum. ").Replace("Sum. Familiar", "Sum. Fam.");   // Inferno (30 Dec)
 
@@ -207,7 +207,7 @@ namespace Hommage.UnityUI
                 row.childForceExpandWidth = row.childForceExpandHeight = false;
                 foreach (var (kind, n) in statuses)
                 {
-                    bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste" || kind == "Enrage" || kind == "Immune" || kind == "Bloodthirst";
+                    bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste" || kind == "Sunder" || kind == "Enrage" || kind == "Immune" || kind == "Bloodthirst";
                     var frame = Ui.Box(strip, buff ? new Color(0.3f, 0.75f, 0.35f, 0.95f) : new Color(0.75f, 0.35f, 0.85f, 0.95f), kind);
                     frame.rectTransform.sizeDelta = new Vector2(icon, icon);
                     frame.raycastTarget = true;
@@ -308,7 +308,7 @@ namespace Hommage.UnityUI
                 if (statuses != null)
                     foreach (var (kind, n) in statuses.Take(armor > 0 ? 2 : 3))
                     {
-                        bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste" || kind == "Enrage" || kind == "Immune" || kind == "Bloodthirst";
+                        bool buff = kind == "Strengthen" || kind == "Toughen" || kind == "Haste" || kind == "Sunder" || kind == "Enrage" || kind == "Immune" || kind == "Bloodthirst";
                         var frame = Ui.Box(card, buff ? new Color(0.3f, 0.75f, 0.35f, 0.95f) : new Color(0.75f, 0.35f, 0.85f, 0.95f), kind);
                         TopLeft(frame.rectTransform, 6, y, 40, 40);
                         var spell = StatusIcon(kind);

@@ -107,12 +107,13 @@ namespace Hommage.Core.Economy
             },
             new HeroDef
             {
-                Name = "Galadriel", Faction = "Elves", GoldDelta = -1, UpgradeBuildingAddsUnit = true,   // 29 Dec (user): -1
-                Description = "Buying an upgraded building adds 1 unit to that tier's pool.",
+                Name = "Galadriel", Faction = "Elves", GoldDelta = 0, UpgradeBuildingAddsUnit = true,   // 29 Dec (user): -1; 31 Dec (user, run 89 n2): 0
+                Description = "Buying an upgraded building adds 1 unit to that tier's pool. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Smaug", Faction = "Elves", GoldDelta = -1, SingleUnit = "Dragon", SingleUnitBuildingExtra = -2, SingleUnitBurn = 1,   // 29 Dec (user): +1 Burn per extra Dragon   // user, 26 Dec: 1 dearer (was -4), then 1 more that night
+                Name = "Smaug", Faction = "Elves", GoldDelta = 0,   // 31 Dec (user, run 89 n2): was -1
+                SingleUnit = "Dragon", SingleUnitBuildingExtra = -2, SingleUnitBurn = 1,   // 29 Dec (user): +1 Burn per extra Dragon   // user, 26 Dec: 1 dearer (was -4), then 1 more that night
                 UnitMods = { new UnitMod { Unit = "Dragon", Add = new[] { "Super Cleave" } } },
                 Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building}. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack, +{hp} health and +{burn} Burn instead.",
             },
@@ -120,13 +121,13 @@ namespace Hommage.Core.Economy
             {
                 Name = "Grog", Faction = "Orcs", GoldDelta = 2, EarlyGrowthUnits = new[] { "Ogre", "Cave Troll" },
                 UnitMods = { new UnitMod { Unit = "Ogre Rockthrower", Health = 1 }, new UnitMod { Unit = "Mountain Troll", Health = 1 } },
-                Description = "Ogres' and Trolls' pools grow from the start of the game. Ogre Rockthrowers and Mountain Trolls +1 health.",
+                Description = "Ogres' and Trolls' pools grow from the start of the game. Ogre Rockthrowers and Mountain Trolls +1 health. Start with {gold} gold.",
             },
             new HeroDef
             {
                 Name = "Bob", Faction = "Orcs", GoldDelta = -2, UpgradeDiscount = true, EarlyGrowthUnits = new[] { "Warg Rider" },   // 29 Dec (user): -1
                 UnitMods = { new UnitMod { Unit = "Warg Rider", Health = 1 } },
-                Description = "Warg Riders +1 health, and their pool grows from the start of the game. Upgraded buildings cost 2 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own.",
+                Description = "Warg Riders +1 health, and their pool grows from the start of the game. Upgraded buildings cost 2 less for each lower-tier upgraded building you own. Pairing buildings and the unique building cost 1 less for each upgraded building you own. Start with {gold} gold.",
             },
             new HeroDef
             {
@@ -162,7 +163,7 @@ namespace Hommage.Core.Economy
             new HeroDef { Name = "Apprentice Cato", Faction = "Mages", Description = "Placeholder hero: no ability." },
             new HeroDef
             {
-                Name = "Archmagus Solenne", Faction = "Mages", GoldDelta = 3,
+                Name = "Archmagus Solenne", Faction = "Mages", GoldDelta = 2,   // 31 Dec (user, run 89 n4): was 3
                 ExtraCostDelta = { ["Mages Guild"] = -2, ["Mages Guild II"] = -2, ["Mages Guild III"] = -2, ["Mages Guild IV"] = -2, ["Mages Guild V"] = -2 },
                 Description = "Guild scholar: every level of the Mages Guild costs 2 less. Start with {gold} gold.",
             },
@@ -186,7 +187,7 @@ namespace Hommage.Core.Economy
             new HeroDef
             {
                 Name = "Brewmaster Kael", Faction = "Mages", GoldDelta = 0, BuffBonus = 1,
-                Description = "Potent brews: the buffs your units give are 1 stronger (Strengthen, Toughen and Haste). Start with {gold} gold.",
+                Description = "Potent brews: the buffs your units give are 1 stronger (Strengthen, Toughen, Haste and Sunder). Start with {gold} gold.",
             },
             // Inferno (user's design draft, 30 Dec): three of its four hero ideas; names are placeholders
             new HeroDef
