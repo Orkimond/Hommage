@@ -230,6 +230,16 @@ namespace Hommage.Core.Tests
             LayOut(g, 0); LayOut(g, 1);
             g.Activate(Find(g, "Torch"), false);
             Assert.That(Find(g, "Golem").Burn, Is.EqualTo(0));
+            // user, 31 Dec: the Brimstone Vents' and Wildfire's Burn too; with it the Vents pick Immune enemies
+            var v = WithBonus(new[] { U("A", 0, 9) }, new[] { U("Golem", 0, 50, "Immune 1"), U("Golem2", 0, 50, "Immune 1") }, new FightBonus { VentLevel = 2, LongBurn = true });
+            Assert.That(v.B.Deck.Concat(v.B.Queue).Sum(x => x.Burn), Is.EqualTo(2), "Vents II: two Immune enemies get Burn 1");
+            var nv = WithBonus(new[] { U("A", 0, 9) }, new[] { U("Golem", 0, 50, "Immune 1") }, new FightBonus { VentLevel = 1 });
+            Assert.That(nv.B.Deck.Concat(nv.B.Queue).Sum(x => x.Burn), Is.EqualTo(0), "without the Order of Fire the Vents pass Immune enemies by");
+            var w = WithBonus(new[] { U("Killer", 9, 9) }, new[] { U("Burning", 0, 2), U("Next", 0, 9, "Immune 1") }, new FightBonus { Wildfire = true, LongBurn = true });
+            LayOut(w, 0); LayOut(w, 1);
+            w.B.Queue[0].Burn = 2;
+            w.Activate(w.A.Queue[0], false);
+            Assert.That(Find(w, "Next").Burn, Is.EqualTo(1), "Wildfire's Burn 1 gets through Immune 1");
         }
 
         [Test]

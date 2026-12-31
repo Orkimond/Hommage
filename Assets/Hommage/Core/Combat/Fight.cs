@@ -168,7 +168,7 @@ namespace Hommage.Core.Combat
         {
             if (burn <= 0 || !(Bonus(1 - dead.Side)?.Wildfire ?? false)) return;
             var others = sides[dead.Side].Queue.Where(x => x.IsAlive && x != dead).ToList();
-            if (others.Count > 0) GiveDebuff(null, others[R(others.Count)], 2, 1);
+            if (others.Count > 0) GiveDebuff(null, others[R(others.Count)], 2, 1, 1 - dead.Side);
         }
         readonly Dictionary<(UnitDef, int), FightUnit> machines = new Dictionary<(UnitDef, int), FightUnit>();
         /// <summary>A Workshop machine as a fight unit (not on the table) so its hits appear in the event log.</summary>
@@ -524,15 +524,16 @@ namespace Hommage.Core.Combat
         }
 
         /// <summary>Debuff kinds: 0 Weak X, 1 Vulnerable X, 2 Burn X, 3 Blind X, 4 Slow X (X turns).</summary>
-        void GiveDebuff(FightUnit giver, FightUnit to, int kind, int amount)
+        /// <param name="fromSide">The side giving it when no unit does (the Vents, Wildfire): for the Order of Fire.</param>
+        void GiveDebuff(FightUnit giver, FightUnit to, int kind, int amount, int fromSide = -1)
         {
             if (to == null || to.IsDead) return;
             // Immune N (user, 28 Dec): a debuff is N smaller (Vulnerable 2 on Immune 1 is Vulnerable 1). Blind and Slow too,
             // now that they have a number (30 Dec; Blind 1 and Slow 1 are still blocked by Immune 1)
             if (to.Immune > 0)
             {
-                // Order of Fire (user, 31 Dec): Immune can't drop Burn given by your units below 1 (not the Vents' or Wildfire's: no unit gives those)
-                var gb = giver != null ? Bonus(giver.Side) : null;
+                // Order of Fire (user, 31 Dec): Immune can't drop your Burn below 1 (your units', the Brimstone Vents' and Wildfire's)
+                var gb = giver != null ? Bonus(giver.Side) : fromSide >= 0 ? Bonus(fromSide) : null;
                 bool fireOrder = kind == 2 && amount > 0 && gb != null && (gb.LongBurn || gb.HotBurn);
                 if (amount <= to.Immune && !fireOrder) { Emit2(giver, to, "Immune"); return; }
                 amount = fireOrder ? System.Math.Max(1, amount - to.Immune) : amount - to.Immune;
@@ -667,11 +668,12 @@ namespace Hommage.Core.Combat
                 }
                 if (b.VentLevel > 0)   // Brimstone Vents (Inferno, 30 Dec): Burn 1 on a different enemy per level
                 {
-                    var open = theirs.Where(t => !t.IsImmune).ToList();
+                    bool fireOrder = b.LongBurn || b.HotBurn;   // 31 Dec: with the Order of Fire their Burn gets through Immune, so Immune enemies count
+                    var open = theirs.Where(t => fireOrder || !t.IsImmune).ToList();
                     for (int i = 0; i < b.VentLevel && open.Count > 0; i++)
                     {
                         int k = VentsHighestAttack ? open.IndexOf(open.OrderByDescending(t => t.Def.Attack).First()) : R(open.Count);
-                        GiveDebuff(null, open[k], 2, 1);
+                        GiveDebuff(null, open[k], 2, 1, s);
                         open.RemoveAt(k);
                     }
                 }
