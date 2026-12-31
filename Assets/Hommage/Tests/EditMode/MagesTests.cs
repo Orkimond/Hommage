@@ -187,7 +187,7 @@ namespace Hommage.Core.Tests
         [Test]
         public void Sunder_GivesCleaveAndHeavy_ForOneTurn()
         {
-            // user, 31 Dec evening: Sunder X = Cleave and Heavy X on its attacks next turn
+            // user, 31 Dec evening: Sunder X = Cleave and Heavy 1 on its attacks for its next X turns
             var f = F(new[] { U("Hitter", 3, 30) }, new[] { U("Front", 0, 1, "Armor 2"), U("Back", 0, 9, "Armor 1") });
             LayOut(f, 0); LayOut(f, 1);
             var hitter = Find(f, "Hitter");
@@ -203,6 +203,14 @@ namespace Hommage.Core.Tests
             var back2 = Find(g, "Back");
             g.Activate(Find(g, "Hitter"), false);   // without it: 3 - 2 = 1 kills Front, nothing carries on
             Assert.That(back2.Health, Is.EqualTo(9));
+            // Sunder 2: Heavy stays 1 (3 - (3 - 1) = 1 just kills Front, nothing left over) and one turn of it is left
+            var h = F(new[] { U("Hitter", 3, 30) }, new[] { U("Front", 0, 1, "Armor 3"), U("Back", 0, 9) });
+            LayOut(h, 0); LayOut(h, 1);
+            var hit3 = Find(h, "Hitter"); var back3 = Find(h, "Back");
+            hit3.Sunder = 2;
+            h.Activate(hit3, false);
+            Assert.That(back3.Health, Is.EqualTo(9));
+            Assert.That(hit3.Sunder, Is.EqualTo(1), "a turn used");
         }
 
         [Test]

@@ -512,7 +512,7 @@ namespace Hommage.Core.Combat
         static int Cap(int n) => Math.Min(StatusCap, n);
 
         /// <summary>Buff kinds: 0 Strengthen X (+X attack next turn), 1 Toughen X, 2 Haste X (mounted and Sweep for X turns),
-        /// 3 Sunder X (Cleave and Heavy X next turn).</summary>
+        /// 3 Sunder X (Cleave and Heavy 1 for X turns; user, 31 Dec).</summary>
         void GiveBuff(FightUnit giver, FightUnit to, int kind, int amount)
         {
             if (to == null || to.IsDead) return;
@@ -854,6 +854,7 @@ namespace Hommage.Core.Combat
             if (u.Blind > 0) u.Blind--;
             if (u.Slow > 0) u.Slow--;
             if (u.Haste > 0) u.Haste--;
+            if (u.Sunder > 0) u.Sunder--;
         }
 
         void Attacks(FightUnit u, int count, FightUnit forcedFirstTarget)
@@ -916,7 +917,7 @@ namespace Hommage.Core.Combat
                 }
                 u.AttacksMade++;
                 int raw = attack + TakeVulnerable(target);
-                int dmg = CombatMath.Damage(u.Def, target.Def, raw, target.ArmorLoss - target.Toughen, u.Sunder);   // Sunder X: Heavy X
+                int dmg = CombatMath.Damage(u.Def, target.Def, raw, target.ArmorLoss - target.Toughen, u.Sunder > 0 ? 1 : 0);   // Sunder: Heavy 1
                 target.Toughen = 0;
                 // Tower Shield: the target side's T1-T4 units take 1 less from T5 attackers.
                 var guard = Bonus(target.Side);
@@ -952,9 +953,9 @@ namespace Hommage.Core.Combat
                 if (u.Def.Reap && reapAttack < 0 && target.IsDead) { reapAttack = count; count++; }
                 AfterAttack(u, target, dmg);
                 PackUp();   // a Pack Hunters unit whose partner this attack killed regroups now
-                // Weak lasts one attack; Strengthen the whole turn (both of the Djinn's attacks; user, 25 Dec); Blind, Slow and Haste
+                // Weak lasts one attack; Strengthen the whole turn (both of the Djinn's attacks; user, 25 Dec); Blind, Slow, Haste and Sunder
                 // N turns (ResolveAttacks)
-                if (i == count - 1) { u.Strengthen = 0; u.Sunder = 0; }   // Sunder too (31 Dec)
+                if (i == count - 1) u.Strengthen = 0;
             }
         }
 
@@ -1088,7 +1089,7 @@ namespace Hommage.Core.Combat
             if (cleaves && overflow > 0 && index >= 0 && index < queue.Count)
             {
                 var next = queue[index];
-                DealDamage(source, next, CombatMath.Damage(source.Def, next.Def, overflow + TakeVulnerable(next), 0, source.Sunder), FightEventType.Cleave);
+                DealDamage(source, next, CombatMath.Damage(source.Def, next.Def, overflow + TakeVulnerable(next), 0, source.Sunder > 0 ? 1 : 0), FightEventType.Cleave);
             }
 
             // Spear: only when killed by a normal attack from a non-ranged unit. Never chains.
@@ -1207,7 +1208,7 @@ namespace Hommage.Core.Combat
     {
         /// <summary>Damage after armor: max(0, raw − heavyArmor − max(0, armor − armorLoss − heavy)); Pierce makes it at least 1.
         /// <paramref name="armorLoss"/> is the Armor removed by Breaker hits this fight.</summary>
-        /// <param name="extraHeavy">Heavy on top of the attacker's own (Sunder X).</param>
+        /// <param name="extraHeavy">Heavy on top of the attacker's own (Sunder: 1).</param>
         public static int Damage(UnitDef attacker, UnitDef target, int raw, int armorLoss = 0, int extraHeavy = 0)
         {
             int dmg = Math.Max(0, raw - EffectiveArmor(attacker, target, armorLoss, extraHeavy));

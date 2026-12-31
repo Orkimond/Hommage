@@ -41,7 +41,7 @@ namespace Hommage.Core.Combat
         public int Blind { get; internal set; }
         public int Slow { get; internal set; }
         public int Haste { get; internal set; }
-        /// <summary>Sunder X (user, 31 Dec): its attacks next turn have Cleave and Heavy X.</summary>
+        /// <summary>Sunder N (user, 31 Dec): for its next N turns its attacks have Cleave and Heavy 1 (each of its turns takes 1 off).</summary>
         public int Sunder { get; internal set; }
         /// <summary>Enrage (user, 27 Dec): +1 attack for the rest of the fight each time it took damage and lived.</summary>
         public int Enraged { get; internal set; }

@@ -249,6 +249,7 @@ namespace Hommage.Core.Tests
             Assert.That(T.Data.Unit("Berserker").Cost, Is.EqualTo(8), "user, 31 Dec (run 84 package): 8 -> 7, its building 9 -> 11; run 89 n1: back to 8");
             // user, 31 Dec evening: Alchemist one random buff, Potion Master one random buff at 2 and 1 cheaper
             Assert.That((T.Data.Unit("Alchemist").BuffAlly, T.Data.Unit("Alchemist").StrengthenAlly), Is.EqualTo((1, 0)));
+            Assert.That(T.Data.Factions.Single(f => f.Name == "Mages").Lines.Single(l => l.Base.Name == "Alchemist").BuildingCost, Is.EqualTo(4), "user, 31 Dec: 1 less");
             Assert.That((T.Data.Unit("Potion Master").BuffAlly, T.Data.Unit("Potion Master").ToughenAlly, T.Data.Unit("Potion Master").Cost), Is.EqualTo((2, 0, 8)));
             // run 89 n2 and n4 (user, 31 Dec): Smaug and Galadriel +1 gold, Archmagus Solenne -1
             Assert.That((Heroes.Named("Smaug").GoldDelta, Heroes.Named("Galadriel").GoldDelta, Heroes.Named("Archmagus Solenne").GoldDelta), Is.EqualTo((0, 0, 2)));

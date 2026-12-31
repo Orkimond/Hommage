@@ -49,7 +49,7 @@ namespace Hommage.Core.Data
             ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: the next hit on it deals X more damage, added before armor. Burn X: it takes X damage after its next turn, ignoring armor; a heal or revive on it puts the burn out instead of healing. Blind X: for its next X turns its attacks are not ranged. Slow X: for its next X turns its attacks are not flying or mounted. \"Applies Blind\" alone is Blind 1.",
             ["Strengthen"] = "Strengthen Ally X: when it activates, a random other ally gets Strengthen X: its attacks next turn have X more attack.",
             ["Toughen"] = "Toughen Ally X: when it activates, a random other ally gets Toughen X (X more armor against the next hit).",
-            ["Buff"] = "Buff Ally X: when it activates, a random other ally gets one random buff at X: Strengthen X (+X attack next turn), Toughen X (X more armor against the next hit), Haste X (mounted and Sweep for its next X turns) or Sunder X (Cleave and Heavy X next turn).",
+            ["Buff"] = "Buff Ally X: when it activates, a random other ally gets one random buff at X: Strengthen X (+X attack next turn), Toughen X (X more armor against the next hit), Haste X (mounted and Sweep for its next X turns) or Sunder X (Cleave and Heavy 1 for its next X turns).",
             ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1 (+1 attack next turn), Toughen 1 (1 more armor against the next hit), Haste 1 (its attacks next turn are mounted and have Sweep) or Sunder 1 (its attacks next turn have Cleave and Heavy 1).",
             ["Magical"] = "Magical Attack: each hit applies a random debuff that suits the target: Blind 1 (its next turn's attacks are not ranged) if ranged, Slow 1 (its next turn's attacks are not flying or mounted) if flying or mounted, Burn 1 if armoured, Weak 1 if 3+ attack, Vulnerable 1 if 3+ health. If none suit it: Weak 1, Vulnerable 1 or Burn 1.",
             // Inferno (30 Dec): summoning, fire. No "x" for a unit's name: ExplainBold puts the keyword's number in place of x.
@@ -135,7 +135,7 @@ namespace Hommage.Core.Data
                 case "Strengthen": return $"Strengthen {n}: its attacks next turn have {n} more attack.";
                 case "Toughen": return $"Toughen {n}: {n} more armor against the next hit.";
                 case "Haste": return $"Haste {n}: for its next {n} turn(s) its attacks are mounted (they ignore protection) and have Sweep (+1 against a pair, +2 against a triple).";
-                case "Sunder": return $"Sunder {n}: its attacks next turn have Cleave and Heavy {n} (they ignore {n} armor; leftover damage from a kill carries into the unit behind).";
+                case "Sunder": return $"Sunder {n}: for its next {n} turn(s) its attacks have Cleave and Heavy 1 (they ignore 1 armor; leftover damage from a kill carries into the unit behind).";
                 case "Enrage": return $"Enrage: +{n} attack for the rest of the fight (it has taken damage {n} time(s)).";
                 case "Immune": return "Immune 1 this fight (Talisman of Resolve or Potion of Resistance): debuffs on it are 1 smaller.";
                 case "Bloodthirst": return $"Bloodthirst (Trophy Hall): +{n} attack for the rest of the fight, +1 for each unit it has killed.";
