@@ -80,7 +80,7 @@ namespace Hommage.Core.Economy
         {
             new BattlefieldDef("Drill", "T3-T4 units +1 health", b => { b.TierHealth = 1; b.TierHealthMin = 3; b.TierHealthMax = 4; }),   // S269: was T2-T4
             new BattlefieldDef("Fresh Recruits", "units bought this round +1 health", b => b.FreshRecruits = true),
-            new BattlefieldDef("Narrow Pass", "Ranged and Flying units can only target the front 3 enemies", b => b.NarrowPass = true),
+            new BattlefieldDef("Narrow Pass", "Ranged units can only target the front 3 enemies, like Flying units", b => b.NarrowPass = true),
             new BattlefieldDef("Open Plains", "Mounted and Flying units +1 attack on their first attack", b => b.OpenPlains = true),
             new BattlefieldDef("Old Forest", "Ranged units +1 health", b => b.OldForest = true),
             new BattlefieldDef("Marsh", "Mounted units -1 attack", b => b.Marsh = true),

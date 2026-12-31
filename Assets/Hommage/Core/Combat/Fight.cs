@@ -971,12 +971,10 @@ namespace Hommage.Core.Combat
             bool blind = attacker.Blind > 0, slow = attacker.Slow > 0;
             bool ranged = a.Ranged && !blind, half = a.HalfRanged && !blind;
             bool flying = a.Flying && !slow, mounted = (a.Mounted && !slow) || attacker.Haste > 0;
-            // Narrow Pass (modifier): Ranged and Flying units can only pick among the front 3 enemies.
-            // Flying (user, 31 Dec): otherwise only among the last 3 enemies on the table (a unit that is also Ranged keeps its full reach).
-            bool narrow = (ranged || flying) && (Bonus(attacker.Side)?.NarrowPass ?? false);
-            var reach = narrow ? enemies.Take(3).ToList()
-                : flying && !ranged && enemies.Count > 3 ? enemies.Skip(enemies.Count - 3).ToList()
-                : enemies;
+            // Flying (user, 31 Dec): only among the front 3 enemies on the table, as Ranged on the Narrow Pass (a unit that is also
+            // Ranged keeps its full reach). Narrow Pass (modifier): Ranged units too.
+            bool front3 = (flying && !ranged) || (ranged && (Bonus(attacker.Side)?.NarrowPass ?? false));
+            var reach = front3 && enemies.Count > 3 ? enemies.Take(3).ToList() : enemies;
 
             // Taunt: enemy Ranged and Flying units must target a Taunt unit on the table (the nearest one they can reach).
             if (ranged || flying)

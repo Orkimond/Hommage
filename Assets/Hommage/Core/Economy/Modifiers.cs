@@ -52,7 +52,7 @@ namespace Hommage.Core.Economy
                 new RoundModifier("Drill: T3-T4 units have +1 health in this round's fight", 4, (g, p) => { })
                     { FightEffect = b => { b.TierHealth = 1; b.TierHealthMin = 3; b.TierHealthMax = 4; } },
                 new RoundModifier("Fresh Recruits: units bought this round get +1 health today", 2, (g, p) => { }) { FightEffect = b => b.FreshRecruits = true },
-                new RoundModifier("Narrow Pass: Ranged and Flying units can only target the front 3 enemies today", 2, (g, p) => { }) { FightEffect = b => b.NarrowPass = true },
+                new RoundModifier("Narrow Pass: Ranged units can only target the front 3 enemies today, like Flying units", 2, (g, p) => { }) { FightEffect = b => b.NarrowPass = true },
                 // Selling events (user, 26 Dec; S111): sold units go back to their bank (mercenaries just leave).
                 new RoundModifier(SellOneName, 4, (g, p) => p.OpenSelling(SellEvent.OneAtFullPrice)),
                 new RoundModifier(SellAnyName, 4, (g, p) => p.OpenSelling(SellEvent.AnyAtHalfPrice)),

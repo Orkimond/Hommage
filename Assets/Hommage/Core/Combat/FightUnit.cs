@@ -142,7 +142,7 @@ namespace Hommage.Core.Combat
         public int T5DamageReduction;
         /// <summary>Oluk: +x damage against injured enemies.</summary>
         public int InjuredTargetBonus;
-        /// <summary>Modifiers: War Drums (+1 attack with a copy on the table), Narrow Pass (Ranged/Flying target only the front 3).</summary>
+        /// <summary>Modifiers: War Drums (+1 attack with a copy on the table), Narrow Pass (Ranged target only the front 3, as Flying always does since 31 Dec).</summary>
         public bool WarDrums, NarrowPass;
         /// <summary>Fresh Recruits: how many of each (fight) card were bought this round; that many get +1 health.</summary>
         public Dictionary<UnitDef, int> FreshCounts;

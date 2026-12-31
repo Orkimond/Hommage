@@ -19,7 +19,7 @@ namespace Hommage.Core.Data
             ["Shield"] = "Shield: one Shield unit waits aside and is placed at the back of your queue when you play your first card.",
             ["Ranged"] = "Ranged: attacks the enemy it can kill wasting the least damage (else the front). Enemies attack past it to the next unit that is neither Ranged nor Flying.",
             ["Half-Ranged"] = "Half-Ranged: attacks the first enemy from the front it can kill that is not Ranged (Flying units included); otherwise attacks normally.",
-            ["Flying"] = "Flying: can only attack the last 3 enemies on the table; among them it targets like Ranged (the one it can kill wasting the least damage, else the nearest the front of those 3). Enemies attack past it, like Ranged.",
+            ["Flying"] = "Flying: can only attack the front 3 enemies on the table; among them it targets like Ranged (the one it can kill wasting the least damage, else the front one) and ignores protection. Enemies attack past it, like Ranged.",
             ["Mounted"] = "Mounted: ignores protection - always attacks the front unit.",
             ["Cleave"] = "Cleave: when it kills, the leftover damage carries into the unit behind (once).",
             ["Super"] = "Super Cleave: like Cleave, but it keeps cleaving through the row while it keeps killing.",
