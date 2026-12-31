@@ -38,6 +38,23 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void DenOfThieves_StolenPlans_TwoLessIfTheRivalHasIt_AlsoInTheAIsTrialCopies()
+        {
+            // 1 Jan: the AI plans on clones of the player; a clone without the rival priced the T5 building at 14 instead of 12
+            var g = new Game(T.Data.Faction("Dungeon"), T.Data.Faction("Orcs"), new PassController(), new PassController(),
+                new GameRules { StartingGold = 100, UseExtraBuildings = true, UseFactionBuildings = true, KeepFights = false }, new SeededRng(7));
+            g.BeginRound();
+            var dungeon = g.Players[0];
+            var orcs = g.Players[1];
+            int full = dungeon.BuildCost(2, false);
+            dungeon.Apply(TurnAction.BuildExtra(Extras.DenOfThieves), 1);
+            Assert.That(dungeon.BuildCost(2, false), Is.EqualTo(full), "the rival has no T2 building yet");
+            orcs.Apply(TurnAction.Build(2), 1);
+            Assert.That(dungeon.BuildCost(2, false), Is.EqualTo(full - 2));
+            Assert.That(dungeon.Clone(g.Rules).BuildCost(2, false), Is.EqualTo(full - 2), "a trial copy prices it the same");
+        }
+
+        [Test]
         public void Retreat_AfterAttacking_GoesToTheBottomOfTheDeck_OncePerFight()
         {
             var f = F(new[] { U("Harpy", 1, 3, "Retreat", "First Strike 2"), U("Wall", 0, 9), U("Reserve", 0, 9) }, new[] { U("Dummy", 0, 30) });

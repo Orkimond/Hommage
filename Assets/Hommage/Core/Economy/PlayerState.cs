@@ -376,6 +376,7 @@ namespace Hommage.Core.Economy
                 FrozenCamp = FrozenCamp, FrozenCampRound = FrozenCampRound, FrozenMerchant = FrozenMerchant, FrozenMerchantRound = FrozenMerchantRound };
             c.hallNext = hallNext;
             foreach (var kv in ScarCounts) c.ScarCounts[kv.Key] = kv.Value;
+            c.Rival = Rival;   // the AI's trial copies price buildings as the real player does (Den of Thieves); a game copy resets it
             c.CorpsesForBuildings = CorpsesForBuildings;
             Array.Copy(guildSlots, c.guildSlots, GuildSlotCount);
             c.guildRng = guildRng?.Copy();
