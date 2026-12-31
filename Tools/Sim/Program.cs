@@ -46,6 +46,17 @@ namespace Hommage.Tools
 
         public static int Main(string[] args)
         {
+            int almanac = Array.IndexOf(args, "--almanac-md");   // user, 31 Dec: the Almanac as Markdown (one file per page) for the almanac doc
+            if (almanac >= 0 && almanac + 1 < args.Length)
+            {
+                string dir = args[almanac + 1];
+                Directory.CreateDirectory(dir);
+                var almanacData = GameData.FromJson(File.ReadAllText(Path.Combine(FindProjectRoot(), "Assets/Hommage/Data/units.json")));
+                foreach (var (name, text) in Hommage.Core.Sim.AlmanacMarkdown.Sections(almanacData))
+                    File.WriteAllText(Path.Combine(dir, name), text);
+                Console.WriteLine($"Almanac written to {Path.GetFullPath(dir)}");
+                return 0;
+            }
             var relaunched = RelaunchWithBigGen0(args);
             if (relaunched.HasValue) return relaunched.Value;
             var config = new BatchConfig();

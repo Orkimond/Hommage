@@ -47,15 +47,7 @@ namespace Hommage.UnityUI
 
         static readonly string[] Factions = { "Humans", "Elves", "Orcs", "Undead", "Mages", "Inferno" };   // Inferno joined the main build on 31 Dec
 
-        static readonly Dictionary<string, string> Blurb = new Dictionary<string, string>
-        {
-            ["Humans"] = "Spears, shields, armour\nand healing priests",
-            ["Elves"] = "Cheap early units,\nflyers and dragons",
-            ["Orcs"] = "Heavy hitters, riders\nand cleaving trolls",
-            ["Undead"] = "Endless hordes,\nreviving liches and reapers",
-            ["Mages"] = "Gremlins, golems and genies;\nweakening spells and potions",
-            ["Inferno"] = "Summoned imps and hounds,\nburning and devils",
-        };
+        static Dictionary<string, string> Blurb => RulesText.FactionBlurb;   // in Core since 31 Dec (the almanac export)
 
         GameSession session;
         RectTransform topBar, body, midArea;

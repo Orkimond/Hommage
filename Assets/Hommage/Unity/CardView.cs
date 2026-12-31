@@ -18,59 +18,8 @@ namespace Hommage.UnityUI
         static readonly Color AttackColor = Ui.Hex("#b9473f"), HealthColor = Ui.Hex("#3f8f4f"), ArmorColor = Ui.Hex("#6b7380"), CostColor = Ui.Hex("#d9a441");
         static readonly Dictionary<string, Texture2D> art = new Dictionary<string, Texture2D>();
 
-        public static readonly Dictionary<string, string> KeywordText = new Dictionary<string, string>
-        {
-            ["Armor"] = "Armor x: takes x less damage from every hit.",
-            ["Heavy"] = "Heavy: its hits ignore all armor. Heavy x: ignores x armor.",
-            ["Heavy Armor"] = "Heavy Armor x: takes x less damage from every hit, and Heavy does not reduce it (Pierce still deals at least 1).",
-            ["Pierce"] = "Pierce: its hits always deal at least 1 damage, whatever the armor.",
-            ["Spear"] = "Spear: when killed by a non-ranged attack, it strikes its killer back.",
-            ["Shield"] = "Shield: one Shield unit waits aside and is placed at the back of your queue when you play your first card.",
-            ["Ranged"] = "Ranged: attacks the enemy it can kill wasting the least damage (else the front). Enemies attack past it to the next unit that is neither Ranged nor Flying.",
-            ["Half-Ranged"] = "Half-Ranged: attacks the first enemy from the front it can kill that is not Ranged (Flying units included); otherwise attacks normally.",
-            ["Flying"] = "Flying: targets like Ranged and ignores protection. Enemies attack past it, like Ranged.",
-            ["Mounted"] = "Mounted: ignores protection - always attacks the front unit.",
-            ["Cleave"] = "Cleave: when it kills, the leftover damage carries into the unit behind (once).",
-            ["Super"] = "Super Cleave: like Cleave, but it keeps cleaving through the row while it keeps killing.",
-            ["Rally"] = "Rally x: once your deck runs out, +x attack on its next attack.",
-            ["Heal"] = "Heal x: before attacking, heals the damaged or debuffed ally nearest the front by x and removes 1 stack of one of its debuffs (Weak first, then Vulnerable, Blind, Slow). On a burning ally it puts the burn out instead.",
-            ["Attacks"] = "Attacks x: attacks x times each time it activates.",
-            ["Horde"] = "Horde: always fights paired with another copy (a triple once pairing starts for its tier). Hits land on the top unit and spill into the ones below.",
-            ["Revive"] = "Revive x: before attacking, heals the first damaged stack by x (top first, never itself); healing beyond full health brings dead members of that stack back with the leftover.",
-            ["Wound"] = "Wound: enemies this unit damages can't be healed or revived for the rest of the fight.",
-            ["Leech"] = "Leech x: after each of its attacks it heals itself x.",
-            ["First"] = "First Strike x: +x attack on its first attack of each fight.",
-            ["Hunter"] = "Hunter: attacks a tier 5 enemy if one is on the table, preferring one it can kill.",
-            ["Giant"] = "Giant Slayer x: +x attack against tier 5 units.",
-            ["Sweep"] = "Sweep: +1 damage against a pair, +2 against a triple.",
-            ["Reap"] = "Reap: once per activation, if an attack kills, it attacks again with 1 less attack.",
-            ["Taunt"] = "Taunt: while it is on the table, enemy Ranged and Flying units must attack it.",
-            ["Skyhunter"] = "Skyhunter x: +x attack against Flying units.",
-            ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight; once its Armor is gone, Heavy Armor.",
-            ["Pack"] = "Pack Hunters: once pairing is active for it, a Pack Hunters unit left on its own (its partner died, or it was played alone and has attacked) joins another single Pack Hunters unit on the table as a pair.",
-            ["Immune"] = "Immune N: debuffs on it are N smaller (Vulnerable 2 or Slow 2 on Immune 1 lands as 1; Blind 1 is blocked). The Plague passes it by.",
-            ["Enrage"] = "Enrage: each time it takes damage and lives, +1 attack for the rest of the fight.",
-            ["Harass"] = "Harass: each attack after the first goes to a different enemy than the one it just hit, if there is one.",
-            ["Fast"] = "Fast: when this card comes up it acts at once, and your next card plays straight after it in the same turn.",
-            ["One"] = "One Use: it fires when it comes up, then leaves the fight. It never goes on the table, so it can't be hit; if nothing is on the enemy table yet, it goes to the bottom of your deck.",
-            ["Long"] = "Long Reach: Flying enemies don't protect against it: it attacks a Flying unit instead of attacking past it (Ranged units still protect).",
-            ["Headshot"] = "Headshot: if a hit with +1 attack that ignores armor would kill the target, the hit does that; otherwise it hits normally. It counts headshots when looking for an enemy it can kill.",
-            ["Applies"] = "Applies X: each hit gives the target that debuff. Weak X: its next attack has X less attack. Vulnerable X: the next hit on it deals X more damage, added before armor. Burn X: it takes X damage after its next turn, ignoring armor; a heal or revive on it puts the burn out instead of healing. Blind X: for its next X turns its attacks are not ranged. Slow X: for its next X turns its attacks are not flying or mounted. \"Applies Blind\" alone is Blind 1.",
-            ["Strengthen"] = "Strengthen Ally X: when it activates, a random other ally gets Strengthen X: its attacks next turn have X more attack and Sweep X (+X damage per other unit in the target's pair or triple).",
-            ["Toughen"] = "Toughen Ally X: when it activates, a random other ally gets Toughen X (X more armor against the next hit).",
-            ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1 (+1 attack and Sweep 1 on its attacks next turn), Toughen 1 or Haste 1 (its attacks next turn are mounted).",
-            ["Magical"] = "Magical Attack: each hit applies a random debuff that suits the target: Blind 1 (its next turn's attacks are not ranged) if ranged, Slow 1 (its next turn's attacks are not flying or mounted) if flying or mounted, Burn 1 if armoured, Weak 1 if 3+ attack, Vulnerable 1 if 3+ health. If none suit it: Weak 1, Vulnerable 1 or Burn 1.",
-            // Inferno (30 Dec): summoning, fire. No "x" for a unit's name: ExplainBold puts the keyword's number in place of x.
-            // "the unit it names" becomes "a Hound" etc. on a card (ExplainBold)
-            ["Kennel"] = "Kennel: on its turn, if its summon is ready, it first summons the unit it names to the back of your table, then attacks. It doesn't summon while as many summoned ones of that kind are alive as you have units with that Kennel (on the table or still to come). After summoning it waits a turn before it can summon again.",
-            ["Gate"] = "Gate: once a fight, when another of your units dies, it summons the unit it names to the back of your table. One Gate opens per death.",
-            ["Summons"] = "Summons: after a turn in which it attacked, it summons the unit it names to the back of your table. After summoning it waits a turn before it can summon again.",
-            ["Fireball"] = "Fireball x: each of its attacks also gives Burn x to one other random enemy on the table.",
-            ["Fire"] = "Fire Shield x: an enemy that hits it in melee gets Burn x, even if the hit kills it. The burn waits for that enemy's next turn.",
-            ["Scorch"] = "Scorch x: +x attack against a burning enemy.",
-            ["Purge"] = "Purge x: when it activates, before attacking, the enemy on the table with the most different buffs (Strengthen, Toughen, Haste; ties at random) has each of those buffs reduced by x.",
-            ["Advanced"] = "Advanced Magical Attack: as Magical Attack, but each debuff is 2 instead of 1 (Blind 2 and Slow 2 last 2 turns).",
-        };
+        /// <summary>Every keyword's rules text (in Core since 31 Dec, so the simulator can write the almanac).</summary>
+        public static Dictionary<string, string> KeywordText => RulesText.KeywordText;
 
         /// <summary>Short forms so long keywords fit a card chip (the tooltip shows the full rules).</summary>
         static string ChipText(string k) => k.Replace("Applies Vulnerable", "Vuln").Replace("Applies Weak", "Weaken").Replace("Applies Burn", "Burn").Replace("Applies Blind", "Blinds").Replace("Applies Slow", "Slows")
@@ -78,53 +27,24 @@ namespace Hommage.UnityUI
             .Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng").Replace("Heavy Armor", "Hvy Armor").Replace("Pack Hunters", "Pack")
             .Replace("Fire Shield", "F.Shield").Replace("Summons ", "Sum. ").Replace("Sum. Familiar", "Sum. Fam.");   // Inferno (30 Dec)
 
-        /// <summary>
-        /// The rules text with this card's own keyword (e.g. "First Strike 1") in bold in place of the generic "First Strike x",
-        /// and its number in the text ("+1 attack on its first attack"). Applies Weak / Vulnerable / Burn explain just that debuff.
-        /// </summary>
-        public static string ExplainBold(string keyword)
-        {
-            string t = Explain(keyword);
-            int colon = t.IndexOf(':');
-            if (colon <= 0) return $"<b>{keyword}</b>";
-            var applies = System.Text.RegularExpressions.Regex.Match(keyword, @"^Applies (Weak|Vulnerable|Burn|Blind|Slow)(?: (\d+))?$");
-            if (applies.Success)
-            {
-                string num = applies.Groups[2].Success ? applies.Groups[2].Value : "1";   // "Applies Slow" alone is Slow 1 (30 Dec)
-                string rule = StatusRule(applies.Groups[1].Value, num);
-                return $"<b>{keyword}</b>: each hit gives the target {applies.Groups[1].Value} {num} ({rule.Substring(rule.IndexOf(':') + 2).TrimEnd('.')}).";
-            }
-            string body = t.Substring(colon);
-            // Inferno: Kennel Hound, Gate Imp, Summons Familiar name the unit they bring
-            var named = System.Text.RegularExpressions.Regex.Match(keyword, @"^(?:Kennel|Gate|Summons) ([A-Za-z' ]+?)(?: \d+)?$");
-            if (named.Success)
-            {
-                string unit = named.Groups[1].Value;
-                return $"<b>{keyword}</b>" + body.Replace("the unit it names", ("AEIOU".IndexOf(char.ToUpperInvariant(unit[0])) >= 0 ? "an " : "a ") + unit);
-            }
-            var n = System.Text.RegularExpressions.Regex.Match(keyword, @"(\d+)$");
-            if (n.Success) body = System.Text.RegularExpressions.Regex.Replace(body, @"\b[xXN]\b", n.Groups[1].Value);
-            return $"<b>{keyword}</b>{body}";
-        }
 
-        /// <summary>A rules text with its name (before the colon) in bold, e.g. "<b>Armor x</b>: takes x less...".</summary>
-        public static string BoldHead(string text)
-        {
-            int colon = text.IndexOf(':');
-            return colon > 0 ? $"<b>{text.Substring(0, colon)}</b>{text.Substring(colon)}" : $"<b>{text}</b>";
-        }
+
+        /// <summary>The rules text with this card's own keyword in bold (RulesText.ExplainBold).</summary>
+        public static string ExplainBold(string keyword) => RulesText.ExplainBold(keyword);
+        /// <summary>A rules text with its name (before the colon) in bold.</summary>
+        public static string BoldHead(string text) => RulesText.BoldHead(text);
+        /// <summary>The statuses, in the order the almanac lists them.</summary>
+        public static string[] StatusKinds => RulesText.StatusKinds;
+        public static string Explain(string keyword) => RulesText.Explain(keyword);
+        /// <summary>What a status does, for its icon's tooltip.</summary>
+        public static string StatusRule(string kind, int n) => RulesText.StatusRule(kind, n);
+        /// <summary>What a status does, with any number (the almanac uses "X").</summary>
+        public static string StatusRule(string kind, string n) => RulesText.StatusRule(kind, n);
 
         /// <summary>A unit's keywords, each in bold (user, 26 Dec), e.g. "<b>Ranged</b>, <b>Pierce</b>".</summary>
         public static string KeywordList(IEnumerable<string> keywords) => string.Join(", ", keywords.Select(k => $"<b>{k}</b>"));
 
-        /// <summary>The statuses, in the order the almanac lists them.</summary>
-        public static readonly string[] StatusKinds = { "Weak", "Vulnerable", "Burn", "Blind", "Slow", "Strengthen", "Toughen", "Haste" };
 
-        public static string Explain(string keyword)
-        {
-            string word = keyword.StartsWith("Heavy Armor") ? "Heavy Armor" : keyword.Split(' ')[0];
-            return KeywordText.TryGetValue(word, out var t) ? t : keyword;
-        }
 
         /// <summary>The unit's picture from Resources/UnitArt, or null.</summary>
         public static Texture2D ArtFor(string unit) => Art(unit);
@@ -176,28 +96,7 @@ namespace Hommage.UnityUI
             return t;
         }
 
-        /// <summary>What a status does, for its icon's tooltip.</summary>
-        public static string StatusRule(string kind, int n) => StatusRule(kind, n.ToString());
 
-        /// <summary>What a status does, with any number (the almanac uses "X").</summary>
-        public static string StatusRule(string kind, string n)
-        {
-            switch (kind)
-            {
-                case "Weak": return $"Weak {n}: its next attack has {n} less attack.";
-                case "Vulnerable": return $"Vulnerable {n}: the next hit on it deals {n} more damage, added before armor.";
-                case "Burn": return $"Burn {n}: it takes {n} damage after its next turn, ignoring armor. A heal or revive on it puts the burn out instead of healing.";
-                case "Blind": return $"Blind {n}: for its next {n} turn(s) its attacks are not ranged.";
-                case "Slow": return $"Slow {n}: for its next {n} turn(s) its attacks are not flying or mounted.";
-                case "Strengthen": return $"Strengthen {n}: its attacks next turn have {n} more attack and Sweep {n} (+{n} per other unit in the target's pair or triple).";
-                case "Toughen": return $"Toughen {n}: {n} more armor against the next hit.";
-                case "Haste": return $"Haste {n}: for its next {n} turn(s) its attacks are mounted (they ignore protection).";
-                case "Enrage": return $"Enrage: +{n} attack for the rest of the fight (it has taken damage {n} time(s)).";
-                case "Immune": return "Immune 1 this fight (Talisman of Resolve or Potion of Resistance): debuffs on it are 1 smaller.";
-                case "Bloodthirst": return $"Bloodthirst (Trophy Hall): +{n} attack for the rest of the fight, +1 for each unit it has killed.";
-                default: return kind;
-            }
-        }
 
         static RectTransform BuildCard(Transform parent, UnitDef u, int? hp, float width, float height, Color border, string badge, int max, int? ghostHp = null,
             IReadOnlyList<(string kind, int amount)> statuses = null)
