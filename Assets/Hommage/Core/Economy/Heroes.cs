@@ -75,7 +75,7 @@ namespace Hommage.Core.Economy
         /// <summary>Rules text with the current tunable numbers filled in.</summary>
         public string Text => Description
             .Replace("{gold}", GoldDelta >= 0 ? "+" + GoldDelta : GoldDelta.ToString())
-            .Replace("{building}", SingleUnitBuildingExtra < 0 ? $"{-SingleUnitBuildingExtra} less" : $"{SingleUnitBuildingExtra} more").Replace("{t5}", SurchargeBase.ToString()).Replace("{t55}", SurchargeUpgrade.ToString()).Replace("{atk}", SingleUnitAttack.ToString()).Replace("{hp}", SingleUnitHealth.ToString()).Replace("{burn}", SingleUnitBurn.ToString());
+            .Replace("{building}", SingleUnitBuildingExtra < 0 ? $"{-SingleUnitBuildingExtra} less" : $"{SingleUnitBuildingExtra} more").Replace("{t5}", SurchargeBase < 0 ? $"{-SurchargeBase} less" : $"{SurchargeBase} more").Replace("{t55}", SurchargeUpgrade < 0 ? $"{-SurchargeUpgrade} less" : $"{SurchargeUpgrade} more").Replace("{atk}", SingleUnitAttack.ToString()).Replace("{hp}", SingleUnitHealth.ToString()).Replace("{burn}", SingleUnitBurn.ToString());
 
         public override string ToString() => Name;
     }
@@ -155,7 +155,7 @@ namespace Hommage.Core.Economy
                 {
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 1" }, Remove = new[] { "Revive" } },
                 },
-                Description = "Grims gain Leech 1 (heal themselves 1 after each attack) but lose Revive. Reapers' pool grows from the start of the game. The T5 and T5.5 buildings cost {t5} and {t55} more. Start with {gold} gold.",
+                Description = "Grims gain Leech 1 (heal themselves 1 after each attack) but lose Revive. Reapers' pool grows from the start of the game. The T5 building costs {t5} and the T5.5 building {t55}. Start with {gold} gold.",
             },
             // ---- Mages (24 Dec). Placeholders for tuning the faction first (no ability), then five concepts for the user to pick 3. ----
             new HeroDef { Name = "Apprentice Aldo", Faction = "Mages", Description = "Placeholder hero: no ability." },
