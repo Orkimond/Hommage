@@ -115,7 +115,7 @@ namespace Hommage.Core.Economy
                 Name = "Smaug", Faction = "Elves", GoldDelta = 0,   // 31 Dec (user, run 89 n2): was -1
                 SingleUnit = "Dragon", SingleUnitBuildingExtra = -2, SingleUnitBurn = 1,   // 29 Dec (user): +1 Burn per extra Dragon   // user, 26 Dec: 1 dearer (was -4), then 1 more that night
                 UnitMods = { new UnitMod { Unit = "Dragon", Add = new[] { "Super Cleave" } } },
-                Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building}. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack, +{hp} health and +{burn} Burn instead.",
+                Description = "Only ever 1 Dragon, and no Dragon upgrade building; the Dragon building costs {building}. Your Dragon has Super Cleave (keeps cleaving while it kills); buying another Dragon gives it +{atk} attack, +{hp} health and +{burn} Burn instead. Start with {gold} gold.",
             },
             new HeroDef
             {
@@ -139,14 +139,14 @@ namespace Hommage.Core.Economy
                 Name = "The Grafter", Faction = "Undead", GoldDelta = 2, GraftUnit = "Abomination",
                 GraftKeywords = { [1] = "Shield", [3] = "Heavy 1", [4] = "Giant Slayer 1", [5] = "Reap" },
                 UnitCostDelta = { ["Abomination"] = -1 }, BuildingCostDelta = { ["Abomination"] = -2 },
-                Description = "Abominations cost 1 less and their building 2 less. Your Abominations gain a keyword for each upgraded building you own: T1.5 Shield, T3.5 Heavy 1, T4.5 Giant Slayer 1, T5.5 Reap.",
+                Description = "Abominations cost 1 less and their building 2 less. Your Abominations gain a keyword for each upgraded building you own: T1.5 Shield, T3.5 Heavy 1, T4.5 Giant Slayer 1, T5.5 Reap. Start with {gold} gold.",
             },
             new HeroDef
             {
                 Name = "Witch King", Faction = "Undead", GoldDelta = -1,
                 UnitMods = { new UnitMod { Unit = "Wight", Add = new[] { "Horde" } }, new UnitMod { Unit = "Banshee", Add = new[] { "Horde" } } },
                 UnitCostDelta = { ["Wight"] = 1, ["Banshee"] = 1 }, FactionBuildingCostDelta = { [2] = 1 },
-                Description = "Wights and Banshees have Horde, but cost 1 more, and Pairing II costs 1 more.",
+                Description = "Wights and Banshees have Horde, but cost 1 more, and Pairing II costs 1 more. Start with {gold} gold.",
             },
             new HeroDef
             {
@@ -155,7 +155,7 @@ namespace Hommage.Core.Economy
                 {
                     new UnitMod { Unit = "Grim", Add = new[] { "Leech 1" }, Remove = new[] { "Revive" } },
                 },
-                Description = "Grims gain Leech 1 (heal themselves 1 after each attack) but lose Revive. Reapers' pool grows from the start of the game. The T5 and T5.5 buildings cost {t5} and {t55} more.",
+                Description = "Grims gain Leech 1 (heal themselves 1 after each attack) but lose Revive. Reapers' pool grows from the start of the game. The T5 and T5.5 buildings cost {t5} and {t55} more. Start with {gold} gold.",
             },
             // ---- Mages (24 Dec). Placeholders for tuning the faction first (no ability), then five concepts for the user to pick 3. ----
             new HeroDef { Name = "Apprentice Aldo", Faction = "Mages", Description = "Placeholder hero: no ability." },

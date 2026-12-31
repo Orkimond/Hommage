@@ -252,7 +252,7 @@ namespace Hommage.Core.Tests
             Assert.That((T.Data.Unit("Potion Master").BuffAlly, T.Data.Unit("Potion Master").ToughenAlly, T.Data.Unit("Potion Master").Cost), Is.EqualTo((2, 0, 8)));
             // run 89 n2 and n4 (user, 31 Dec): Smaug and Galadriel +1 gold, Archmagus Solenne -1
             Assert.That((Heroes.Named("Smaug").GoldDelta, Heroes.Named("Galadriel").GoldDelta, Heroes.Named("Archmagus Solenne").GoldDelta), Is.EqualTo((0, 0, 2)));
-            foreach (var h in new[] { "Galadriel", "Grog", "Bob" }) Assert.That(Heroes.Named(h).Description, Does.Contain("Start with {gold} gold"), h);
+            foreach (var h in Heroes.All.Where(h => !h.Name.StartsWith("Apprentice") && !h.Retired)) Assert.That(h.Description, Does.Contain("{gold} gold"), h.Name);   // every hero's text states its gold (n3)
             // user, 31 Dec (run 84 package): Sniper 13, Banshee 8, Iron Golem 11; Mage, Archmage, Genie and Djinn +1 health and +1 cost
             Assert.That((T.Data.Unit("Sniper").Cost, T.Data.Unit("Banshee").Cost, T.Data.Unit("Iron Golem").Cost), Is.EqualTo((13, 8, 11)));
             Assert.That(new[] { "Mage", "Archmage", "Genie", "Djinn" }.Select(n => (T.Data.Unit(n).Cost, T.Data.Unit(n).Health)),
