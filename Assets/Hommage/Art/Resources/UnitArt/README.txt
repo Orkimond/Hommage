@@ -68,3 +68,27 @@ Unit <- HoMM3 creature used (closest match):
   Wyvern                <- Wyvern
   Steel Golem           <- Steel Golem
   Oliphaunt             <- Gorgon
+
+Added 31 Dec 2026 (same source and terms): Inferno, its summons and the last mercenaries.
+  Imp                   <- Imp
+  Familiar              <- Familiar
+  Gog                   <- Gog
+  Magog                 <- Magog
+  Houndmaster           <- Demon
+  Kennel Master         <- Horned Demon
+  Pit Fiend             <- Pit Fiend
+  Pit Lord              <- Pit Lord
+  Devil                 <- Devil
+  Arch Devil            <- Arch Devil
+  Hound                 <- Hell Hound
+  Cerberus              <- Cerberus
+  Flail Swinger         <- Gnoll Marauder
+  Hedge Witch           <- Dryad
+  Fire Mephit           <- Firebird
+  Witch Doctor          <- Shaman
+  Basilisk              <- Basilisk
+  Inquisitor            <- Templar
+  Plague Bearer         <- Mummy
+  Hydra                 <- Hydra
+  Fire Elemental        <- Fire Elemental
+  Medusa                <- Medusa Queen

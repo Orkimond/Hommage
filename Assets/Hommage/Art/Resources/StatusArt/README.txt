@@ -13,3 +13,6 @@ Status <- HoMM3 spell:
   Strengthen  <- Bloodlust
   Toughen     <- Stone Skin
   Haste       <- Haste
+
+Added 31 Dec 2026 (same source and terms):
+  Sunder      <- Slayer

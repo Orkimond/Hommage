@@ -23,3 +23,8 @@ Hero <- HoMM3 hero portrait used:
   Brewmaster Kael       <- Thane
   Tinker Brix           <- Fafner
   Golem Warden Orsk     <- Torosar
+
+Added 31 Dec 2026 (same source and terms), Inferno heroes:
+  Pyromancer Vesh       <- Xyron
+  Gatewarden Azkal      <- Ignatius
+  Conductor Maleth      <- Nymus
