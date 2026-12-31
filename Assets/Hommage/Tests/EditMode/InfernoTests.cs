@@ -62,12 +62,13 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void TheFrozenJudge_StillReadsItsOwnInputs()
+        public void TheMainJudge_ReadsTheMainInputsOrAll()
         {
-            // the five factions' judge (trained before Inferno) reads the main part; Inferno is a tail after it
+            // the five factions' judge read only the main part until run 91 (31 Dec), which retrained it on six factions and
+            // so on all the inputs; Inferno is a tail after the main part either way
             var judge = ValueNet.FromJson(System.IO.File.ReadAllText(DataFile("value-net.json")));
             var pf = new PositionFeatures(T.Data);
-            Assert.That(pf.MainCount, Is.EqualTo(judge.Inputs));
+            Assert.That(judge.Inputs, Is.EqualTo(pf.MainCount).Or.EqualTo(pf.Count));
             Assert.That(pf.Count, Is.GreaterThan(pf.MainCount));
             Assert.That(pf.Accepts(judge.Inputs));
         }
