@@ -34,6 +34,7 @@ namespace Hommage.EditorTools
             app.annBaseValues = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/ann-base-values.json");
             app.openingBook = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/opening-book.json");
             app.valueNet = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/value-net.json");
+            app.valueNetInferno = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/value-net-inferno.json");   // Inferno's judge
             app.hardStyles = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/hard-styles.json");
             app.annWeightsEarly = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/ann-weights-early.json");   // Expert game plans (29 Dec)
             app.annWeightsLate = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Hommage/Data/ann-weights-late.json");

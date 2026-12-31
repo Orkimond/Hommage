@@ -63,6 +63,113 @@ namespace Hommage.Core.Combat
         /// <summary>Random choices for buffs and debuffs (the fight's own random numbers; a fixed seed without one).</summary>
         SeededRng statusRng;
         int R(int n) => statusRng.Next(n);
+
+        // ---------- Inferno (user's design draft, 30 Dec) ----------
+
+        /// <summary>Units that can be summoned, by name (every faction unit, and the summon-only Hound and Cerberus); set when
+        /// the unit data loads.</summary>
+        public static Dictionary<string, UnitDef> SummonDefs = new Dictionary<string, UnitDef>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Variation switch: Brimstone Vents burn the highest-attack enemies first instead of random ones.</summary>
+        public static bool VentsHighestAttack;
+        /// <summary>A Kennel unit summons AND attacks on the same turn (user, 30 Dec); false = the draft's rule, the summon
+        /// instead of the attack (sim --kennel-instead).</summary>
+        public static bool KennelAttacksToo = true;
+        /// <summary>Sim counters: attacks by Scorch units, how many hit a burning target, and summons made.</summary>
+        public static long ScorchAttacks, ScorchOnBurning, SummonCount;
+        /// <summary>Sim counters: Purge activations that found a buffed enemy, and the buff stacks they removed.</summary>
+        public static long PurgeCount, PurgeStacks;
+        readonly bool[] firstSummonDone = new bool[2];
+        readonly HashSet<int>[] cooldownSkipped = { new HashSet<int>(), new HashSet<int>() };
+        readonly List<int> gatePending = new List<int>();
+        /// <summary>The stack whose turn it is (Activate), for Fire Shield's burn timing.</summary>
+        List<FightUnit> acting;
+
+        /// <summary>A summoned unit joins the back of its side's table (the front for a Gate opener's first summon).</summary>
+        FightUnit PlaceSummon(FightUnit by, string unitName)
+        {
+            if (unitName == null || !SummonDefs.TryGetValue(unitName, out var def)) return null;
+            var side = sides[by.Side];
+            var s = new FightUnit(nextUid++, def, by.Side, 0) { Summoned = true };
+            var b = Bonus(by.Side);
+            if (b != null && b.FirstSummonFront && !firstSummonDone[by.Side]) side.Queue.Insert(0, s);
+            else side.Queue.Add(s);
+            firstSummonDone[by.Side] = true;
+            Emit(FightEventType.Summoned, s, by);
+            System.Threading.Interlocked.Increment(ref SummonCount);
+            if (def.PackHunters) TryJoinPack(s);
+            return s;
+        }
+
+        /// <summary>A summon on the summoner's own turn (Kennel, Summons X): starts its cooldown.</summary>
+        bool TurnSummon(FightUnit by, string unitName)
+        {
+            if (PlaceSummon(by, unitName) == null) return false;
+            by.SummonsMade++;
+            int cd = by.Def.SummonCooldown;
+            var b = Bonus(by.Side);
+            if (b != null && b.SkipFirstCooldownPerTier && cooldownSkipped[by.Side].Add(by.Def.Tier)) cd = 0;   // Conductor
+            by.SummonCooldown = cd;
+            return true;
+        }
+
+        /// <summary>Kennel: the side has fewer living summoned pets of this kind than its living kennel units allow.</summary>
+        bool KennelShort(FightUnit m)
+        {
+            string pet = m.Def.KennelUnit;
+            var side = sides[m.Side];
+            int cap = 0, have = 0;
+            IEnumerable<FightUnit> all = side.Queue.SelectMany(q => q.Stack()).Concat(side.Deck);
+            if (side.SetAsideShield != null) all = all.Concat(new[] { side.SetAsideShield });
+            foreach (var x in all)
+            {
+                if (!x.IsAlive) continue;
+                if (x.Def.KennelUnit != null && string.Equals(x.Def.KennelUnit, pet, StringComparison.OrdinalIgnoreCase)) cap += x.Def.KennelCount;
+                if (x.Summoned && string.Equals(x.Def.Name, pet, StringComparison.OrdinalIgnoreCase)) have++;
+            }
+            return have < cap;
+        }
+
+        /// <summary>One unit's attacks for its turn, with Inferno's summons: a Kennel unit summons instead of attacking when its
+        /// summon is ready and its pool is short; a Summons unit summons after a turn in which it attacked.</summary>
+        void AttackTurn(FightUnit m)
+        {
+            if (!m.Def.Summons) { ResolveAttacks(m, m.Def.AttackCount, null); return; }
+            bool summoned = false;
+            if (m.Def.KennelUnit != null && m.IsAlive && m.SummonCooldown == 0 && KennelShort(m)) summoned = TurnSummon(m, m.Def.KennelUnit);
+            if (!summoned || KennelAttacksToo)
+            {
+                int before = m.AttacksMade;
+                ResolveAttacks(m, m.Def.AttackCount, null);
+                if (!summoned && m.Def.SummonUnit != null && m.IsAlive && m.AttacksMade > before && m.SummonCooldown == 0
+                    && (m.Def.SummonLimit == 0 || m.SummonsMade < m.Def.SummonLimit))
+                    summoned = TurnSummon(m, m.Def.SummonUnit);
+            }
+            if (!summoned && m.SummonCooldown > 0) m.SummonCooldown--;
+        }
+
+        /// <summary>Gate: a death on this side opens the first unused Gate on its table (one Gate per death), once the hit is over.</summary>
+        void OpenGates()
+        {
+            if (gatePending.Count == 0) return;
+            var pending = gatePending.ToList();
+            gatePending.Clear();
+            foreach (int s in pending)
+            {
+                var lord = sides[s].Queue.SelectMany(q => q.Stack()).FirstOrDefault(x => x.IsAlive && x.Def.GateUnit != null && x.GateUsed < x.Def.GateUses);
+                if (lord == null) continue;
+                lord.GateUsed++;
+                PlaceSummon(lord, lord.Def.GateUnit);
+            }
+        }
+
+        /// <summary>Wildfire (hero): a burning enemy that dies gives Burn 1 to another random enemy on the table (user, 31 Dec:
+        /// only 1, whatever its own Burn was; it used to pass all of it).</summary>
+        void Wildfire(FightUnit dead, int burn)
+        {
+            if (burn <= 0 || !(Bonus(1 - dead.Side)?.Wildfire ?? false)) return;
+            var others = sides[dead.Side].Queue.Where(x => x.IsAlive && x != dead).ToList();
+            if (others.Count > 0) GiveDebuff(null, others[R(others.Count)], 2, 1);
+        }
         readonly Dictionary<(UnitDef, int), FightUnit> machines = new Dictionary<(UnitDef, int), FightUnit>();
         /// <summary>A Workshop machine as a fight unit (not on the table) so its hits appear in the event log.</summary>
         FightUnit Machine(UnitDef def, int side)
@@ -107,8 +214,11 @@ namespace Hommage.Core.Combat
 
         public static string SideLabel(int side) => side == 0 ? "A" : "B";
 
+        readonly bool[] hasGate = new bool[2];
+
         void Setup(FightSide side, IReadOnlyList<UnitDef> army, SeededRng rng)
         {
+            if (army.Any(d => d.GateUnit != null)) hasGate[side.Index] = true;   // Inferno: Gate units
             var units = new List<FightUnit>();
             int extra = Bonus(side.Index)?.ExtraHealth ?? 0;
             for (int i = 0; i < army.Count; i++)
@@ -196,6 +306,7 @@ namespace Hommage.Core.Combat
 
         void PackUp()
         {
+            OpenGates();
             if (packPending.Count == 0) return;
             var pending = packPending.ToList();
             packPending.Clear();
@@ -345,30 +456,41 @@ namespace Hommage.Core.Combat
         {
             if (u.IsDead && !allowDead) return;
             var stack = played ?? u.Stack();
+            acting = stack;
+            Purge(u);
             Support(u);
             if (u.Def.Heal > 0) Heal(u);
             if (u.Def.Revive > 0) ReviveHeal(u);
-            ResolveAttacks(u, u.Def.AttackCount, null);
+            AttackTurn(u);
             // A pair/triple: the units underneath act too. The stack waits as one (the top is the waiter).
             var side = sides[u.Side];
             foreach (var member in stack.Skip(1))
             {
                 if (!member.IsAlive && played == null) continue;
+                Purge(member);
                 Support(member);
                 if (member.Def.Heal > 0) Heal(member);
                 if (member.Def.Revive > 0) ReviveHeal(member);
                 var (waiting, waitingAttacks) = (side.Waiting, side.WaitingAttacks);
-                ResolveAttacks(member, member.Def.AttackCount, null);
+                AttackTurn(member);
                 if (waiting != null && side.Waiting == member) { side.Waiting = waiting; side.WaitingAttacks = waitingAttacks; }
             }
             // Burn: damage after the unit's activation, ignoring armor.
             foreach (var m in stack)
-                if (m.IsAlive && m.Burn > 0)
+            {
+                int held = m.BurnHeld;   // Fire Shield's burn from this turn burns after its next turn (Inferno)
+                m.BurnHeld = 0;
+                if (m.IsAlive && m.Burn - held > 0)
                 {
-                    int b = m.Burn;
-                    m.Burn = 0;
+                    int b = m.Burn - held;
+                    var foe = Bonus(1 - m.Side);
+                    if (foe != null && foe.LongBurn && !m.BurnLingered) m.BurnLingered = true;   // Order of Fire: it burns once more
+                    else { m.Burn = held; m.BurnLingered = false; }
+                    if (foe != null && foe.HotBurn) b += 1;   // Order of Fire, variation: hotter instead of longer
                     DealDamage(Machine(BurnDef, 1 - m.Side), m, b, FightEventType.Machine);
                 }
+            }
+            acting = null;
             PackUp();
         }
 
@@ -426,6 +548,30 @@ namespace Hommage.Core.Combat
         void Emit2(FightUnit actor, FightUnit target, string note)
         {
             if (keepLog) events.Add(new FightEvent(FightEventType.Status, Activations, actor, target, note: note));
+        }
+
+        /// <summary>
+        /// Purge N (Inferno, user 30 Dec evening): when it activates, before attacking, the enemy on the table with the most
+        /// different buffs (Strengthen, Toughen, Haste; ties broken at random) loses N stacks of each of them. No buffed enemy, nothing
+        /// happens (and no random draw, so fights without a buffed enemy play out as before).
+        /// </summary>
+        void Purge(FightUnit u)
+        {
+            int n = u.Def.Purge;
+            if (n <= 0) return;
+            int Kinds(FightUnit t) => (t.Strengthen > 0 ? 1 : 0) + (t.Toughen > 0 ? 1 : 0) + (t.Haste > 0 ? 1 : 0);
+            var foes = sides[1 - u.Side].Queue.SelectMany(s => s.Stack()).Distinct().Where(t => t.IsAlive && Kinds(t) > 0).ToList();
+            if (foes.Count == 0) return;
+            int most = foes.Max(Kinds);
+            var top = foes.Where(t => Kinds(t) == most).ToList();
+            var target = top.Count == 1 ? top[0] : top[R(top.Count)];
+            int removed = Math.Min(n, target.Strengthen) + Math.Min(n, target.Toughen) + Math.Min(n, target.Haste);
+            target.Strengthen = Math.Max(0, target.Strengthen - n);
+            target.Toughen = Math.Max(0, target.Toughen - n);
+            target.Haste = Math.Max(0, target.Haste - n);
+            System.Threading.Interlocked.Increment(ref PurgeCount);
+            System.Threading.Interlocked.Add(ref PurgeStacks, removed);
+            Emit2(u, target, "Purge " + n);
         }
 
         /// <summary>Strengthen Ally, Toughen Ally, Random Buff: when the unit activates, before attacking (like Heal).</summary>
@@ -516,6 +662,16 @@ namespace Hommage.Core.Combat
                     var open = theirs.Where(t => !t.IsImmune).ToList();   // the Guild's debuffs go to enemies they can affect
                     if (open.Count > 0) { var t = open[R(open.Count)]; GiveDebuff(null, t, GuildOldDebuffs ? OldGuildChoice(t) : MagicChoice(t), 1); }   // user, 26 Dec: as Magical Attack
                 }
+                if (b.VentLevel > 0)   // Brimstone Vents (Inferno, 30 Dec): Burn 1 on a different enemy per level
+                {
+                    var open = theirs.Where(t => !t.IsImmune).ToList();
+                    for (int i = 0; i < b.VentLevel && open.Count > 0; i++)
+                    {
+                        int k = VentsHighestAttack ? open.IndexOf(open.OrderByDescending(t => t.Def.Attack).First()) : R(open.Count);
+                        GiveDebuff(null, open[k], 2, 1);
+                        open.RemoveAt(k);
+                    }
+                }
                 for (int i = 0; i < b.HexStart && i < sides[1 - s].Deck.Count; i++)
                 {
                     var e = sides[1 - s].Deck[i];
@@ -577,6 +733,7 @@ namespace Hommage.Core.Combat
         {
             if (unit.Burn <= 0) return false;
             unit.Burn = 0;
+            unit.BurnLingered = false;
             Emit2(by, unit, "Burn put out");
             return true;
         }
@@ -735,6 +892,11 @@ namespace Hommage.Core.Combat
                 }
                 if (target.Def.Tier == 5) attack += Math.Max(u.Def.GiantSlayer, bonus?.MinGiantSlayer ?? 0);
                 if (target.Def.Flying) attack += u.Def.Skyhunter;
+                if (u.Def.Scorch > 0)   // Scorch X (Inferno): +X against a burning enemy
+                {
+                    System.Threading.Interlocked.Increment(ref ScorchAttacks);
+                    if (target.Burn > 0) { attack += u.Def.Scorch; System.Threading.Interlocked.Increment(ref ScorchOnBurning); }
+                }
                 int sweep = (u.Def.Sweep ? 1 : 0) + u.Strengthen;   // Sweep X: +X for each other living member of the target's stack (Strengthen X brings Sweep X)
                 if (sweep > 0)
                 {
@@ -755,6 +917,11 @@ namespace Hommage.Core.Combat
                 headshot = false;
                 if (u.Def.Breaker && target.ArmorLoss < target.Def.Armor + target.Def.HeavyArmor) target.ArmorLoss++;   // 29 Dec: Heavy Armor too, once the Armor is gone
                 if (target.IsAlive) ApplyOnHit(u, target);
+                if (u.Def.Fireball > 0)   // Fireball X (Inferno): Burn X on one other random enemy
+                {
+                    var others = sides[1 - u.Side].Queue.Where(e => e.IsAlive && e != target).ToList();
+                    if (others.Count > 0) GiveDebuff(u, others[R(others.Count)], 2, u.Def.Fireball + Amp(u.Side));
+                }
                 if (target.IsDead)
                 {
                     u.Kills++;
@@ -859,6 +1026,14 @@ namespace Hommage.Core.Combat
             if (keepLog && kind == FightEventType.Attack && headshot) events[events.Count - 1].Headshot = true;   // armor ignored: nothing blocked
             else if (keepLog && kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = CombatMath.EffectiveArmor(source.Def, target.Def, target.ArmorLoss);
             if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
+            // Fire Shield X (Inferno): a melee attacker that hits it gets Burn X, even if the hit kills it
+            if (kind == FightEventType.Attack && target.Def.FireShield > 0 && source != null && source.Side != target.Side && source.IsAlive
+                && !((source.Def.Ranged || source.Def.HalfRanged) && source.Blind == 0))
+            {
+                int had = source.Burn;
+                GiveDebuff(target, source, 2, target.Def.FireShield + Amp(target.Side));
+                if (acting != null && acting.Contains(source)) source.BurnHeld += source.Burn - had;
+            }
             if (target.Health > 0)
             {
                 // Enrage (Hydra, user 27 Dec): +1 attack for the rest of the fight each time it takes damage and lives
@@ -869,8 +1044,12 @@ namespace Hommage.Core.Combat
             var queue = sides[target.Side].Queue;
             int index = queue.IndexOf(target);
             target.IsDead = true;
+            int burnAtDeath = target.Burn;
             target.Burn = 0;   // a burn ends with death: a revived unit comes back without it
-            Deaths[target.Side]++;
+            target.BurnLingered = false;
+            if (!target.Summoned) Deaths[target.Side]++;   // a summoned unit vanishes: no corpse
+            if (hasGate[target.Side]) gatePending.Add(target.Side);
+            Wildfire(target, burnAtDeath);
             var under = target.Partner;
             if (index >= 0 && under != null && under.IsAlive)
             {
@@ -965,6 +1144,7 @@ namespace Hommage.Core.Combat
                         h.Add(Math.Max(0, m.Weak)); h.Add(Math.Max(0, m.Vulnerable)); h.Add(Math.Max(0, m.Burn)); h.Add(Math.Max(0, m.Blind));
                         h.Add(Math.Max(0, m.Slow)); h.Add(Math.Max(0, m.Strengthen)); h.Add(Math.Max(0, m.Toughen)); h.Add(Math.Max(0, m.Haste));
                         h.Add(Math.Max(0, m.Enraged)); h.Add(Math.Max(0, m.Bloodthirst));
+                        h.Add(m.SummonCooldown); h.Add(m.SummonsMade); h.Add(m.GateUsed); h.Add(m.BurnLingered ? 1 : 0);   // Inferno
                     }
                     h.Add(-3); h.Add(u.Fallen.Count);
                 }

@@ -94,6 +94,10 @@ namespace Hommage.Core.Sim
         /// second hero; openings are screened with <paramref name="screenGames"/> games, the best <paramref name="finalists"/>
         /// get <paramref name="finalGames"/> more, and the top 3 by win rate go into the book.
         /// </summary>
+        /// <summary>Inferno (30 Dec): when set, the books are built only for the matchups (my hero, their hero) it passes; the
+        /// caller keeps the other entries.</summary>
+        public static Func<string, string, bool> BookPair;
+
         public static OpeningBook BuildBook(GameData data, NeuralBrain brain, ValueTable baseValues,
             Dictionary<string, List<List<string>>> openings, int screenGames, int finalGames, int finalists, ulong seed, Action<string> log)
         {
@@ -103,6 +107,7 @@ namespace Hommage.Core.Sim
             int done = 0;
             foreach (var (a, b) in matchups)
             {
+                if (BookPair != null && !BookPair(a.h.Name, b.h.Name)) continue;
                 var list = openings[a.h.Name];
                 var wins = new double[list.Count];
                 var games = new int[list.Count];
@@ -156,6 +161,7 @@ namespace Hommage.Core.Sim
             foreach (var a in heroes)
                 foreach (var b in heroes)
                 {
+                    if (BookPair != null && !BookPair(a.h.Name, b.h.Name)) continue;
                     var openings = book.For(a.h.Name, b.h.Name);
                     if (openings == null || openings.Count == 0) { missing++; continue; }
                     var kinds = Strategies.For(a.h.Name);   // 29 Dec: Build too for a hero with a hand-written build

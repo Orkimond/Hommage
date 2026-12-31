@@ -86,6 +86,30 @@ namespace Hommage.Core.Data
         /// <summary>One Use (the Catapult, user 30 Dec): the card fires when it comes up and then leaves the fight. It never goes
         /// on the table, so it can't be hit, and a side left with only One Use cards is out.</summary>
         public bool OneUse { get; private set; }
+        // ---- Inferno (user's design draft, 30 Dec) ----
+        /// <summary>Kennel X [N]: on its turn, if its summon is ready and the side has fewer living summoned X than N per living
+        /// unit with Kennel X (N = 1), it summons an X, and attacks as well (user, 30 Dec; the draft: instead of attacking).</summary>
+        public string KennelUnit { get; private set; }
+        public int KennelCount { get; private set; }
+        /// <summary>Gate X [N]: N times a fight (1), when another ally dies, it summons an X (Imp).</summary>
+        public string GateUnit { get; private set; }
+        public int GateUses { get; private set; }
+        /// <summary>Summons X [N]: after a turn in which it attacked, if its summon is ready, it summons an X (at most N a fight; no
+        /// number = no limit).</summary>
+        public string SummonUnit { get; private set; }
+        public int SummonLimit { get; private set; }
+        /// <summary>Summon Cooldown N: after summoning, its next N turns can't summon (1).</summary>
+        public int SummonCooldown { get; private set; } = 1;
+        /// <summary>Fireball X: each attack also gives Burn X to one other random enemy on the table.</summary>
+        public int Fireball { get; private set; }
+        /// <summary>Fire Shield X: an enemy that hits it in melee gets Burn X, even if the hit kills it.</summary>
+        public int FireShield { get; private set; }
+        /// <summary>Scorch X: X more attack against a burning enemy.</summary>
+        public int Scorch { get; private set; }
+        /// <summary>Purge N (user, 30 Dec evening): when it activates, before attacking, the enemy on the table with the most
+        /// different buffs (Strengthen, Toughen, Haste; ties at random) loses N stacks of each.</summary>
+        public int Purge { get; private set; }
+        public bool Summons => KennelUnit != null || SummonUnit != null;
         // ---- Mages (24 Dec, the user's Tower-inspired design): debuffs on hit, buffs for allies ----
         /// <summary>Applies Weak X / Vulnerable X / Burn X: each hit gives the target that debuff.</summary>
         public int AppliesWeak { get; private set; }
@@ -196,8 +220,18 @@ namespace Hommage.Core.Data
                 number = n;
             }
 
+            // Inferno keywords with a unit name (30 Dec): Kennel Hound, Gate Imp 2, Summons Imp
+            string lw = word.ToLowerInvariant();
+            if (lw.StartsWith("kennel ")) { KennelUnit = word.Substring(7).Trim(); KennelCount = number ?? 1; return; }
+            if (lw == "gate" || lw.StartsWith("gate ")) { GateUnit = lw == "gate" ? "Imp" : word.Substring(5).Trim(); GateUses = number ?? 1; return; }
+            if (lw.StartsWith("summons ")) { SummonUnit = word.Substring(8).Trim(); SummonLimit = number ?? 0; return; }
             switch (word.ToLowerInvariant().Replace("-", "").Replace(" ", ""))
             {
+                case "summoncooldown": SummonCooldown = Require(number, text); break;
+                case "fireball": Fireball = number ?? 1; break;
+                case "fireshield": FireShield = number ?? 1; break;
+                case "scorch": Scorch = number ?? 1; break;
+                case "purge": Purge = number ?? 1; break;
                 case "armor": case "armour": Armor = Require(number, text); break;
                 case "heavy": Heavy = number ?? HeavyAll; break;
                 case "heavyarmor": case "heavyarmour": HeavyArmor = Require(number, text); break;

@@ -28,6 +28,8 @@ namespace Hommage.Core.Combat
         PackJoined,
         /// <summary>A One Use card (the Catapult, user 30 Dec) has fired and leaves the fight; Actor is the card.</summary>
         Spent,
+        /// <summary>Inferno (30 Dec): Actor, a new unit, is summoned by Target and joins the table.</summary>
+        Summoned,
     }
 
     /// <summary>
@@ -71,6 +73,7 @@ namespace Hommage.Core.Combat
                 case FightEventType.ShieldSetAside: return $"{a} is set aside as the Shield";
                 case FightEventType.Played: return Actor.Def.OneUse ? $"{a} comes up and fires" : $"{a} is played to the front ({Actor.Def.StatText})";
                 case FightEventType.Spent: return $"{a} is used up and leaves the fight";
+                case FightEventType.Summoned: return $"{t} summons {a}";
                 case FightEventType.ShieldPlaced: return $"{a} (Shield) is placed at the back";
                 case FightEventType.Rotated: return $"{a} rotates from the back to the front";
                 case FightEventType.Heal: return $"{a} heals {t} +{Amount} -> {hp}";

@@ -7,7 +7,7 @@ using Hommage.Core.Sim;
 namespace Hommage.Core.Economy
 {
     /// <summary>Selling events (user, 26 Dec; S111): what the round's modifier lets each player sell.</summary>
-    public enum SellEvent { None, OneAtFullPrice, AnyAtHalfPrice }
+    public enum SellEvent { None, OneAtFullPrice, AnyAtHalfPrice, SoulMarket }   // SoulMarket: Inferno's Soul Exchange (user, 30 Dec), one at half price
 
     /// <summary>
     /// M6 round modifiers (economy only; pairing not yet). One random modifier from those available by this round is

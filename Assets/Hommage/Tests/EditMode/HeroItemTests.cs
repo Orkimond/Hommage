@@ -208,6 +208,21 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void Gatewarden_PitLineSummons_WithoutShieldOrFireShield()
+        {
+            // user, 31 Dec: with Gatewarden Azkal the Pit Fiend summons Imps and the Pit Lord Familiars, at the cost of Shield and Fire Shield
+            var az = NewGame("Inferno", "Gatewarden Azkal").Players[0];
+            var fiend = az.FightDef(Unit("Inferno", "Pit Fiend"));
+            var lord = az.FightDef(Unit("Inferno", "Pit Lord"));
+            Assert.That((fiend.SummonUnit, fiend.Shield, fiend.FireShield, fiend.Sweep, fiend.Armor), Is.EqualTo(("Imp", false, 0, true, 1)));
+            Assert.That((lord.SummonUnit, lord.Shield, lord.FireShield, lord.Sweep, lord.Armor), Is.EqualTo(("Familiar", false, 0, true, 1)));
+            Assert.That(Heroes.Named("Gatewarden Azkal").GateOpener, Is.False, "the old Gate opener is replaced");
+            var vesh = NewGame("Inferno", "Pyromancer Vesh").Players[0];
+            var plain = vesh.FightDef(Unit("Inferno", "Pit Lord"));
+            Assert.That((plain.SummonUnit, plain.Shield, plain.FireShield), Is.EqualTo(((string)null, true, 2)));
+        }
+
+        [Test]
         public void HeroUnitModsApplyInFights()
         {
             var wk = NewGame("Undead", "Witch King").Players[0];

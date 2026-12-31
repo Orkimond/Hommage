@@ -27,6 +27,10 @@ namespace Hommage.Core.Economy
         ReviveBoost,
         /// <summary>University (Mages, 24 Dec): the numbers on the buffs and debuffs your units give are 1 higher.</summary>
         Amplify,
+        /// <summary>Order of Fire (Inferno, 30 Dec): Burn on enemies burns one extra turn.</summary>
+        LongBurn,
+        /// <summary>Order of Fire, variation: Burn on enemies deals 1 more damage instead.</summary>
+        HotBurn,
     }
 
     /// <summary>
@@ -51,6 +55,7 @@ namespace Hommage.Core.Economy
                 case "Elves": return UniqueEffect.FirstStrike;
                 case "Orcs": return UniqueEffect.Bloodthirst;
                 case "Mages": return UniqueEffect.Amplify;
+                case "Inferno": return UniqueEffect.LongBurn;
                 default: return UniqueEffect.None;
             }
         }
@@ -75,6 +80,7 @@ namespace Hommage.Core.Economy
                         case UniqueEffect.Undying: return "Crypt";
                         case UniqueEffect.ReviveBoost: return "Necropolis";
                         case UniqueEffect.Amplify: return "University";
+                        case UniqueEffect.LongBurn: case UniqueEffect.HotBurn: return "Order of Fire";
                         default: return "Unique building";
                     }
             }
@@ -101,6 +107,8 @@ namespace Hommage.Core.Economy
                         case UniqueEffect.Undying: return "Horde units +1 health";
                         case UniqueEffect.ReviveBoost: return "Revive units revive 1 more";
                         case UniqueEffect.Amplify: return "your units' buffs and debuffs +1 (Weak, Vulnerable, Burn, Blind, Slow, Strengthen, Toughen, Haste)";
+                        case UniqueEffect.LongBurn: return "Burn on enemies lasts one extra turn: it deals its damage twice";
+                        case UniqueEffect.HotBurn: return "Burn on enemies deals 1 more damage";
                         default: return "no effect";
                     }
             }
@@ -126,6 +134,7 @@ namespace Hommage.Core.Economy
                         case UniqueEffect.Undying: return u.Horde;
                         case UniqueEffect.ReviveBoost: return u.Revive > 0;
                         case UniqueEffect.Amplify: return u.UsesStatuses;
+                        case UniqueEffect.LongBurn: case UniqueEffect.HotBurn: return u.AppliesBurn > 0 || u.Fireball > 0 || u.FireShield > 0 || u.Scorch > 0;
                         case UniqueEffect.None: return false;
                         default: return true;
                     }

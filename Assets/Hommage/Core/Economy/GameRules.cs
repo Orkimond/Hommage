@@ -90,7 +90,8 @@ namespace Hommage.Core.Economy
             ["Elves:1"] = 13, ["Elves:2"] = 19, ["Elves:3"] = 33,      // stage A search (21 Dec); Pairing II 15: 22 Dec
             ["Orcs:1"] = 10, ["Orcs:2"] = 11, ["Orcs:3"] = 30,      // Orc Pairing I >= 8 (user); stage C search 10; 29 Dec (user): Pairing I +1, then +1 and Pairing II +2
             ["Undead:1"] = 8, ["Undead:2"] = 13, ["Undead:3"] = 16,    // Undead II 9, III 16
-            ["Mages:1"] = 9, ["Mages:2"] = 17, ["Mages:3"] = 28,      // Mages (24 Dec): tuned with Hard v2 from Pairing I 11, II 16, University 40
+            ["Mages:1"] = 9, ["Mages:2"] = 17, ["Mages:3"] = 28,
+            ["Inferno:1"] = 10, ["Inferno:2"] = 16, ["Inferno:3"] = 30,   // Inferno draft (30 Dec): Order of Fire 30; pairings near the others' average      // Mages (24 Dec): tuned with Hard v2 from Pairing I 11, II 16, University 40
         };
         /// <summary>When true, simulations (Simulation() and batch runs) include modifiers and faction buildings: the full game.</summary>
         public static bool SimulateFullGame;
@@ -117,6 +118,8 @@ namespace Hommage.Core.Economy
         /// pays for buildings at this many corpses per gold.</summary>
         public int GraveyardCap { get; set; } = 30;
         public int MasonryCap { get; set; } = 30;
+        /// <summary>Soul Exchange's Soul market (Inferno, user 30 Dec): off only to measure what it is worth (sim --rule SoulMarket=false).</summary>
+        public bool SoulMarket { get; set; } = true;
         public int MasonryCorpsesPerGold { get; set; } = 5;
         /// <summary>Mercenary Guild (Orcs, user 28 Dec): gold off per slot toward the cheapest (-2/-1/0), and the rounds the
         /// T3.5 and T5.5 mercenaries join its offers.</summary>

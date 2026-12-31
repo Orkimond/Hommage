@@ -284,8 +284,11 @@ namespace Hommage.Core.Economy
         public SellEvent Selling { get; internal set; }
         public int SellsLeft { get; internal set; }
         /// <summary>What a unit sells for this round: its price (full) or half its price rounded down (at least 1).</summary>
-        public int SellPrice(UnitDef unit) => Selling == SellEvent.AnyAtHalfPrice ? Math.Max(1, UnitPrice(unit) / 2) : UnitPrice(unit);
-        internal void OpenSelling(SellEvent kind) { Selling = kind; SellsLeft = kind == SellEvent.OneAtFullPrice ? 1 : kind == SellEvent.AnyAtHalfPrice ? int.MaxValue : 0; }
+        public int SellPrice(UnitDef unit) => Selling == SellEvent.AnyAtHalfPrice || Selling == SellEvent.SoulMarket ? Math.Max(1, UnitPrice(unit) / 2) : UnitPrice(unit);
+        internal void OpenSelling(SellEvent kind) { Selling = kind; SellsLeft = kind == SellEvent.OneAtFullPrice || kind == SellEvent.SoulMarket ? 1 : kind == SellEvent.AnyAtHalfPrice ? int.MaxValue : 0; }
+        /// <summary>Soul Exchange (Inferno, user 30 Dec): on a round without a selling day, sell one unit for half its price. Opens at
+        /// the start of each round and the moment the Soul Exchange is built.</summary>
+        internal void OpenSoulMarket() { if (Selling == SellEvent.None && rules.SoulMarket && HasExtra(Extras.SoulExchange)) OpenSelling(SellEvent.SoulMarket); }
         public bool HasExtra(string name) => extras.Contains(name);
         /// <summary>How many of this extra you have: a Workshop machine can be bought again (user, 30 Dec); anything else 0 or 1.</summary>
         public int ExtraCount(string name) => machineCount.TryGetValue(name, out int n) ? n : extras.Contains(name) ? 1 : 0;
@@ -313,7 +316,10 @@ namespace Hommage.Core.Economy
         public static bool CompassBuilding(ExtraDef e) => e != null && !e.Potion && !e.FactionEconomy && !e.EconomyTest && e.Requires != Extras.Workshop;
         /// <summary>Golden Compass: non-unit, non-economy buildings owned (Pairing I/II, the unique building, extras; the Guild once).</summary>
         public int CompassCount => Enumerable.Range(1, FactionBuildings.Count).Count(k => factionBuilding[k])
-            + extras.Count(n => !Extras.GuildLevels.Contains(n) && CompassBuilding(Extras.Named(n))) + (GuildLevel > 0 ? 1 : 0);
+            + extras.Count(n => !Extras.GuildLevels.Contains(n) && !Extras.VentLevels.Contains(n) && CompassBuilding(Extras.Named(n)))
+            + (GuildLevel > 0 ? 1 : 0) + (VentLevel > 0 ? 1 : 0);
+        /// <summary>Inferno's Brimstone Vents level (0-3).</summary>
+        public int VentLevel => Extras.VentLevels.Count(HasExtra);
         /// <summary>Mages Guild level (0-5).</summary>
         public int GuildLevel => Extras.GuildLevels.Count(HasExtra);
 
@@ -913,6 +919,7 @@ namespace Hommage.Core.Economy
                         extras.Add(a.Extra);
                         if (string.Equals(a.Extra, Extras.RecruitingHall, StringComparison.OrdinalIgnoreCase)) hallNext = 0;
                         if (string.Equals(a.Extra, Extras.MercenaryGuild, StringComparison.OrdinalIgnoreCase)) FillGuild(round);
+                        if (string.Equals(a.Extra, Extras.SoulExchange, StringComparison.OrdinalIgnoreCase)) OpenSoulMarket();
                     }
                     return;
                 case TurnActionKind.GraveUpgrade:

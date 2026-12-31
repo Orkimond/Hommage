@@ -36,6 +36,8 @@ namespace Hommage.UnityUI
 
         [Tooltip("Hard AI v2: Data/value-net.json (position judge) and Data/hard-styles.json (strategy portfolio)")]
         public TextAsset valueNet, hardStyles;
+        [Tooltip("Inferno: the judge for Inferno games (Data/value-net-inferno.json)")]
+        public TextAsset valueNetInferno;
 
         [Tooltip("Expert game plans (29 Dec): Data/ann-weights-early.json, Data/ann-weights-late.json and Data/strategy-book.json")]
         public TextAsset annWeightsEarly, annWeightsLate, strategyBook;
@@ -43,7 +45,7 @@ namespace Hommage.UnityUI
         [Tooltip("Seconds between activations when auto-playing a fight")]
         public float autoPlayDelay = 0.2f;   // pause after the animations of one step finish
 
-        static readonly string[] Factions = { "Humans", "Elves", "Orcs", "Undead", "Mages" };
+        static readonly string[] Factions = { "Humans", "Elves", "Orcs", "Undead", "Mages", "Inferno" };   // Inferno joined the main build on 31 Dec
 
         static readonly Dictionary<string, string> Blurb = new Dictionary<string, string>
         {
@@ -52,6 +54,7 @@ namespace Hommage.UnityUI
             ["Orcs"] = "Heavy hitters, riders\nand cleaving trolls",
             ["Undead"] = "Endless hordes,\nreviving liches and reapers",
             ["Mages"] = "Gremlins, golems and genies;\nweakening spells and potions",
+            ["Inferno"] = "Summoned imps and hounds,\nburning and devils",
         };
 
         GameSession session;
@@ -210,7 +213,7 @@ namespace Hommage.UnityUI
         NeuralBrain hardBrain;
         ValueTable hardValues;
         OpeningBook hardBook;
-        ValueNet hardJudge;
+        ValueNet hardJudge, hardTailJudge;
         List<(string name, ValueTable table)> hardStyleTables;
         Dictionary<StrategyKind, NeuralBrain> hardStrategies;
         StrategyBook hardStrategyBook;
@@ -243,6 +246,8 @@ namespace Hommage.UnityUI
                     string vn = Text(valueNet, "Assets/Hommage/Data/value-net.json");
                     string hs = Text(hardStyles, "Assets/Hommage/Data/hard-styles.json");
                     if (!string.IsNullOrEmpty(vn) && !string.IsNullOrEmpty(hs)) { hardJudge = ValueNet.FromJson(vn); hardStyleTables = ValueTable.StylesFromJson(hs); }
+                    string vni = Text(valueNetInferno, "Assets/Hommage/Data/value-net-inferno.json");   // Inferno's judge
+                    if (!string.IsNullOrEmpty(vni)) { var tj = ValueNet.FromJson(vni); if (tj.Inputs == new PositionFeatures(gameData).Count) hardTailJudge = tj; }
                     // the game plans (29 Dec): early and late networks and the strategy book (without them the Expert plays as before)
                     string we = Text(annWeightsEarly, "Assets/Hommage/Data/ann-weights-early.json"), wl = Text(annWeightsLate, "Assets/Hommage/Data/ann-weights-late.json");
                     string sbk = Text(strategyBook, "Assets/Hommage/Data/strategy-book.json");
@@ -255,7 +260,7 @@ namespace Hommage.UnityUI
                 Debug.Log(hardJudge != null ? $"[Hommage] Expert AI (Hard v2): search over {hardStyleTables.Count} styles with the position judge" : "[Hommage] Expert AI (Hard v1): network + opening book");
                 if (hardJudge != null)   // Hard AI v2 (23 Dec): search over strategy styles, judged by the position network
                     return new SearchAI(gameData, hardBrain, hardValues, hardJudge, hardStyleTables, "Expert AI")
-                        { Book = hardBook, OpponentModel = valueTable, Parallel = !Ui.Web, StrategyBrains = hardStrategies, StrategyBook = hardStrategyBook };
+                        { Book = hardBook, OpponentModel = valueTable, Parallel = !Ui.Web, StrategyBrains = hardStrategies, StrategyBook = hardStrategyBook, TailJudge = hardTailJudge };
                 return new NeuralAI(hardBrain, hardValues, "Expert AI") { Book = hardBook, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = valueTable };   // look-ahead: +5-10 points (22 Dec)
             }
             catch (Exception e)
@@ -745,7 +750,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r3012f";
+        const string RulesVersion = "r3112a";   // 31 Dec: Inferno joins the main build (Wildfire Burn 1, the new Gatewarden, the package)
 
         void PollOnline()
         {
@@ -1424,7 +1429,7 @@ namespace Hommage.UnityUI
             else if (you.PendingOffer != null) ItemOffer(you);
             else if (you.CampOffer != null && campSeenRound != session.Round) CampPopup(you);
             else if (you.MerchantOffer != null && merchantSeenRound != session.Round) MerchantPopup(you);
-            else if (you.Selling != SellEvent.None && you.SellsLeft > 0 && you.Army.Count > 0 && sellSeenRound != session.Round) SellPopup(you);
+            else if (you.Selling != SellEvent.None && you.Selling != SellEvent.SoulMarket && you.SellsLeft > 0 && you.Army.Count > 0 && sellSeenRound != session.Round) SellPopup(you);   // the Soul market waits for its button
             else if ((game.ActiveModifier != null || newBattlefield) && modifierSeenRound != session.Round)
                 ModifierPopup(string.Join("\n\n", new[]
                 {
@@ -2144,8 +2149,34 @@ namespace Hommage.UnityUI
                         (line.Upgrade, $"T{line.Upgrade.TierLabel} · {line.Upgrade.Cost} gold · or upgrade for {line.UpgradeCost}"),
                     });
                 }
+                if (f.Name == "Inferno") AlmanacInferno(list.transform, f);   // user, 30 Dec evening
                 AlmanacHeroes(list.transform, f.Name);   // user, 30 Dec evening
             }
+        }
+
+        /// <summary>
+        /// Inferno's page (user, 30 Dec evening): after its lines, the units only its summoners bring (never bought), then its
+        /// buildings (Order of Fire, Brimstone Vents, Soul Exchange) with their prices.
+        /// </summary>
+        void AlmanacInferno(Transform list, FactionDef f)
+        {
+            var units = f.Lines.SelectMany(l => new[] { l.Base, l.Upgrade }).ToList();
+            var buyable = new HashSet<string>(units.Select(u => u.Name), StringComparer.OrdinalIgnoreCase);
+            var pets = units.SelectMany(u => new[] { u.KennelUnit, u.GateUnit, u.SummonUnit }.Where(p => p != null).Select(p => (by: u.Name, pet: p)))
+                .Where(x => !buyable.Contains(x.pet) && Fight.SummonDefs.ContainsKey(x.pet))
+                .GroupBy(x => x.pet, StringComparer.OrdinalIgnoreCase)
+                .Select(g => (Fight.SummonDefs[g.Key], $"T{Fight.SummonDefs[g.Key].TierLabel} · summoned by the {string.Join(" and the ", g.Select(x => x.by).Distinct())}"))
+                .ToList();
+            Ui.Label(list, $"<b>Summoned units</b>  <color={Ui.MutedHex}><size=14>never bought: Kennel and Summons units bring them</size></color>", 20, Ui.Accent);
+            Ui.Label(list, "A summoned unit appears at the back of your table and fights like any other unit until the fight ends. It leaves no corpse. "
+                + "Imps and Familiars can be summoned too (the Devil and the Arch Devil).", 14, Ui.Muted);
+            if (pets.Count > 0) AlmanacUnits(list, pets);
+            var rules = session?.Game?.Rules ?? new GameRules();
+            Ui.Label(list, "<b>Inferno buildings</b>", 20, Ui.Accent);
+            int k = FactionBuildings.Count;
+            Ui.Label(list, $"<b>{FactionBuildings.Name(f, k)}</b> ({FactionBuildings.Cost(rules, f, k)} gold): {FactionBuildings.Describe(f, k)}.", 14, Ui.Ink);
+            foreach (var e in Extras.All.Where(e => e.Faction == f.Name))
+                Ui.Label(list, $"<b>{e.Name}</b> ({Extras.Cost(rules, e)} gold{(e.Requires != null ? ", needs " + e.Requires : "")}): {e.Description}", 14, Ui.Ink);
         }
 
         /// <summary>A faction's heroes (user, 30 Dec evening): portrait, name and rules (with the starting gold change), as the hero menu shows them.</summary>
@@ -2933,7 +2964,7 @@ namespace Hommage.UnityUI
         /// </summary>
         void SellPopup(PlayerState you)
         {
-            bool full = you.Selling == SellEvent.OneAtFullPrice;
+            bool full = you.Selling == SellEvent.OneAtFullPrice, soul = you.Selling == SellEvent.SoulMarket;
             void Close() { sellSeenRound = modifierSeenRound = session.Round; Render(); }
             var groups = you.Army.GroupBy(u => u).OrderBy(g => g.Key.TierRank).ThenBy(g => g.Key.Name).ToList();
             int cols = portrait ? 4 : 6;
@@ -2941,9 +2972,10 @@ namespace Hommage.UnityUI
             int rows = (groups.Count + cols - 1) / cols;
             var col = Modal("Selling", 860, Mathf.Min(portrait ? 980 : 720, 250 + rows * (rowH + 8)), Close);   // as tall as the army needs
             col.spacing = 10;
-            Ui.Title(col.transform, $"Round {session.Round}: {(full ? "Market day" : "Clearance")}", 28, Ui.Accent);
+            Ui.Title(col.transform, $"Round {session.Round}: {(full ? "Market day" : soul ? "Soul market" : "Clearance")}", 28, Ui.Accent);
             Ui.Label(col.transform, full
                 ? "You may sell 1 unit for its full price (optional). It goes back to its pool, so it can be bought again."
+                : soul ? "Soul Exchange: you may sell 1 unit for half its price, rounded down (optional), on any round without a selling day. It goes back to its pool; mercenaries just leave."
                 : "You may sell any number of units for half their price, rounded down (optional). They go back to their pools; mercenaries just leave.", 15, Ui.Muted);
             var area = Ui.Node("Army", col.transform);
             Ui.Layout(area, flexH: 1, flexW: 1);
@@ -2979,7 +3011,7 @@ namespace Hommage.UnityUI
                     Ui.Layout(b, prefW: cell + 8, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
                 }
             }
-            var done = Ui.Btn(col.transform, full ? "Keep them all" : "Done", Close, Ui.Raised, 16, sound: "close");
+            var done = Ui.Btn(col.transform, full || soul ? "Keep them all" : "Done", Close, Ui.Raised, 16, sound: "close");
             Ui.Layout(done, prefH: 44);
         }
 
@@ -4001,6 +4033,24 @@ namespace Hommage.UnityUI
                     fightView = null; Render();
                     yield return new WaitForSeconds(1.2f);
                     yield return Shot(dir, "battlefield-" + name.Replace(' ', '-').ToLowerInvariant());
+                }
+                Application.Quit();
+                yield break;
+            }
+            if (Array.IndexOf(demoArgs, "-hommageDemoAlmanac") >= 0)   // 30 Dec evening: the Inferno page and the keyword list
+            {
+                heroIntro = false; Render();
+                var pages = new[] { ("Inferno", 1f, "inferno-1"), ("Inferno", 0.5f, "inferno-2"), ("Inferno", 0.12f, "inferno-3"), ("Inferno", 0f, "inferno-4"),
+                    ("Humans", 0f, "humans-end"), ("Mages", 0f, "mages-end"), ("Undead", 0f, "undead-end"),
+                    ("Keywords", 1f, "keywords-1"), ("Keywords", 0.6f, "keywords-2"), ("Keywords", 0.3f, "keywords-3"), ("Keywords", 0f, "keywords-4") };
+                foreach (var (tab, scroll, tag) in pages)
+                {
+                    almanac = true; almanacTab = tab; almanacArea = null; almanacScroll = 1; Render();
+                    yield return null;   // the page is laid out: now scroll it
+                    var sr = almanacArea != null ? almanacArea.GetComponent<ScrollRect>() : null;
+                    if (sr != null) { Canvas.ForceUpdateCanvases(); sr.verticalNormalizedPosition = scroll; }
+                    yield return new WaitForSeconds(0.5f);
+                    yield return Shot(dir, "almanac-" + tag);
                 }
                 Application.Quit();
                 yield break;

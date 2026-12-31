@@ -60,13 +60,23 @@ namespace Hommage.UnityUI
             ["Toughen"] = "Toughen Ally X: when it activates, a random other ally gets Toughen X (X more armor against the next hit).",
             ["Random"] = "Random Buff N: when it activates, N other allies each get a random buff: Strengthen 1 (+1 attack and Sweep 1 on its attacks next turn), Toughen 1 or Haste 1 (its attacks next turn are mounted).",
             ["Magical"] = "Magical Attack: each hit applies a random debuff that suits the target: Blind 1 (its next turn's attacks are not ranged) if ranged, Slow 1 (its next turn's attacks are not flying or mounted) if flying or mounted, Burn 1 if armoured, Weak 1 if 3+ attack, Vulnerable 1 if 3+ health. If none suit it: Weak 1, Vulnerable 1 or Burn 1.",
+            // Inferno (30 Dec): summoning, fire. No "x" for a unit's name: ExplainBold puts the keyword's number in place of x.
+            // "the unit it names" becomes "a Hound" etc. on a card (ExplainBold)
+            ["Kennel"] = "Kennel: on its turn, if its summon is ready, it first summons the unit it names to the back of your table, then attacks. It doesn't summon while as many summoned ones of that kind are alive as you have units with that Kennel (on the table or still to come). After summoning it waits a turn before it can summon again.",
+            ["Gate"] = "Gate: once a fight, when another of your units dies, it summons the unit it names to the back of your table. One Gate opens per death.",
+            ["Summons"] = "Summons: after a turn in which it attacked, it summons the unit it names to the back of your table. After summoning it waits a turn before it can summon again.",
+            ["Fireball"] = "Fireball x: each of its attacks also gives Burn x to one other random enemy on the table.",
+            ["Fire"] = "Fire Shield x: an enemy that hits it in melee gets Burn x, even if the hit kills it. The burn waits for that enemy's next turn.",
+            ["Scorch"] = "Scorch x: +x attack against a burning enemy.",
+            ["Purge"] = "Purge x: when it activates, before attacking, the enemy on the table with the most different buffs (Strengthen, Toughen, Haste; ties at random) has each of those buffs reduced by x.",
             ["Advanced"] = "Advanced Magical Attack: as Magical Attack, but each debuff is 2 instead of 1 (Blind 2 and Slow 2 last 2 turns).",
         };
 
         /// <summary>Short forms so long keywords fit a card chip (the tooltip shows the full rules).</summary>
         static string ChipText(string k) => k.Replace("Applies Vulnerable", "Vuln").Replace("Applies Weak", "Weaken").Replace("Applies Burn", "Burn").Replace("Applies Blind", "Blinds").Replace("Applies Slow", "Slows")
             .Replace("Advanced Magical Attack", "Adv. Magic").Replace("Magical Attack", "Magic").Replace("Strengthen Ally", "Str. ally").Replace("Toughen Ally", "Tough ally").Replace("Random Buff", "Buffs")
-            .Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng").Replace("Heavy Armor", "Hvy Armor").Replace("Pack Hunters", "Pack");
+            .Replace("Giant Slayer", "Slayer").Replace("First Strike", "1st Strike").Replace("Super Cleave", "Super Clv").Replace("Half-Ranged", "Half-Rng").Replace("Heavy Armor", "Hvy Armor").Replace("Pack Hunters", "Pack")
+            .Replace("Fire Shield", "F.Shield").Replace("Summons ", "Sum. ").Replace("Sum. Familiar", "Sum. Fam.");   // Inferno (30 Dec)
 
         /// <summary>
         /// The rules text with this card's own keyword (e.g. "First Strike 1") in bold in place of the generic "First Strike x",
@@ -85,6 +95,13 @@ namespace Hommage.UnityUI
                 return $"<b>{keyword}</b>: each hit gives the target {applies.Groups[1].Value} {num} ({rule.Substring(rule.IndexOf(':') + 2).TrimEnd('.')}).";
             }
             string body = t.Substring(colon);
+            // Inferno: Kennel Hound, Gate Imp, Summons Familiar name the unit they bring
+            var named = System.Text.RegularExpressions.Regex.Match(keyword, @"^(?:Kennel|Gate|Summons) ([A-Za-z' ]+?)(?: \d+)?$");
+            if (named.Success)
+            {
+                string unit = named.Groups[1].Value;
+                return $"<b>{keyword}</b>" + body.Replace("the unit it names", ("AEIOU".IndexOf(char.ToUpperInvariant(unit[0])) >= 0 ? "an " : "a ") + unit);
+            }
             var n = System.Text.RegularExpressions.Regex.Match(keyword, @"(\d+)$");
             if (n.Success) body = System.Text.RegularExpressions.Regex.Replace(body, @"\b[xXN]\b", n.Groups[1].Value);
             return $"<b>{keyword}</b>{body}";
@@ -234,7 +251,7 @@ namespace Hommage.UnityUI
             cost.rectTransform.anchorMin = cost.rectTransform.anchorMax = new Vector2(1, 1);
             cost.rectTransform.anchoredPosition = new Vector2(-coin / 2 - 1, -coin / 2 - 1);
             Ui.Stretch(Ui.Label(cost.transform, $"<b>{u.Cost}</b>", Mathf.RoundToInt(coin * 0.5f), new Color(0.25f, 0.16f, 0.02f), TextAnchor.MiddleCenter).rectTransform);
-            if (IsMachine(u)) cost.gameObject.SetActive(false);
+            if (IsMachine(u) || u.Cost == 0) cost.gameObject.SetActive(false);   // machines; Inferno's summon-only Hound and Cerberus
             if (tex != null && !IsMachine(u))
             {
                 var tierTag = Ui.Label(card, "T" + u.TierLabel, 10, new Color(1, 1, 1, 0.75f), TextAnchor.LowerRight);

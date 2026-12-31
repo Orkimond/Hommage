@@ -265,7 +265,12 @@ namespace Hommage.Core.Economy
             Bravery = "Potion of Bravery", Resistance = "Potion of Resistance", Graveyard = "Graveyard", RecruitingHall = "Recruiting Hall", Market = "Market", Treasury = "Treasury",
             MagesGuild = "Mages Guild",
             MoneyLender = "Money Lender", Bank = "Bank", OrganHarvester = "Organ Harvester", Mine = "Mine", CrystalCavern = "Crystal Cavern",
-            BoneMasonry = "Bone Masonry", MercenaryGuild = "Mercenary Guild";   // 28 Dec: Bone Masonry and the Guild replace the Organ Harvester and the Mine
+            BoneMasonry = "Bone Masonry", MercenaryGuild = "Mercenary Guild",
+            BrimstoneVents = "Brimstone Vents",   // Inferno (draft, 30 Dec)
+            SoulExchange = "Soul Exchange";       // Inferno's economy building, for testing (user, 30 Dec)
+
+        /// <summary>Inferno's Brimstone Vents levels in order (each needs the one before).</summary>
+        public static readonly string[] VentLevels = { BrimstoneVents, BrimstoneVents + " II", BrimstoneVents + " III" };   // 28 Dec: Bone Masonry and the Guild replace the Organ Harvester and the Mine
 
         /// <summary>The Mages Guild's levels in order (each needs the one before).</summary>
         public static readonly string[] GuildLevels = { MagesGuild, MagesGuild + " II", MagesGuild + " III", MagesGuild + " IV", MagesGuild + " V" };
@@ -301,6 +306,10 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = MagesGuild + " III", Faction = "Mages", Requires = MagesGuild + " II", DefaultCost = 6, Description = "Level 3: three buffs and three debuffs at the start of each fight." },
             new ExtraDef { Name = MagesGuild + " IV", Faction = "Mages", Requires = MagesGuild + " III", DefaultCost = 7, Description = "Level 4: four buffs and four debuffs at the start of each fight." },
             new ExtraDef { Name = MagesGuild + " V", Faction = "Mages", Requires = MagesGuild + " IV", DefaultCost = 8, Description = "Level 5: five buffs and five debuffs at the start of each fight." },
+            // Inferno (user's draft, 30 Dec): 4 gold a level, 12 in all
+            new ExtraDef { Name = BrimstoneVents, Faction = "Inferno", DefaultCost = 4, Description = "Level 1: at the start of each fight, a random enemy gets Burn 1." },
+            new ExtraDef { Name = BrimstoneVents + " II", Faction = "Inferno", Requires = BrimstoneVents, DefaultCost = 4, Description = "Level 2: two different enemies get Burn 1 at the start of each fight." },
+            new ExtraDef { Name = BrimstoneVents + " III", Faction = "Inferno", Requires = BrimstoneVents + " II", DefaultCost = 4, Description = "Level 3: three different enemies get Burn 1 at the start of each fight." },
             // Recruiting Hall (user, 28 Dec): ticks pool timers rather than adding units (T5 + Hall was too strong), 8 -> 6 gold.
             new ExtraDef { Name = RecruitingHall, DefaultCost = 7,   // user, 29 Dec: two random ticks, 7 (+1)
                 Description = "Each round, two random tiers' pool timers tick a round sooner. One is always a tier whose building you have; the other is wasted if you don't have its building." },
@@ -321,11 +330,15 @@ namespace Hommage.Core.Economy
             // Crystal Cavern (user, 28 Dec): no more crystals; skipped camps and merchants are frozen here. 9 gold.
             new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 6,   // user, 28 Dec: 9 -> 7 -> 6
                 Description = "+1 gold per turn. Skip a mercenary camp or the merchant and its offer is frozen here: choose from it later, 1 gold cheaper for each round it has been frozen." },
+            // Inferno (user, 30 Dec): a plain economy building for testing, last so the others keep their places
+            new ExtraDef { Name = SoulExchange, Faction = "Inferno", FactionEconomy = true, DefaultCost = 8,   // user, 30 Dec: 5 -> 7 -> 8; the Soul market that evening
+                Description = "+1 gold per turn. Soul market: on a round without a selling day, sell one unit for half its price (rounded down, at least 1)." },
         };
 
         /// <summary>The extras the Hard AI's judge reads in its original inputs block (all but the economy buildings, which come last).</summary>
-        // the Potion of Resistance (30 Dec) is left out, so the judge keeps its inputs (a potion lasts one fight; the judge sees between rounds)
-        public static readonly IReadOnlyList<ExtraDef> JudgeOrder = All.Where(e => !e.FactionEconomy && e.Name != Resistance).ToList();
+        // the Potion of Resistance (30 Dec) is left out, so the judge keeps its inputs (a potion lasts one fight; the judge sees between rounds);
+        // Inferno's extras are read in the judge's tail
+        public static readonly IReadOnlyList<ExtraDef> JudgeOrder = All.Where(e => !e.FactionEconomy && e.Name != Resistance && e.Faction != "Inferno").ToList();
         /// <summary>The faction economy buildings, in order.</summary>
         public static readonly IReadOnlyList<ExtraDef> EconomyBuildings = All.Where(e => e.FactionEconomy).ToList();
         /// <summary>This faction's economy building (null if none).</summary>

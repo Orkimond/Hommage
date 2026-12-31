@@ -58,8 +58,16 @@ namespace Hommage.Core.AI
             Name = name;
         }
 
+        /// <summary>Inferno branch (30 Dec): a judge for a tail faction's own turns (it sees Inferno's units); the frozen judge
+        /// plays the other factions.</summary>
+        public ValueNet TailJudge { get; set; }
+        /// <summary>The judge that sees Inferno (TailJudge) in any game with a tail faction in it, for both sides (30 Dec evening:
+        /// the five factions had judged Inferno games blind to its units); the frozen judge in games without one.</summary>
+        ValueNet JudgeFor(PlayerState me, PlayerState opp) => TailJudge != null
+            && (PositionFeatures.TailFactions.Contains(me.Faction.Name) || (opp != null && PositionFeatures.TailFactions.Contains(opp.Faction.Name))) ? TailJudge : judge;
+
         /// <summary>The judge's chance that <paramref name="me"/> wins from here.</summary>
-        public double Judge(PlayerState me, PlayerState opp, int round, ulong seed) => judge.Predict(features.Of(me, opp, round, seed));
+        public double Judge(PlayerState me, PlayerState opp, int round, ulong seed) => JudgeFor(me, opp).Predict(features.Of(me, opp, round, seed));
 
         public int ChooseItem(PlayerState me, PlayerState opponent, IReadOnlyList<ItemDef> offer, int round, SeededRng rng)
         {
@@ -123,7 +131,7 @@ namespace Hommage.Core.AI
                     g.EndRound();
                     for (int h = 1; h < Depth && g.PlayRound(); h++) { }
                     total += (g.IsOver ? (g.Winner == me ? 1 : g.Winner < 0 ? 0.5 : 0)
-                        : judge.Predict(features.Of(g.Players[me], g.Players[opp], g.Round, rs))) + Lean(g);   // same point as the training data: after a round
+                        : JudgeFor(g.Players[me], g.Players[opp]).Predict(features.Of(g.Players[me], g.Players[opp], g.Round, rs))) + Lean(g);   // same point as the training data: after a round
                 }
                 scores[c] = total / Rollouts;
             }

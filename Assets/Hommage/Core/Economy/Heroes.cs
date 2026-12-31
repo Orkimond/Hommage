@@ -62,6 +62,8 @@ namespace Hommage.Core.Economy
         public int BuffBonus;
         /// <summary>Hexblade: at the start of each fight, this many of the enemy's first cards get Weak 1 and Vulnerable 1.</summary>
         public int HexStart;
+        /// <summary>Inferno heroes (draft, 30 Dec): Wildfire, Gate opener, Conductor (see FightBonus).</summary>
+        public bool Wildfire, GateOpener, Conductor;
         /// <summary>Not offered (a candidate set that is switched off: Mages placeholders vs concepts).</summary>
         public bool Disabled;
         /// <summary>
@@ -185,6 +187,28 @@ namespace Hommage.Core.Economy
             {
                 Name = "Brewmaster Kael", Faction = "Mages", GoldDelta = 0, BuffBonus = 1,
                 Description = "Potent brews: the buffs your units give are 1 stronger (Strengthen, Toughen and Haste). Start with {gold} gold.",
+            },
+            // Inferno (user's design draft, 30 Dec): three of its four hero ideas; names are placeholders
+            new HeroDef
+            {
+                Name = "Pyromancer Vesh", Faction = "Inferno", GoldDelta = -2, Wildfire = true,   // user, 30 Dec evening: -1 (runs 3-4: wins 62%), then -3 (packages: 65-72%); 31 Dec: -5 with Magog Sweep (300-game check: 54-56%), then -4 when Wildfire passed only Burn 1 (Vesh 36% at -5, 39% at -4), then -2 (user, 31 Dec ~10:40)
+                Description = "Wildfire: when a burning enemy dies, another random enemy gets Burn 1. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                // user, 31 Dec: the Pit line summons instead of shielding (was Gate opener: the first summon each fight went to the front)
+                Name = "Gatewarden Azkal", Faction = "Inferno", GoldDelta = 0,
+                UnitMods =
+                {
+                    new UnitMod { Unit = "Pit Fiend", Add = new[] { "Summons Imp" }, Remove = new[] { "Shield", "Fire Shield" } },
+                    new UnitMod { Unit = "Pit Lord", Add = new[] { "Summons Familiar" }, Remove = new[] { "Shield", "Fire Shield" } },
+                },
+                Description = "Hellgates: your Pit Fiends summon Imps and your Pit Lords summon Familiars, but they lose Shield and Fire Shield. Start with {gold} gold.",
+            },
+            new HeroDef
+            {
+                Name = "Conductor Maleth", Faction = "Inferno", GoldDelta = 0, Conductor = true,
+                Description = "Conductor: your first summoner of each tier skips its first cooldown. Start with {gold} gold.",
             },
         };
 
