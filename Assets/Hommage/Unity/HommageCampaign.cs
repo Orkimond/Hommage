@@ -89,7 +89,7 @@ namespace Hommage.UnityUI
                 {
                     var row = Ui.Row(panel.transform, 10);
                     row.childForceExpandWidth = false;
-                    Ui.Layout(row, prefH: 64, flexH: 0);
+                    Ui.Layout(row, prefH: portrait ? 120 : 84, flexH: 0);   // the blurb wraps onto two or three lines
                     string status = MapWon(m.Id) ? $"<color={Ui.AccentHex}>✓ Won</color>" : !m.Built ? $"<color={Ui.MutedHex}>Coming soon</color>"
                         : MapOpen(m) ? "<color=#e8c46a>Open</color>" : $"<color={Ui.MutedHex}>Locked</color>";
                     var text = Ui.Label(row.transform, $"<b>{m.Number}. {m.Title}</b>  <size=13>{status}</size>\n<size=13>{m.YourHero} against {m.EnemyHero} ({m.Enemy}). {m.Blurb}</size>", 15, Ui.Ink);
