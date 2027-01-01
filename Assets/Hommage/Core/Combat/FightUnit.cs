@@ -148,6 +148,8 @@ namespace Hommage.Core.Combat
         public bool RaiseKills;
         /// <summary>Campaign, Mages 2: buffs and debuffs aren't used up in this fight (either side's bonus turns it on).</summary>
         public bool Unfading;
+        /// <summary>Campaign, Dungeon 2: at most this many cards on this side's table (0: no limit).</summary>
+        public int TableLimit;
         /// <summary>A copy for a replay (a fight uses up its Fresh Recruits counts).</summary>
         public FightBonus Clone()
         {

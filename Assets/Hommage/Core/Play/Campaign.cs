@@ -248,10 +248,10 @@ namespace Hommage.Core.Play
                 Mages2(),
                 Map("Mages", 3, "The great spell", "Mages", "Archmagus Solenne", "Inferno", "Conductor Maleth", "Save 200 gold for one huge spell before Inferno overruns you."),
                 Dungeon1(),
-                Map("Dungeon", 2, "Tight tunnels", "Dungeon", "Nightblade Ysra", "Undead", "Witch King", "Only three cards fit on the table."),
+                Dungeon2(),
                 Map("Dungeon", 3, "The maze", "Dungeon", "Mazewarden Torvak", "Inferno", "Pyromancer Vesh", "The maze splits the invaders into three groups."),
                 Fortress1(),
-                Map("Fortress", 2, "Guard the nest", "Fortress", "Bogwitch Tazma", "Dungeon", "Nightblade Ysra", "Keep the Hydra eggs alive until they hatch."),
+                Fortress2(),
                 Map("Fortress", 3, "Two fronts", "Fortress", "Warlord Gorrak", "Inferno", "Gatewarden Azkal", "Inferno attacks on two fronts: split your army."),
                 Map("Inferno", 1, "Out of the earth", "Inferno", "Gatewarden Azkal", "Dungeon", "Tunneller Grix", "Rise from the deep, through Dungeon and the Undead."),
                 Map("Inferno", 2, "The outskirts", "Inferno", "Pyromancer Vesh", "Fortress", "Bogwitch Tazma", "Burn the outlands: Fortress and the Orcs."),
@@ -779,6 +779,114 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.Victory, "Brewmaster Kael", "Take the gold and go! Something down below keeps shaking my shelves... not you, I hope.");
             Say(m, StoryWhen.Victory, "Tunneller Grix", "Not us. Something deeper. Back home, lads, and quickly.");
             Say(m, StoryWhen.Defeat, "Brewmaster Kael", "Pocket that, little thief: a Golem's fist.");
+            return m;
+        }
+
+        static CampaignMap Dungeon2()
+        {
+            var m = Map("Dungeon", 2, "Tight tunnels", "Dungeon", "Nightblade Ysra", "Undead", "Witch King",
+                "Only three cards fit on each side's table: when yours is full, your back card attacks instead of a new one coming in. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 6;
+            m.YouStart = new SideStart { Buildings = new[] { 2, 4 }, Units = new[] { "Minotaur", "Harpy", "Harpy" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 3 }, Units = new[] { "Skeleton", "Skeleton", "Skeleton", "Wight", "Wight", "Wight", "Wight" } };
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Wight" };   // campaign doc: fewer, bigger cards; finishes each Horde stack
+            m.Rules = r =>
+            {
+                var start = r.Setup;
+                r.Setup = p => { if (p.Index == 1) p.ApplyFree(TurnAction.BuildFaction(1)); start(p); };   // Pairing I
+                r.Bonus = (p, b) => b.TableLimit = 3;
+            };
+            Camp(m, 2, "Nomad Outriders", "Flail Swinger", "Flail Swinger");
+            Field(m, 3, "Cursed Ground");
+            Items(m, 4, "Whetstone", "Talisman of Resolve", "Whetstone");
+            Event(m, 5, ClearanceDay);
+            Merchant(m, 6, "Smoke Bombs", "Golden Goose", "Elven Bread");
+            Field(m, 7, "Fog");
+            Items(m, 8, "Dragonbane", "Scroll of Attack", "Elven Bread");
+            Event(m, 9, Sooner(3));
+            Camp(m, 10, "Plague Bearer", "Dwarven Chain Shooter", "Inquisitor");
+            Field(m, 11, "Drill");
+            Items(m, 12, "Cornucopia", "Golden Fleece", "Watchtower");
+            Event(m, 13, Sooner(4));
+            Merchant(m, 14, "Big Axe", "Tower Shield", "Gold Pouch");
+            Field(m, 15, "Mire");
+
+            Say(m, StoryWhen.Intro, "Nightblade Ysra", "The dead have found our tunnels. Down here there's room for three on each side, and no more.");
+            Say(m, StoryWhen.Intro, "Witch King", "Three cards? My hordes fit three to a card. You'll find the tunnels very crowded, dark elf.");
+            Say(m, StoryWhen.Intro, "Nightblade Ysra", "When our table is full, the card at the back strikes instead of a new one coming in. Minotaurs hold the line; strikers slip in and out.");
+            Say(m, StoryWhen.FirstWin, "Witch King", "A narrow victory, in a narrow place.");
+            Say(m, StoryWhen.FirstLoss, "Nightblade Ysra", "Quality beats numbers here. A retreat frees a place for a fresh striker.");
+            Say(m, StoryWhen.Victory, "Witch King", "The tunnels are yours. But listen: beneath even your deepest halls, something is knocking.");
+            Say(m, StoryWhen.Victory, "Nightblade Ysra", "We hear it too. And it is getting louder.");
+            Say(m, StoryWhen.Defeat, "Witch King", "The tunnels make such fine tombs.");
+            return m;
+        }
+
+        /// <summary>Fortress 2: fights an egg must survive to hatch (campaign plan: a first value).</summary>
+        public const int EggFights = 3;
+
+        static CampaignMap Fortress2()
+        {
+            var m = Map("Fortress", 2, "Guard the nest", "Fortress", "Bogwitch Tazma", "Dungeon", "Nightblade Ysra",
+                "Two Hydra eggs: each that survives 3 fights hatches into a free Hydra, and the Dungeon's Harpies go for them. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 5;
+            var egg = new UnitDef("Hydra Egg", "Fortress", 1, false, 0, 0, 5, new[] { "Egg" });
+            m.Special["Hydra Egg"] = egg;
+            m.YouStart = new SideStart { Buildings = new[] { 4 }, Units = new[] { "Hydra Egg", "Hydra Egg", "Gnoll", "Gnoll", "Gorgon" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2 }, Units = new[] { "Harpy", "Harpy", "Troglodyte", "Troglodyte" } };
+            m.AlterFaction = (f, seat) => seat == 1 ? CampaignMap.Altered(f, u =>
+                u.Name == "Harpy" || u.Name == "Harpy Hag" ? (u.Name, u.Keywords.Concat(new[] { "Egg Thief" }).ToArray()) : ((string, string[])?)null) : null;
+            m.Art["Harpy"] = ("Roc", null);          // A6: the Egg Thieves look like Rocs
+            m.Art["Harpy Hag"] = ("Roc", "#d0b0ff");
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Harpy", "Harpy Hag" };   // campaign doc: fliers first, then saves for Manticores
+            m.Rules = r =>
+            {
+                // eggs that survive a fight make progress; EggFights survived fights hatch one into a free Hydra (per egg, in MapCounter)
+                r.AfterFightSeen = (p, f) =>
+                {
+                    if (p.Index != 0) return;
+                    int eggs = p.Army.Count(u => u.Egg);
+                    int died = f.Events.Count(e => e.Type == Combat.FightEventType.Death && e.Actor != null && e.Actor.Side == 0 && e.Actor.Def.Egg);
+                    int first = p.MapCounter & 0xF, second = (p.MapCounter >> 4) & 0xF;
+                    int surviving = Math.Max(0, eggs - died);
+                    if (eggs >= 1 && surviving >= 1) first++;           // the nearer egg first
+                    if (eggs >= 2 && surviving >= 2) second++;
+                    var hydra = p.Faction.Units.FirstOrDefault(u => u.Name == "Hydra");
+                    while (first >= EggFights && hydra != null && p.Army.Any(u => u.Egg)) { p.ReplaceInArmy(p.Army.First(u => u.Egg), hydra); first = second; second = 0; }
+                    p.MapCounter = (first & 0xF) | ((second & 0xF) << 4);
+                };
+                r.Forbid = ForbidSellingSpecial(null);
+                r.CalendarNote = null;
+            };
+            Camp(m, 2, "Shieldbearer", "Field Surgeon", "Gargoyle");
+            Field(m, 3, "Mire");
+            Items(m, 4, "Smoke Bombs", "Golden Goose", "Tree of Plenty");
+            Event(m, 5, AllTick);
+            Merchant(m, 6, "Caltrops", "Tree of Plenty", "Talisman of Resolve");
+            Field(m, 7, "Fresh Recruits");
+            Items(m, 8, "Elven Bread", "Gold Pile", "Dragonbane");
+            Event(m, 9, MarketDay);
+            Camp(m, 10, "Dwarven Ballista", "Witch Doctor", "Siege Breaker");
+            Field(m, 11, "Open Plains");
+            Items(m, 12, "Watchtower", "Amulet of Warding", "Sun Banner");
+            Event(m, 13, Sooner(4));
+            Merchant(m, 14, "Tower Shield", "Holy Water", "Dragonbane");
+            Field(m, 15, "Fog");
+
+            Say(m, StoryWhen.Intro, "Bogwitch Tazma", "The Hydra eggs are close to hatching, and Dungeon fliers have been circling the nest all week.");
+            Say(m, StoryWhen.Intro, "Nightblade Ysra", "A Hydra hatchling fetches a fortune below ground. My Harpies will take them, shells and all.");
+            Say(m, StoryWhen.Intro, "Bogwitch Tazma", "Eggs can't fight, but they can survive. After three fights an egg hatches into a Hydra. Harpies go for the eggs first unless a Taunt unit draws them off: that's what Gorgons are for.");
+            Say(m, StoryWhen.FirstWin, "Nightblade Ysra", "Tough little nest. We'll come back with more wings.");
+            Say(m, StoryWhen.FirstLoss, "Bogwitch Tazma", "An egg that breaks isn't gone, it just doesn't grow this round. Keep a Taunt unit on the table, or shoot the Harpies down.");
+            Say(m, StoryWhen.Victory, "Nightblade Ysra", "Empty talons... Back to the tunnels. And don't go deeper than the third level: something is down there.");
+            Say(m, StoryWhen.Victory, "Bogwitch Tazma", "Whatever it is, it had better stay down there.");
+            Say(m, StoryWhen.Defeat, "Nightblade Ysra", "An omelette for the Dungeon tonight.");
             return m;
         }
 

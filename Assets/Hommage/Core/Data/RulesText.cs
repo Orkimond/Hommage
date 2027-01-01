@@ -38,6 +38,8 @@ namespace Hommage.Core.Data
             ["Taunt"] = "Taunt: while it is on the table, enemy Ranged and Flying units that can reach it must attack it.",
             ["Wall"] = "Wall: while it stands on the table, every enemy attack must target it.",
             ["Stakes"] = "Stakes: Leech doesn't heal a unit that attacks this one.",
+            ["Egg"] = "Egg: a Hydra egg. It can't fight; an egg that survives 3 fights hatches into a Hydra.",
+            ["Egg Thief"] = "Egg Thief: goes for an egg first, unless a Taunt unit draws it away.",
             ["Skyhunter"] = "Skyhunter x: +x attack against Flying units.",
             ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight; once its Armor is gone, Heavy Armor.",
             ["Pack"] = "Pack Hunters: once pairing is active for it, a Pack Hunters unit left on its own (its partner died, or it was played alone and has attacked) joins another single Pack Hunters unit on the table as a pair.",

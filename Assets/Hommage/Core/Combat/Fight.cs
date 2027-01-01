@@ -145,6 +145,13 @@ namespace Hommage.Core.Combat
             var side = sides[by.Side];
             var s = new FightUnit(nextUid++, def, by.Side, 0) { Summoned = true };
             var b = Bonus(by.Side);
+            if (b != null && b.TableLimit > 0 && side.Queue.Count >= b.TableLimit)   // campaign (Dungeon 2): no room, so to the bottom of the deck
+            {
+                side.Deck.Add(s);
+                firstSummonDone[by.Side] = true;
+                Emit(FightEventType.Summoned, s, by);
+                return s;
+            }
             if (b != null && b.FirstSummonFront && !firstSummonDone[by.Side]) side.Queue.Insert(0, s);
             else side.Queue.Add(s);
             firstSummonDone[by.Side] = true;
@@ -454,8 +461,9 @@ namespace Hommage.Core.Combat
                 if (!c.Def.Fast) turnUsed = true;
             }
 
+            int limit = Bonus(p.Index)?.TableLimit ?? 0;   // campaign (Dungeon 2): a full table plays its back card instead
             if (turnUsed) { }
-            else if (p.Deck.Count > 0 && !p.Deck[0].Def.OneUse)
+            else if (p.Deck.Count > 0 && !p.Deck[0].Def.OneUse && !(limit > 0 && p.Queue.Count >= limit))
             {
                 var u = p.Deck[0];
                 p.Deck.RemoveAt(0);
@@ -1188,6 +1196,11 @@ namespace Hommage.Core.Combat
             {
                 var taunt = reach.FirstOrDefault(e => e.Def.Taunt);
                 if (taunt != null) return taunt;
+            }
+            if (a.EggThief)   // campaign (Fortress 2): the Harpies go for an egg first
+            {
+                var egg = enemies.FirstOrDefault(e => e.Def.Egg && e.IsAlive);
+                if (egg != null) return egg;
             }
 
             // Hunter (21 Dec): a tier 5 enemy if there is one, preferring one it can kill (least waste), else the nearest.

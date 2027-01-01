@@ -339,6 +339,33 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void TightTunnels_NeverMoreThanThreeCardsOnATable()
+        {
+            var b = new FightBonus { TableLimit = 3 };
+            var f = new Fight(Enumerable.Range(0, 6).Select(i => U("Orc" + i, 1, 30)).ToArray(), Enumerable.Range(0, 6).Select(i => U("Elf" + i, 1, 30)).ToArray(), 0,
+                bonuses: new[] { b, b });
+            for (int i = 0; i < 30 && !f.IsOver; i++) { f.Step(); Assert.That(f.A.Queue.Count <= 3 && f.B.Queue.Count <= 3, Is.True, $"step {i}"); }
+        }
+
+        [Test]
+        public void GuardTheNest_HarpiesGoForEggs_AndAnEggHatchesAfterThreeFights()
+        {
+            var m = Campaign.Named("fortress-2");
+            var egg = m.Special["Hydra Egg"];
+            var thief = U("Harpy", 1, 5, "Flying", "Egg Thief");
+            var f = new Fight(new[] { U("Gnoll", 1, 9), egg }, new[] { thief }, 0);
+            for (int i = 0; i < 6 && !f.IsOver; i++) f.Step();
+            Assert.That(f.Events.Any(e => e.Type == FightEventType.Attack && e.Target?.Def.Egg == true), Is.True, "the Harpy went for the egg");
+            var g = NewGame(m);
+            var you = g.Players[0];
+            var calm = new Fight(new[] { U("Rock", 1, 50) }, new[] { U("Rat", 0, 1) }, 0);
+            calm.Run();
+            for (int k = 0; k < Campaign.EggFights; k++) g.Rules.Map.AfterFightSeen(you, calm);
+            Assert.That(you.Army.Count(u => u.Name == "Hydra"), Is.EqualTo(2), "both eggs survived three fights and hatched");
+            Assert.That(you.Army.Any(u => u.Egg), Is.False);
+        }
+
+        [Test]
         public void MapsOpen_InTheDocsOrder()
         {
             var won = new System.Collections.Generic.HashSet<string>();

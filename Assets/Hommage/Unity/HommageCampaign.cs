@@ -197,6 +197,14 @@ namespace Hommage.UnityUI
                     lessons.Add(new Tip("l:swamp", "Holding the swamp", "You get 3 more gold every round than they do, and your Toll Causeway pays 1 more after a fight you lose. The Orcs get 3 gold after every fight they win. Win one quickly, then outlast them.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
+                case "dungeon-2":
+                    lessons.Add(new Tip("l:tunnels", "Tight tunnels", "Each side can have only three cards on its table. When yours is full, your back card attacks instead of a new card coming in. Summons and Shield units count toward the three; a summon with no room goes to the bottom of the deck; a retreat frees a place.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
+                case "fortress-2":
+                    lessons.Add(new Tip("l:eggs", "The Hydra eggs", $"Your two eggs can't fight. Each fight an egg survives brings it closer: after {Campaign.EggFights} it hatches into a free Hydra. A broken egg isn't lost, it just makes no progress that round. The Dungeon's Harpies go for the eggs first, unless a Taunt unit (your Gorgons) draws them off.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
                 case "elves-2":
                     lessons.Add(new Tip("l:wild", "Wild magic", "Every unit on both sides starts each fight with one random buff (Strengthen, Toughen, Haste or Sunder) and one random debuff (Weak, Vulnerable, Burn, Blind or Slow). Immune units resist the debuff.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
