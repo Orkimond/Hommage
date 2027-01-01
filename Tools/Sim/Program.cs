@@ -129,6 +129,8 @@ namespace Hommage.Tools
                     case "--league-sample": LeagueSample = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // 1 Jan: --retrain-main against a random K of the league per faction-generation
                     case "--retrain-games": RetrainGames = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // 1 Jan: --retrain-main games per (faction, opponent, seat)
                     case "--no-diag": NoDiag = true; break;   // 1 Jan: skip the main/bank printout after --retrain-main
+                    case "--synergy-plans": Hommage.Core.AI.SearchAI.DefaultSynergyPlans = true; break;   // 1 Jan: the Expert with its synergy candidates
+                    case "--no-synergy-inputs": Hommage.Core.AI.NeuralBrain.SynergyInputs = false; break;   // 1 Jan: the network without its synergy inputs
                     case "--book-pairs": BookPairs = Next(); break;   // own | vs | both (with --strategies and --train-factions)
                     case "--focus-opponent": FocusOpponent = Next(); break;
                     case "--lookahead": LookaheadList = Next().Split(',').Select(s => s.Split(':').Select(t => int.Parse(t, CultureInfo.InvariantCulture)).ToArray()).ToArray(); break;   // depth[:variations[:rollouts]]
@@ -323,6 +325,8 @@ namespace Hommage.Tools
                 "medium" => MediumValueShare < 1 ? () => new Hommage.Core.AI.EasyAI(mediumTable, MediumValueShare, "Medium AI") : () => new Hommage.Core.AI.ValueAI(mediumTable, "Medium AI"),
                 "hard2" => MakeSearch(BDir ?? AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data"),
                     GameData.FromJson(File.ReadAllText(UnitsFile ?? Path.Combine(projectRoot, "Assets/Hommage/Data/units.json"))), values, BRollouts, BDepth, BMargin, BVariations),
+                "hard2plain" => Plain(MakeSearch(BDir ?? AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data"),
+                    GameData.FromJson(File.ReadAllText(UnitsFile ?? Path.Combine(projectRoot, "Assets/Hommage/Data/units.json"))), values, BRollouts, BDepth, BMargin, BVariations)),
                 "value" => () => new Hommage.Core.AI.ValueAI(values),
                 "hard" => MakeNeural(BDir ?? AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data"), values, false),
                 "hard1la" => MakeNeural(BDir ?? AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data"), values, true),
@@ -332,7 +336,7 @@ namespace Hommage.Tools
             if (SeatB != null)
             {
                 var b = difficulty(SeatB);
-                if (b == null) { Console.Error.WriteLine("--seat-b takes trivial, oldeasy, easy, medium, value, hard, hard1la or hard2"); return 2; }
+                if (b == null) { Console.Error.WriteLine("--seat-b takes trivial, oldeasy, easy, medium, value, hard, hard1la, hard2 or hard2plain"); return 2; }
                 config.ControllerB = b;
             }
             BalanceTuner.IncomeMin = config.IncomeMin;
@@ -859,6 +863,8 @@ namespace Hommage.Tools
         static double EasyValueShare = Hommage.Core.AI.Difficulty.EasyValueShare, MediumValueShare = Hommage.Core.AI.Difficulty.MediumValueShare;
 
         /// <summary>An Expert (SearchAI) from the AI files in <paramref name="dir"/>.</summary>
+        /// <summary>1 Jan: seat B's Expert without the synergy candidates (--seat-b hard2plain), for the with/without check.</summary>
+        static Func<IPlayerController> Plain(Func<IPlayerController> make) => () => { var s = (Hommage.Core.AI.SearchAI)make(); s.SynergyPlans = false; return s; };
         static Func<IPlayerController> MakeSearch(string dir, GameData gameData, Hommage.Core.AI.ValueTable values, int rollouts, int depth, double margin, int variations)
         {
             var brain = Hommage.Core.AI.NeuralBrain.FromJson(File.ReadAllText(Path.Combine(dir, "ann-weights.json")));

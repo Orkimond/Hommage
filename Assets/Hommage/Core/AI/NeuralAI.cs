@@ -23,6 +23,21 @@ namespace Hommage.Core.AI
         public NeuralNet(int inputs, int outputs) { Inputs = inputs; Outputs = outputs; W = new double[(inputs + 1) * Hidden + (Hidden + 1) * outputs]; }
         public int Size => W.Length;
         public NeuralNet Clone() => new NeuralNet(Inputs, Outputs) { W = (double[])W.Clone() };
+        /// <summary>1 Jan: the same network with more inputs, their weights 0 (it plays exactly as before until trained).</summary>
+        public NeuralNet Widened(int inputs)
+        {
+            if (inputs <= Inputs) return this;
+            var n = new NeuralNet(inputs, Outputs);
+            int k = 0, m = 0;
+            for (int j = 0; j < Hidden; j++)
+            {
+                n.W[m++] = W[k++];                                  // bias
+                for (int i = 0; i < Inputs; i++) n.W[m++] = W[k++];  // the old inputs
+                m += inputs - Inputs;                                // the new ones: 0
+            }
+            Array.Copy(W, k, n.W, m, W.Length - k);                 // the output layer as it was
+            return n;
+        }
 
         public double[] Forward(double[] x)
         {
@@ -50,7 +65,11 @@ namespace Hommage.Core.AI
         /// <summary>Faction -> network. Outputs: units (faction order), buildings (T1.5, T2, T2.5 ...), gold.</summary>
         public Dictionary<string, NeuralNet> Nets = new Dictionary<string, NeuralNet>(StringComparer.OrdinalIgnoreCase);
 
-        public static int InputCount => 4 + 10 + FactionValues.Features.Length + 1;
+        public static int InputCount => 4 + 10 + FactionValues.Features.Length + 1 + (SynergyInputs ? SynergyInputCount : 0);
+        /// <summary>1 Jan (user: can the AI see synergies?): 4 more inputs - tiers in the army (Fellowship), mercenaries, the
+        /// Mercenary Guild's level, faction buildings. Off (sim --no-synergy-inputs) for the with/without check.</summary>
+        public static bool SynergyInputs = true;
+        public const int SynergyInputCount = 4;
 
         public static List<string> OutputKeys(FactionDef f)
         {
@@ -86,6 +105,16 @@ namespace Hommage.Core.AI
             foreach (var feat in FactionValues.Features)
                 x.Add(enemyArmy.Count == 0 ? 0 : enemyArmy.Count(u => FactionValues.Has(u, feat)) / (double)enemyArmy.Count);
             x.Add(enemyArmy.Count / 20.0);
+            if (SynergyInputs)
+            {
+                int tiers = 0, mercs = 0, mask = 0;
+                foreach (var u in me.Army) { if (u.Tier >= 1 && u.Tier <= 5) mask |= 1 << u.Tier; if (u.IsMercenary) mercs++; }
+                for (int t = 1; t <= 5; t++) if ((mask & (1 << t)) != 0) tiers++;
+                x.Add(tiers / 5.0);
+                x.Add(mercs / 5.0);
+                x.Add(me.MercGuildLevel / 3.0);
+                x.Add(((me.HasFactionBuilding(1) ? 1 : 0) + (me.HasFactionBuilding(2) ? 1 : 0) + (me.HasFactionBuilding(3) ? 1 : 0)) / 3.0);
+            }
             return x.ToArray();
         }
 
@@ -110,7 +139,7 @@ namespace Hommage.Core.AI
                 var net = new NeuralNet((int)(double)o["inputs"], (int)(double)o["outputs"]);
                 var w = (List<object>)o["w"];
                 for (int i = 0; i < net.W.Length && i < w.Count; i++) net.W[i] = (double)w[i];
-                b.Nets[kv.Key] = net;
+                b.Nets[kv.Key] = net.Widened(InputCount);   // 1 Jan: saved before the synergy inputs -> zero weights for them
             }
             return b;
         }

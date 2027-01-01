@@ -32,6 +32,25 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void ANetworkSavedBeforeTheSynergyInputs_IsWidenedWithZeros_AndGivesTheSameOutputs()
+        {
+            // 1 Jan: 4 synergy inputs (tiers, mercenaries, Guild level, faction buildings); older files load with zero weights for them
+            var rng = new SeededRng(11);
+            int old = NeuralBrain.InputCount - NeuralBrain.SynergyInputCount;
+            var net = new NeuralNet(old, 7);
+            for (int i = 0; i < net.W.Length; i++) net.W[i] = GrandTraining.Gauss(rng) * 0.3;
+            var wide = net.Widened(NeuralBrain.InputCount);
+            Assert.That(wide.Inputs, Is.EqualTo(NeuralBrain.InputCount));
+            var x = Enumerable.Range(0, NeuralBrain.InputCount).Select(i => GrandTraining.Gauss(rng)).ToArray();
+            var a = net.Forward(x.Take(old).ToArray());
+            var b = wide.Forward(x);
+            for (int j = 0; j < a.Length; j++) Assert.That(b[j], Is.EqualTo(a[j]).Within(1e-12));
+            var brain = new NeuralBrain();
+            brain.Nets["Elves"] = net;
+            Assert.That(NeuralBrain.FromJson(brain.ToJson()).Nets["Elves"].Inputs, Is.EqualTo(NeuralBrain.InputCount), "widened on load");
+        }
+
+        [Test]
         public void ArchetypesDiffer_AndPayoffIsComplementary()
         {
             var d = T.RulesData;

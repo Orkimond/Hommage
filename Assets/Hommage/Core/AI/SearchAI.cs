@@ -35,6 +35,9 @@ namespace Hommage.Core.AI
         public double Margin = 0.015;
         /// <summary>Run candidates in parallel (on in the app; off in the simulator, which runs games in parallel already).</summary>
         public bool Parallel;
+        /// <summary>1 Jan (user): synergy candidates - a Fellowship set, a Spotter for the bows, the next Mercenary Guild level.</summary>
+        public bool SynergyPlans { get; set; } = DefaultSynergyPlans;
+        public static bool DefaultSynergyPlans = false;   // off until the with/without check shows it helps (sim --synergy-plans)
         /// <summary>The style behind the last plan chosen (for reports).</summary>
         public string LastStyle { get; private set; }
         /// <summary>The game plans (user, 29 Dec): a network per plan (Mid: the main one), and the book of (first turn, plan)
@@ -232,6 +235,29 @@ namespace Hommage.Core.AI
                 if (p.CanLoan) With("loan", TurnAction.Loan());
                 if (p.MaxDeposit > 0) With("deposit", TurnAction.Deposit(p.MaxDeposit));
                 if (p.MaxCrystal > 1) With("crystal", TurnAction.Invest(p.MaxCrystal / 2));
+            }
+            // Synergies (1 Jan, user): the values are added up unit by unit, so a buy that only pays off with others (a fifth tier
+            // for Fellowship, a Spotter for the bows, a Guild level for pairs) gets its own "take this, then plan the rest" candidate
+            if (SynergyPlans)
+            {
+                void Force(string style, IEnumerable<TurnAction> first)
+                {
+                    var after = p.Clone(turn.Rules);
+                    var plan = new List<TurnAction>();
+                    foreach (var a in first) { if (!after.CanApply(a, out _)) continue; after.Apply(a, turn.Round); plan.Add(a); }
+                    if (plan.Count == 0) return;
+                    plan.AddRange(ValueAI.PlanTurn(after, turn.Round, turn.Rules, net).Actions);
+                    list.Add((style, plan));
+                }
+                IEnumerable<TurnAction> Get(UnitLine line) => p.HasBuilding(line.Tier)
+                    ? new[] { TurnAction.Buy(line.Base) } : new[] { TurnAction.Build(line.Tier), TurnAction.Buy(line.Base) };
+                if (f.Units.Any(u => u.FellowshipAttack > 0 || u.FellowshipArmor > 0))   // a unit of every tier it lacks, cheapest first
+                    Force("set", f.Lines.Where(l => !p.Army.Any(u => u.Tier == l.Tier)).OrderBy(l => l.Base.Cost).SelectMany(Get));
+                var spotter = f.Lines.FirstOrDefault(l => l.Base.Spotter || l.Upgrade.Spotter);
+                if (spotter != null && !p.Army.Any(u => u.Spotter) && p.Army.Any(u => (u.Original ?? u).Name == "Longbowman" || (u.Original ?? u).Name == "Sniper"))
+                    Force("spotter", Get(spotter));
+                string nextLevel = Extras.MercGuildLevels.FirstOrDefault(n => !p.HasExtra(n));
+                if (p.HasExtra(Extras.MercenaryGuild) && nextLevel != null) Force("guild level", new[] { TurnAction.BuildExtra(nextLevel) });
             }
             if (doctrine != null)   // the build's skipped units never go in a plan (29 Dec)
                 list = list.Select(c => (c.Item1, c.Item2.Where(a => doctrine.Allows(a, turn.Player, turn.Opponent, turn.Round)).ToList())).ToList();
