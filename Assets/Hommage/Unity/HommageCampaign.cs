@@ -166,7 +166,7 @@ namespace Hommage.UnityUI
                     lessons.AddRange(strategy);
                     break;
                 case "orcs-2":
-                    lessons.Add(new Tip("l:streak", "Plunder", "Each fight you win gives you 1 gold, and 1 more for each win in a row (up to 5). A loss resets the streak. Strike early, with your riders.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:streak", "Plunder", "Each fight you win gives you 1 gold, and 1 more for each win in a row (up to 5). A loss resets the streak. Dungeon's Troglodytes are Loot Runners: the first time you kill each one, its sack pays you 2 gold, and a runner still standing after its first attack runs from the fight. Strike early, with your riders.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
                 case "orcs-3":

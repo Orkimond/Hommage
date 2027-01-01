@@ -239,8 +239,9 @@ namespace Hommage.Core.Tests
             r.Map.AfterFight(you, -1, 4);
             r.Map.AfterFight(you, 1, 5);
             Assert.That(you.Gold - gold, Is.EqualTo(6 + 1), "the loss reset the streak");
+            int sacks = g.Players[1].MapCounter;
             r.Map.AfterFight(g.Players[1], 1, 5);
-            Assert.That(g.Players[1].MapCounter, Is.EqualTo(0), "only for you");
+            Assert.That(g.Players[1].MapCounter, Is.EqualTo(sacks), "the streak is only yours");
         }
 
         [Test]
@@ -410,6 +411,23 @@ namespace Hommage.Core.Tests
             f.Run();
             Assert.That(f.Result.Outcome, Is.EqualTo(FightOutcome.AWins));
             Assert.That(f.Deaths[1], Is.EqualTo(6), "all three groups beaten");
+        }
+
+        [Test]
+        public void LootRunners_RunAfterOneAttack_AndEachSackPaysOnce()
+        {
+            var f = new Fight(new[] { U("Wall", 0, 50) }, new[] { U("Troglodyte", 1, 20, "Runner"), U("Orc", 1, 20) }, 1);
+            for (int i = 0; i < 8; i++) f.Step();
+            Assert.That(f.B.Queue.Any(u => u.Def.Name == "Troglodyte"), Is.False, "it ran");
+            var g = NewGame(Campaign.Named("orcs-2"));
+            var (you, dungeon) = (g.Players[0], g.Players[1]);
+            Assert.That(dungeon.MapCounter, Is.EqualTo(3), "three sacks");
+            var trogs = dungeon.Army.Where(u => u.Name == "Troglodyte").Take(2).ToArray();
+            var kill = new Fight(new[] { U("Rider", 9, 30) }, trogs, 0);
+            kill.Run();
+            int before = you.Gold;
+            g.Rules.Map.AfterFightSeen(you, kill);
+            Assert.That((you.Gold - before, dungeon.MapCounter), Is.EqualTo((4, 1)));
         }
 
         [Test]

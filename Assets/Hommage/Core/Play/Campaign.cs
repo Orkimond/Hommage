@@ -1197,6 +1197,9 @@ namespace Hommage.Core.Play
             m.StartRound = 5;
             m.YouStart = new SideStart { Buildings = new[] { 2 }, Units = new[] { "Wolf Rider", "Wolf Rider", "Grunt", "Grunt" } };
             m.EnemyStart = new SideStart { Extras = new[] { Extras.DenOfThieves, Extras.Tunnels }, Units = new[] { "Troglodyte", "Troglodyte", "Troglodyte" } };
+            // the Loot Runners: Dungeon's Troglodytes carry sacks (Runner), drawn as Leprechauns (A4)
+            m.AlterFaction = (f, seat) => seat == 1 ? CampaignMap.Altered(f, u => u.Name == "Troglodyte" ? (u.Name, u.Keywords.Concat(new[] { "Runner" }).ToArray()) : ((string, string[])?)null) : null;
+            m.Art["Troglodyte"] = ("Leprechaun", null);
             m.Level = EnemyLevel.Hard;
             m.Prefer = new[] { "Minotaur" };   // campaign doc: greedy, gold and Minotaurs first, a thin army until about round 7
             m.Rules = r =>
@@ -1206,6 +1209,18 @@ namespace Hommage.Core.Play
                     if (p.Index != 0) return;
                     if (outcome > 0) { p.MapCounter++; p.Gold += Math.Min(5, p.MapCounter); }
                     else if (outcome < 0) p.MapCounter = 0;
+                };
+                // the sacks (Dungeon's MapCounter): one per Troglodyte; the first kill of each pays you 2 gold
+                var start = r.Setup;
+                r.Setup = p => { start(p); if (p.Index == 1) p.MapCounter = p.Army.Count(u => u.Name == "Troglodyte"); };
+                r.AfterApply = (p, a) => { if (p.Index == 1 && a.Kind == TurnActionKind.Buy && a.Unit?.Name == "Troglodyte") p.MapCounter++; };
+                r.AfterFightSeen = (p, f) =>
+                {
+                    if (p.Index != 0 || p.Rival == null) return;
+                    int kills = f.Events.Count(e => e.Type == Combat.FightEventType.Death && e.Actor != null && e.Actor.Side == 1 && e.Actor.Def.Name == "Troglodyte");
+                    int looted = Math.Min(kills, p.Rival.MapCounter);
+                    p.Gold += 2 * looted;
+                    p.Rival.MapCounter -= looted;
                 };
                 r.Forbid = (p, a) => p.Index == 1 && p.Round < 7 && p.Army.Count >= 5 && (a.Kind == TurnActionKind.Buy || a.Kind == TurnActionKind.Hire) && a.Unit?.Name != "Minotaur"
                     ? "a thin army until round 7" : null;
@@ -1228,6 +1243,7 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.Intro, "Bob", "The humans had walls. WALLS! But the tunnel folk have gold, and gold doesn't build walls.");
             Say(m, StoryWhen.Intro, "Mazewarden Torvak", "Orcs in my maze. How quaint. Every corridor down here ends at a Minotaur, little raider.");
             Say(m, StoryWhen.Intro, "Bob", "Every win, Bob gets gold. Every win in a row, MORE gold. Lose once, and Bob starts again from nothing. So nobody loses!");
+            Say(m, StoryWhen.Intro, "Bob", "And their little runners carry sacks of gold! Catch one before it runs: two gold a sack, and each sack only once.");
             Say(m, StoryWhen.FirstWin, "Mazewarden Torvak", "One lucky corridor. The maze is long.");
             Say(m, StoryWhen.FirstLoss, "Bob", "Streak's gone! Riders first next time: hit them before the Minotaurs wake up.");
             Say(m, StoryWhen.Round, "Mazewarden Torvak", "The treasury has paid for my guards. Now the Minotaurs come for you.", 7);

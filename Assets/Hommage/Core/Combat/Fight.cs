@@ -569,6 +569,12 @@ namespace Hommage.Core.Combat
         internal void Activate(FightUnit u, bool allowDead, List<FightUnit> played = null)
         {
             if (u.IsDead && !allowDead) return;
+            if (u.Def.Runner && u.IsAlive && u.AttacksMade >= 1 && sides[u.Side].Queue.Contains(u))   // campaign (Orcs 2): it runs with its sack
+            {
+                sides[u.Side].Queue.Remove(u);
+                Emit2(u, u, "Runs from the fight");
+                return;
+            }
             var stack = played ?? u.Stack();
             acting = stack;
             int attacksBefore = stack.Sum(m => m.AttacksMade);

@@ -69,6 +69,8 @@ namespace Hommage.Core.Data
         public bool Egg { get; private set; }
         /// <summary>Egg Thief (campaign, Fortress 2: the Dungeon's Harpies): goes for an egg first, unless a Taunt unit stops it.</summary>
         public bool EggThief { get; private set; }
+        /// <summary>Runner (campaign, Orcs 2: the Loot Runners): after its first attack, it leaves the fight on its next turn.</summary>
+        public bool Runner { get; private set; }
         /// <summary>Immune (user, 24 Dec): it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex).</summary>
         /// <summary>Immune N (user, 28 Dec): debuffs on it are N smaller, Blind and Slow too (30 Dec). "Immune" alone is Immune 1.</summary>
         public int Immune { get; private set; }
@@ -296,6 +298,7 @@ namespace Hommage.Core.Data
                 case "stakes": Stakes = true; break;
                 case "egg": Egg = true; break;
                 case "eggthief": EggThief = true; break;
+                case "runner": Runner = true; break;
                 case "immune": Immune = number ?? 1; break;
                 case "enrage": Enrage = true; break;
                 case "skyhunter": Skyhunter = Require(number, text); break;
