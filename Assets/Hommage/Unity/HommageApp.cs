@@ -2339,7 +2339,8 @@ namespace Hommage.UnityUI
                 foreach (var d in all.Where(x => x.Requires == root.Name && !InRecruit(x))) { var dd = d; list.Add(p => ExtraTile(p, you, dd)); }
             }
             var map = session.Game.Rules.Map;   // a campaign map's own purchases (the Wall)
-            if (map != null && map.Actions.Any(a => a.Seat == you.Index)) list.Add(p => MapTile(p, you, map));
+            if (map != null)
+                foreach (var act in map.Actions.Where(a => a.Seat == you.Index && a.Blocked(you) == null)) { var aa = act; list.Add(p => MapTile(p, you, aa)); }
             return list;
         }
 

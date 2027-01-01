@@ -537,7 +537,13 @@ namespace Hommage.Core.Economy
 
             // Win check: reach the target and be strictly ahead; a tie at or above it plays on.
             int a = players[0].Points, b = players[1].Points;
-            if (Math.Max(a, b) >= Rules.PointsToWin && a != b)
+            int decided = Rules.Map?.Decide?.Invoke(players[0], players[1]) ?? -1;   // a campaign map's own end (Mages 3)
+            if (decided >= 0)
+            {
+                Winner = decided;
+                EndReason = GameEndReason.PointsReached;
+            }
+            else if (Math.Max(a, b) >= Rules.PointsToWin && a != b)
             {
                 Winner = a > b ? 0 : 1;
                 EndReason = GameEndReason.PointsReached;

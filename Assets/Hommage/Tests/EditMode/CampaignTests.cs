@@ -45,7 +45,7 @@ namespace Hommage.Core.Tests
                 {
                     var g = NewGame(m, seed);
                     for (int guard = 0; !g.IsOver && guard < 60; guard++) g.PlayRound();
-                    Assert.That(g.Round, Is.GreaterThanOrEqualTo(m.PointsToWin), m.Id);
+                    Assert.That(g.Round, Is.GreaterThanOrEqualTo(System.Math.Min(m.PointsToWin, Campaign.SpellLosses)), m.Id);
                 }
         }
 
@@ -363,6 +363,42 @@ namespace Hommage.Core.Tests
             for (int k = 0; k < Campaign.EggFights; k++) g.Rules.Map.AfterFightSeen(you, calm);
             Assert.That(you.Army.Count(u => u.Name == "Hydra"), Is.EqualTo(2), "both eggs survived three fights and hatched");
             Assert.That(you.Army.Any(u => u.Egg), Is.False);
+        }
+
+        [Test]
+        public void BuildAGolem_ThreePartsOnOfferAfterAFight_TakeOne()
+        {
+            var g = NewGame(Campaign.Named("mages-1"));
+            g.BeginRound();
+            var you = g.Players[0];
+            g.Rules.Map.AfterFight(you, 1, 1);
+            var open = g.Rules.Map.Actions.Where(a => a.Blocked(you) == null).ToList();
+            Assert.That(open.Count, Is.EqualTo(3));
+            var turn = g.BuyTurn(0);
+            var golem = you.Army.First(u => u.Original.Name == "Great Golem");
+            turn.Apply(TurnAction.Map(open[0].Id));
+            Assert.That(g.Rules.Map.Actions.Count(a => a.Blocked(you) == null), Is.EqualTo(0), "the other offers go");
+            Assert.That(you.Army.Contains(golem), Is.False, "the Golem was rebuilt with its part");
+        }
+
+        [Test]
+        public void TheGreatSpell_SavingWins_SixLossesLose_TheVaultPaysInterest()
+        {
+            var g = NewGame(Campaign.Named("mages-3"));
+            g.BeginRound();
+            var you = g.Players[0];
+            you.Gold = 300;
+            g.BuyTurn(0).Apply(TurnAction.Map("save10"));
+            Assert.That(you.MapCounter, Is.EqualTo(10));
+            g.BuyTurn(0).Apply(TurnAction.Map("saveall"));
+            Assert.That((you.MapCounter, you.Gold), Is.EqualTo((300, 0)));
+            Assert.That(g.Rules.Map.Decide(you, g.Players[1]), Is.EqualTo(0), "the spell is cast");
+            you.MapCounter = 50;
+            g.Rules.Map.RoundStart(you, 2);
+            Assert.That(you.Gold, Is.EqualTo(5), "10% interest");
+            g.Players[1].Points = 6;
+            you.MapCounter = 0;
+            Assert.That(g.Rules.Map.Decide(you, g.Players[1]), Is.EqualTo(1));
         }
 
         [Test]

@@ -244,9 +244,9 @@ namespace Hommage.Core.Play
                 Orcs3(),
                 Undead1(), Undead2(),
                 Undead3(),
-                Map("Mages", 1, "Build a Golem", "Mages", "Brewmaster Kael", "Elves", "Thalia the Warden", "A Golem of your own, with a new part after every fight."),
+                Mages1(),
                 Mages2(),
-                Map("Mages", 3, "The great spell", "Mages", "Archmagus Solenne", "Inferno", "Conductor Maleth", "Save 200 gold for one huge spell before Inferno overruns you."),
+                Mages3(),
                 Dungeon1(),
                 Dungeon2(),
                 Map("Dungeon", 3, "The maze", "Dungeon", "Mazewarden Torvak", "Inferno", "Pyromancer Vesh", "The maze splits the invaders into three groups."),
@@ -410,7 +410,7 @@ namespace Hommage.Core.Play
                     int cost = WallLevels[level].cost;
                     r.Actions.Add(new MapAction
                     {
-                        Id = "wall" + level, Seat = 0, Label = $"{to.Name} ({to.Health} health)",
+                        Id = "wall" + level, Seat = 0, Label = $"{to.Name} ({to.Health} health)", Art = to.Name,
                         Description = $"Strengthen the wall to {to.Health} health. While it stands, every Orc attack has to target it.",
                         Cost = _ => cost,
                         Blocked = p => p.Army.Contains(from) ? null : p.Army.Any(u => u.Wall && u.Health >= to.Health) ? "already built" : $"build the {from.Name} first",
@@ -728,6 +728,156 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.Victory, "Flykeeper Ossa", "Take your swamp magic. And tell your Archmagus the swamp has felt something burning underneath it.");
             Say(m, StoryWhen.Victory, "Hexblade Mirena", "Burning? Under a swamp? ...I'll tell her.");
             Say(m, StoryWhen.Defeat, "Flykeeper Ossa", "Stuck in the mud forever, witch.");
+            return m;
+        }
+
+        /// <summary>Mages 1: the Golem's parts (campaign plan: pick 1 of 3 after each fight). Stat parts can repeat.</summary>
+        public static readonly (string label, int attack, int health, string keyword)[] GolemParts =
+        {
+            ("+1 attack", 1, 0, null), ("+2 health", 0, 2, null), ("Armor 1", 0, 0, "Armor 1"), ("Taunt", 0, 0, "Taunt"),
+            ("Immune 1", 0, 0, "Immune 1"), ("Regenerate 1", 0, 0, "Regenerate 1"), ("Cleave", 0, 0, "Cleave"), ("Leech 1", 0, 0, "Leech 1"),
+        };
+        const string GolemName = "Great Golem";
+
+        static CampaignMap Mages1()
+        {
+            var m = Map("Mages", 1, "Build a Golem", "Mages", "Brewmaster Kael", "Elves", "Thalia the Warden",
+                "A Great Golem of your own (it counts as tier 5): after every fight, choose one of three new parts for it. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 4;
+            m.Special[GolemName] = new UnitDef(GolemName, "Mages", 5, false, 0, 2, 8, Array.Empty<string>());
+            m.YouStart = new SideStart { Buildings = new[] { 2 }, Extras = new[] { Extras.MagesGuild }, Units = new[] { GolemName, "Gremlin", "Gremlin" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Woodsman", "Woodsman", "Dwarf", "Dwarf", "Pegasus" } };
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Longbowman" };   // campaign doc: goes for Spotter, then mostly Longbowmen to shoot your Golem
+            m.Rules = r =>
+            {
+                r.Forbid = ForbidSellingSpecial(null);
+                // after each fight, 3 parts on offer (MapCounter: bits 0-7 keyword parts owned, bits 8-15 on offer)
+                r.AfterFight = (p, outcome, round) =>
+                {
+                    if (p.Index != 0 || !p.Army.Any(u => u.Original.Name == GolemName)) return;
+                    var open = Enumerable.Range(0, GolemParts.Length).Where(k => GolemParts[k].keyword == null || (p.MapCounter & (1 << k)) == 0)
+                        .OrderBy(k => ((k + 1) * 7919 + round * 104729) % 97).Take(3);
+                    int offer = 0;
+                    foreach (int k in open) offer |= 1 << (8 + k);
+                    p.MapCounter = (p.MapCounter & 0xFF) | offer;
+                };
+                for (int k = 0; k < GolemParts.Length; k++)
+                {
+                    int kk = k;
+                    var part = GolemParts[k];
+                    r.Actions.Add(new MapAction
+                    {
+                        Id = "part" + k, Seat = 0, Label = "Golem part: " + part.label, Art = GolemName,
+                        Description = $"Bolt it onto your Great Golem for the rest of the game ({part.label}). You choose one of the three parts on offer after each fight.",
+                        Blocked = p => (p.MapCounter & (1 << (8 + kk))) != 0 && p.Army.Any(u => u.Original.Name == GolemName) ? null : "not on offer",
+                        Apply = (p, round) =>
+                        {
+                            var golem = p.Army.First(u => u.Original.Name == GolemName);
+                            p.ReplaceInArmy(golem, golem.Derive(part.attack, part.health, part.keyword != null ? new[] { part.keyword } : null));
+                            int owned = p.MapCounter & 0xFF;
+                            if (part.keyword != null) owned |= 1 << kk;
+                            p.MapCounter = owned;   // the other offers go
+                        },
+                    });
+                }
+            };
+            m.Art[GolemName] = (GolemName, null);
+            Camp(m, 2, "Field Surgeon", "Shieldbearer", "Hedge Witch");
+            Field(m, 3, "Fresh Recruits");
+            Items(m, 4, "Tree of Plenty", "Golden Compass", "Golden Goose");
+            Event(m, 5, Sooner(2));
+            Merchant(m, 6, "Smoke Bombs", "Talisman of Resolve", "Elven Bread");
+            Field(m, 7, "Old Forest");
+            Items(m, 8, "Caltrops", "Mystic Watch", "Elven Bread");
+            Event(m, 9, Sooner(3));
+            Camp(m, 10, "Inquisitor", "Battle Mage", "Siege Breaker");
+            Field(m, 11, "Drill");
+            Items(m, 12, "Holy Water", "Cornucopia", "Watchtower");
+            Event(m, 13, BonusGold);
+            Merchant(m, 14, "Great Attractor", "Gold Pouch", "Tower Shield");
+            Field(m, 15, "Open Plains");
+
+            Say(m, StoryWhen.Intro, "Brewmaster Kael", "Behold my masterpiece: a Great Golem. And every fight teaches me how to make it better.");
+            Say(m, StoryWhen.Intro, "Thalia the Warden", "A walking mountain on the edge of my forest? My Longbowmen have brought down dragons, alchemist.");
+            Say(m, StoryWhen.Intro, "Brewmaster Kael", "It counts as tier 5, so while she keeps a Pegasus aloft her archers aim straight for it. After every fight I bolt on a new part: choose well, and keep bodies in front of it.");
+            Say(m, StoryWhen.FirstWin, "Thalia the Warden", "It still stands? Then we need more arrows.");
+            Say(m, StoryWhen.FirstLoss, "Brewmaster Kael", "Her archers shoot past my front line. Taunt would draw them, or Armor would blunt them. Or kill her Pegasus first.");
+            Say(m, StoryWhen.Victory, "Thalia the Warden", "Keep your mountain. But the Silverwood's scouts saw fire under the southern hills. Your Archmagus should know.");
+            Say(m, StoryWhen.Victory, "Brewmaster Kael", "Fire under the hills? That's... not one of mine.");
+            Say(m, StoryWhen.Defeat, "Thalia the Warden", "Scrap metal, alchemist. Try again.");
+            return m;
+        }
+
+        /// <summary>Mages 3: the gold to save for the spell, and the lost fights that end it (campaign doc; Q10: re-measured later).</summary>
+        public const int SpellGold = 200, SpellLosses = 6;
+
+        static CampaignMap Mages3()
+        {
+            var m = Map("Mages", 3, "The great spell", "Mages", "Archmagus Solenne", "Inferno", "Conductor Maleth",
+                $"Inferno is rising. Save {SpellGold} gold for one great spell before you lose {SpellLosses} fights: the vault pays 10% a round.");
+            m.Built = true;
+            m.PointsToWin = 99;   // the spell or the losses end it
+            m.StartRound = 5;
+            m.YouStart = new SideStart { Buildings = new[] { 2, 3 }, Extras = new[] { Extras.CrystalCavern }, Units = new[] { "Gremlin", "Gremlin", "Stone Golem" } };
+            m.EnemyStart = new SideStart { Units = new[] { "Imp", "Imp" } };
+            m.Level = EnemyLevel.Hard;
+            m.Rules = r =>
+            {
+                r.Decide = (you, enemy) => you.MapCounter >= SpellGold ? 0 : enemy.Points >= SpellLosses ? 1 : -1;
+                r.RoundStart = (p, round) =>
+                {
+                    if (p.Index == 0) { p.Gold += p.MapCounter / 10; return; }   // the vault's interest, as gold to spend
+                    foreach (var line in p.Faction.Lines) p.ShiftPoolTimer(line.Tier, 1, round, "Inferno rises");   // Inferno's pools grow twice as fast
+                };
+                r.SeatBonus = (round, seat) => seat == 1 ? round : 0;   // Inferno: +1 gold a round on top of the last
+                r.Forbid = (p, a) => p.Index == 1 && p.Round < 8 && a.Kind == TurnActionKind.Buy && a.Unit != null && a.Unit.Tier >= 4 ? "no Pit Fiends or Devils before round 8" : null;
+                r.CalendarNote = round => null;
+                foreach (var (id, amount) in new[] { ("save5", 5), ("save10", 10), ("saveall", 0) })
+                {
+                    int amt = amount;
+                    r.Actions.Add(new MapAction
+                    {
+                        Id = id, Seat = 0, Art = "BuildingArt/Mages Mages Guild",
+                        Label = amt > 0 ? $"Vault: save {amt} gold" : "Vault: save everything",
+                        Description = $"Gold in the vault stays there and pays 10% a round. {SpellGold} gold casts the spell and wins the map.",
+                        Cost = p => amt,   // "everything" moves the gold itself
+                        Blocked = p => (amt > 0 ? p.Gold >= amt : p.Gold > 0) ? null : "not enough gold",
+                        Apply = (p, round) => { if (amt > 0) p.MapCounter += amt; else { p.MapCounter += p.Gold; p.Gold = 0; } },
+                    });
+                }
+            };
+            Camp(m, 2, "Shieldbearer", "Flail Swinger", "Nomad Outriders");
+            Field(m, 3, "Mire");
+            Items(m, 4, "Golden Goose", "Talisman of Resolve", "Whetstone");
+            Event(m, 5, BonusGold);
+            Merchant(m, 6, "Golden Compass", "Tree of Plenty", "Mystic Watch");
+            Field(m, 7, "Drill");
+            Items(m, 8, "Gold Pile", "Caltrops", "Elven Bread");
+            Event(m, 9, BonusGold);
+            Camp(m, 10, "Dwarven Ballista", "Dwarven Chain Shooter", "Siege Breaker");
+            Field(m, 11, "Cursed Ground");
+            Items(m, 12, "Gold Pouch", "Amulet of Warding", "Cornucopia");
+            Event(m, 13, ClearanceDay);
+            Merchant(m, 14, "Cornucopia", "Sun Banner", "Golden Fleece");
+            Field(m, 15, "Fresh Recruits");
+            Items(m, 16, "Great Attractor", "Tower Shield", "Great Attractor");
+            Event(m, 17, MarketDay);
+            Camp(m, 18, "Steel Golem", "Fire Elemental", "Hill Giant");
+            Event(m, 19, BonusGold);
+            Items(m, 20, "Gold Mountain", "Shroud of Turin", "Terracotta Army");
+
+            Say(m, StoryWhen.Intro, "Archmagus Solenne", "Fire under the hills, under the swamps, under the tunnels. Inferno is rising, and no army of ours can match it.");
+            Say(m, StoryWhen.Intro, "Conductor Maleth", "Match us? Every round our gates open wider, and every round there are more of us. Stall all you like, mage.");
+            Say(m, StoryWhen.Intro, "Archmagus Solenne", $"I don't need to beat you. I need {SpellGold} gold for one spell that seals the gates. Every coin in the vault earns 10% a round, if I can survive {SpellLosses} defeats first.");
+            Say(m, StoryWhen.FirstWin, "Conductor Maleth", "One door held. We have thousands.");
+            Say(m, StoryWhen.FirstLoss, "Archmagus Solenne", "They're weak early and strong late. Save while they're small, and sell what I don't need on the selling days.");
+            Say(m, StoryWhen.Round, "Conductor Maleth", "The Pit Fiends are through. The Devils follow.", 8);
+            Say(m, StoryWhen.Victory, "Archmagus Solenne", "The spell is cast! The gates are sealed... for now. Warn the other realms: this was only one of their doors.");
+            Say(m, StoryWhen.Victory, "Conductor Maleth", "Sealed? Then we simply dig another door.");
+            Say(m, StoryWhen.Defeat, "Conductor Maleth", "Six times broken, mage. Your vault will make a fine tribute.");
             return m;
         }
 

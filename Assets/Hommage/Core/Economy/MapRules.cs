@@ -32,6 +32,8 @@ namespace Hommage.Core.Economy
         /// <summary>Why it can't be bought now (gold aside), or null.</summary>
         public Func<PlayerState, string> Blocked = _ => null;
         public Action<PlayerState, int> Apply = (p, round) => { };
+        /// <summary>The card picture for its tile (a unit's name, or a Resources path).</summary>
+        public string Art;
     }
 
     /// <summary>
@@ -72,6 +74,9 @@ namespace Hommage.Core.Economy
         public Func<PlayerState, Data.UnitDef, string[]> AddKeywords;
         /// <summary>After each fight, with the fight itself (Undead 3: which parts were harvested).</summary>
         public Action<PlayerState, Combat.Fight> AfterFightSeen;
+        /// <summary>A map's own way to end the game, checked after each fight: (you, enemy) -> the winner's seat, or -1 to play
+        /// on (Mages 3: 200 gold saved wins, 6 lost fights loses).</summary>
+        public Func<PlayerState, PlayerState, int> Decide;
         /// <summary>A line for the calendar about a round (Elves 3: the night's length), or null.</summary>
         public Func<int, string> CalendarNote;
         /// <summary>The map's fight effects for a player.</summary>

@@ -205,6 +205,14 @@ namespace Hommage.UnityUI
                     lessons.Add(new Tip("l:eggs", "The Hydra eggs", $"Your two eggs can't fight. Each fight an egg survives brings it closer: after {Campaign.EggFights} it hatches into a free Hydra. A broken egg isn't lost, it just makes no progress that round. The Dungeon's Harpies go for the eggs first, unless a Taunt unit (your Gorgons) draws them off.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
+                case "mages-1":
+                    lessons.Add(new Tip("l:golem", "Your Great Golem", "Your Golem counts as tier 5, so while Thalia keeps a Pegasus or Unicorn on her table, her Longbowmen and Snipers shoot straight at it. After every fight you choose 1 of 3 new parts for it in the Build screen: +1 attack, +2 health, Armor 1, Taunt, Immune 1, Regenerate 1, Cleave or Leech 1.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
+                case "mages-3":
+                    lessons.Add(new Tip("l:spell", "The great spell", $"You don't need to win fights here: save {Campaign.SpellGold} gold in the vault (Build screen) for the spell, and you win. Each round the vault pays 10% of what's in it (rounded down) as gold to spend. Gold in the vault can't come back out. If you lose {Campaign.SpellLosses} fights first, you lose. Inferno gets more gold and faster pools every round.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
                 case "elves-2":
                     lessons.Add(new Tip("l:wild", "Wild magic", "Every unit on both sides starts each fight with one random buff (Strengthen, Toughen, Haste or Sunder) and one random debuff (Weak, Vulnerable, Burn, Blind or Slow). Immune units resist the debuff.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
@@ -270,16 +278,12 @@ namespace Hommage.UnityUI
 
         // ------------------------------------------------------------ the map's own purchases (the Wall)
 
-        void MapTile(Transform parent, PlayerState you, MapRules map)
+        /// <summary>One of the map's own purchases open now (the Wall's next level, a Golem part on offer, the vault).</summary>
+        void MapTile(Transform parent, PlayerState you, MapAction act)
         {
-            var mine = map.Actions.Where(a => a.Seat == you.Index).ToList();
-            if (mine.Count == 0) return;
-            var next = mine.FirstOrDefault(a => a.Blocked(you) == null);
-            var wall = you.Army.FirstOrDefault(u => u.Wall);
-            string status = wall != null ? $"{wall.Name}: {wall.Health} health." + (next != null ? $" Next: {next.Label}, {next.Cost(you)} gold." : " Fully built.") : "";
-            string hover = "<b>The Wall</b>: while it stands, every enemy attack has to target it.\n" + string.Join("\n", mine.Select(a => $"{(a.Blocked(you) == "already built" ? "✓" : "·")} {a.Label}: {a.Cost(you)} gold"));
-            BuildingTile(parent, "<b>The Wall</b>", status, CardView.ArtFor(wall?.Name ?? "Wall"), true, "W", next == null,
-                next == null ? null : TurnAction.Map(next.Id), next == null ? "Build" : "Strengthen", "Fully built", hover);
+            int cost = act.Cost(you);
+            BuildingTile(parent, $"<b>{act.Label}</b>", act.Description, CardView.ArtFor(act.Art ?? act.Label), true, act.Label.Substring(0, 1), false,
+                TurnAction.Map(act.Id), cost > 0 ? "Buy" : "Take", "Done", $"<b>{act.Label}</b>: {act.Description}" + (cost > 0 ? $" ({cost} gold)" : ""));
         }
 
         // ------------------------------------------------------------ card art for a map's units
