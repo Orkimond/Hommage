@@ -33,6 +33,7 @@ namespace Hommage.Core.Tests
             Assert.That(T.Data.Unit("Harpy Hag").Steal, Is.EqualTo(1));
             Assert.That(T.Data.Unit("Chaos Hydra").Regenerate, Is.EqualTo(1));
             Assert.That(T.Data.Unit("Minotaur King").Rearguard, Is.EqualTo(2));
+            Assert.That(T.Data.Unit("Minotaur").Shield && T.Data.Unit("Minotaur King").Shield, Is.True, "user, 1 Jan: the Minotaurs hold the table for the strikers");
             Assert.That(T.Data.Unit("Scorpicore").Retreat, Is.True);
             Assert.That(Mercenaries.Named("Chimera").Enrage, Is.True, "the Hydra mercenary is the Chimera now");
         }
@@ -85,15 +86,44 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void Rearguard_And_Labyrinth_GiveToughen_OnARetreat()
+        public void Rearguard_GivesToughen_OnARetreat()
         {
-            var f = WithBonus(new[] { U("Harpy", 1, 3, "Retreat"), U("Mino", 0, 9, "Rearguard 2") }, new[] { U("Dummy", 0, 30) }, new FightBonus { Labyrinth = true });
+            var f = WithBonus(new[] { U("Harpy", 1, 3, "Retreat"), U("Mino", 0, 9, "Rearguard 2") }, new[] { U("Dummy", 0, 30) });
             LayOut(f, 0); LayOut(f, 1);
             var harpy = Find(f, "Harpy");
             var mino = Find(f, "Mino");
             f.Activate(harpy, false);
             Assert.That(mino.Toughen, Is.EqualTo(2), "Rearguard 2");
-            Assert.That(harpy.Toughen, Is.EqualTo(2), "Labyrinth: back with Toughen 2");
+            Assert.That(harpy.Toughen, Is.EqualTo(0), "the retreating unit itself gets none");
+        }
+
+        [Test]
+        public void Labyrinth_RetreatTwice_AndFirstStrikeForTwoAttacks()   // user, 1 Jan: replaces Toughen 2 on a retreat
+        {
+            foreach (bool maze in new[] { false, true })
+            {
+                var f = WithBonus(new[] { U("Harpy", 1, 3, "Retreat"), U("Wall", 0, 9) }, new[] { U("Dummy", 0, 30) }, new FightBonus { Labyrinth = maze });
+                LayOut(f, 0); LayOut(f, 1);
+                var harpy = Find(f, "Harpy");
+                int retreats = 0;
+                for (int i = 0; i < 4; i++)
+                {
+                    f.Activate(harpy, false);
+                    if (!f.Sides[0].Deck.Contains(harpy)) continue;
+                    retreats++;
+                    LayOut(f, 0);
+                }
+                Assert.That(retreats, Is.EqualTo(maze ? 2 : 1), "Retreat once a fight, twice with the Labyrinth");
+                Assert.That(harpy.Toughen, Is.EqualTo(0), "no Toughen any more");
+
+                var g = WithBonus(new[] { U("Trog", 2, 9, "First Strike 1") }, new[] { U("Dummy", 0, 30) }, new FightBonus { Labyrinth = maze });
+                LayOut(g, 0); LayOut(g, 1);
+                var dummy = Find(g, "Dummy");
+                var trog = Find(g, "Trog");
+                var hits = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < 3; i++) { int before = dummy.Health; g.Activate(trog, false); hits.Add(before - dummy.Health); }
+                Assert.That(hits, Is.EqualTo(maze ? new[] { 3, 3, 2 } : new[] { 3, 2, 2 }), "First Strike 1 on its first attack; its first 2 with the Labyrinth");
+            }
         }
 
         [Test]
@@ -112,14 +142,20 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void Tunnels_PutTheSturdiestOnTop_AndLevelTwoBringsTheFirstRetreatBackNext()
+        public void Tunnels_PutAStrikerOnTop_AndLevelTwoBringsTheFirstRetreatBackNext()
         {
-            for (ulong seed = 1; seed <= 8; seed++)
+            var seen = new System.Collections.Generic.HashSet<string>();
+            for (ulong seed = 1; seed <= 12; seed++)
             {
-                var f = new Fight(new[] { U("Small", 1, 1), U("Big", 1, 9), U("Mid", 1, 4) }, new[] { U("Dummy", 0, 30) }, 0, new SeededRng(seed),
-                    bonuses: new[] { new FightBonus { Tunnels = 1 }, null });
-                Assert.That(f.Sides[0].Deck[0].Def.Name, Is.EqualTo("Big"), "seed " + seed);
+                var f = new Fight(new[] { U("Small", 1, 1), U("Big", 1, 9), U("Harpy", 1, 3, "Retreat"), U("Mid", 1, 4), U("Hag", 1, 3, "Retreat") },
+                    new[] { U("Dummy", 0, 30) }, 0, new SeededRng(seed), bonuses: new[] { new FightBonus { Tunnels = 1 }, null });
+                Assert.That(f.Sides[0].Deck[0].Def.Retreat, Is.True, "seed " + seed + ": a Retreat unit starts on top");
+                seen.Add(f.Sides[0].Deck[0].Def.Name);
             }
+            Assert.That(seen, Is.EquivalentTo(new[] { "Harpy", "Hag" }), "one at random");
+            var none = new Fight(new[] { U("Small", 1, 1), U("Big", 1, 9) }, new[] { U("Dummy", 0, 30) }, 0, new SeededRng(3),
+                bonuses: new[] { new FightBonus { Tunnels = 1 }, null });
+            Assert.That(none.Sides[0].Deck.Count, Is.EqualTo(2), "no Retreat unit: nothing moves");
             var g = WithBonus(new[] { U("Harpy", 1, 3, "Retreat"), U("Harpy2", 1, 3, "Retreat"), U("Wall", 0, 9), U("Reserve", 0, 9) }, new[] { U("Dummy", 0, 30) },
                 new FightBonus { Tunnels = 2 });
             LayOut(g, 0, 3); LayOut(g, 1);

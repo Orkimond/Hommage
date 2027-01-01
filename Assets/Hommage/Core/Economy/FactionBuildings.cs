@@ -31,7 +31,7 @@ namespace Hommage.Core.Economy
         LongBurn,
         /// <summary>Order of Fire, variation: Burn on enemies deals 1 more damage instead.</summary>
         HotBurn,
-        /// <summary>Labyrinth (Dungeon, 1 Jan): a unit that retreats comes back with Toughen 2.</summary>
+        /// <summary>Labyrinth (Dungeon, 1 Jan; remade by the user the same day): Retreat twice a fight, First Strike for 2 attacks.</summary>
         Labyrinth,
         /// <summary>Blood Obelisk (Fortress, 1 Jan): all units gain Enrage (+1 at most for those without it); Enrage units heal 1 on their first enrage.</summary>
         BloodObelisk,
@@ -117,7 +117,7 @@ namespace Hommage.Core.Economy
                         case UniqueEffect.Amplify: return "your units' buffs and debuffs +1 (Weak, Vulnerable, Burn, Blind, Slow, Strengthen, Toughen, Haste, Sunder)";
                         case UniqueEffect.LongBurn: return "Burn on enemies lasts one extra turn: it deals its damage twice. Immune can't drop your Burn below 1 (from your units, the Brimstone Vents and Wildfire)";
                         case UniqueEffect.HotBurn: return "Burn on enemies deals 1 more damage. Immune can't drop your Burn below 1 (from your units, the Brimstone Vents and Wildfire)";
-                        case UniqueEffect.Labyrinth: return "a unit that retreats comes back with Toughen 2 (it doesn't heal)";
+                        case UniqueEffect.Labyrinth: return "your units can retreat twice a fight, and First Strike lasts their first 2 attacks after they come up from the deck";
                         case UniqueEffect.BloodObelisk: return "all your units gain Enrage; on units that didn't already have it, it stops at +1 attack. Units that did heal 1 the first time they enrage each fight";
                         default: return "no effect";
                     }
@@ -145,7 +145,7 @@ namespace Hommage.Core.Economy
                         case UniqueEffect.ReviveBoost: return u.Revive > 0;
                         case UniqueEffect.Amplify: return u.UsesStatuses;
                         case UniqueEffect.LongBurn: case UniqueEffect.HotBurn: return u.AppliesBurn > 0 || u.Fireball > 0 || u.FireShield > 0 || u.Scorch > 0;
-                        case UniqueEffect.Labyrinth: return u.Retreat;
+                        case UniqueEffect.Labyrinth: return u.Retreat || u.FirstStrike > 0;
                         case UniqueEffect.None: return false;
                         default: return true;
                     }

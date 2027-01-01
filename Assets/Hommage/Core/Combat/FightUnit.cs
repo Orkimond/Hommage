@@ -90,10 +90,15 @@ namespace Hommage.Core.Combat
         public int BurnHeld { get; internal set; }
         /// <summary>One-off attack bonus for the next attack (Scroll of Attack).</summary>
         public int NextAttackBonus { get; internal set; }
-        /// <summary>Dungeon (1 Jan): it has retreated this fight (Retreat works once a fight).</summary>
-        public bool Retreated { get; internal set; }
-        /// <summary>First Strike is ready: true until its first attack after it comes up from the deck (Retreat sets it again).</summary>
+        /// <summary>Dungeon (1 Jan): it has retreated this fight.</summary>
+        public bool Retreated => Retreats > 0;
+        /// <summary>Dungeon (1 Jan): how often it has retreated this fight (Retreat works once a fight, twice with the Labyrinth).</summary>
+        public int Retreats { get; internal set; }
+        /// <summary>First Strike is ready: true until its first attack after it comes up from the deck (its first 2 with the
+        /// Labyrinth; Retreat sets it again).</summary>
         public bool FreshFromDeck { get; internal set; } = true;
+        /// <summary>Attacks made since it came up from the deck while First Strike is still ready (the Labyrinth's second one).</summary>
+        public int FreshAttacks { get; internal set; }
         /// <summary>Blood Obelisk: it has had its heal for its first enrage this fight.</summary>
         public bool ObeliskHealed { get; internal set; }
         /// <summary>M6 pairing: the unit stacked underneath this one (attacks with it, takes spilled damage).</summary>
@@ -215,9 +220,10 @@ namespace Hommage.Core.Combat
         public bool Wildfire, FirstSummonFront, SkipFirstCooldownPerTier;
 
         // ---- Dungeon and Fortress (1 Jan) ----
-        /// <summary>Labyrinth (Dungeon): a unit that retreats comes back with Toughen 2.</summary>
+        /// <summary>Labyrinth (Dungeon; user, 1 Jan): Retreat works twice a fight, and First Strike lasts the first 2 attacks after a unit
+        /// comes up from the deck (it was: a unit that retreats comes back with Toughen 2).</summary>
         public bool Labyrinth;
-        /// <summary>Tunnels level (Dungeon): 1 = the unit with the most health starts on top of the deck; 2 = also, the first unit
+        /// <summary>Tunnels level (Dungeon): 1 = a Retreat unit (one at random) starts on top of the deck; 2 = also, the first unit
         /// to retreat each fight goes to the top of the deck (it comes back as the next card).</summary>
         public int Tunnels;
         /// <summary>Heroes: Nightblade Ysra (First Strike hits apply Vulnerable 1), Mazewarden Torvak (Minotaurs +1 attack while a

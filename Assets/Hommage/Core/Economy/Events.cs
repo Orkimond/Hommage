@@ -336,7 +336,7 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = SoulExchange, Faction = "Inferno", FactionEconomy = true, DefaultCost = 8,   // user, 30 Dec: 5 -> 7 -> 8; the Soul market that evening
                 Description = "+1 gold per turn. Soul market: on a round without a selling day, sell one unit for half its price (rounded down, at least 1)." },
             // Dungeon and Fortress (design draft 31 Dec, built 1 Jan): last, so the others keep their places
-            new ExtraDef { Name = Tunnels, Faction = "Dungeon", DefaultCost = 5, Description = "At the start of each fight, your unit with the most health goes to the top of your deck, so your strikers have an ally to leave behind." },
+            new ExtraDef { Name = Tunnels, Faction = "Dungeon", DefaultCost = 5, Description = "At the start of each fight, one of your Retreat units (at random) goes to the top of your deck, so a striker opens the fight." },
             new ExtraDef { Name = Tunnels + " II", Faction = "Dungeon", Requires = Tunnels, DefaultCost = 5, Description = "Level 2: the first of your units to retreat each fight comes back as your next card." },
             new ExtraDef { Name = DenOfThieves, Faction = "Dungeon", FactionEconomy = true, DefaultCost = 10,
                 Description = "+1 gold per turn. Stolen plans: your unit building or upgrade building for a tier costs 2 less if your opponent already has theirs." },

@@ -272,11 +272,12 @@ namespace Hommage.Core.Combat
             for (int i = 0; i < catapults; i++) units.Add(new FightUnit(nextUid++, CatapultDef, side.Index, army.Count + i + 1));
 
             rng?.Shuffle(units);
-            // Tunnels (Dungeon, 1 Jan): the unit with the most health starts on top of the deck
+            // Tunnels (Dungeon, 1 Jan; remade by the user the same day, once the Minotaurs got Shield): a Retreat unit, one at random,
+            // starts on top of the deck, so a striker opens the fight (it was the unit with the most health)
             if ((Bonus(side.Index)?.Tunnels ?? 0) >= 1)
             {
-                var big = units.Where(u => !u.Def.OneUse).OrderByDescending(u => u.MaxHealth).FirstOrDefault();
-                if (big != null) { units.Remove(big); units.Insert(0, big); }
+                var striker = units.FirstOrDefault(u => !u.Def.OneUse && u.Def.Retreat);
+                if (striker != null) { units.Remove(striker); units.Insert(0, striker); }
             }
             side.Deck.AddRange(units);
             var first = side.Deck.FirstOrDefault(u => !u.Def.OneUse);   // the first unit this side plays (not a Catapult)
@@ -526,7 +527,8 @@ namespace Hommage.Core.Combat
         {
             var side = sides[stack[0].Side];
             var top = side.Queue.FirstOrDefault(q => stack.Contains(q));   // the stack's top on the table now (its first may have died)
-            if (top == null || !top.IsAlive || !top.Def.Retreat || top.Retreated || side.Waiting == top) return;
+            if (top == null || !top.IsAlive || !top.Def.Retreat || side.Waiting == top) return;
+            if (top.Retreats >= ((Bonus(top.Side)?.Labyrinth ?? false) ? 2 : 1)) return;   // once a fight; twice with the Labyrinth
             if (RetreatUndamagedOnly && top.Stack().Any(m => m.IsAlive && m.IsDamaged)) return;
             if (!side.Queue.Any(q => q != top && q.IsAlive)) return;
             side.Queue.Remove(top);
@@ -539,9 +541,9 @@ namespace Hommage.Core.Combat
                 m.Partner = null;
                 m.Fallen.Clear();
                 if (!RetreatKeepsDebuffs) { m.Weak = 0; m.Vulnerable = 0; m.Blind = 0; m.Slow = 0; }
-                m.Retreated = true;
+                m.Retreats++;
                 m.FreshFromDeck = true;
-                if (b != null && b.Labyrinth) m.Toughen = Math.Max(m.Toughen, 2);   // Labyrinth
+                m.FreshAttacks = 0;
             }
             if (toTop) side.Deck.InsertRange(0, members); else side.Deck.AddRange(members);
             Emit(FightEventType.Retreated, top, amount: members.Count, healthAfter: toTop ? 1 : 0);
@@ -1034,7 +1036,7 @@ namespace Hommage.Core.Combat
                     attack += sweep * Math.Min(2, Math.Max(0, members - 1));
                 }
                 u.AttacksMade++;
-                u.FreshFromDeck = false;
+                if (u.FreshFromDeck && ++u.FreshAttacks >= (bonus != null && bonus.Labyrinth ? 2 : 1)) { u.FreshFromDeck = false; u.FreshAttacks = 0; }   // Labyrinth: First Strike for 2 attacks
                 int raw = attack + TakeVulnerable(target);
                 int dmg = CombatMath.Damage(u.Def, target.Def, raw, target.ArmorLoss - target.Toughen, u.Sunder > 0 ? 1 : 0);   // Sunder: Heavy 1
                 target.Toughen = 0;
@@ -1270,7 +1272,7 @@ namespace Hommage.Core.Combat
                 foreach (var u in s.Deck)
                 {
                     h.Add(u.Uid);
-                    if (u.Retreated) { h.Add(-5); h.Add(u.Health); h.Add(u.Burn); h.Add(u.Toughen); h.Add(u.FreshFromDeck ? 1 : 0); }   // Dungeon (1 Jan)
+                    if (u.Retreated) { h.Add(-5); h.Add(u.Health); h.Add(u.Burn); h.Add(u.Toughen); h.Add(u.FreshFromDeck ? 1 : 0); h.Add(u.Retreats); }   // Dungeon (1 Jan)
                 }
                 h.Add(-2);
                 foreach (var u in s.Queue)
@@ -1283,7 +1285,8 @@ namespace Hommage.Core.Combat
                         h.Add(Math.Max(0, m.Slow)); h.Add(Math.Max(0, m.Strengthen)); h.Add(Math.Max(0, m.Toughen)); h.Add(Math.Max(0, m.Haste)); h.Add(Math.Max(0, m.Sunder));
                         h.Add(Math.Max(0, m.Enraged)); h.Add(Math.Max(0, m.Bloodthirst));
                         h.Add(m.SummonCooldown); h.Add(m.SummonsMade); h.Add(m.GateUsed); h.Add(m.BurnLingered ? 1 : 0);   // Inferno
-                        if (m.Retreated) { h.Add(-5); h.Add(m.FreshFromDeck ? 1 : 0); }   // Dungeon and Fortress (1 Jan): only when set, so
+                        if (m.Retreated) { h.Add(-5); h.Add(m.FreshFromDeck ? 1 : 0); h.Add(m.Retreats); }   // Dungeon and Fortress (1 Jan): only when set, so
+                        if (m.FreshAttacks > 0) { h.Add(-7); h.Add(m.FreshAttacks); }      // (the Labyrinth's second First Strike attack)
                         if (m.ObeliskHealed) h.Add(-6);                                     // other factions' fights hash as before
                     }
                     h.Add(-3); h.Add(u.Fallen.Count);
