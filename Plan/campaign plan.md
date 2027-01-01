@@ -25,9 +25,9 @@ Nothing is built yet.
 
 | # | Map | Problem | Suggestion |
 |---|---|---|---|
-| R1 | Elves 1 | The doc says Smaug's Dragon "grows every round". Under his hero rule it grows only when he buys another Dragon, and his tier 5 pool refills every 6 rounds. As written, it grows about twice a game. | Add a map rule so it grows each round, e.g. +1 health a round. Buying a Dragon still gives the full bonus. |
-| R2 | Humans 3 | The main tab says you "maybe" start with the Recruiting Hall and Money Lender. The Starting positions tab leaves them out. | Pick one. Leaving them out keeps more gold choices on the wall. |
-| R3 | Undead 1 | Choosing Dracula's place in the deck before every fight adds a screen to every round. | First version: give him Shield on this map. He waits aside and comes in behind your first card, using an existing rule. Add the choice later if that isn't enough. |
+| R1 | Elves 1 | The doc says Smaug's Dragon "grows every round". Under his hero rule it grows only when he buys another Dragon, and his tier 5 pool refills every 6 rounds. As written, it grows about twice a game. | **Decided (user, 1 Jan):** see D1 below. |
+| R2 | Humans 3 | The main tab says you "maybe" start with the Recruiting Hall and Money Lender. The Starting positions tab leaves them out. | **Decided (user, 1 Jan):** see D2 below. |
+| R3 | Undead 1 | Choosing Dracula's place in the deck before every fight adds a screen to every round. | **Decided (user, 1 Jan):** see D3 below. |
 | R4 | Elves 3 | "The horde never runs out" and "dawn" need exact rules. What comes back, when, and how does a fight score? | Each enemy unit that dies goes to the bottom of their deck. The fight ends after N turns. You win it if any of your units is standing, and they win if you are wiped out first. |
 | R5 | Dungeon 2 | The game has no table limit today, so "three cards" is a new fight rule. It has to say what counts toward the three. | Summons and Shield units count. A retreat frees a place. A Gate or summon that finds no room is lost. |
 | R6 | Inferno 1–3, Fortress 3, Dungeon 3 | The engine has one army per side. These maps need merged enemy armies, two fronts, a maze of three groups and two cities. | This is the biggest piece of work, so it comes last (phase 5). Fortress 3 and Dungeon 3 come in phase 4 on simpler terms. |
@@ -36,6 +36,26 @@ Nothing is built yet.
 | R9 | All special maps | The AI's learned values assume normal rules. The Hard network would misjudge a wall, eggs or a 3-card table. | Enemies on special maps use the Expert, which plays its plans out with real fights under the map's rules, plus the map's doctrine. |
 | R10 | Several | Altered units need "a new name and a new look", and new pieces need art: the wall, gravestones, eggs, Dracula, the Golem. The current art is private placeholder art. | Decide where the art comes from. Until then, use tinted versions of the nearest unit. |
 
+### Decided
+
+The user's decisions (1 Jan 2027, in chat). These replace what the campaign doc says where they differ.
+
+- **D1. Elves 1, dragon hunt:**
+  - The enemy AI's top priority is buying more Dragons. For Smaug, each one grows the Dragon he has.
+  - The enemy's Dragon pool (tier 5) grows twice as fast as in a normal game: every 3 rounds instead of 6.
+  - There is no other growth rule.
+- **D2. Humans 3, border raid:**
+  - **Humans:** you start with the Recruiting Hall and the Money Lender as well.
+    - Head start becomes 61 plus the wall (was 46).
+    - In the doc, "head start" is the normal price of the buildings and units a side starts with. Everyone still starts with the normal 10 gold.
+  - **Orcs' pools:** each round they get +1 tick alternately on the Berserkers' pool and the Wolf Riders' pool, Berserkers first.
+  - **Income:**
+    - The Orcs get 2 × round + 1 gold.
+    - You get 1.5 × round + 1 gold, rounded down (an assumption to confirm).
+    - These replace the normal random income.
+  - **Orcs' AI:** it prioritises Berserkers and Wolf Riders and buys everything else by its usual rules. This replaces the Starting positions plan: raiders only, in twos, no economy, no big units before round 10.
+- **D3. Undead 1, protect Dracula:** Dracula always comes out last in your deck. There is no deck-position choice.
+
 ### Numbers the doc leaves open
 
 Each value below is a first guess, to be tuned with the sim (section 5) and by playing.
@@ -43,7 +63,6 @@ Each value below is a first guess, to be tuned with the sim (section 5) and by p
 | Map | What's open | Suggested first value |
 |---|---|---|
 | Humans 3 | Wall health and prices | As in the doc: 5 / 10 / 15 / 20 health for free / 5 / 10 / 20 gold |
-| Elves 1 | How fast the Dragon grows (R1) | +1 health a round |
 | Elves 3 | How long a night lasts | The usual length of a normal fight at that round, measured by the sim |
 | Orcs 1 | How much slower your pools grow | One round slower per tier, the same rule as Undead 3 |
 | Orcs 2 | Gold for a win and for a streak | +1 for a win, +1 more for each win in a row, at most +5. A loss resets it |
@@ -98,14 +117,14 @@ Size is relative effort: S = small, M = medium, L = large. "Enemy AI" means new 
 |---|---|---|
 | Humans 1: training match | Allowed-buildings list. Arthur may skip tier 3. Enemy AI: one new thing at a time, no Swordsmen before round 5 | S |
 | Humans 2: blood priests | Blood Priests (Leech 1 / Leech 2 instead of Heal, new name). No Workshop | S |
-| Humans 3: border raid | The Wall (0 attack, Shield, Taunt, three health upgrades bought in a new shop row). Every enemy attacks it while it stands. Raiders (Horde) | M |
-| Elves 1: dragon hunt | The Dragon grows each round (R1) | S |
+| Humans 3: border raid | The Wall (0 attack, Shield, Taunt, three health upgrades bought in a new shop row). Every enemy attacks it while it stands. Raiders (Horde). Income set per side, and the Orcs' alternating pool ticks (D2) | M |
+| Elves 1: dragon hunt | The enemy's tier 5 pool grows twice as fast, and its AI leans on Dragons (D1) | S |
 | Elves 2: wild magic | A random buff and a random debuff on every unit at the start of each fight, reusing the Mages Guild's picks. Sun Banner change | S |
 | Elves 3: until dawn | Fight turn limit. Endless horde (R4). Win the fight if you are still standing | M |
 | Orcs 1: hired blades | One Guild row shared by both clans (R7). Slower pools | M |
 | Orcs 2: plunder | Streak gold. Loot Runners: a sack worth 2 gold on the first kill, and they flee after one attack | M |
 | Orcs 3: smash the graves | Gravestones: summon a Skeleton, rest a turn, Fast, can be attacked | M |
-| Undead 1: protect Dracula | Dracula as a unit (your only tier 5). You lose the fight if he dies. His place in the deck (R3). Vampire Hunters (Leech does nothing to them) | M |
+| Undead 1: protect Dracula | Dracula as a unit (your only tier 5), always last in your deck (D3). You lose the fight if he dies. Vampire Hunters (Leech does nothing to them) | M |
 | Undead 2: the first graves | Enemies you kill rise as Skeletons on your side for that fight | M |
 | Undead 3: spare parts | Two corpses per kill. Pools one round slower. Parts for the first kill of each upgraded Fortress tier. Enemy +5 gold. Enemy AI: steady ratio, early upgrades | M |
 | Mages 1: build a Golem | A Golem that counts as tier 5, with a part chosen after every fight (new choice screen) | L |
@@ -130,14 +149,14 @@ Doctrine switches, each tested on its own:
 - **Spend limit:** spend at most a share of its gold (Dungeon 1: about half).
 - **Never save:** spend everything every round (Elves 3, Mages 3).
 - **One new thing at a time:** at most one new unit type a round (Humans 1).
-- **In pairs:** buy units two at a time (Humans 3 Raiders, Fortress 3 fronts).
+- **In pairs:** buy units two at a time (Fortress 3 fronts).
 - **Finish Horde stacks:** finish each stack before starting another (Elves 3, Dungeon 2).
 - **Steady ratio:** buy across all tiers and upgrade at once (Undead 3).
 - **Take what you leave:** hire the mercenary the player didn't take (Orcs 1).
 - **Shared plan:** coalition enemies split roles, e.g. Dungeon holds the front while Undead fight behind (Inferno 1).
 - **Rebuild rule:** rebuild a burnt building only if units wait in its pool (Inferno 2).
 
-Existing doctrine fields already cover the rest of the Starting positions tab's enemy plans: never-buy lists, "from round N" and leaning toward a unit.
+Existing doctrine fields already cover the rest of the Starting positions tab's enemy plans: never-buy lists, "from round N" and leaning toward a unit. That includes D1 (Dragons first) and D2 (Berserkers and Wolf Riders first).
 
 ## 5. Testing and difficulty
 
@@ -174,6 +193,7 @@ Each phase ends with tests passing, sim numbers for its maps, an APK and the doc
 
 1. **Difficulty:** a campaign difficulty setting (e.g. Easy, Normal, Hard as different AI levels), or one fixed difficulty per map?
 2. **Art:** where the new looks come from (altered units, the Wall, gravestones, eggs, Dracula, the Golem and its parts).
-3. **R1 to R7** in section 1, and the open numbers.
-4. **The doc's "Still to decide":** check the item picks after tomorrow's item, event and battlefield review.
-5. **Branch:** build the campaign on its own branch from `dungeon-fortress` (suggested), or somewhere else?
+3. **R4 to R7** in section 1, and the open numbers. R1 to R3 are decided (D1 to D3).
+4. **Humans 3 income:** should 1.5 × round round down (assumed) or up? And does the +1 apply from round 1, or from round 3 as in a normal game?
+5. **The doc's "Still to decide":** check the item picks after tomorrow's item, event and battlefield review.
+6. **Branch:** build the campaign on its own branch from `dungeon-fortress` (suggested), or somewhere else?
