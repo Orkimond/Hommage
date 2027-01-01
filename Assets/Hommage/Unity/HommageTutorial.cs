@@ -39,8 +39,9 @@ namespace Hommage.UnityUI
             return s.StartsWith("The ") ? s.Substring(4) : s;
         }
 
-        bool FactionOpen(string faction) => Tutorials.FactionOpen(Cleared, faction);
-        bool DifficultyOpen(string difficulty) => Tutorials.DifficultyOpen(Cleared, difficulty);
+        // 2 Jan (campaign doc): the tutorials' locks go; skirmish has every faction and difficulty from the start
+        bool FactionOpen(string faction) => true;
+        bool DifficultyOpen(string difficulty) => true;
 
         /// <summary>A short note for a locked choice in the setup menus (null if open).</summary>
         string LockNote(string faction = null, string difficulty = null)
@@ -59,19 +60,32 @@ namespace Hommage.UnityUI
         /// <summary>Starts a game (or opens online play) unless a tutorial is in the way; then asks: play it, or skip it.</summary>
         void TryPlay(bool online, Action go)
         {
-            string faction = yourFaction == "Random" ? "Humans" : yourFaction;
-            var blocker = Tutorials.Blocker(Cleared, faction, aiChoice, online);
-            if (blocker == null) { gate = null; go(); return; }
-            string reason = blocker == Tutorials.Basics ? "Before your first game, play the basics: a short guided game."
-                : blocker == Tutorials.Strategy ? $"The {aiChoice} AI unlocks once you've played the Strategy tutorial."
-                : $"The {faction} have their own tutorial: play it before you play them.";
-            gate = (blocker, reason, () => TryPlay(online, go));
+            // 2 Jan (campaign doc): before Humans 1 is played (or skipped), a skirmish asks whether to skip it
+            if (Progress(FirstMap) != 0) { gate = null; go(); return; }
+            gate = (FirstMap, "Are you sure you want to skip the tutorial level of the campaign? We suggest you play it first.", go);
             Render();
         }
 
         void GateWindow()
         {
             var (id, reason, proceed) = gate.Value;
+            if (Campaign.Named(id) is CampaignMap first)
+            {
+                void Shut() { gate = null; Render(); }
+                var mc = Modal("Campaign first", portrait ? 820 : 720, portrait ? 520 : 360, Shut);
+                mc.spacing = 12;
+                Ui.Title(mc.transform, first.Label, 28, Ui.Accent);
+                Ui.Layout(Ui.Label(mc.transform, reason, 18, Ui.Ink), flexH: 1);
+                Ui.Label(mc.transform, first.Blurb, 15, Ui.Muted);
+                var mrow = Ui.Row(mc.transform, 10);
+                Ui.Layout(mrow, prefH: 52, flexH: 0);
+                var mplay = Ui.Btn(mrow.transform, "Play it", () => StartCampaignMap(first), Ui.Accent, 18, sound: "confirm");
+                mplay.GetComponentInChildren<Text>().color = Ui.Page;
+                Ui.Layout(mplay, flexW: 2);
+                Ui.Layout(Ui.Btn(mrow.transform, "Skip it", () => { SetProgress(id, 2); gate = null; proceed(); }, Ui.Raised, 16), flexW: 1);
+                Ui.Layout(Ui.Btn(mrow.transform, "Cancel", Shut, Ui.Raised, 16, sound: "close"), flexW: 1);
+                return;
+            }
             var t = Tutorials.Named(id);
             void Close() { gate = null; Render(); }
             var col = Modal("Tutorial first", portrait ? 820 : 720, portrait ? 560 : 400, Close);
@@ -163,7 +177,7 @@ namespace Hommage.UnityUI
             var you = session.Player(session.Me);
             int round = session.Round;
             var game = session.Game;
-            string goal = $"first to {CurrentTutorial?.PointsToWin}";
+            string goal = $"first to {CurrentTutorial?.PointsToWin ?? CurrentMap?.PointsToWin}";
             switch (id)
             {
                 case Tutorials.Basics:
@@ -262,6 +276,7 @@ namespace Hommage.UnityUI
 
         void TutorialTip()
         {
+            if (CurrentMap is CampaignMap map) { CampaignTip(map); return; }
             var t = CurrentTutorial;
             if (t == null || session.Phase == SessionPhase.Setup) return;
             if (session.Phase == SessionPhase.GameOver) { TutorialResult(t); return; }
@@ -276,7 +291,11 @@ namespace Hommage.UnityUI
                 return;
             }
             // later tutorials: each new keyword in your army, explained the first time you own it
-            if (t.Id != Tutorials.Basics && Buying)
+            if (t.Id != Tutorials.Basics && Buying) KeywordTip();
+        }
+
+        void KeywordTip()
+        {
                 foreach (var u in session.Player(session.Me).Army.Distinct())
                     foreach (var k in u.Keywords)
                     {
@@ -289,8 +308,9 @@ namespace Hommage.UnityUI
                     }
         }
 
-        void ShowTip(string id, string title, string text, string counter, bool result = false)
+        void ShowTip(string id, string title, string text, string counter, bool result = false, string speaker = null)
         {
+            var face = speaker != null ? HeroArt(speaker) : null;   // the campaign's story lines: the speaker's portrait
             var panel = Ui.Box(body, new Color(0.13f, 0.15f, 0.2f, 0.97f), "Tutorial");
             panel.raycastTarget = true;
             tutorialPanel = panel.gameObject;
@@ -301,8 +321,18 @@ namespace Hommage.UnityUI
             r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 1);
             float w = Mathf.Min(portrait ? 700 : 680, body.rect.width - 24);
             var col = Ui.Column(panel.transform, 8, 18);
-            Ui.Stretch((RectTransform)col.transform);
-            Ui.Label(col.transform, $"<b>{title}</b>  <size=13><color={Ui.MutedHex}>{CurrentTutorial?.Title} · {counter}</color></size>", 20, Ui.Accent);
+            Ui.Stretch((RectTransform)col.transform, face != null ? 100 : 0, 0, 0, 0);
+            if (face != null)
+            {
+                var pic = Ui.Node("Portrait", panel.transform).gameObject.AddComponent<RawImage>();
+                pic.texture = face;
+                pic.raycastTarget = false;
+                var pr = pic.rectTransform;
+                pr.anchorMin = pr.anchorMax = pr.pivot = new Vector2(0, 1);
+                pr.sizeDelta = new Vector2(84, 84 * face.height / (float)Mathf.Max(1, face.width));
+                pr.anchoredPosition = new Vector2(16, -18);
+            }
+            Ui.Label(col.transform, $"<b>{title}</b>  <size=13><color={Ui.MutedHex}>{CurrentTutorial?.Title ?? CurrentMap?.Label} · {counter}</color></size>", 20, Ui.Accent);
             var body2 = Ui.Label(col.transform, text, 15);
             Ui.Layout(body2, flexH: 1);
             var row = Ui.Row(col.transform, 10);
@@ -318,8 +348,8 @@ namespace Hommage.UnityUI
                 Ui.Layout(next, flexW: 2, prefH: 40 * Ui.TextScale);
             }
             // as tall as its text
-            float textH = body2.cachedTextGeneratorForLayout.GetPreferredHeight(body2.text, body2.GetGenerationSettings(new Vector2(w - 36, 0))) / body2.pixelsPerUnit;
-            r.sizeDelta = new Vector2(w, 36 + 30 * Ui.TextScale + textH + 16 + 40 * Ui.TextScale + 12);
+            float textH = body2.cachedTextGeneratorForLayout.GetPreferredHeight(body2.text, body2.GetGenerationSettings(new Vector2(w - 36 - (face != null ? 100 : 0), 0))) / body2.pixelsPerUnit;
+            r.sizeDelta = new Vector2(w, Mathf.Max(face != null ? 130 : 0, 36 + 30 * Ui.TextScale + textH + 16 + 40 * Ui.TextScale + 12));
             r.anchoredPosition = new Vector2(0, -10);
         }
 
@@ -345,6 +375,7 @@ namespace Hommage.UnityUI
 
         void TutorialResultButtons(Transform row)
         {
+            if (CurrentMap != null) { CampaignResultButtons(row); return; }
             var t = CurrentTutorial;
             bool won = session.Game.Winner == session.Me;
             string next = won ? NextTutorialAfter(t.Id) : t.Id;

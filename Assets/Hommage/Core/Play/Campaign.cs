@@ -227,7 +227,7 @@ namespace Hommage.Core.Play
                 Map("Elves", 3, "Until dawn", "Elves", "Galadriel", "Undead", "Dracula", "The dead are rising and the horde never ends: stay alive until dawn."),
                 Map("Orcs", 1, "Hired blades", "Orcs", "Oluk the Bloodshaman", "Orcs", "Grog", "A rival clan hires from the same Mercenary Guild."),
                 Map("Orcs", 2, "Plunder", "Orcs", "Bob", "Dungeon", "Mazewarden Torvak", "Gold for every win, and more for every win in a row."),
-                Map("Orcs", 3, "Smash the graves", "Orcs", "Grog", "Undead", "The Grafter", "The Undead raise Skeletons from three gravestones."),
+                Orcs3(),
                 Map("Undead", 1, "Protect Dracula", "Undead", "Dracula", "Humans", "Gwendalyn", "Dracula fights on the table: if he falls, the fight is lost."),
                 Map("Undead", 2, "The first graves", "Undead", "Witch King", "Elves", "Galadriel", "Every enemy you kill rises as a Skeleton on your side."),
                 Map("Undead", 3, "Spare parts", "Undead", "The Grafter", "Fortress", "Warlord Gorrak", "Harvest parts from Fortress for your Abominations."),
@@ -372,7 +372,11 @@ namespace Hommage.Core.Play
             m.SeatIncome = (round, seat) => seat == 1 ? 2 * round + 1 : (3 * round) / 2 + 1;
             foreach (var (name, health, _) in WallLevels)
                 m.Special[name] = new UnitDef(name, "Humans", 1, false, 0, 0, health, new[] { "Shield", "Taunt", "Wall" });
-            m.Art["Wall"] = ("Wall", null);
+            // A7 (campaign plan): the Castle town's Fort, then Citadel, then Castle (private placeholder art in BuildingArt)
+            m.Art["Wall"] = ("BuildingArt/Wall Fort", null);
+            m.Art["Stone Wall"] = ("BuildingArt/Wall Fort", null);
+            m.Art["Citadel Wall"] = ("BuildingArt/Wall Citadel", null);
+            m.Art["Castle Wall"] = ("BuildingArt/Wall Castle", null);
             m.YouStart = new SideStart { Buildings = new[] { 2, 3, 4, 5 }, Extras = new[] { Extras.RecruitingHall, Extras.MoneyLender },
                 Units = new[] { "Wall", "Spearman", "Spearman", "Crossbowman" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 2 }, Upgrades = new[] { 1 }, Units = new[] { "Berserker", "Berserker", "Wolf Rider", "Wolf Rider" } };
@@ -434,6 +438,63 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.Defeat, "Bob", "Told you! Walls burn!");
             return m;
         }
+
+        // ================================================================ Orcs (they find the dead rising in their last map)
+
+        static CampaignMap Orcs3()
+        {
+            var m = Map("Orcs", 3, "Smash the graves", "Orcs", "Grog", "Undead", "The Grafter",
+                "Strange graves in the Orc hills: each gravestone raises Skeletons. Smash the graves, not just the bones. First to 10.");
+            m.Built = true;
+            m.PointsToWin = 10;
+            m.StartRound = 6;
+            // campaign doc: a gravestone summons a Skeleton when it comes round, rests a turn, and is Fast; it can be attacked (6 health)
+            m.Special["Gravestone"] = new UnitDef("Gravestone", "Undead", 1, false, 0, 0, 6, new[] { "Kennel Skeleton", "Fast" });
+            m.Art["Gravestone"] = ("BuildingArt/Undead T1", "#b0b0c0");
+            m.YouStart = new SideStart { Buildings = new[] { 3, 4 }, Units = new[] { "Grunt", "Grunt", "Grunt" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2 }, Units = new[] { "Gravestone", "Gravestone", "Gravestone", "Skeleton", "Skeleton", "Skeleton", "Skeleton", "Zombie", "Zombie" } };
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Skeleton", "Zombie" };   // campaign doc: keeps the graves covered, bodies first
+            m.Rules = r =>
+            {
+                r.Forbid = (p, a) => p.Index == 1 && p.Round < 8 && a.Kind == TurnActionKind.Buy && (a.Unit?.Name == "Lich" || a.Unit?.Name == "Demilich") ? "no Liches before round 8" : null;
+                r.Forbid = ForbidSellingSpecial(r.Forbid);
+            };
+            Camp(m, 2, "Flail Swinger", "Hedge Witch", "Fire Mephit");
+            Field(m, 3, "Cursed Ground");
+            Items(m, 4, "Golden Compass", "Whetstone", "Hexing Charm");
+            Event(m, 5, Sooner(1));
+            Merchant(m, 6, "Smoke Bombs", "Mystic Watch", "Talisman of Resolve");
+            Field(m, 7, "Fog");
+            Items(m, 8, "Elven Bread", "Scroll of Attack", "Mystic Watch");
+            Event(m, 9, ClearanceDay);
+            Camp(m, 10, "Battle Mage", "Plague Bearer", "Witch Doctor");
+            Field(m, 11, "Drill");
+            Items(m, 12, "Watchtower", "Cornucopia", "Golden Fleece");
+            Event(m, 13, Sooner(4));
+            Merchant(m, 14, "Great Attractor", "Ironshield", "Dragonbane");
+            Field(m, 15, "Open Plains");
+            Items(m, 16, "Getafixian Potion", "Golden Helm", "Ironshield");
+            Event(m, 17, BonusGold);
+            Camp(m, 18, "Oliphaunt", "Chimera", "Chimera");
+            Event(m, 19, Sooner(5));
+            Items(m, 20, "Terracotta Army", "Spear of Damocles", "Shroud of Turin");
+
+            Say(m, StoryWhen.Intro, "Grog", "Graves? In MY hills? Who's been burying things in Orc country?");
+            Say(m, StoryWhen.Intro, "The Grafter", "Burying? No, no, no. Planting. Every grave is a seed, and the harvest is coming.");
+            Say(m, StoryWhen.Intro, "Grog", "Then we smash the seeds. Each stone keeps raising Skeletons: break the stones, not just the bones!");
+            Say(m, StoryWhen.FirstWin, "The Grafter", "Tsk. So many good parts, wasted. I'll need more.");
+            Say(m, StoryWhen.FirstLoss, "Grog", "They come in crowds. Cleave and Sweep cut crowds, and Ranged units reach the graves sooner.");
+            Say(m, StoryWhen.Round, "The Grafter", "My Liches are awake now. What dies here, stands up again.", 8);
+            Say(m, StoryWhen.Victory, "The Grafter", "Smash my little garden, then. There are bigger ones. The Witch King's in the north... and Dracula stirs in the east.");
+            Say(m, StoryWhen.Victory, "Grog", "The dead are rising everywhere. Send riders to the duke. Tell the elves too, even if they don't listen.");
+            Say(m, StoryWhen.Defeat, "The Grafter", "Fertiliser. Lovely.");
+            return m;
+        }
+
+        /// <summary>A map's own units can't be sold on a selling day.</summary>
+        static Func<PlayerState, TurnAction, string> ForbidSellingSpecial(Func<PlayerState, TurnAction, string> inner) =>
+            (p, a) => a.Kind == TurnActionKind.Sell && a.Unit != null && a.Unit.Cost == 0 ? "a map's own unit isn't for sale" : inner?.Invoke(p, a);
 
         // ================================================================ Elves (the undead threat grows by their last map)
 

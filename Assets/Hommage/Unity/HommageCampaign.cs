@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hommage.Core.AI;
+using Hommage.Core.Economy;
+using Hommage.Core.Play;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Hommage.UnityUI
+{
+    /// <summary>
+    /// The campaign (user, 2 Jan 2027): 24 maps in 8 campaigns, replacing the tutorials (the Humans campaign is the new
+    /// tutorial). A map plays like a tutorial game: its story lines pop up as the speaker's tips, then its lesson tips; the
+    /// result opens the next map. Progress is kept on the device, like the tutorials'.
+    /// </summary>
+    public sealed partial class HommageApp
+    {
+        /// <summary>The first map: starting a skirmish before it asks whether to skip it (campaign doc).</summary>
+        const string FirstMap = "humans-1";
+        const string AllOpenKey = "hommage.campaign.allopen";
+
+        bool campaignWindow;
+        float campaignScroll = 1;
+
+        CampaignMap CurrentMap => tutorialOn ? Campaign.Named(tutorialId) : null;
+        bool MapWon(string id) => Progress(id) == 1;
+        /// <summary>Playtest switch: every built map open, whatever is won.</summary>
+        bool AllMapsOpen => PlayerPrefs.GetInt(AllOpenKey, 0) == 1;
+        bool MapOpen(CampaignMap m) => m.Built && (AllMapsOpen || Campaign.Open(m, MapWon));
+
+        void StartCampaignMap(CampaignMap m)
+        {
+            if (m == null || !m.Built) return;
+            tutorialOn = true;
+            tipsHidden = false;
+            tutorialId = m.Id;
+            tutorialSeen.Clear();
+            campaignWindow = tutorialsWindow = false;
+            gate = null;
+            heroIntro = false;
+            autoPlay = false;
+            session.StartCampaign(m, (ulong)DateTime.Now.Ticks, CampaignOpponent(m));
+        }
+
+        /// <summary>The map's enemy: its script, or the game AI of its level, inside the campaign wrapper.</summary>
+        IPlayerController CampaignOpponent(CampaignMap m)
+        {
+            IPlayerController ai;
+            switch (m.Level)
+            {
+                case EnemyLevel.Easy: ai = Level(Difficulty.EasyKnowledge, Difficulty.EasyValueShare, m.EnemyHero); break;
+                case EnemyLevel.Medium: ai = Level(Difficulty.MediumKnowledge, Difficulty.MediumValueShare, m.EnemyHero); break;
+                case EnemyLevel.Expert: ai = MakeExpert() ?? new ValueAI(valueTable, m.EnemyHero); break;
+                case EnemyLevel.Scripted: ai = null; break;
+                default: ai = new ValueAI(valueTable, m.EnemyHero); break;
+            }
+            return m.Opponent(ai ?? new TrivialAI());
+        }
+
+        // ------------------------------------------------------------ the campaign screen
+
+        void CampaignWindow()
+        {
+            void Close() { campaignWindow = false; Render(); }
+            var col = Modal("Campaign", portrait ? 880 : 1040, portrait ? 1400 : 820, Close);
+            col.spacing = 10;
+            var head = Ui.Row(col.transform, 10);
+            head.childForceExpandWidth = false;
+            Ui.Layout(head, prefH: 44, flexH: 0);
+            Ui.Layout(Ui.Title(head.transform, "Campaign", 28, Ui.Accent), flexW: 1);
+            var all = Ui.Btn(head.transform, AllMapsOpen ? "Playtest: all open ✓" : "Playtest: open all",
+                () => { PlayerPrefs.SetInt(AllOpenKey, AllMapsOpen ? 0 : 1); PlayerPrefs.Save(); Render(); }, Ui.Raised, 14);
+            Ui.Layout(all, prefW: 200, prefH: 44);
+            Ui.Layout(Ui.Btn(head.transform, "Close", Close, Ui.Raised, 16, sound: "close"), prefW: 96, prefH: 44);
+            Ui.Label(col.transform, "Eight campaigns of three maps each, starting with the Humans: the Humans campaign teaches the game. Each map has its own start, calendar and story. Progress is kept on this device.", 14, Ui.Muted);
+            var area = Ui.Node("List", col.transform);
+            Ui.Layout(area, flexH: 1, flexW: 1);
+            var list = ScrollColumn(area, 10, ref campaignScroll);
+            foreach (var c in Campaign.Order)
+            {
+                var maps = Campaign.For(c).ToList();
+                int won = maps.Count(m => MapWon(m.Id));
+                bool open = Campaign.Needs(c).All(n => MapWon(Campaign.For(n).Last().Id)) || AllMapsOpen;
+                var panel = Panel(list.transform, Color.Lerp(Ui.Panel2, Ui.FactionColor(c), 0.12f), 12, 6, "Campaign " + c);
+                string needs = Campaign.Needs(c).Length == 0 ? "" : $"  <size=13><color={Ui.MutedHex}>opens after {string.Join(" and ", Campaign.Needs(c))}</color></size>";
+                Ui.Label(panel.transform, $"<b>{c}</b>  <size=14>{won}/3 won</size>{(open ? "" : needs)}", 20, Ui.FactionColor(c));
+                foreach (var m in maps)
+                {
+                    var row = Ui.Row(panel.transform, 10);
+                    row.childForceExpandWidth = false;
+                    Ui.Layout(row, prefH: 64, flexH: 0);
+                    string status = MapWon(m.Id) ? $"<color={Ui.AccentHex}>✓ Won</color>" : !m.Built ? $"<color={Ui.MutedHex}>Coming soon</color>"
+                        : MapOpen(m) ? "<color=#e8c46a>Open</color>" : $"<color={Ui.MutedHex}>Locked</color>";
+                    var text = Ui.Label(row.transform, $"<b>{m.Number}. {m.Title}</b>  <size=13>{status}</size>\n<size=13>{m.YourHero} against {m.EnemyHero} ({m.Enemy}). {m.Blurb}</size>", 15, Ui.Ink);
+                    Ui.Layout(text, flexW: 1);
+                    if (MapOpen(m))
+                    {
+                        var mm = m;
+                        var play = Ui.Btn(row.transform, MapWon(m.Id) ? "Play again" : "Play", () => StartCampaignMap(mm), MapWon(m.Id) ? Ui.Raised : Ui.Accent, 16, sound: "confirm");
+                        if (!MapWon(m.Id)) play.GetComponentInChildren<Text>().color = Ui.Page;
+                        Ui.Layout(play, prefW: 130, prefH: 44);
+                    }
+                }
+            }
+        }
+
+        // ------------------------------------------------------------ story and lessons
+
+        /// <summary>The map's story lines as tips (the speaker's portrait beside them), then its lesson tips.</summary>
+        List<Tip> CampaignTips(CampaignMap m)
+        {
+            var tips = new List<Tip>();
+            var you = session.Player(session.Me);
+            var them = session.Player(session.Them);
+            int round = session.Round;
+            bool over = session.Phase == SessionPhase.FightOver;
+            foreach (var l in m.Story)
+            {
+                Func<bool> when;
+                switch (l.When)
+                {
+                    case StoryWhen.Intro: when = () => Buying && round == 1; break;
+                    case StoryWhen.Round: int r = l.Round; when = () => Buying && round == r; break;
+                    case StoryWhen.FirstWin: when = () => over && you.Points >= 1; break;
+                    case StoryWhen.FirstLoss: when = () => over && them.Points >= 1; break;
+                    default: continue;   // victory and defeat lines come with the result
+                }
+                tips.Add(new Tip("st:" + l.Id, l.Speaker, l.Text, when));
+            }
+            return tips;
+        }
+
+        /// <summary>What each map teaches (the Humans campaign is the tutorial), shown after the story, unless tips are hidden.</summary>
+        List<Tip> LessonTips(CampaignMap m)
+        {
+            var lessons = new List<Tip>();
+            var strategy = TipsFor(Tutorials.Strategy).Where(t => new[] { "calendar", "camp", "battlefield", "items", "daily", "merchant" }.Contains(t.Id))
+                .Select(t => new Tip("l:" + t.Id, t.Title, t.Text, t.When)).ToList();
+            switch (m.Id)
+            {
+                case "humans-1":
+                    lessons.AddRange(TipsFor(Tutorials.Basics).Where(t => t.Id != "goal").Select(t => new Tip("b:" + t.Id, t.Title, t.Text, t.When)));
+                    lessons.Add(new Tip("l:training", "A training match", "Only tiers 1, 2 and 4 today, and no Pairing buildings. Arthur normally builds in tier order; here he can go from tier 2 straight to tier 4.", () => Buying && session.Round == 2));
+                    break;
+                case "humans-2":
+                    lessons.Add(new Tip("l:leech", "Leech", "The Blood Priests have Leech: after each of their attacks they heal themselves. Kill them fast, or out-heal them: your own Priests heal your front line every turn.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
+                case "humans-3":
+                    lessons.Add(new Tip("l:wall", "The Wall", "Your Wall waits beside your deck and comes onto the table behind your first card (Shield). While it stands, every Orc attack has to target it. Strengthen it in the Build screen: 10 health for 5 gold, 15 for 10 more, 20 for 20 more.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:horde", "Raiders: Horde", "Bob's Berserkers, Wolf Riders and Warg Riders have Horde: copies fight stacked as one card. Sweep and Cleave hit several units of a stack at once.", () => Buying && session.Round >= 2));
+                    lessons.Add(new Tip("l:gold", "Gold on this map", "The Orcs get 2 × the round + 1 gold each round, you 1.5 × the round + 1. The Calendar shows each round's gold. Your Money Lender and Recruiting Hall are already built.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
+                case "elves-1":
+                    lessons.Add(new Tip("l:spotter", "Spotter", "While a Pegasus or Unicorn is on your table, your Longbowmen and Snipers have Hunter: they shoot tier 5 enemies first, wherever they stand. Smaug's Dragon is tier 5.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
+                case "elves-2":
+                    lessons.Add(new Tip("l:wild", "Wild magic", "Every unit on both sides starts each fight with one random buff (Strengthen, Toughen, Haste or Sunder) and one random debuff (Weak, Vulnerable, Burn, Blind or Slow). Immune units resist the debuff.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
+                default:
+                    lessons.AddRange(strategy);
+                    break;
+            }
+            return lessons;
+        }
+
+        /// <summary>The campaign's tip for now: a story line, a lesson, a new keyword, or at the end the result.</summary>
+        void CampaignTip(CampaignMap m)
+        {
+            if (session.Phase == SessionPhase.Setup) return;
+            if (session.Phase == SessionPhase.GameOver)
+            {
+                bool won = session.Game.Winner == session.Me;
+                foreach (var l in m.Story.Where(x => x.When == (won ? StoryWhen.Victory : StoryWhen.Defeat)))
+                    if (!tutorialSeen.Contains("st:" + l.Id)) { ShowTip("st:" + l.Id, l.Speaker, l.Text, "story", speaker: l.Speaker); return; }
+                CampaignResult(m, won);
+                return;
+            }
+            foreach (var tip in CampaignTips(m))
+                if (!tutorialSeen.Contains(tip.Id) && tip.When()) { ShowTip(tip.Id, tip.Title, tip.Text, "story", speaker: tip.Title); return; }
+            if (tipsHidden) return;
+            var lessons = LessonTips(m);
+            int index = 0;
+            foreach (var tip in lessons)
+            {
+                index++;
+                if (tutorialSeen.Contains(tip.Id) || !tip.When()) continue;
+                ShowTip(tip.Id, tip.Title, tip.Text, $"tip {index} of {lessons.Count}");
+                return;
+            }
+            if (m.Id != FirstMap && Buying) KeywordTip();
+        }
+
+        void CampaignResult(CampaignMap m, bool won)
+        {
+            if (won) SetProgress(m.Id, 1);
+            var next = won ? Campaign.NextAfter(m, MapWon) : null;
+            string text = won
+                ? $"{m.Label} is won." + (next != null && next.Built ? $" Next: {next.Label}." : next != null ? $" {next.Label} is coming soon." : " That's the whole campaign!")
+                : "Not this time. Try again: watch what they build, and listen to your hero.";
+            ShowTip("result", won ? "Victory" : "Defeat", text, won ? "won" : "lost", result: true);
+        }
+
+        void CampaignResultButtons(Transform row)
+        {
+            var m = CurrentMap;
+            bool won = session.Game.Winner == session.Me;
+            var next = won ? Campaign.NextAfter(m, MapWon) : m;
+            var back = Ui.Btn(row, "Campaign", () => { tutorialOn = false; NewGameClicked(); campaignWindow = true; Render(); }, Ui.Raised, 15);
+            Ui.Layout(back, flexW: 1, prefH: 40 * Ui.TextScale);
+            if (next != null && next.Built)
+            {
+                var go = Ui.Btn(row, won ? $"Next: {next.Title}" : "Try again", () => StartCampaignMap(next), Ui.Accent, 16, sound: "confirm");
+                go.GetComponentInChildren<Text>().color = Ui.Page;
+                Ui.Layout(go, flexW: 2, prefH: 40 * Ui.TextScale);
+            }
+        }
+
+        // ------------------------------------------------------------ the map's own purchases (the Wall)
+
+        void MapTile(Transform parent, PlayerState you, MapRules map)
+        {
+            var mine = map.Actions.Where(a => a.Seat == you.Index).ToList();
+            if (mine.Count == 0) return;
+            var next = mine.FirstOrDefault(a => a.Blocked(you) == null);
+            var wall = you.Army.FirstOrDefault(u => u.Wall);
+            string status = wall != null ? $"{wall.Name}: {wall.Health} health." + (next != null ? $" Next: {next.Label}, {next.Cost(you)} gold." : " Fully built.") : "";
+            string hover = "<b>The Wall</b>: while it stands, every enemy attack has to target it.\n" + string.Join("\n", mine.Select(a => $"{(a.Blocked(you) == "already built" ? "✓" : "·")} {a.Label}: {a.Cost(you)} gold"));
+            BuildingTile(parent, "<b>The Wall</b>", status, CardView.ArtFor(wall?.Name ?? "Wall"), true, "W", next == null,
+                next == null ? null : TurnAction.Map(next.Id), next == null ? "Build" : "Strengthen", "Fully built", hover);
+        }
+
+        // ------------------------------------------------------------ card art for a map's units
+
+        Game artGame;
+
+        /// <summary>Card pictures for this game: a map's altered and special units (tinted), and Dracula's Reapers and Grims
+        /// as the Vampire and Vampire Lord (campaign plan Q9).</summary>
+        void ApplyArtAliases()
+        {
+            if (session.Game == artGame) return;
+            artGame = session.Game;
+            CardView.Aliases.Clear();
+            if (session.Game == null) return;
+            if (session.Map != null)
+                foreach (var kv in session.Map.Art)
+                    CardView.Aliases[kv.Key] = (kv.Value.art, kv.Value.tint != null && ColorUtility.TryParseHtmlString(kv.Value.tint, out var c) ? c : Color.white);
+            if (session.Game.Players.Any(p => p.Hero?.Name == "Dracula"))
+            {
+                CardView.Aliases["Reaper"] = ("Vampire", Color.white);
+                CardView.Aliases["Grim"] = ("Vampire Lord", Color.white);
+            }
+        }
+    }
+}
