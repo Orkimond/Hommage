@@ -742,7 +742,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r0101c-df";   // 1 Jan: Dungeon and Fortress (branch dungeon-fortress). 31 Dec: Inferno joins the main build (r3112a); the Order of Fire gets Burn through Immune (r3112b); Mages buff rework, Sunder, Flying reaches the front 3 (r3112c)
+        const string RulesVersion = "r0101d-df";   // 1 Jan: Dungeon and Fortress (branch dungeon-fortress). 31 Dec: Inferno joins the main build (r3112a); the Order of Fire gets Burn through Immune (r3112b); Mages buff rework, Sunder, Flying reaches the front 3 (r3112c)
 
         void PollOnline()
         {

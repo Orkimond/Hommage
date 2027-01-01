@@ -98,6 +98,21 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void Retreat_AfterAWaitingStrike_BeforeTheNewCardActs()   // user, 1 Jan
+        {
+            // Dungeon plays first: the Harpy (on top by Tunnels) has no target and waits, with the Shield Minotaur behind it
+            var f = new Fight(new[] { U("Harpy", 1, 3, "Retreat"), U("Mino", 0, 9, "Shield") }, new[] { U("Hitter", 3, 30) }, 0, new SeededRng(1),
+                bonuses: new[] { new FightBonus { Tunnels = 1 }, null });
+            f.Step();
+            Assert.That(QueueNames(f, 0), Is.EqualTo(new[] { "Harpy", "Mino" }));
+            f.Step();   // the enemy's first card: the waiting Harpy strikes it and retreats, then the new card hits the Minotaur
+            Assert.That(Find(f, "Hitter").Health, Is.EqualTo(30 - 1));
+            Assert.That(f.Sides[0].Deck.Select(u => u.Def.Name), Is.EqualTo(new[] { "Harpy" }), "it slipped back");
+            Assert.That(Find(f, "Harpy").Health, Is.EqualTo(3), "untouched");
+            Assert.That(Find(f, "Mino").Health, Is.EqualTo(9 - 3));
+        }
+
+        [Test]
         public void Labyrinth_RetreatTwice_AndFirstStrikeForTwoAttacks()   // user, 1 Jan: replaces Toughen 2 on a retreat
         {
             foreach (bool maze in new[] { false, true })

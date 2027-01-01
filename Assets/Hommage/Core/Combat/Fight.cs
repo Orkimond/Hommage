@@ -435,8 +435,12 @@ namespace Hommage.Core.Combat
                     {
                         Emit(FightEventType.WaitingStrikes, w, u);
                         var waitingStack = w.Stack();
+                        int struckBefore = waitingStack.Sum(m => m.AttacksMade);
                         ResolveAttacks(w, n, u);
                         foreach (var member in waitingStack.Skip(1)) if (member.IsAlive) ResolveAttacks(member, member.Def.AttackCount, u);
+                        // Its turn ends with this strike, so a Retreat unit retreats now, before the new card acts (user, 1 Jan: a
+                        // striker played first, with the Shield Minotaur out, had no target, waited and was then killed in front)
+                        if (waitingStack.Sum(m => m.AttacksMade) > struckBefore) TryRetreat(waitingStack);
                     }
                     Activate(u, allowDead: true, played);
                 }
