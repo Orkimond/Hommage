@@ -34,6 +34,9 @@ namespace Hommage.Core.Sim
             public List<(string name, Func<IPlayerController> make)> Opponents;
             /// <summary>Train only these factions (null = all), e.g. an Elves-focused run.</summary>
             public string[] OnlyFactions;
+            /// <summary>1 Jan (faster retrains): each faction-generation plays only this many of the Opponents, drawn at random from
+            /// its seed, so the parent and every candidate meet the same ones (0 = all of them).</summary>
+            public int OpponentSample;
             /// <summary>Opponent faction played <see cref="FocusGames"/> times as often (e.g. extra games against Elves).</summary>
             public string FocusOpponent;
             public int FocusGames = 3;
@@ -73,9 +76,7 @@ namespace Hommage.Core.Sim
         public static double[] ScoreAll(GameData data, ValueTable table, FactionDef faction, IList<FactionValues> candidates, ulong seed, Settings s)
         {
             var tables = candidates.Select(c => { var t = table.Clone(); t.Factions[faction.Name] = c; return t; }).ToList();
-            var opponents = s.Opponents != null
-                ? s.Opponents.Select(o => o.make).ToArray()
-                : new Func<IPlayerController>[] { () => new ValueAI(table), () => new TrivialAI() };
+            var opponents = Sampled(s, seed) ?? new Func<IPlayerController>[] { () => new ValueAI(table), () => new TrivialAI() };
             var games = new List<(FactionDef other, Func<IPlayerController> opp, int seat, ulong seed)>();
             int k = 0;
             foreach (var other in data.Factions)
@@ -107,15 +108,29 @@ namespace Hommage.Core.Sim
             return result;
         }
 
+        /// <summary>The opponents for one faction-generation: all of Settings.Opponents, or OpponentSample of them drawn from the seed
+        /// (null without Opponents).</summary>
+        static Func<IPlayerController>[] Sampled(Settings s, ulong seed)
+        {
+            if (s.Opponents == null) return null;
+            var all = s.Opponents.Select(o => o.make).ToList();
+            if (s.OpponentSample <= 0 || s.OpponentSample >= all.Count) return all.ToArray();
+            var rng = new SeededRng(seed ^ 0x2545F4914F6CDD1DUL);
+            for (int i = 0; i < s.OpponentSample; i++)   // partial Fisher-Yates: the first OpponentSample places
+            {
+                int j = i + rng.Next(all.Count - i);
+                (all[i], all[j]) = (all[j], all[i]);
+            }
+            return all.Take(s.OpponentSample).ToArray();
+        }
+
         /// <summary>Win share of <paramref name="candidate"/> (playing <paramref name="faction"/>) over a fixed set of games.</summary>
         public static double Score(GameData data, ValueTable table, FactionDef faction, FactionValues candidate, ulong seed, Settings s)
         {
             var mine = table.Clone();
             mine.Factions[faction.Name] = candidate;
             var me = new ValueAI(mine, "candidate");
-            var opponents = s.Opponents != null
-                ? s.Opponents.Select(o => o.make).ToArray()
-                : new Func<IPlayerController>[] { () => new ValueAI(table), () => new TrivialAI() };
+            var opponents = Sampled(s, seed) ?? new Func<IPlayerController>[] { () => new ValueAI(table), () => new TrivialAI() };
             double points = 0;
             int games = 0;
             int k = 0;

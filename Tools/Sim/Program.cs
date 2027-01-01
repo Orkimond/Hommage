@@ -126,6 +126,9 @@ namespace Hommage.Tools
                     case "--seat-b": SeatB = Next().ToLowerInvariant(); break;
                     case "--ann-dir": AnnDir = Next(); break;
                     case "--train-factions": TrainFactions = Next().Split(','); break;
+                    case "--league-sample": LeagueSample = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // 1 Jan: --retrain-main against a random K of the league per faction-generation
+                    case "--retrain-games": RetrainGames = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // 1 Jan: --retrain-main games per (faction, opponent, seat)
+                    case "--no-diag": NoDiag = true; break;   // 1 Jan: skip the main/bank printout after --retrain-main
                     case "--book-pairs": BookPairs = Next(); break;   // own | vs | both (with --strategies and --train-factions)
                     case "--focus-opponent": FocusOpponent = Next(); break;
                     case "--lookahead": LookaheadList = Next().Split(',').Select(s => s.Split(':').Select(t => int.Parse(t, CultureInfo.InvariantCulture)).ToArray()).ToArray(); break;   // depth[:variations[:rollouts]]
@@ -526,12 +529,13 @@ namespace Hommage.Tools
             }
             Console.WriteLine($"Retraining main AI for {gens} generations against {league.Count} bank AIs [{DateTime.Now:HH:mm}]");
             var main = Hommage.Core.Sim.ValueTuner.Tune(Data(), values, new Hommage.Core.Sim.ValueTuner.Settings
-                { Generations = gens, Candidates = 24, GamesPerMatch = TrainFactions != null ? 4 : 2, Seed = 4242, Opponents = league, OnlyFactions = TrainFactions, FocusOpponent = FocusOpponent },
+                { Generations = gens, Candidates = 24, GamesPerMatch = RetrainGames > 0 ? RetrainGames : TrainFactions != null ? 4 : 2, Seed = 4242, Opponents = league,
+                  OnlyFactions = TrainFactions, FocusOpponent = FocusOpponent, OpponentSample = LeagueSample },
                 s => { if (s.StartsWith($"gen {gens} ")) Console.WriteLine("   " + s); });
             File.WriteAllText(ValuesPath(root), main.ToJson(Data()));
             var tag = "r" + DateTime.Now.ToString("MMddHHmm", CultureInfo.InvariantCulture) + "-main";
             if (ValuesFile == null) File.WriteAllText(Path.Combine(root, "Assets/Hommage/Data/AILeague", tag + ".json"), main.ToJson(Data()));
-            foreach (var seed in new ulong[] { 777, 31337 })
+            foreach (var seed in NoDiag ? new ulong[0] : new ulong[] { 777, 31337 })
                 foreach (var (label, make) in new (string, Func<IPlayerController>)[] {
                     ("main", () => new Hommage.Core.AI.ValueAI(main)),
                     ("bank", () => new Hommage.Core.AI.LeagueAI(league)) })
@@ -888,6 +892,10 @@ namespace Hommage.Tools
             return () => new Hommage.Core.AI.NeuralAI(brain, annBase) { Book = book, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = values };
         }
         static string[] TrainFactions;
+        /// <summary>Faster retrains (1 Jan): league AIs per faction-generation (0 = all), games per match (0 = 2, or 4 with
+        /// --train-factions), and no main/bank printout after --retrain-main.</summary>
+        static int LeagueSample, RetrainGames;
+        static bool NoDiag;
         /// <summary>--strategies with --train-factions: own = those factions' heroes' plans; vs = every other hero's plans against
         /// them (no network trained); both.</summary>
         static string BookPairs = "own";
