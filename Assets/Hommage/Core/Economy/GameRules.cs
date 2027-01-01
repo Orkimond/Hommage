@@ -128,7 +128,11 @@ namespace Hommage.Core.Economy
         public int GuildT3From { get; set; } = 6;
         public int GuildT5From { get; set; } = 14;
         /// <summary>Mercenary Guild hires a round (0 = as many as you like, the user's choice; sim: --rule GuildHiresPerRound=1).</summary>
-        public int GuildHiresPerRound { get; set; } = 1;   // user, 28 Dec: one a round (it was unlimited)
+        public int GuildHiresPerRound { get; set; } = 0;   // user, 28 Dec: one a round (it was unlimited); 1 Jan (user): as many as you like again
+        /// <summary>Mercenary Guild in three levels (user, 1 Jan): I = 2 offers of T1.5 mercenaries and +1 gold a turn; II = a third offer,
+        /// T3.5 mercenaries, T1.5 mercenaries fight in pairs; III = a fourth offer, T5.5, T3.5 pairs. Offers cost +0/+1/+2/+3. Each level
+        /// costs 1 less for every other building you own. False: the 28 Dec Guild (one level, T3.5 from round 6, T5.5 from 14).</summary>
+        public bool GuildInLevels { get; set; } = true;
         /// <summary>Mercenary Guild (user, 28 Dec): how many mercenaries it offers (at most 3), and the gold more each newer one
         /// costs (2 offers at +0 and +1).</summary>
         public int GuildSlots { get; set; } = 2;
@@ -166,7 +170,7 @@ namespace Hommage.Core.Economy
         public bool HallRandom { get; set; } = true;
         /// <summary>Bank: the most one deposit can be, the rounds until it comes back, what it is multiplied by, deposits at once.</summary>
         public int BankMaxDeposit { get; set; } = 5;
-        public int BankDelay { get; set; } = 3;
+        public int BankDelay { get; set; } = 4;   // 1 Jan (user): a whole extra round to pay back (was 3)
         public int BankMultiplier { get; set; } = 2;
         public int BankDepositsAtOnce { get; set; } = 1;
         /// <summary>Organ Harvester: +1 gold for this many enemy deaths in your fights.</summary>

@@ -226,6 +226,8 @@ namespace Hommage.Core.AI
                 case Extras.Mine: return new Ramp(13, 2, 2, 15);
                 case Extras.BoneMasonry: return new Ramp(11, 1, 2, 15);      // 28 Dec
                 case Extras.MercenaryGuild: return new Ramp(13, 2, 2, 15);
+                case Extras.MercenaryGuild + " II": return new Ramp(12, 2, 2, 15);    // 1 Jan: starting guesses, training refines them
+                case Extras.MercenaryGuild + " III": return new Ramp(12, 2, 2, 16);
                 case Extras.CrystalCavern: return new Ramp(11, 1, 2, 15);
                 case DepositKey: return new Ramp(2.0, 0, 8, 17);
                 case CrystalKey: return new Ramp(2.25, 0, 7, 16);

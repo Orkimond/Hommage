@@ -294,8 +294,8 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = Ballista, Faction = "Humans", Requires = Workshop, Machine = true, DefaultCost = 2 /* user, 30 Dec: every machine starts at 2 */, Description = "Each fight, the first enemy left on 1 health after being attacked is shot and killed (one enemy for each Ballista you have)." },
             new ExtraDef { Name = FirstAidTent, Faction = "Humans", Requires = Workshop, Machine = true, DefaultCost = 2 /* user, 30 Dec */, Description = "Each fight, the first of your units injured but not killed by an attack is healed 1 (one unit for each Tent you have)." },
             new ExtraDef { Name = Catapult, Faction = "Humans", Requires = Workshop, Machine = true, DefaultCost = 2 /* user, 30 Dec: every machine starts at 2 (then 3, 4 ...) */, Description = "A card shuffled into your deck. When it comes up it hits the enemy's front unit for 1 with Sweep, then leaves the fight (One Use). Fast: your next card plays straight after it, in the same turn." },
-            new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 7, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3; 3 rounds after that the Longbowman line too (T1-T4)." },
-            new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 14, Description = "Lets you buy potions for each fight." },
+            new ExtraDef { Name = TreeOfLife, Faction = "Elves", DefaultCost = 8 /* 1 Jan (user): was 7 */, Description = "Grows: T1 units +1 health; 3 rounds later T1-T2; 3 rounds after that T1-T3; 3 rounds after that the Longbowman line too (T1-T4)." },
+            new ExtraDef { Name = PotionTent, Faction = "Orcs", DefaultCost = 12 /* 1 Jan (user): was 14 */, Description = "Lets you buy potions for each fight." },
             new ExtraDef { Name = Bloodlust, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 5, Description = "This fight: all your units +1 attack against injured enemies." },
             new ExtraDef { Name = Bigness, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 8, Description = "This fight: all your units +1 health." },
             new ExtraDef { Name = Bravery, Faction = "Orcs", Requires = PotionTent, Potion = true, DefaultCost = 3, Description = "This fight: all your units have Giant Slayer 1." },
@@ -321,14 +321,15 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = MoneyLender, Faction = "Humans", FactionEconomy = true, DefaultCost = 8,   // user, 28 Dec: 8, repaid 2 rounds later
                 Description = "+1 gold per turn. Take a loan of gold equal to the round number (one at a time): two rounds later you lose gold equal to that round's number; what you can't pay then comes off the round after." },
             new ExtraDef { Name = Bank, Faction = "Elves", FactionEconomy = true, DefaultCost = 10,   // user, 28 Dec: 10
-                Description = "+1 gold per turn. Deposit up to 5 gold (one deposit at a time): 3 rounds later you get it back doubled." },
+                Description = "+1 gold per turn. Deposit up to 5 gold (one deposit at a time): 4 rounds later you get it back doubled." },   // 1 Jan (user): 4 rounds (was 3)
             // Bone Masonry (user, 28 Dec; was the Organ Harvester): corpses, and they pay for buildings.
             new ExtraDef { Name = BoneMasonry, Faction = "Undead", FactionEconomy = true, DefaultCost = 11,
                 Description = "+1 gold per turn. Holds up to 30 corpses (1 for each enemy unit that dies in your fights). Corpses pay for any building: 5 corpses = 1 gold." },
             // Mercenary Guild (user, 28 Dec; was the Mine): three mercenaries on offer, rotating down in price.
             // 28 Dec (user, after measuring: unlimited hires at -2/-1 put Orcs at 84%): full price, one a round, 16 gold.
-            new ExtraDef { Name = MercenaryGuild, Faction = "Orcs", FactionEconomy = true, DefaultCost = 14,   // 29 Dec (user): 14
-                Description = "+1 gold per turn. Offers 2 mercenaries, the older at its price and the newer at 1 gold more; hire one a round. Each round the older leaves and a new one arrives. T1.5 mercenaries, T3.5 from round 6, T5.5 from round 14." },
+            // 1 Jan (user): three levels (15/20/25, each 1 less for every other building you own); II and III come last in this list
+            new ExtraDef { Name = MercenaryGuild, Faction = "Orcs", FactionEconomy = true, DefaultCost = 15,   // 29 Dec (user): 14; 1 Jan: 15
+                Description = "Level 1: +1 gold per turn. Offers 2 T1.5 mercenaries, the older at its price and the newer at 1 gold more; hire as many as you like. Each round the oldest leaves, the rest move down, and new ones fill the empty places. Costs 1 less for every other building you own." },
             // Crystal Cavern (user, 28 Dec): no more crystals; skipped camps and merchants are frozen here. 9 gold.
             new ExtraDef { Name = CrystalCavern, Faction = "Mages", FactionEconomy = true, DefaultCost = 6,   // user, 28 Dec: 9 -> 7 -> 6
                 Description = "+1 gold per turn. Skip a mercenary camp or the merchant and its offer is frozen here: choose from it later, 1 gold cheaper for each round it has been frozen." },
@@ -342,14 +343,23 @@ namespace Hommage.Core.Economy
                 Description = "+1 gold per turn. Stolen plans: your unit building or upgrade building for a tier costs 2 less if your opponent already has theirs." },
             new ExtraDef { Name = ScarPit, Faction = "Fortress", DefaultCost = 8, Description = "After each fight, one random unit of yours that was damaged and survived gains 1 health for the rest of the game. Each unit can gain this once." },
             new ExtraDef { Name = TollCauseway, Faction = "Fortress", FactionEconomy = true, DefaultCost = 9, Description = "+1 gold per turn, and 1 more after a fight you lose." },
+            // Orcs (user, 1 Jan): the Mercenary Guild's levels II and III, last so the others keep their places
+            new ExtraDef { Name = MercenaryGuild + " II", Faction = "Orcs", Requires = MercenaryGuild, DefaultCost = 20,
+                Description = "Level 2: a third offer (at 2 gold more), T3.5 mercenaries join the offers, and your T1.5 mercenaries fight in pairs. Costs 1 less for every other building you own." },
+            new ExtraDef { Name = MercenaryGuild + " III", Faction = "Orcs", Requires = MercenaryGuild + " II", DefaultCost = 25,
+                Description = "Level 3: a fourth offer (at 3 gold more), T5.5 mercenaries join the offers, and your T3.5 mercenaries fight in pairs. Costs 1 less for every other building you own." },
         };
+        /// <summary>The Mercenary Guild's levels in order (Orcs, user 1 Jan).</summary>
+        public static readonly string[] MercGuildLevels = { MercenaryGuild, MercenaryGuild + " II", MercenaryGuild + " III" };
         /// <summary>The factions whose extras the judge reads in its tails, not its main inputs.</summary>
         static readonly HashSet<string> TailFactionNames = new HashSet<string> { "Inferno", "Dungeon", "Fortress" };
 
         /// <summary>The extras the Hard AI's judge reads in its original inputs block (all but the economy buildings, which come last).</summary>
         // the Potion of Resistance (30 Dec) is left out, so the judge keeps its inputs (a potion lasts one fight; the judge sees between rounds);
         // Inferno's extras are read in the judge's tail
-        public static readonly IReadOnlyList<ExtraDef> JudgeOrder = All.Where(e => !e.FactionEconomy && e.Name != Resistance && !TailFactionNames.Contains(e.Faction ?? "")).ToList();
+        // the Mercenary Guild's levels II and III (1 Jan) are left out too, so the judge keeps its inputs
+        public static readonly IReadOnlyList<ExtraDef> JudgeOrder = All.Where(e => !e.FactionEconomy && e.Name != Resistance && !e.Name.StartsWith(MercenaryGuild + " ")
+            && !TailFactionNames.Contains(e.Faction ?? "")).ToList();
         /// <summary>The faction economy buildings, in order.</summary>
         public static readonly IReadOnlyList<ExtraDef> EconomyBuildings = All.Where(e => e.FactionEconomy).ToList();
         /// <summary>This faction's economy building (null if none).</summary>

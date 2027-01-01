@@ -168,7 +168,7 @@ namespace Hommage.Core.Economy
         /// <summary>1 = alone, 2 = pair, 3 = triple: Horde units always pair, and make triples once their tier's pairing building is built.</summary>
         public static int StackSizeFor(PlayerState p, UnitDef u)
         {
-            if (u.IsMercenary) return 1;   // mercenaries are never paired
+            if (u.IsMercenary) return p.MercenaryPaired(u) ? 2 : 1;   // mercenaries pair only through the Mercenary Guild's levels II and III (1 Jan)
             bool tierPaired = IsPaired(p, u);
             return u.Horde ? (tierPaired ? 3 : 2) : (tierPaired ? 2 : 1);
         }
@@ -271,6 +271,7 @@ namespace Hommage.Core.Economy
                     case UniqueEffect.HotBurn: b.HotBurn = true; break;
                     case UniqueEffect.Labyrinth: b.Labyrinth = true; break;
                     case UniqueEffect.BloodObelisk: b.BloodObelisk = true; break;
+                    case UniqueEffect.CouncilOak: b.CouncilOak = true; break;
                 }
             return b;
         }

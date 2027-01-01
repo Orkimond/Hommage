@@ -186,7 +186,7 @@ namespace Hommage.Core.Economy
             ? Math.Max(0, Math.Min(price, Corpses / Math.Max(1, rules.MasonryCorpsesPerGold))) : 0;
 
         // ---------- Mercenary Guild (Orcs, user 28 Dec) ----------
-        public const int GuildSlotCount = 3;
+        public const int GuildSlotCount = 4;   // 1 Jan: 4 with the Guild's level III
         readonly UnitDef[] guildSlots = new UnitDef[GuildSlotCount];
         /// <summary>The Guild's offers: [0] 2 gold off (it leaves next round), [1] 1 off, [2] full price (null: empty).</summary>
         public IReadOnlyList<UnitDef> GuildSlots => guildSlots;
@@ -228,14 +228,27 @@ namespace Hommage.Core.Economy
         public int GuildPrice(int slot) => slot < 0 || slot >= GuildOffers || guildSlots[slot] == null ? 0
             : Math.Max(1, guildSlots[slot].Cost - rules.GuildDiscount * (GuildOffers - 1 - slot) + rules.GuildMarkup * slot);
         /// <summary>How many offers the Guild has (GameRules.GuildSlots, 1-3): [0] the oldest, leaving next round ... the newest.</summary>
-        public int GuildOffers => Math.Max(1, Math.Min(GuildSlotCount, rules.GuildSlots));
+        public int GuildOffers => rules.GuildInLevels ? Math.Max(1, Math.Min(GuildSlotCount, 1 + MercGuildLevel)) : Math.Max(1, Math.Min(GuildSlotCount, rules.GuildSlots));
+        /// <summary>Mercenary Guild level (0-3; Orcs, user 1 Jan).</summary>
+        public int MercGuildLevel => Extras.MercGuildLevels.Count(HasExtra);
+        /// <summary>The Guild's levels II and III (user, 1 Jan): T1.5 mercenaries fight in pairs from level II, T3.5 from level III.</summary>
+        public bool MercenaryPaired(UnitDef u) => rules != null && rules.GuildInLevels && u.IsMercenary && (u.Tier == 1 && MercGuildLevel >= 2 || u.Tier == 3 && MercGuildLevel >= 3);
+        /// <summary>The Mercenary Guild's levels (user, 1 Jan): 1 gold less for every other building you own (unit, upgrade, faction and
+        /// extra buildings; not the free tier 1 building, potions, machines or the Guild's own levels).</summary>
+        public int OtherBuildingsOwned => Tiers.Count(t => t != Faction.Lines[0].Tier && building[t]) + Tiers.Count(t => upgradeBuilding[t])
+            + Enumerable.Range(1, FactionBuildings.Count).Count(k => factionBuilding[k])
+            + extras.Count(n => !Extras.MercGuildLevels.Contains(n) && Extras.Named(n) is ExtraDef e && !e.Potion && !e.Machine);
         /// <summary>The mercenaries the Guild can show in a round: T1.5, T3.5 from round 6, T5.5 from round 14.</summary>
         public static IEnumerable<UnitDef> GuildPool(int round, GameRules rules) => Mercenaries.ForTier(1)
             .Concat(round >= rules.GuildT3From ? Mercenaries.ForTier(3) : Enumerable.Empty<UnitDef>())
             .Concat(round >= rules.GuildT5From ? Mercenaries.ForTier(5) : Enumerable.Empty<UnitDef>());
+        /// <summary>The Guild in levels (user, 1 Jan): T1.5 mercenaries from level I, T3.5 from level II, T5.5 from level III.</summary>
+        public static IEnumerable<UnitDef> GuildPoolForLevel(int level) => Mercenaries.ForTier(1)
+            .Concat(level >= 2 ? Mercenaries.ForTier(3) : Enumerable.Empty<UnitDef>())
+            .Concat(level >= 3 ? Mercenaries.ForTier(5) : Enumerable.Empty<UnitDef>());
         UnitDef GuildDraw(int round)
         {
-            var pool = GuildPool(round, rules).Where(m => !guildSlots.Contains(m)).ToList();
+            var pool = (rules.GuildInLevels ? GuildPoolForLevel(MercGuildLevel) : GuildPool(round, rules)).Where(m => !guildSlots.Contains(m)).ToList();
             return pool.Count == 0 || guildRng == null ? null : pool[guildRng.Next(pool.Count)];
         }
         /// <summary>Built: all three offers at once.</summary>
@@ -248,6 +261,14 @@ namespace Hommage.Core.Economy
             if (!HasExtra(Extras.MercenaryGuild)) return;
             if (rules.GuildArrivalEvery > 1 && (round - ExtraBuiltRound(Extras.MercenaryGuild)) % rules.GuildArrivalEvery != 0) return;
             int n = GuildOffers;
+            if (rules.GuildInLevels)
+            {
+                // user, 1 Jan: the left-most (oldest) leaves, the rest move down in order, and new ones fill every empty place
+                var stay = guildSlots.Skip(1).Take(n - 1).Where(m => m != null).ToList();
+                for (int i = 0; i < GuildSlotCount; i++) guildSlots[i] = i < stay.Count ? stay[i] : null;
+                FillGuild(round);
+                return;
+            }
             for (int i = 0; i < n - 1; i++) guildSlots[i] = guildSlots[i + 1];
             guildSlots[n - 1] = null;
             guildSlots[n - 1] = GuildDraw(round);
@@ -307,6 +328,7 @@ namespace Hommage.Core.Economy
             if (e.Machine) c += ExtraCount(name);   // each machine 1 dearer for every one of its kind you have (user, 30 Dec)
             if (Hero != null && Hero.ExtraCostDelta.TryGetValue(name, out int d)) c += d;   // e.g. Archmagus: Guild levels cheaper
             if (!e.Potion && HasExtra(Extras.Mine)) c -= rules.MineDiscount;   // Mine: buildings 1 less
+            if (rules.GuildInLevels && Extras.MercGuildLevels.Contains(e.Name)) c -= OtherBuildingsOwned;   // Mercenary Guild (user, 1 Jan)
             if (CompassBuilding(e) && HasItem(i => i.Compass)) c -= 1;   // Golden Compass
             return Math.Max(1, c);
         }
@@ -943,7 +965,11 @@ namespace Hommage.Core.Economy
                         if (!extras.Contains(a.Extra)) extraBuiltRound[a.Extra] = round;   // the first one's round
                         extras.Add(a.Extra);
                         if (string.Equals(a.Extra, Extras.RecruitingHall, StringComparison.OrdinalIgnoreCase)) hallNext = 0;
-                        if (string.Equals(a.Extra, Extras.MercenaryGuild, StringComparison.OrdinalIgnoreCase)) FillGuild(round);
+                        if (Extras.MercGuildLevels.Contains(a.Extra))   // 1 Jan: each level opens another offer (hired places wait for the next round)
+                        {
+                            if (a.Extra == Extras.MercenaryGuild) FillGuild(round);
+                            else if (guildSlots[GuildOffers - 1] == null) guildSlots[GuildOffers - 1] = GuildDraw(round);
+                        }
                         if (string.Equals(a.Extra, Extras.SoulExchange, StringComparison.OrdinalIgnoreCase)) OpenSoulMarket();
                     }
                     return;

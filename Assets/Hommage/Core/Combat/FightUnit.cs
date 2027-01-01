@@ -90,6 +90,8 @@ namespace Hommage.Core.Combat
         public int BurnHeld { get; internal set; }
         /// <summary>One-off attack bonus for the next attack (Scroll of Attack).</summary>
         public int NextAttackBonus { get; internal set; }
+        /// <summary>Council Oak (Elves, user 1 Jan): +1 attack for the fight, as the first unit of its tier played.</summary>
+        public int OakAttack { get; internal set; }
         /// <summary>Dungeon (1 Jan): it has retreated this fight.</summary>
         public bool Retreated => Retreats > 0;
         /// <summary>Dungeon (1 Jan): how often it has retreated this fight (Retreat works once a fight, twice with the Labyrinth).</summary>
@@ -229,6 +231,9 @@ namespace Hommage.Core.Combat
         /// <summary>Heroes: Nightblade Ysra (First Strike hits apply Vulnerable 1), Mazewarden Torvak (Minotaurs +1 attack while a
         /// retreated unit waits in the deck).</summary>
         public bool FirstBlood, MazeMinotaurs;
+        /// <summary>Council Oak (Elves, user 1 Jan; replaced the Ambush Grove): the first unit of each tier this side plays each fight
+        /// gets +1 attack and +1 health for that fight.</summary>
+        public bool CouncilOak;
         /// <summary>Blood Obelisk (Fortress): every unit can enrage (+1 at most for those without Enrage); Enrage units heal 1 the
         /// first time they enrage each fight.</summary>
         public bool BloodObelisk;

@@ -277,7 +277,7 @@ namespace Hommage.Core.Tests
             Assert.That((T.Data.Unit("Lich").Line.BuildingCost, T.Data.Unit("Demilich").Line.UpgradeBuildingCost), Is.EqualTo((8, 16)));
             var r = new GameRules();
             Assert.That((r.FactionBuildingCosts["Orcs:1"], r.FactionBuildingCosts["Orcs:2"]), Is.EqualTo((10, 11)));
-            Assert.That(Extras.Cost(r, Extras.Named(Extras.MercenaryGuild)), Is.EqualTo(14));
+            Assert.That(Extras.Cost(r, Extras.Named(Extras.MercenaryGuild)), Is.EqualTo(15), "1 Jan (user): level I of three, 15");
         }
     }
 }

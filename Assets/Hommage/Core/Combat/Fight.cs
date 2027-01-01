@@ -89,6 +89,50 @@ namespace Hommage.Core.Combat
         /// <summary>Sim counters: retreats made.</summary>
         public static long RetreatCount;
         readonly bool[] frenzyDone = new bool[2], firstRetreatDone = new bool[2];
+        // ---------- Elves (user, 1 Jan) ----------
+        /// <summary>Fellowship needs units of this many different tiers on the table (the user: all 5).</summary>
+        public static int FellowshipTiers = 5;
+        /// <summary>Council Oak: the tiers each side has played this fight.</summary>
+        readonly HashSet<int>[] oakTiers = { new HashSet<int>(), new HashSet<int>() };
+
+        /// <summary>Council Oak: the first card of each tier a side plays each fight gets +1 attack and +1 health (a pair, all of it).</summary>
+        void OakOnPlay(FightSide p, FightUnit top)
+        {
+            if (top == null || top.Summoned || top.Def.OneUse || !(Bonus(p.Index)?.CouncilOak ?? false)) return;
+            if (!oakTiers[p.Index].Add(top.Def.Tier)) return;
+            foreach (var m in top.Stack())
+            {
+                m.OakAttack += 1;
+                m.MaxHealth += 1;
+                if (m.IsAlive) m.Health += 1;
+            }
+        }
+
+        /// <summary>Fellowship: this side has living units of FellowshipTiers different tiers (1-5) on the table.</summary>
+        bool FellowshipOn(int side)
+        {
+            int mask = 0;
+            foreach (var q in sides[side].Queue)
+                foreach (var m in q.Stack())
+                    if (m.IsAlive && m.Def.Tier >= 1 && m.Def.Tier <= 5) mask |= 1 << m.Def.Tier;
+            int n = 0;
+            for (int t = 1; t <= 5; t++) if ((mask & (1 << t)) != 0) n++;
+            return n >= FellowshipTiers;
+        }
+
+        /// <summary>Fellowship Armor on a unit now (0 unless its side's fellowship is whole).</summary>
+        int FellowArmor(FightUnit t) => t.Def.FellowshipArmor > 0 && FellowshipOn(t.Side) ? t.Def.FellowshipArmor : 0;
+
+        /// <summary>Spotter: a Longbowman or Sniper has Hunter while a Spotter of its side is on the table.</summary>
+        bool Spotted(FightUnit u)
+        {
+            string n = u.Def.Original.Name;
+            if (n != "Longbowman" && n != "Sniper") return false;
+            foreach (var q in sides[u.Side].Queue)
+                foreach (var m in q.Stack())
+                    if (m.IsAlive && m.Def.Spotter) return true;
+            return false;
+        }
         readonly HashSet<int>[] cooldownSkipped = { new HashSet<int>(), new HashSet<int>() };
         readonly List<int> gatePending = new List<int>();
         /// <summary>The stack whose turn it is (Activate), for Fire Shield's burn timing.</summary>
@@ -399,6 +443,7 @@ namespace Hommage.Core.Combat
                 p.Queue.Insert(0, u);
                 Emit(FightEventType.Played, u);
                 u = FormStack(p, u, 0);
+                OakOnPlay(p, u);
                 bool alone = u.Partner == null;   // Pack Hunters: played alone, it joins another single one after attacking
 
                 if (!p.HasPlayedFirstCard)
@@ -410,7 +455,7 @@ namespace Hommage.Core.Combat
                         p.SetAsideShield = null;
                         p.Queue.Add(s);
                         Emit(FightEventType.ShieldPlaced, s);
-                        FormStack(p, s, p.Queue.Count - 1);   // the Shield unit stacks with its copies too
+                        OakOnPlay(p, FormStack(p, s, p.Queue.Count - 1));   // the Shield unit stacks with its copies too
                     }
                 }
 
@@ -941,7 +986,7 @@ namespace Hommage.Core.Combat
         {
             int raw = c.Def.Attack;
             if (c.Def.Sweep) raw += Math.Min(2, Math.Max(0, target.Stack().Count(m => m.IsAlive) - 1));
-            DealDamage(c, target, CombatMath.Damage(c.Def, target.Def, raw + TakeVulnerable(target), target.ArmorLoss), FightEventType.Machine);
+            DealDamage(c, target, CombatMath.Damage(c.Def, target.Def, raw + TakeVulnerable(target), target.ArmorLoss - FellowArmor(target)), FightEventType.Machine);
         }
 
         /// <summary>Workshop machines that react to a normal attack: the attacker's Ballista and the target's First Aid Tent.</summary>
@@ -1009,8 +1054,9 @@ namespace Hommage.Core.Combat
                 if (attack <= 0) return;
                 bool firstStrike = u.FreshFromDeck && u.Def.FirstStrike > 0;   // 1 Jan: its first attack after it comes up from the deck
                 if (u.FreshFromDeck) attack += u.Def.FirstStrike;
-                attack += u.NextAttackBonus;
+                attack += u.NextAttackBonus + u.OakAttack;   // Council Oak (Elves)
                 u.NextAttackBonus = 0;
+                if (u.Def.FellowshipAttack > 0 && FellowshipOn(u.Side)) attack += u.Def.FellowshipAttack;   // Fellowship (Elves)
                 attack = Math.Max(0, attack + u.Strengthen - u.Weak);   // Mages statuses
                 u.Weak = 0;   // Weak lasts one attack (user, 27 Dec; before: the whole turn)
                 var bonus = Bonus(u.Side);
@@ -1024,7 +1070,8 @@ namespace Hommage.Core.Combat
                     if (bonus.WarDrums && sides[u.Side].Queue.SelectMany(s => s.Stack()).Any(m => m != u && m.IsAlive && m.Def.Original == u.Def.Original)) attack += 1;
                     if (bonus.OpenPlains && u.AttacksMade == 0 && (u.Def.Mounted || u.Def.Flying)) attack += 1;
                     if (bonus.Marsh && u.Def.Mounted) attack = Math.Max(0, attack - 1);
-                    if (bonus.MazeMinotaurs && u.Def.Original.Name.StartsWith("Minotaur") && sides[u.Side].Deck.Any(d => d.Retreated)) attack += 1;   // Mazewarden Torvak
+                    if (bonus.MazeMinotaurs && (u.Def.Original.Name.StartsWith("Minotaur") || u.Def.Original.Name == "Evil Eye" || u.Def.Original.Name == "Dread Eye")
+                        && sides[u.Side].Deck.Any(d => d.Retreated)) attack += 1;   // Mazewarden Torvak (1 Jan, user: the T3 line too)
                 }
                 if (target.Def.Tier == 5) attack += Math.Max(u.Def.GiantSlayer, bonus?.MinGiantSlayer ?? 0);
                 if (target.Def.Flying) attack += u.Def.Skyhunter;
@@ -1042,7 +1089,7 @@ namespace Hommage.Core.Combat
                 u.AttacksMade++;
                 if (u.FreshFromDeck && ++u.FreshAttacks >= (bonus != null && bonus.Labyrinth ? 2 : 1)) { u.FreshFromDeck = false; u.FreshAttacks = 0; }   // Labyrinth: First Strike for 2 attacks
                 int raw = attack + TakeVulnerable(target);
-                int dmg = CombatMath.Damage(u.Def, target.Def, raw, target.ArmorLoss - target.Toughen, u.Sunder > 0 ? 1 : 0);   // Sunder: Heavy 1
+                int dmg = CombatMath.Damage(u.Def, target.Def, raw, target.ArmorLoss - target.Toughen - FellowArmor(target), u.Sunder > 0 ? 1 : 0);   // Sunder: Heavy 1
                 target.Toughen = 0;
                 // Tower Shield: the target side's T1-T4 units take 1 less from T5 attackers.
                 var guard = Bonus(target.Side);
@@ -1111,7 +1158,7 @@ namespace Hommage.Core.Combat
             }
 
             // Hunter (21 Dec): a tier 5 enemy if there is one, preferring one it can kill (least waste), else the nearest.
-            if (a.Hunter)
+            if (a.Hunter || Spotted(attacker))   // Spotter (Elves, 1 Jan): the bows' Hunter comes from a Pegasus or Unicorn
             {
                 FightUnit kill = null, first = null;
                 int bestWaste = int.MaxValue;
@@ -1203,7 +1250,7 @@ namespace Hommage.Core.Combat
                 if (under.Def.PackHunters && under.Partner == null) packPending.Add(under);   // left single: it regroups after this hit
                 if (dmg - before > 0) DealDamage(source, under, dmg - before, FightEventType.PairSpill);
                 if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive && !((source.Def.Ranged || source.Def.HalfRanged) && source.Blind == 0))
-                    DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack + TakeVulnerable(source)), FightEventType.SpearStrike);
+                    DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack + TakeVulnerable(source), -FellowArmor(source)), FightEventType.SpearStrike);
                 return;
             }
             if (index >= 0) queue.RemoveAt(index);
@@ -1217,14 +1264,14 @@ namespace Hommage.Core.Combat
             if (cleaves && overflow > 0 && index >= 0 && index < queue.Count)
             {
                 var next = queue[index];
-                DealDamage(source, next, CombatMath.Damage(source.Def, next.Def, overflow + TakeVulnerable(next), 0, source.Sunder > 0 ? 1 : 0), FightEventType.Cleave);
+                DealDamage(source, next, CombatMath.Damage(source.Def, next.Def, overflow + TakeVulnerable(next), -FellowArmor(next), source.Sunder > 0 ? 1 : 0), FightEventType.Cleave);
             }
 
             // Spear: only when killed by a normal attack from a non-ranged unit. Never chains.
             if (kind == FightEventType.Attack && target.Def.Spear && source.IsAlive
                 && !((source.Def.Ranged || source.Def.HalfRanged) && source.Blind == 0))
             {
-                DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack + TakeVulnerable(source)), FightEventType.SpearStrike);
+                DealDamage(target, source, CombatMath.Damage(target.Def, source.Def, target.Def.Attack + TakeVulnerable(source), -FellowArmor(source)), FightEventType.SpearStrike);
             }
         }
 

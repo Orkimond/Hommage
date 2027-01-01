@@ -218,33 +218,33 @@ namespace Hommage.Core.Economy
             // Dungeon and Fortress (design draft, 31 Dec; built 1 Jan). Last, so the other heroes keep their places.
             new HeroDef
             {
-                Name = "Nightblade Ysra", Faction = "Dungeon", GoldDelta = 0, FirstBlood = true,
+                Name = "Nightblade Ysra", Faction = "Dungeon", GoldDelta = 2, FirstBlood = true,   // 1 Jan (user, h1): gold was 0
                 Description = "First blood: your units' First Strike hits apply Vulnerable 1. Start with {gold} gold.",
             },
             new HeroDef
             {
                 Name = "Mazewarden Torvak", Faction = "Dungeon", GoldDelta = 0, MazeMinotaurs = true,
-                Description = "Lost in the maze: while a unit that retreated is waiting in your deck, your Minotaurs have +1 attack. Start with {gold} gold.",
+                Description = "Lost in the maze: while a unit that retreated is waiting in your deck, your Minotaurs, Evil Eyes and Dread Eyes have +1 attack. Start with {gold} gold.",   // 1 Jan (user): the T3 line too, gold stays +0
             },
             new HeroDef
             {
-                Name = "Tunneller Grix", Faction = "Dungeon", GoldDelta = 0,
+                Name = "Tunneller Grix", Faction = "Dungeon", GoldDelta = -3,   // 1 Jan (user, h1): was 0
                 UnitMods = { new UnitMod { Unit = "Troglodyte", Add = new[] { "Retreat" } }, new UnitMod { Unit = "Deep Troglodyte", Add = new[] { "Retreat" } } },
                 Description = "Sappers: your Troglodytes have Retreat. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Warlord Gorrak", Faction = "Fortress", GoldDelta = 0, BloodFrenzy = true,
+                Name = "Warlord Gorrak", Faction = "Fortress", GoldDelta = 1, BloodFrenzy = true,   // 1 Jan (user, h2): gold was 0
                 Description = "Blood frenzy: the first time one of your units enrages each fight, all your other Enrage units on the table do too. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Bogwitch Tazma", Faction = "Fortress", GoldDelta = 0, SuckingMud = true,
+                Name = "Bogwitch Tazma", Faction = "Fortress", GoldDelta = -1, SuckingMud = true,   // 1 Jan (user, h2): gold was 0
                 Description = "Sucking mud: an enemy that attacks one of your Taunt units gets Weak 1. Start with {gold} gold.",
             },
             new HeroDef
             {
-                Name = "Flykeeper Ossa", Faction = "Fortress", GoldDelta = 0, FlyCloud = true,
+                Name = "Flykeeper Ossa", Faction = "Fortress", GoldDelta = -1, FlyCloud = true,   // 1 Jan (user, h2): gold was 0
                 Description = "Cloud of flies: when one of your Flies applies Weak, one other random enemy gets Weak 1 too. Start with {gold} gold.",
             },
         };

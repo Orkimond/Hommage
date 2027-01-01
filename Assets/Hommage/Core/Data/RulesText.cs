@@ -66,6 +66,9 @@ namespace Hommage.Core.Data
             ["Steal"] = "Steal x: when it activates, before attacking, the enemy on the table with the most different buffs (Strengthen, Toughen, Haste, Sunder; ties at random) has each of those buffs reduced by x, and this unit gains what it removes.",
             ["Rearguard"] = "Rearguard x: each time another of your units retreats, it gets Toughen x. It doesn't stack: another retreat only renews it.",
             ["Regenerate"] = "Regenerate x: before attacking, it loses 1 stack of every debuff on it and heals itself x. If it is burning, it puts the Burn out instead of healing. Wound stops the healing.",
+            // Elves (user, 1 Jan)
+            ["Spotter"] = "Spotter: while one is on the table, your Longbowmen and Snipers have Hunter.",
+            ["Fellowship"] = "Fellowship: while you have units of all 5 tiers on the table (a unit and its upgrade are the same tier), Fellowship Attack x gives +x attack and Fellowship Armor x gives Armor x.",
             ["Advanced"] = "Advanced Magical Attack: as Magical Attack, but each debuff is 2 instead of 1 (Blind 2 and Slow 2 last 2 turns).",
         };
 
@@ -106,6 +109,10 @@ namespace Hommage.Core.Data
                 string rule = StatusRule(applies.Groups[1].Value, num);
                 return $"{b0}{keyword}{b1}: each hit gives the target {applies.Groups[1].Value} {num} ({rule.Substring(rule.IndexOf(':') + 2).TrimEnd('.')}).";
             }
+            var fellow = Regex.Match(keyword, @"^Fellowship (Attack|Armor) (\d+)$");
+            if (fellow.Success)
+                return $"{b0}{keyword}{b1}: " + (fellow.Groups[1].Value == "Attack" ? $"+{fellow.Groups[2].Value} attack" : $"Armor {fellow.Groups[2].Value}")
+                    + " while you have units of all 5 tiers on the table (a unit and its upgrade are the same tier).";
             string body = t.Substring(colon);
             // Inferno: Kennel Hound, Gate Imp, Summons Familiar name the unit they bring
             var named = Regex.Match(keyword, @"^(?:Kennel|Gate|Summons) ([A-Za-z' ]+?)(?: \d+)?$");

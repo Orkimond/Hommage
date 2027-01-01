@@ -118,6 +118,12 @@ namespace Hommage.Core.Data
         public int Steal { get; private set; }
         /// <summary>Rearguard X: each time another unit of its side retreats, it gets Toughen X (no stacking: it renews).</summary>
         public int Rearguard { get; private set; }
+        /// <summary>Spotter (Elves, user 1 Jan): while one is on the table, your Longbowmen and Snipers have Hunter.</summary>
+        public bool Spotter { get; private set; }
+        /// <summary>Fellowship (Elves, user 1 Jan): while you have units of all 5 tiers on the table, +x attack (Fellowship Attack x)
+        /// or Armor x (Fellowship Armor x).</summary>
+        public int FellowshipAttack { get; private set; }
+        public int FellowshipArmor { get; private set; }
         /// <summary>Regenerate X: before attacking it loses 1 stack of every debuff and heals itself X (a burning one puts the
         /// Burn out instead of healing; Wound stops the healing).</summary>
         public int Regenerate { get; private set; }
@@ -249,6 +255,9 @@ namespace Hommage.Core.Data
                 case "retreat": Retreat = true; break;
                 case "steal": Steal = number ?? 1; break;
                 case "rearguard": Rearguard = number ?? 1; break;
+                case "spotter": Spotter = true; break;
+                case "fellowshipattack": FellowshipAttack = number ?? 1; break;
+                case "fellowshiparmor": case "fellowshiparmour": FellowshipArmor = number ?? 1; break;
                 case "regenerate": Regenerate = number ?? 1; break;
                 case "armor": case "armour": Armor = Require(number, text); break;
                 case "heavy": Heavy = number ?? HeavyAll; break;

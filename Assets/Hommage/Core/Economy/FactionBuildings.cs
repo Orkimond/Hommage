@@ -35,6 +35,8 @@ namespace Hommage.Core.Economy
         Labyrinth,
         /// <summary>Blood Obelisk (Fortress, 1 Jan): all units gain Enrage (+1 at most for those without it); Enrage units heal 1 on their first enrage.</summary>
         BloodObelisk,
+        /// <summary>Council Oak (Elves, user 1 Jan; replaced the Ambush Grove): the first unit of each tier played each fight gets +1 attack and +1 health.</summary>
+        CouncilOak,
     }
 
     /// <summary>
@@ -56,7 +58,7 @@ namespace Hommage.Core.Economy
             {
                 case "Undead": return UniqueEffect.PairTier3;
                 case "Humans": return UniqueEffect.ExtraHealth;
-                case "Elves": return UniqueEffect.FirstStrike;
+                case "Elves": return UniqueEffect.CouncilOak;   // 1 Jan (user): was the Ambush Grove (FirstStrike)
                 case "Orcs": return UniqueEffect.Bloodthirst;
                 case "Mages": return UniqueEffect.Amplify;
                 case "Inferno": return UniqueEffect.LongBurn;
@@ -89,6 +91,7 @@ namespace Hommage.Core.Economy
                         case UniqueEffect.LongBurn: case UniqueEffect.HotBurn: return "Order of Fire";
                         case UniqueEffect.Labyrinth: return "Labyrinth";
                         case UniqueEffect.BloodObelisk: return "Blood Obelisk";
+                        case UniqueEffect.CouncilOak: return "Council Oak";
                         default: return "Unique building";
                     }
             }
@@ -118,6 +121,7 @@ namespace Hommage.Core.Economy
                         case UniqueEffect.LongBurn: return "Burn on enemies lasts one extra turn: it deals its damage twice. Immune can't drop your Burn below 1 (from your units, the Brimstone Vents and Wildfire)";
                         case UniqueEffect.HotBurn: return "Burn on enemies deals 1 more damage. Immune can't drop your Burn below 1 (from your units, the Brimstone Vents and Wildfire)";
                         case UniqueEffect.Labyrinth: return "your units can retreat twice a fight, and First Strike lasts their first 2 attacks after they come up from the deck";
+                        case UniqueEffect.CouncilOak: return "the first unit of each tier you play each fight gets +1 attack and +1 health for that fight";
                         case UniqueEffect.BloodObelisk: return "all your units gain Enrage; on units that didn't already have it, it stops at +1 attack. Units that did heal 1 the first time they enrage each fight";
                         default: return "no effect";
                     }

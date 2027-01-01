@@ -82,7 +82,8 @@ namespace Hommage.Core.Tests
             g.BuyTurn(0).TryApply(TurnAction.BuildFaction(3));
             g.BuyTurn(1).TryApply(TurnAction.BuildFaction(3));
             Assert.That(Game.BonusFor(g.Players[0]).ExtraHealth, Is.EqualTo(1));
-            Assert.That(Game.BonusFor(g.Players[1]).FirstAttackBonus, Is.EqualTo(1));
+            Assert.That(Game.BonusFor(g.Players[1]).CouncilOak, Is.True, "1 Jan (user): the Council Oak replaced the Ambush Grove");
+            Assert.That(Game.BonusFor(g.Players[1]).FirstAttackBonus, Is.EqualTo(0));
             var rules = GameRules.Simulation();
             rules.UseFactionBuildings = true;
             rules.StartingGold = 200;

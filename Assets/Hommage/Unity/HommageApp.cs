@@ -742,7 +742,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r0101d-df";   // 1 Jan: Dungeon and Fortress (branch dungeon-fortress). 31 Dec: Inferno joins the main build (r3112a); the Order of Fire gets Burn through Immune (r3112b); Mages buff rework, Sunder, Flying reaches the front 3 (r3112c)
+        const string RulesVersion = "r0101e-df";   // 1 Jan evening: Council Oak, Fellowship, Spotter, Mercenary Guild levels, Bank 4 rounds   // 1 Jan: Dungeon and Fortress (branch dungeon-fortress). 31 Dec: Inferno joins the main build (r3112a); the Order of Fire gets Burn through Immune (r3112b); Mages buff rework, Sunder, Flying reaches the front 3 (r3112c)
 
         void PollOnline()
         {
@@ -1855,7 +1855,7 @@ namespace Hommage.UnityUI
                 case Extras.MercenaryGuild:   // user, 28 Dec
                 {
                     int n = you.GuildOffers;
-                    Line($"{(n == 2 ? "Two" : n == 3 ? "Three" : "One")} mercenar{(n == 1 ? "y" : "ies")} for hire: each round the oldest leaves and a new one arrives."
+                    Line($"{(n == 2 ? "Two" : n == 3 ? "Three" : n == 4 ? "Four" : "One")} mercenar{(n == 1 ? "y" : "ies")} for hire: each round the oldest leaves, the rest move down and new ones fill the empty places."
                         + (rules.GuildMarkup > 0 ? $" The newer cost{(n == 2 ? "s" : "")} {rules.GuildMarkup} gold more." : "")
                         + (rules.GuildHiresPerRound > 0 ? $" Hire {(rules.GuildHiresPerRound == 1 ? "one" : rules.GuildHiresPerRound.ToString())} a round." : " Hire as many as you like."));
                     for (int i = 0; i < n; i++)
@@ -1864,7 +1864,7 @@ namespace Hommage.UnityUI
                         var row = Buttons();
                         int extra = rules.GuildMarkup * i - rules.GuildDiscount * (n - 1 - i);
                         string price = extra > 0 ? $"+{extra} gold" : extra < 0 ? $"{-extra} gold off" : "its price";
-                        string tag = price + (i == 0 && n > 1 ? ", leaves after this round" : i == n - 1 ? ", new" : "");
+                        string tag = price + (i == 0 && n > 1 ? ", leaves after this round" : "");
                         if (m == null) { Ui.Layout(Ui.Label(row.transform, $"<color={Ui.MutedHex}>Empty: a new mercenary arrives next round</color>", 14, Ui.Ink), flexW: 1); continue; }
                         Ui.Layout(Ui.Label(row.transform, $"<b>{m.Name}</b>  <color={Ui.MutedHex}>T{m.TierLabel} · {m.Attack}/{m.Health}{(m.Keywords.Count > 0 ? " · " + string.Join(", ", m.Keywords) : "")} · {tag}</color>", 14, Ui.Ink), flexW: 1);
                         ActionButton(row.transform, "Hire", TurnAction.GuildHire(i, m));

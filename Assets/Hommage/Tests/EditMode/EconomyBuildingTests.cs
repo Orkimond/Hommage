@@ -164,7 +164,7 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void Bank_DepositUpToFive_BackDoubledThreeRoundsLater_OneAtATime()
+        public void Bank_DepositUpToFive_BackDoubledFourRoundsLater_OneAtATime()
         {
             var g = NewGame("Elves");
             g.BeginRound();
@@ -178,7 +178,7 @@ namespace Hommage.Core.Tests
             Assert.That(p.Gold, Is.EqualTo(gold - 5));
             Assert.That(t.CanApply(TurnAction.Deposit(1)), Is.False, "one deposit at a time");
             Assert.That(p.PendingGold, Is.EqualTo(10));
-            for (int r = 2; r <= 3; r++)
+            for (int r = 2; r <= 4; r++)   // 1 Jan (user): a whole extra round to pay back (it was 3 rounds)
             {
                 FinishRound(g);
                 int before = p.Gold;
@@ -188,7 +188,7 @@ namespace Hommage.Core.Tests
             }
             FinishRound(g);
             int b4 = p.Gold;
-            g.BeginRound();   // round 4 = deposited in round 1 + 3
+            g.BeginRound();   // round 5 = deposited in round 1 + 4
             Assert.That(p.Gold, Is.EqualTo(b4 + g.CurrentIncome + 1 + 10));
             Assert.That(p.Deposits, Is.Empty);
             Assert.That(g.BuyTurn(0).CanApply(TurnAction.Deposit(5)), "the Bank is free again");
@@ -260,7 +260,10 @@ namespace Hommage.Core.Tests
         {
             // user, 28 Dec: two offers, the older at its price and the newer at +1 (the -2/-1/full discounts and unlimited hires put
             // Orcs at 84%); each round the older leaves, the newer moves down, a new one arrives; one hire a round
-            var g = NewGame("Orcs", "Humans");
+            var old = Rules();
+            old.GuildInLevels = false;   // 1 Jan: the Guild has three levels now; this is the 28 Dec Guild
+            old.GuildHiresPerRound = 1;
+            var g = NewGame("Orcs", "Humans", old);
             g.BeginRound();
             var p = g.Players[0];
             Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.MercenaryGuild)));
