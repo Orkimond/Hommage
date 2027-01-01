@@ -134,6 +134,8 @@ namespace Hommage.Core.Combat
     /// <summary>One side's bonuses in a fight (from faction buildings).</summary>
     public sealed class FightBonus
     {
+        /// <summary>Campaign, Elves 2 (2 Jan): every unit starts each fight with a random buff and a random debuff.</summary>
+        public bool WildMagic;
         /// <summary>A copy for a replay (a fight uses up its Fresh Recruits counts).</summary>
         public FightBonus Clone()
         {

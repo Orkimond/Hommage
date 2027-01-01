@@ -209,6 +209,19 @@ namespace Hommage.Core.Economy
         public static int BasePrice(GameRules rules, int tier) =>
             rules.MerchantPrices.TryGetValue(tier, out int p) ? p : 6 + 4 * (tier - 1);
 
+        /// <summary>A campaign map's set merchant (2 Jan): its items that this side's faction can have and doesn't own; the
+        /// first on sale, the second in short supply.</summary>
+        public static MerchantOffer[] SetOffer(PlayerState p, IEnumerable<string> names, GameRules rules)
+        {
+            var offer = names.Select(n => rules.Map?.Item(n) ?? Items.Named(n))
+                .Where(i => i != null && (i.ExcludedFaction != p.Faction.Name || (rules.Map?.ItemOverrides.ContainsKey(i.Name) ?? false)) && !p.Items.Any(x => x.Name == i.Name))
+                .Select(i => new MerchantOffer { Item = i }).ToList();
+            if (offer.Count > 0) offer[0].Adjustment = -1;
+            if (offer.Count > 1) offer[1].Adjustment = 1;
+            foreach (var o in offer) o.Price = Math.Max(1, BasePrice(rules, o.Item.Tier) + o.Adjustment);
+            return offer.ToArray();
+        }
+
         public static MerchantOffer[] Offer(PlayerState p, int round, GameRules rules, Sim.SeededRng rng)
         {
             int max = MaxTier(round, rules);

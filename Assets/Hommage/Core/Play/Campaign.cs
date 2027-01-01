@@ -1,0 +1,532 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+
+namespace Hommage.Core.Play
+{
+    /// <summary>When a line of a map's story is shown.</summary>
+    public enum StoryWhen { Intro, Round, FirstWin, FirstLoss, Victory, Defeat }
+
+    /// <summary>One line of a map's story: who says it, and when (user, 2 Jan: dialogue for every map, to be rewritten later).</summary>
+    public sealed class StoryLine
+    {
+        public string Id, Speaker, Text;
+        public StoryWhen When;
+        /// <summary>For <see cref="StoryWhen.Round"/>: the round whose buy phase shows it.</summary>
+        public int Round;
+    }
+
+    /// <summary>How a map's enemy plays: a scripted plan, or one of the game's AIs.</summary>
+    public enum EnemyLevel { Scripted, Easy, Medium, Hard, Expert }
+
+    /// <summary>What a side starts a map with, beyond its tier 1 building and gold (the campaign doc's Starting positions).</summary>
+    public sealed class SideStart
+    {
+        public int[] Buildings = Array.Empty<int>();
+        public int[] Upgrades = Array.Empty<int>();
+        public string[] Extras = Array.Empty<string>();
+        /// <summary>By name: the faction's units, mercenaries, or the map's own units.</summary>
+        public string[] Units = Array.Empty<string>();
+    }
+
+    /// <summary>
+    /// One campaign game (the user's Hommage campaign doc, 1-2 Jan 2027): who plays whom, the start, the set calendar, the
+    /// map's own rules, the enemy's plan and the story. Maps not built yet are listed with <see cref="Built"/> false.
+    /// </summary>
+    public sealed class CampaignMap
+    {
+        public string Id, Campaign, Title, Blurb;
+        public int Number;
+        public string You, YourHero, Enemy, EnemyHero;
+        public int PointsToWin = 8;
+        public bool Built;
+        public EnemyLevel Level = EnemyLevel.Hard;
+        public Func<IPlayerController> Script;
+        /// <summary>The enemy buys these first each turn, as far as its pools and gold allow.</summary>
+        public string[] Prefer = Array.Empty<string>();
+        public SideStart YouStart = new SideStart(), EnemyStart = new SideStart();
+        /// <summary>The normal round whose income this map's round 1 pays (campaign plan D6).</summary>
+        public int StartRound = 1;
+        public Func<int, int, int> SeatIncome;
+        public readonly Dictionary<int, SetRound> Rounds = new Dictionary<int, SetRound>();
+        /// <summary>The map's own rules (what may be built, round and fight effects, map actions).</summary>
+        public Action<MapRules> Rules;
+        /// <summary>Changes to a seat's faction for this map (Blood Priests, Raiders), or null.</summary>
+        public Func<FactionDef, int, FactionDef> AlterFaction;
+        /// <summary>The map's own units (the Wall), by name.</summary>
+        public readonly Dictionary<string, UnitDef> Special = new Dictionary<string, UnitDef>();
+        /// <summary>Card art for the map's altered and special units: unit name -> (picture to use, tint as #rrggbb or null).</summary>
+        public readonly Dictionary<string, (string art, string tint)> Art = new Dictionary<string, (string, string)>();
+        public readonly List<StoryLine> Story = new List<StoryLine>();
+
+        public string Label => $"{Campaign} {Number}: {Title}";
+
+        /// <summary>The game's rules for this map: the normal game plus its <see cref="MapRules"/>.</summary>
+        public GameRules GameRules()
+        {
+            var r = GameSession.DefaultRules();
+            r.PointsToWin = PointsToWin;
+            var m = new MapRules { Id = Id, StartRound = StartRound, IncomeSeed = Seed(Id), SeatIncome = SeatIncome };
+            foreach (var kv in Rounds) m.Rounds[kv.Key] = kv.Value;
+            m.Setup = p => Start(p, p.Index == 0 ? YouStart : EnemyStart);
+            Rules?.Invoke(m);
+            r.Map = m;
+            return r;
+        }
+
+        /// <summary>The faction a seat plays on this map (altered where the map says).</summary>
+        public FactionDef FactionFor(GameData data, int seat)
+        {
+            var f = data.Faction(seat == 0 ? You : Enemy);
+            return AlterFaction?.Invoke(f, seat) ?? f;
+        }
+
+        /// <summary>The enemy's controller around a game AI (or the script): it always takes its set mercenary and buys
+        /// the map's preferred units first.</summary>
+        public IPlayerController Opponent(IPlayerController ai) => new CampaignEnemy(Level == EnemyLevel.Scripted && Script != null ? Script() : ai, Prefer);
+
+        void Start(PlayerState p, SideStart s)
+        {
+            foreach (int t in s.Buildings.OrderBy(x => x)) if (!p.HasBuilding(t)) p.ApplyFree(TurnAction.Build(t));
+            foreach (int t in s.Upgrades) if (!p.HasUpgradeBuilding(t)) p.ApplyFree(TurnAction.BuildUpgrade(t));
+            foreach (var e in s.Extras) if (!p.HasExtra(e)) p.ApplyFree(TurnAction.BuildExtra(e));
+            foreach (var name in s.Units)
+            {
+                var u = p.Faction.Units.FirstOrDefault(x => x.Name == name);
+                if (u != null) p.ApplyFree(TurnAction.Buy(u));
+                else if (Special.TryGetValue(name, out var su)) p.AddToArmy(su);
+                else if (Mercenaries.Named(name) is UnitDef merc) p.AddToArmy(merc);
+            }
+        }
+
+        static ulong Seed(string id)
+        {
+            ulong h = 1469598103934665603UL;
+            foreach (char c in id) { h ^= c; h *= 1099511628211UL; }
+            return h;
+        }
+
+        /// <summary>A copy of a faction with some of its units changed (new UnitDefs throughout, so the game's data is untouched).</summary>
+        public static FactionDef Altered(FactionDef f, Func<UnitDef, (string name, string[] keywords)?> change)
+        {
+            UnitDef Copy(UnitDef u)
+            {
+                var c = change(u);
+                return new UnitDef(c?.name ?? u.Name, u.Faction, u.Tier, u.IsUpgrade, u.Cost, u.Attack, u.Health, c?.keywords ?? u.Keywords.ToArray());
+            }
+            return new FactionDef(f.Name, f.Lines.Select(l => new UnitLine(l.Tier, Copy(l.Base), Copy(l.Upgrade), l.BuildingCost, l.UpgradeBuildingCost)).ToList());
+        }
+    }
+
+    /// <summary>
+    /// A campaign enemy (campaign doc, Set choices): it doesn't choose its mercenary, it hires the one the map sets it if it can;
+    /// then it buys the map's preferred units; then its AI (or script) plays the rest of the turn.
+    /// </summary>
+    public sealed class CampaignEnemy : IPlayerController, IItemChooser
+    {
+        readonly IPlayerController inner;
+        readonly string[] prefer;
+        public CampaignEnemy(IPlayerController inner, string[] prefer) { this.inner = inner; this.prefer = prefer ?? Array.Empty<string>(); }
+        public string Name => inner.Name;
+        public IPlayerController Inner => inner;
+
+        public void TakeTurn(TurnContext turn)
+        {
+            var p = turn.Player;
+            if (p.CampOffer != null && p.CampOffer.Length == 1)
+            {
+                var hire = TurnAction.Hire(p.CampOffer[0]);
+                if (turn.CanApply(hire)) turn.Apply(hire);
+            }
+            foreach (var name in prefer)
+            {
+                var u = p.Faction.Units.FirstOrDefault(x => x.Name == name);
+                if (u == null) continue;
+                for (int k = 0; k < 12; k++)
+                {
+                    var buy = TurnAction.Buy(u);
+                    if (!turn.CanApply(buy)) break;
+                    turn.Apply(buy);
+                }
+            }
+            inner.TakeTurn(turn);
+        }
+
+        public int ChooseItem(PlayerState me, PlayerState opponent, IReadOnlyList<ItemDef> offer, int round, Sim.SeededRng rng) =>
+            offer.Count <= 1 ? 0 : inner is IItemChooser c ? c.ChooseItem(me, opponent, offer, round, rng) : 0;
+    }
+
+    /// <summary>The campaign: 24 maps in 8 campaigns, the order they open in, and each built map's contents.</summary>
+    public static class Campaign
+    {
+        public static readonly string[] Order = { "Humans", "Elves", "Orcs", "Undead", "Mages", "Dungeon", "Fortress", "Inferno" };
+
+        static List<CampaignMap> all;
+        public static IReadOnlyList<CampaignMap> All => all ??= Build();
+        public static CampaignMap Named(string id) => All.FirstOrDefault(m => m.Id == id);
+        public static IEnumerable<CampaignMap> For(string campaign) => All.Where(m => m.Campaign == campaign).OrderBy(m => m.Number);
+
+        /// <summary>The campaigns that must be finished before this one opens (campaign doc: Unlock order).</summary>
+        public static string[] Needs(string campaign)
+        {
+            switch (campaign)
+            {
+                case "Humans": return Array.Empty<string>();
+                case "Elves": case "Orcs": return new[] { "Humans" };
+                case "Undead": return new[] { "Elves", "Orcs" };
+                case "Mages": case "Dungeon": case "Fortress": return new[] { "Undead" };
+                default: return new[] { "Mages", "Dungeon", "Fortress" };
+            }
+        }
+
+        /// <summary>Whether a map can be played: its campaign is open and the map before it in the campaign is won.</summary>
+        public static bool Open(CampaignMap m, Func<string, bool> won)
+        {
+            if (!Needs(m.Campaign).All(c => won(For(c).Last().Id))) return false;
+            var before = For(m.Campaign).FirstOrDefault(x => x.Number == m.Number - 1);
+            return before == null || won(before.Id);
+        }
+
+        /// <summary>The next map after a win (the next in its campaign, else the first of a campaign that just opened).</summary>
+        public static CampaignMap NextAfter(CampaignMap m, Func<string, bool> won) =>
+            For(m.Campaign).FirstOrDefault(x => x.Number == m.Number + 1)
+            ?? All.FirstOrDefault(x => x.Number == 1 && !won(x.Id) && Open(x, won));
+
+        // ---------------------------------------------------------------- helpers for the map data
+
+        static SetRound Day(CampaignMap m, int round)
+        {
+            if (!m.Rounds.TryGetValue(round, out var s)) m.Rounds[round] = s = new SetRound();
+            return s;
+        }
+        static void Camp(CampaignMap m, int round, string a, string b, string enemy) { var s = Day(m, round); s.Camp[0] = new[] { a, b }; s.Camp[1] = new[] { enemy }; }
+        static void Items(CampaignMap m, int round, string a, string b, string enemy) { var s = Day(m, round); s.Items[0] = new[] { a, b }; s.Items[1] = new[] { enemy }; }
+        static void Field(CampaignMap m, int round, string name) => Day(m, round).Battlefield = name;
+        static void Event(CampaignMap m, int round, string start) => Day(m, round).DailyEvent = start;
+        static void Merchant(CampaignMap m, int round, params string[] items) => Day(m, round).Merchant = items;
+        static void Say(CampaignMap m, StoryWhen when, string speaker, string text, int round = 0) =>
+            m.Story.Add(new StoryLine { Id = $"s{m.Story.Count}", Speaker = speaker, Text = text, When = when, Round = round });
+
+        // the daily events, by the start of their names
+        const string BonusGold = "Each player gains gold", AllTick = "All pool timers tick", ClearanceDay = "Clearance", MarketDay = "Market day", PlagueDay = "Plague";
+        static string Sooner(int tier) => $"T{tier} pool's next +1";
+        static string Loses(int tier) => $"Remove 1 from the T{tier} pool";
+
+        static CampaignMap Map(string campaign, int number, string title, string you, string yourHero, string enemy, string enemyHero, string blurb) =>
+            new CampaignMap { Id = campaign.ToLowerInvariant() + "-" + number, Campaign = campaign, Number = number, Title = title, You = you, YourHero = yourHero,
+                Enemy = enemy, EnemyHero = enemyHero, Blurb = blurb };
+
+        static List<CampaignMap> Build()
+        {
+            var list = new List<CampaignMap>
+            {
+                Humans1(), Humans2(), Humans3(),
+                Elves1(), Elves2(),
+                Map("Elves", 3, "Until dawn", "Elves", "Galadriel", "Undead", "Dracula", "The dead are rising and the horde never ends: stay alive until dawn."),
+                Map("Orcs", 1, "Hired blades", "Orcs", "Oluk the Bloodshaman", "Orcs", "Grog", "A rival clan hires from the same Mercenary Guild."),
+                Map("Orcs", 2, "Plunder", "Orcs", "Bob", "Dungeon", "Mazewarden Torvak", "Gold for every win, and more for every win in a row."),
+                Map("Orcs", 3, "Smash the graves", "Orcs", "Grog", "Undead", "The Grafter", "The Undead raise Skeletons from three gravestones."),
+                Map("Undead", 1, "Protect Dracula", "Undead", "Dracula", "Humans", "Gwendalyn", "Dracula fights on the table: if he falls, the fight is lost."),
+                Map("Undead", 2, "The first graves", "Undead", "Witch King", "Elves", "Galadriel", "Every enemy you kill rises as a Skeleton on your side."),
+                Map("Undead", 3, "Spare parts", "Undead", "The Grafter", "Fortress", "Warlord Gorrak", "Harvest parts from Fortress for your Abominations."),
+                Map("Mages", 1, "Build a Golem", "Mages", "Brewmaster Kael", "Elves", "Thalia the Warden", "A Golem of your own, with a new part after every fight."),
+                Map("Mages", 2, "Unfading magic", "Mages", "Hexblade Mirena", "Fortress", "Flykeeper Ossa", "Buffs and debuffs last the whole fight."),
+                Map("Mages", 3, "The great spell", "Mages", "Archmagus Solenne", "Inferno", "Conductor Maleth", "Save 200 gold for one huge spell before Inferno overruns you."),
+                Map("Dungeon", 1, "The heist", "Dungeon", "Tunneller Grix", "Mages", "Brewmaster Kael", "Every retreat steals gold from the rich Mages."),
+                Map("Dungeon", 2, "Tight tunnels", "Dungeon", "Nightblade Ysra", "Undead", "Witch King", "Only three cards fit on the table."),
+                Map("Dungeon", 3, "The maze", "Dungeon", "Mazewarden Torvak", "Inferno", "Pyromancer Vesh", "The maze splits the invaders into three groups."),
+                Map("Fortress", 1, "Holding the swamp", "Fortress", "Flykeeper Ossa", "Orcs", "Oluk the Bloodshaman", "Orcs who grow with every win: win one fast."),
+                Map("Fortress", 2, "Guard the nest", "Fortress", "Bogwitch Tazma", "Dungeon", "Nightblade Ysra", "Keep the Hydra eggs alive until they hatch."),
+                Map("Fortress", 3, "Two fronts", "Fortress", "Warlord Gorrak", "Inferno", "Gatewarden Azkal", "Inferno attacks on two fronts: split your army."),
+                Map("Inferno", 1, "Out of the earth", "Inferno", "Gatewarden Azkal", "Dungeon", "Tunneller Grix", "Rise from the deep, through Dungeon and the Undead."),
+                Map("Inferno", 2, "The outskirts", "Inferno", "Pyromancer Vesh", "Fortress", "Bogwitch Tazma", "Burn the outlands: Fortress and the Orcs."),
+                Map("Inferno", 3, "The grand finale", "Inferno", "Conductor Maleth", "Humans", "Arthur", "Civilisation itself: Humans, Elves and Mages together."),
+            };
+            return list;
+        }
+
+        // ================================================================ Humans: the new duke
+
+        static bool LeftOutInTraining(int tier) => tier == 3 || tier == 5;
+
+        static CampaignMap Humans1()
+        {
+            var m = Map("Humans", 1, "Training match", "Humans", "Arthur", "Humans", "Gwendalyn",
+                "Arthur, the new duke, spars with Gwendalyn: tiers 1, 2 and 4 only, first to 5. The basics of Hommage.");
+            m.Built = true;
+            m.PointsToWin = 5;
+            m.Level = EnemyLevel.Scripted;
+            // campaign doc: buys one new thing at a time, so you can see it coming and answer it; no Swordsmen before round 5
+            m.Script = () => new TutorialAI("Gwendalyn", 0.8,
+                TutorialAI.Buy("Spearman", max: 1, until: 2, ownAtMost: 3),
+                TutorialAI.Build(2, from: 2),
+                TutorialAI.Buy("Crossbowman", max: 1, from: 3, ownAtMost: 3),
+                TutorialAI.BuildUpgrade(1, from: 4),
+                TutorialAI.Upgrade("Spearman", max: 1, from: 4),
+                TutorialAI.Build(4, from: 5),
+                TutorialAI.Buy("Swordsman", max: 1, from: 5, ownAtMost: 3),
+                TutorialAI.Buy("Spearman", max: 1, from: 3, ownAtMost: 5),
+                TutorialAI.Buy("Crossbowman", max: 1, from: 6, ownAtMost: 4));
+            m.Rules = r =>
+            {
+                r.TierLeftOut = (p, tier) => LeftOutInTraining(tier);
+                r.Forbid = (p, a) =>
+                {
+                    bool lineTier = a.Kind == TurnActionKind.Build || a.Kind == TurnActionKind.BuildUpgrade || a.Kind == TurnActionKind.Buy || a.Kind == TurnActionKind.Upgrade;
+                    if (lineTier && LeftOutInTraining(a.Tier)) return "a training match: tiers 1, 2 and 4 only";
+                    if (a.Kind == TurnActionKind.BuildUpgrade && a.Tier == 4) return "a training match: no tier 4 upgrade";
+                    if (a.Kind == TurnActionKind.BuildFaction && a.Tier != 3) return "a training match: no Pairing buildings";
+                    if (a.Kind == TurnActionKind.BuildExtra && a.Extra != Extras.MoneyLender && a.Extra != Extras.RecruitingHall) return "a training match: only the Money Lender and the Recruiting Hall";
+                    return null;
+                };
+            };
+            Camp(m, 2, "Shieldbearer", "Nomad Outriders", "Flail Swinger");
+            Field(m, 3, "River Ford");
+            Items(m, 4, "Golden Goose", "Whetstone", "Golden Goose");
+            Event(m, 5, BonusGold);
+            Merchant(m, 6, "Tree of Plenty", "Smoke Bombs", "Scroll of Attack");
+            Field(m, 7, "Drill");
+            Items(m, 8, "Gold Pile", "Mystic Watch", "Gold Pile");
+            Event(m, 9, AllTick);
+
+            Say(m, StoryWhen.Intro, "Gwendalyn", "So the old duke's heir finally picks up a sword. Your father's banners are yours now, Arthur. Let's see if you can hold them.");
+            Say(m, StoryWhen.Intro, "Arthur", "I've read every manual in the keep, Gwendalyn.");
+            Say(m, StoryWhen.Intro, "Gwendalyn", "Manuals don't bleed. Spears, crossbows and swords only today, and first to five. Show me you can build an army, not just lead one.");
+            Say(m, StoryWhen.FirstWin, "Arthur", "Ha! Did you see that, Gwendalyn?");
+            Say(m, StoryWhen.FirstWin, "Gwendalyn", "One fight. Wars are won over many. Again.");
+            Say(m, StoryWhen.FirstLoss, "Gwendalyn", "Your line broke because it was thin. Build before you need it, Your Grace.");
+            Say(m, StoryWhen.Round, "Gwendalyn", "Swordsmen now. I warned you they'd come. What will you answer them with?", 5);
+            Say(m, StoryWhen.Victory, "Gwendalyn", "Well fought, Your Grace. The realm will need that. There is trouble in the eastern parishes, and I'd like to take it in hand.");
+            Say(m, StoryWhen.Victory, "Arthur", "Then go, with my blessing, and take my Priests with you.");
+            Say(m, StoryWhen.Defeat, "Gwendalyn", "Not yet, my duke. Again, and this time watch what I build.");
+            return m;
+        }
+
+        static CampaignMap Humans2()
+        {
+            var m = Map("Humans", 2, "Blood priests", "Humans", "Gwendalyn", "Humans", "Marshal Edric",
+                "Gwendalyn against Marshal Edric's blasphemous sect: their Blood Priests leech life instead of healing. First to 7.");
+            m.Built = true;
+            m.PointsToWin = 7;
+            m.StartRound = 5;
+            m.YouStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Priest" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Blood Priest" } };
+            m.AlterFaction = (f, seat) => seat == 1 ? CampaignMap.Altered(f, u =>
+                u.Name == "Priest" ? ("Blood Priest", new[] { "Ranged", "Leech 1", "Immune 1" })
+                : u.Name == "Archpriest" ? ("Blood Archpriest", new[] { "Ranged", "Leech 2", "Immune 1" })
+                : ((string, string[])?)null) : null;
+            m.Art["Blood Priest"] = ("Priest", "#e06060");
+            m.Art["Blood Archpriest"] = ("Archpriest", "#e06060");
+            m.Level = EnemyLevel.Scripted;
+            // campaign doc: Blood Priests first, with Spearmen in front of them; the Archpriest upgrade early, so Leech 2 by about round 6
+            m.Script = () => new TutorialAI("Marshal Edric", 0.85,
+                TutorialAI.Buy("Spearman", max: 2, ownAtMost: 2),
+                TutorialAI.Buy("Blood Priest", max: 1, ownAtMost: 3),
+                TutorialAI.BuildUpgrade(3, from: 3),
+                TutorialAI.Upgrade("Blood Priest", max: 1, from: 4),
+                TutorialAI.Buy("Spearman", max: 1, from: 3, ownAtMost: 4),
+                TutorialAI.BuildUpgrade(1, from: 5),
+                TutorialAI.Build(4, from: 6),
+                TutorialAI.Buy("Swordsman", max: 1, from: 6, ownAtMost: 3),
+                TutorialAI.Buy("Blood Priest", max: 1, from: 6, ownAtMost: 5),
+                TutorialAI.Buy("Crossbowman", max: 1, from: 7, ownAtMost: 3));
+            m.Rules = r => r.Forbid = (p, a) => a.Kind == TurnActionKind.BuildExtra && (a.Extra == Extras.Workshop || (Extras.Named(a.Extra)?.Requires == Extras.Workshop))
+                ? "no Workshop on this map" : null;
+            Camp(m, 2, "Field Surgeon", "Hedge Witch", "Shieldbearer");
+            Field(m, 3, "Old Forest");
+            Items(m, 4, "Smoke Bombs", "Golden Compass", "Golden Compass");
+            Event(m, 5, AllTick);
+            Merchant(m, 6, "Elven Bread", "Whetstone", "Talisman of Resolve");
+            Field(m, 7, "Fog");
+            Items(m, 8, "Scroll of Attack", "Mystic Watch", "Elven Bread");
+            Event(m, 9, Sooner(3));
+            Camp(m, 10, "Battle Mage", "Inquisitor", "Plague Bearer");
+            Field(m, 11, "Cursed Ground");
+            Items(m, 12, "Holy Water", "Watchtower", "Watchtower");
+            Event(m, 13, BonusGold);
+
+            Say(m, StoryWhen.Intro, "Arthur", "Gwendalyn, the eastern parishes have gone quiet. My tax collectors come back pale, or not at all.");
+            Say(m, StoryWhen.Intro, "Gwendalyn", "Marshal Edric holds the east. He was a good soldier once.");
+            Say(m, StoryWhen.Intro, "Marshal Edric", "I am still a soldier, priestess. My priests have found a truer rite. Why heal others, when blood can make us stronger?");
+            Say(m, StoryWhen.Intro, "Gwendalyn", "That isn't a rite, Edric, it's blasphemy. Stand down, or I will end your sect myself.");
+            Say(m, StoryWhen.Round, "Gwendalyn", "Their Blood Priests heal themselves with every blow they land (Leech). Kill them before they feed, or let my Priests outlast them.", 2);
+            Say(m, StoryWhen.FirstWin, "Marshal Edric", "You patch your soldiers up. Mine drink their fill. We'll see who lasts.");
+            Say(m, StoryWhen.FirstLoss, "Gwendalyn", "Wound stops their healing, and Immune shrugs off their curses. The camps and the merchant can give me both.");
+            Say(m, StoryWhen.Victory, "Marshal Edric", "Enough. I... I see what we became. Take me to the duke.");
+            Say(m, StoryWhen.Victory, "Gwendalyn", "You'll answer to him, Edric. He may yet have a use for a soldier who wants to atone.");
+            Say(m, StoryWhen.Defeat, "Marshal Edric", "Your mercy is weakness, priestess. Come back when you have the stomach for it.");
+            return m;
+        }
+
+        static readonly (string name, int health, int cost)[] WallLevels = { ("Wall", 5, 0), ("Stone Wall", 10, 5), ("Citadel Wall", 15, 10), ("Castle Wall", 20, 20) };
+
+        static CampaignMap Humans3()
+        {
+            var m = Map("Humans", 3, "Border raid", "Humans", "Marshal Edric", "Orcs", "Bob",
+                "Marshal Edric holds the border wall against Bob's raiders: spend your gold on the wall or the army. First to 10.");
+            m.Built = true;
+            m.PointsToWin = 10;
+            // D2 (user, 1 Jan): the Orcs get 2 x round + 1, you 1.5 x round + 1 (rounded down), from round 1
+            m.SeatIncome = (round, seat) => seat == 1 ? 2 * round + 1 : (3 * round) / 2 + 1;
+            foreach (var (name, health, _) in WallLevels)
+                m.Special[name] = new UnitDef(name, "Humans", 1, false, 0, 0, health, new[] { "Shield", "Taunt", "Wall" });
+            m.Art["Wall"] = ("Wall", null);
+            m.YouStart = new SideStart { Buildings = new[] { 2, 3, 4, 5 }, Extras = new[] { Extras.RecruitingHall, Extras.MoneyLender },
+                Units = new[] { "Wall", "Spearman", "Spearman", "Crossbowman" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2 }, Upgrades = new[] { 1 }, Units = new[] { "Berserker", "Berserker", "Wolf Rider", "Wolf Rider" } };
+            string[] raiders = { "Berserker", "Wolf Rider", "Warg Rider" };
+            m.AlterFaction = (f, seat) => seat == 1 ? CampaignMap.Altered(f, u =>
+                raiders.Contains(u.Name) ? (u.Name, u.Keywords.Concat(new[] { "Horde" }).ToArray()) : ((string, string[])?)null) : null;
+            foreach (var r in raiders) m.Art[r] = (r, "#ff8a70");
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Berserker", "Wolf Rider" };   // D2: Berserkers and Wolf Riders first, the rest by its usual rules
+            m.Rules = r =>
+            {
+                // D2: each round the Orcs get +1 tick, alternating between the Berserkers' and the Wolf Riders' pools, Berserkers first
+                r.RoundStart = (p, round) => { if (p.Index == 1) p.ShiftPoolTimer(round % 2 == 1 ? 1 : 2, 1, round, "the raid"); };
+                r.Forbid = (p, a) => a.Kind == TurnActionKind.Sell && a.Unit != null && a.Unit.Wall ? "the wall isn't for sale" : null;
+                for (int level = 1; level < WallLevels.Length; level++)
+                {
+                    var (from, to) = (m.Special[WallLevels[level - 1].name], m.Special[WallLevels[level].name]);
+                    int cost = WallLevels[level].cost;
+                    r.Actions.Add(new MapAction
+                    {
+                        Id = "wall" + level, Seat = 0, Label = $"{to.Name} ({to.Health} health)",
+                        Description = $"Strengthen the wall to {to.Health} health. While it stands, every Orc attack has to target it.",
+                        Cost = _ => cost,
+                        Blocked = p => p.Army.Contains(from) ? null : p.Army.Any(u => u.Wall && u.Health >= to.Health) ? "already built" : $"build the {from.Name} first",
+                        Apply = (p, round) => p.ReplaceInArmy(from, to),
+                    });
+                }
+            };
+            Camp(m, 2, "Flail Swinger", "Field Surgeon", "Nomad Outriders");
+            Field(m, 3, "Fresh Recruits");
+            Items(m, 4, "Golden Goose", "Hexing Charm", "Tree of Plenty");
+            Event(m, 5, BonusGold);
+            Merchant(m, 6, "Caltrops", "Whetstone", "Tree of Plenty");
+            Field(m, 7, "Open Plains");
+            Items(m, 8, "Gold Pile", "Elven Bread", "Mystic Watch");
+            Event(m, 9, Sooner(1));
+            Camp(m, 10, "Dwarven Chain Shooter", "Basilisk", "Siege Breaker");
+            Field(m, 11, "Mire");
+            Items(m, 12, "Holy Water", "Gold Pouch", "Golden Fleece");
+            Event(m, 13, BonusGold);
+            Merchant(m, 14, "Dragonbane", "Ironshield", "Watchtower");
+            Field(m, 15, "River Ford");
+            Items(m, 16, "Big Axe", "Tower Shield", "Getafixian Potion");
+            Event(m, 17, ClearanceDay);
+            Camp(m, 18, "Steel Golem", "Oliphaunt", "Hill Giant");
+            Event(m, 19, BonusGold);
+            Items(m, 20, "Gold Mountain", "Shroud of Turin", "Terracotta Army");
+
+            Say(m, StoryWhen.Intro, "Arthur", "Edric. You broke your oath, and my priestess broke your sect. Now you can mend one of them.");
+            Say(m, StoryWhen.Intro, "Marshal Edric", "Name it, Your Grace.");
+            Say(m, StoryWhen.Intro, "Arthur", "Orcs are over the northern border. Bob's warbands burn a village a night. Hold the wall at Greystone until the realm can muster.");
+            Say(m, StoryWhen.Intro, "Bob", "Little wall, little men! My riders eat walls for breakfast. BRING THE TORCHES!");
+            Say(m, StoryWhen.Intro, "Marshal Edric", "While the wall stands, every Orc has to hit it first. Every coin on the stones is a coin not spent on soldiers. Choose well.");
+            Say(m, StoryWhen.FirstLoss, "Marshal Edric", "They come in packs: their raiders fight as Horde stacks. Sweep and Cleave cut through a stack, and a higher wall buys time.");
+            Say(m, StoryWhen.FirstWin, "Bob", "Lucky! Bob has more riders. Bob always has more riders!");
+            Say(m, StoryWhen.Round, "Bob", "More gold for Bob every day! The border is mine!", 10);
+            Say(m, StoryWhen.Victory, "Bob", "Bah! Walls! Who builds walls?! Back, boys, BACK!");
+            Say(m, StoryWhen.Victory, "Marshal Edric", "Tell the duke the border holds. And tell him... thank you.");
+            Say(m, StoryWhen.Defeat, "Bob", "Told you! Walls burn!");
+            return m;
+        }
+
+        // ================================================================ Elves (the undead threat grows by their last map)
+
+        static CampaignMap Elves1()
+        {
+            var m = Map("Elves", 1, "Dragon hunt", "Elves", "Thalia the Warden", "Elves", "Smaug",
+                "Smaug's one enormous Dragon grows every time he buys another. Bring it down with Spotters and bows. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 6;
+            m.YouStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Units = new[] { "Woodsman", "Woodsman", "Pegasus" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 5 }, Units = new[] { "Dragon", "Woodsman", "Woodsman" } };
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Dragon" };   // D1: buying Dragons is his first priority
+            m.Rules = r =>
+            {
+                // D1: his Dragon pool grows twice as fast (one more tick each round); he never builds tier 4 (campaign doc)
+                r.RoundStart = (p, round) => { if (p.Index == 1 && p.HasBuilding(5)) p.ShiftPoolTimer(5, 1, round, "the dragon's hoard"); };
+                r.Forbid = (p, a) => p.Index == 1 && a.Kind == TurnActionKind.Build && a.Tier == 4 ? "Smaug never builds tier 4" : null;
+            };
+            Camp(m, 2, "Field Surgeon", "Gargoyle", "Fire Mephit");
+            Field(m, 3, "Old Forest");
+            Items(m, 4, "Golden Goose", "Tree of Plenty", "Golden Goose");
+            Event(m, 5, BonusGold);
+            Merchant(m, 6, "Elven Bread", "Talisman of Resolve", "Golden Compass");
+            Field(m, 7, "Open Plains");
+            Items(m, 8, "Dragonbane", "Caltrops", "Gold Pile");
+            Event(m, 9, Sooner(3));
+            Camp(m, 10, "Dwarven Ballista", "Battle Mage", "Plague Bearer");
+            Field(m, 11, "Drill");
+            Items(m, 12, "Watchtower", "Amulet of Warding", "Gold Pouch");
+            Event(m, 13, Sooner(4));
+            Merchant(m, 14, "Tower Shield", "Cornucopia", "Scroll of Attack");
+            Field(m, 15, "River Ford");
+
+            Say(m, StoryWhen.Intro, "Thalia the Warden", "Smoke over the Silverwood again. Smaug has woken, and he's hungry.");
+            Say(m, StoryWhen.Intro, "Smaug", "Little wardens with little bows. Every tree you love is kindling to me.");
+            Say(m, StoryWhen.Intro, "Thalia the Warden", "Then we shoot him down. Keep a Pegasus in the air: while one spots for them, my Longbowmen and Snipers aim straight for the dragon.");
+            Say(m, StoryWhen.Round, "Thalia the Warden", "Every time he hoards enough for another dragon, his one dragon grows. We have to bring him down before he outgrows the forest.", 4);
+            Say(m, StoryWhen.FirstWin, "Smaug", "You sting, warden. Sting again, and I'll only grow angrier.");
+            Say(m, StoryWhen.FirstLoss, "Thalia the Warden", "Longbowmen are tier 4. Keep a Pegasus or a Unicorn with them, or they shoot at whatever is in front.");
+            Say(m, StoryWhen.Victory, "Smaug", "Enough! Enough... I yield, warden.");
+            Say(m, StoryWhen.Victory, "Thalia the Warden", "Then yield to the forest. The Silverwood may yet have a use for a dragon.");
+            Say(m, StoryWhen.Defeat, "Smaug", "Ashes to ashes, warden. Your forest was always going to burn.");
+            return m;
+        }
+
+        static CampaignMap Elves2()
+        {
+            var m = Map("Elves", 2, "Wild magic", "Elves", "Smaug", "Mages", "Hexblade Mirena",
+                "Smaug pays his debt to the forest at the Mages' rift: every unit starts each fight with a random buff and a random debuff. First to 9.");
+            m.Built = true;
+            m.PointsToWin = 9;
+            m.StartRound = 6;
+            m.YouStart = new SideStart { Buildings = new[] { 2, 3, 5 }, Units = new[] { "Woodsman", "Dwarf", "Pegasus" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Extras = new[] { Extras.MagesGuild }, Units = new[] { "Gremlin", "Gremlin", "Alchemist", "Stone Golem" } };
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Stone Golem" };   // campaign doc: likes Stone Golems, because they have Immune
+            m.Rules = r =>
+            {
+                r.Bonus = (p, b) => b.WildMagic = true;
+                // campaign doc: on this map Sun Banner works on tier 3, and the Elves can be offered it
+                r.ItemOverrides["Sun Banner"] = new ItemDef { Name = "Sun Banner", Tier = 3, UnitMods = { new UnitMod { Tier = 3, Add = new[] { "Immune 1" } } },
+                    Description = "On this map: your T3 units gain Immune 1." };
+            };
+            Camp(m, 2, "Gargoyle", "Hedge Witch", "Hedge Witch");
+            Field(m, 3, "Cursed Ground");
+            Items(m, 4, "Talisman of Resolve", "Hexing Charm", "Smoke Bombs");
+            Event(m, 5, AllTick);
+            Merchant(m, 6, "Smoke Bombs", "Golden Goose", "Elven Bread");
+            Field(m, 7, "Mire");
+            Items(m, 8, "Caltrops", "Gold Pile", "Caltrops");
+            Event(m, 9, Sooner(3));
+            Camp(m, 10, "Dwarven Ballista", "Inquisitor", "Witch Doctor");
+            Field(m, 11, "Fog");
+            Items(m, 12, "Amulet of Warding", "Sun Banner", "Amulet of Warding");
+            Event(m, 13, BonusGold);
+            Merchant(m, 14, "Watchtower", "Golden Fleece", "Cornucopia");
+            Field(m, 15, "Open Plains");
+            Items(m, 16, "Arcane Focus", "Tower Shield", "Tower Shield");
+            Event(m, 17, Sooner(5));
+
+            Say(m, StoryWhen.Intro, "Thalia the Warden", "Smaug. You owe the Silverwood a forest. The Mages have torn open a rift on our border, and wild magic is spilling out of it.");
+            Say(m, StoryWhen.Intro, "Smaug", "Magic. How tiresome. Fine, warden. Point me at it.");
+            Say(m, StoryWhen.Intro, "Hexblade Mirena", "A dragon on an elf's leash? Everything that walks into my rift comes out cursed, beast. Even you.");
+            Say(m, StoryWhen.Intro, "Thalia the Warden", "Here every unit on both sides starts each fight with a random blessing and a random curse. Immune units shrug the curses off: look for them at the camps and the item rounds.");
+            Say(m, StoryWhen.Round, "Smaug", "These curses itch. Stone doesn't itch. Steel doesn't itch. Find me things that are Immune.", 4);
+            Say(m, StoryWhen.FirstWin, "Hexblade Mirena", "Lucky dice, lizard. The rift rolls again every fight.");
+            Say(m, StoryWhen.FirstLoss, "Smaug", "Her Stone Golems shrug off the curses. I want some of that.");
+            Say(m, StoryWhen.Victory, "Hexblade Mirena", "The rift is closing... but something else came through it. Something cold.");
+            Say(m, StoryWhen.Victory, "Smaug", "I felt it too. Dead things, walking. Go and warn your wardens, elf.");
+            Say(m, StoryWhen.Defeat, "Hexblade Mirena", "Cursed and clipped. Crawl back to your forest, lizard.");
+            return m;
+        }
+    }
+}

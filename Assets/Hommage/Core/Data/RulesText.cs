@@ -36,6 +36,7 @@ namespace Hommage.Core.Data
             ["Sweep"] = "Sweep: +1 damage against a pair, +2 against a triple.",
             ["Reap"] = "Reap: once per activation, if an attack kills, it attacks again with 1 less attack.",
             ["Taunt"] = "Taunt: while it is on the table, enemy Ranged and Flying units that can reach it must attack it.",
+            ["Wall"] = "Wall: while it stands on the table, every enemy attack must target it.",
             ["Skyhunter"] = "Skyhunter x: +x attack against Flying units.",
             ["Breaker"] = "Breaker: each hit removes 1 Armor from the target for the rest of the fight; once its Armor is gone, Heavy Armor.",
             ["Pack"] = "Pack Hunters: once pairing is active for it, a Pack Hunters unit left on its own (its partner died, or it was played alone and has attacked) joins another single Pack Hunters unit on the table as a pair.",

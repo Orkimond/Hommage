@@ -833,6 +833,12 @@ namespace Hommage.Core.Combat
                 }
                 var mine = Units(s);
                 var theirs = Units(1 - s);
+                if (b.WildMagic)   // campaign (Elves 2): every unit starts the fight with a random buff and a random debuff
+                    foreach (var u in mine)
+                    {
+                        GiveBuff(null, u, R(RandomBuffKinds), 1);
+                        if (!u.IsImmune) GiveDebuff(null, u, R(DebuffNames.Length), 1);
+                    }
                 for (int i = 0; i < b.GuildLevel; i++)
                 {
                     if (mine.Count > 0) GiveBuff(null, mine[R(mine.Count)], R(RandomBuffKinds), 1);
@@ -1138,6 +1144,8 @@ namespace Hommage.Core.Combat
         {
             IList<FightUnit> enemies = sides[1 - attacker.Side].Queue;
             if (enemies.Count == 0) return null;
+            var wall = enemies.FirstOrDefault(e => e.Def.Wall && e.IsAlive);   // campaign (Humans 3): every attack goes to the Wall
+            if (wall != null) return wall;
             // Harass: skip the unit just hit when there is another enemy.
             if (avoid != null && enemies.Count > 1 && enemies.Contains(avoid)) enemies = enemies.Where(e => e != avoid).ToList();
             var a = attacker.Def;

@@ -67,7 +67,7 @@ namespace Hommage.Core.Play
         /// <param name="rules">The game's rules if they weren't the default ones (a tutorial's).</param>
         public bool Replay(IReadOnlyList<string> journal, IPlayerController opponent, GameRules rules = null)
         {
-            if (journal == null || journal.Count == 0 || !journal[0].StartsWith("start|")) return false;
+            if (journal == null || journal.Count == 0 || !(journal[0].StartsWith("start|") || journal[0].StartsWith("campaign|"))) return false;
             try
             {
                 replaying = true;
@@ -76,6 +76,7 @@ namespace Hommage.Core.Play
                     var p = line.Split('|');
                     switch (p[0])
                     {
+                        case "campaign": StartCampaign(Campaign.Named(p[1]) ?? throw new InvalidOperationException("no map " + p[1]), ulong.Parse(p[2]), opponent); break;
                         case "start": StartGame(p[1], p[2], ulong.Parse(p[3]), rules, opponent, p[4].Length == 0 ? null : p[4], p.Length > 5 && p[5].Length > 0 ? p[5] : null); break;
                         case "apply":
                             var kind = (TurnActionKind)Enum.Parse(typeof(TurnActionKind), p[1]);
@@ -113,7 +114,7 @@ namespace Hommage.Core.Play
         public RoundRecord LastRound => Game == null || Game.History.Count == 0 ? null : Game.History[Game.History.Count - 1];
 
         /// <summary>Income at the start of the next round (fixed rules), for display.</summary>
-        public int NextIncome => Game == null ? 0 : Game.Rules.IncomeRange(Game.Round + 1).max;
+        public int NextIncome => Game == null ? 0 : Game.Rules.Map != null ? Game.Rules.Map.Income(Game.Rules, Game.Round + 1, Me) : Game.Rules.IncomeRange(Game.Round + 1).max;
 
         /// <summary>Rules for a game against the AI: random shared income (the balance has only been tuned with it).</summary>
         public static GameRules DefaultRules() => new GameRules { Income = IncomeMode.RandomShared, UseModifiers = true, UseFactionBuildings = true, UseHeroes = true, UseItems = true,
@@ -133,10 +134,37 @@ namespace Hommage.Core.Play
             if (!replaying) Journal.Clear();
             undo.Clear();
             Record($"start|{yourFaction}|{opponentFaction}|{seed}|{yourHero ?? ""}" + (opponentHero != null ? "|" + opponentHero : ""));
+            Map = null;
             Game = new Game(Data.Faction(yourFaction), Data.Faction(opponentFaction), new HumanSeat(), OpponentController,
                 rules ?? DefaultRules(), new SeededRng(seed), Heroes.Named(yourHero ?? ""), opponentHero != null ? Heroes.Named(opponentHero) : null);
             Fight = null;
             Message = $"Round 1: you start with {Game.Players[You].Gold} gold and your Tier 1 building.";
+            Game.BeginRound();
+            Phase = SessionPhase.Buying;
+            Notify();
+        }
+
+        /// <summary>The campaign map being played (null in any other game).</summary>
+        public CampaignMap Map { get; private set; }
+
+        /// <summary>Starts a campaign map (2 Jan): its factions (altered where it says), heroes, start and rules.</summary>
+        /// <param name="opponent">The enemy's controller (see <see cref="CampaignMap.Opponent"/>).</param>
+        public void StartCampaign(CampaignMap map, ulong seed, IPlayerController opponent)
+        {
+            Seed = seed;
+            Me = 0;
+            Online = false;
+            OpponentName = "";
+            ClearOnline();
+            if (opponent != null) OpponentController = opponent;
+            if (!replaying) Journal.Clear();
+            undo.Clear();
+            Record($"campaign|{map.Id}|{seed}");
+            Map = map;
+            Game = new Game(map.FactionFor(Data, 0), map.FactionFor(Data, 1), new HumanSeat(), OpponentController, map.GameRules(), new SeededRng(seed),
+                Heroes.Named(map.YourHero), Heroes.Named(map.EnemyHero));
+            Fight = null;
+            Message = $"{map.Label}. Round 1: you have {Game.Players[You].Gold} gold.";
             Game.BeginRound();
             Phase = SessionPhase.Buying;
             Notify();
@@ -158,6 +186,7 @@ namespace Hommage.Core.Play
             undo.Clear();
             OpponentController = new RemoteSeat(OpponentName);
             IPlayerController mine = new HumanSeat();
+            Map = null;
             Game = new Game(Data.Faction(faction0), Data.Faction(faction1), Me == 0 ? mine : OpponentController, Me == 0 ? OpponentController : mine,
                 rules ?? DefaultRules(), new SeededRng(seed), Heroes.Named(hero0 ?? ""), Heroes.Named(hero1 ?? ""));
             Fight = null;
@@ -259,6 +288,7 @@ namespace Hommage.Core.Play
         public void Reset()
         {
             Game = null;
+            Map = null;
             Online = false;
             Me = 0;
             ClearOnline();
@@ -437,7 +467,7 @@ namespace Hommage.Core.Play
             Game.BeginRound();
             Fight = null;
             Phase = SessionPhase.Buying;
-            Message = $"Round {Game.Round}: both players get +{Game.CurrentIncome} gold." + (Game.CurrentModifier != null ? $" {Game.CurrentModifier}." : "")
+            Message = (Game.Rules.Map?.SeatIncome != null ? $"Round {Game.Round}: you get +{Game.Players[Me].RoundIncome} gold." : $"Round {Game.Round}: both players get +{Game.CurrentIncome} gold.") + (Game.CurrentModifier != null ? $" {Game.CurrentModifier}." : "")
                 + (Game.ActiveBattlefield != null ? $" Battlefield: {Game.ActiveBattlefield.Name} ({Game.BattlefieldRoundsLeft} round{(Game.BattlefieldRoundsLeft == 1 ? "" : "s")} left)." : "");
             Notify();
         }
@@ -471,6 +501,7 @@ namespace Hommage.Core.Play
                 case TurnActionKind.GraveUpgrade: return $"buy {a.Item.Name} with corpses";
                 case TurnActionKind.GuildHire: return $"hire the {a.Unit.Name} from the Mercenary Guild";
                 case TurnActionKind.CorpsePay: return a.Tier != 0 ? "pay for buildings with corpses" : "keep your corpses";
+                case TurnActionKind.MapAction: return $"build the {a.Extra}";
                 default: return $"upgrade a {a.Unit.Name} to {a.Unit.Line.Upgrade.Name}";
             }
         }

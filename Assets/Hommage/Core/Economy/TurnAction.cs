@@ -29,6 +29,8 @@ namespace Hommage.Core.Economy
         GuildHire,
         /// <summary>Bone Masonry: corpses pay for buildings (Tier 1, the default) or are kept (Tier 0).</summary>
         CorpsePay,
+        /// <summary>A campaign map's own purchase (the Wall's upgrades), by id (in Extra).</summary>
+        MapAction
     }
 
     /// <summary>
@@ -64,6 +66,8 @@ namespace Hommage.Core.Economy
         public static TurnAction Hire(UnitDef mercenary) => new TurnAction(TurnActionKind.Hire, mercenary.Tier, mercenary);
         public static TurnAction BuyItem(ItemDef item) => new TurnAction(TurnActionKind.BuyItem, item.Tier, null, item);
         public static TurnAction BuildExtra(string name) => new TurnAction(TurnActionKind.BuildExtra, 0, null, null, name);
+        /// <summary>A campaign map's own purchase, by its id.</summary>
+        public static TurnAction Map(string id) => new TurnAction(TurnActionKind.MapAction, 0, null, null, id);
         public static TurnAction CorpseBuy(UnitDef unit) => new TurnAction(TurnActionKind.CorpseBuy, unit.Tier, unit);
         public static TurnAction CorpseUpgrade(UnitDef baseUnit) => new TurnAction(TurnActionKind.CorpseUpgrade, baseUnit.Tier, baseUnit);
         public static TurnAction Sell(UnitDef unit) => new TurnAction(TurnActionKind.Sell, unit.Tier, unit);

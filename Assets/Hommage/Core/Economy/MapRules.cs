@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hommage.Core.Combat;
+using Hommage.Core.Data;
+using Hommage.Core.Sim;
+
+namespace Hommage.Core.Economy
+{
+    /// <summary>What a campaign map sets for one round of its calendar (null: drawn as usual). Seat 0 is you, seat 1 the enemy.</summary>
+    public sealed class SetRound
+    {
+        /// <summary>The battlefield that starts this round (only in a battlefield's start round).</summary>
+        public string Battlefield;
+        /// <summary>The start of the daily event's name ("Each player gains gold", "Plague"...).</summary>
+        public string DailyEvent;
+        /// <summary>Per seat: the mercenaries offered at a camp. The enemy is offered one, and always hires it if it can.</summary>
+        public readonly string[][] Camp = new string[2][];
+        /// <summary>Per seat: the items offered in an item round. The enemy is offered one.</summary>
+        public readonly string[][] Items = new string[2][];
+        /// <summary>The merchant's three items (each side sees those its faction can have).</summary>
+        public string[] Merchant;
+    }
+
+    /// <summary>A purchase only one map has (the Wall's upgrades in Humans 3), listed with the buildings.</summary>
+    public sealed class MapAction
+    {
+        public string Id, Label, Description;
+        /// <summary>The seat that may buy it (0: you).</summary>
+        public int Seat;
+        public Func<PlayerState, int> Cost = _ => 0;
+        /// <summary>Why it can't be bought now (gold aside), or null.</summary>
+        public Func<PlayerState, string> Blocked = _ => null;
+        public Action<PlayerState, int> Apply = (p, round) => { };
+    }
+
+    /// <summary>
+    /// A campaign map's rules (user's campaign, 1-2 Jan 2027): income, the set calendar, what may be built, and effects each
+    /// round or fight. It rides on <see cref="GameRules.Map"/>, so the AI's look-ahead copies play by it too. Null in every
+    /// other game, which is then exactly as before.
+    /// </summary>
+    public sealed class MapRules
+    {
+        public string Id;
+        /// <summary>The normal round whose income the map's round 1 pays (user, 2 Jan: about when a game has earned the head start).</summary>
+        public int StartRound = 1;
+        /// <summary>The map's own draws of the 1.6-2x income: the same every time the map is played.</summary>
+        public ulong IncomeSeed = 1;
+        /// <summary>Maps with their own gold (Humans 3): (round, seat) -> gold, in place of the draws.</summary>
+        public Func<int, int, int> SeatIncome;
+        /// <summary>Round -> what the map sets that round.</summary>
+        public readonly Dictionary<int, SetRound> Rounds = new Dictionary<int, SetRound>();
+        /// <summary>Why an action is not allowed on this map (null: allowed).</summary>
+        public Func<PlayerState, TurnAction, string> Forbid;
+        /// <summary>Tiers the map leaves out, for a hero who builds in tier order (Arthur skips tier 3 in Humans 1).</summary>
+        public Func<PlayerState, int, bool> TierLeftOut;
+        /// <summary>After the pools grow, at the start of every round.</summary>
+        public Action<PlayerState, int> RoundStart;
+        /// <summary>The map's fight effects for a player.</summary>
+        public Action<PlayerState, FightBonus> Bonus;
+        /// <summary>Items that work differently on this map (by name).</summary>
+        public readonly Dictionary<string, ItemDef> ItemOverrides = new Dictionary<string, ItemDef>(StringComparer.OrdinalIgnoreCase);
+        public readonly List<MapAction> Actions = new List<MapAction>();
+        /// <summary>Each side's start, applied once before round 1 (seat, player).</summary>
+        public Action<PlayerState> Setup;
+
+        int[] draws;
+        readonly object drawLock = new object();
+
+        public SetRound SetFor(int round) => Rounds.TryGetValue(round, out var s) ? s : null;
+        public MapAction Action(string id, int seat) => Actions.FirstOrDefault(a => a.Id == id && a.Seat == seat);
+        public ItemDef Item(string name) => ItemOverrides.TryGetValue(name, out var i) ? i : Economy.Items.Named(name);
+
+        /// <summary>Gold a seat gets at the start of a round on this map.</summary>
+        public int Income(GameRules rules, int round, int seat) => SeatIncome != null ? SeatIncome(round, seat) : Drawn(rules, round);
+
+        /// <summary>The map's own 1.6-2x draw for a round, counted from its start round.</summary>
+        public int Drawn(GameRules rules, int round)
+        {
+            if (round < 1) return 0;
+            lock (drawLock)
+            {
+                if (draws == null || draws.Length <= round)
+                {
+                    var rng = new SeededRng(IncomeSeed);
+                    var list = new int[Math.Max(64, round + 1)];
+                    for (int r = 1; r < list.Length; r++)
+                    {
+                        var (min, max) = rules.IncomeRange(StartRound + r - 1);
+                        list[r] = min == max ? min : rng.Range(min, max);
+                    }
+                    draws = list;
+                }
+                return draws[round];
+            }
+        }
+    }
+}

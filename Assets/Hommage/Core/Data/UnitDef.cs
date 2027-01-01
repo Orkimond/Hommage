@@ -61,6 +61,8 @@ namespace Hommage.Core.Data
         public bool SuperCleave { get; private set; }
         /// <summary>Taunt (mercenaries, 23 Dec): while it is on the table, enemy Ranged and Flying units must target it.</summary>
         public bool Taunt { get; private set; }
+        /// <summary>Wall (campaign, Humans 3): while it is on the table, every enemy attack must target it.</summary>
+        public bool Wall { get; private set; }
         /// <summary>Immune (user, 24 Dec): it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex).</summary>
         /// <summary>Immune N (user, 28 Dec): debuffs on it are N smaller, Blind and Slow too (30 Dec). "Immune" alone is Immune 1.</summary>
         public int Immune { get; private set; }
@@ -284,6 +286,7 @@ namespace Hommage.Core.Data
                 case "leech": Leech = Require(number, text); break;
                 case "firststrike": FirstStrike = Require(number, text); break;
                 case "taunt": Taunt = true; break;
+                case "wall": Wall = true; break;
                 case "immune": Immune = number ?? 1; break;
                 case "enrage": Enrage = true; break;
                 case "skyhunter": Skyhunter = Require(number, text); break;

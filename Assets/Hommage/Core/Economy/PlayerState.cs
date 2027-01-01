@@ -789,6 +789,7 @@ namespace Hommage.Core.Economy
                     if (BuyFromFrozen(a.Item)) return FrozenPrice(FrozenItem(a.Item).Price, FrozenMerchantRound);
                     return MerchantOffer?.FirstOrDefault(o => o.Item == a.Item)?.Price ?? Merchant.BasePrice(rules, a.Item.Tier);
                 case TurnActionKind.BuildExtra: return ExtraCost(a.Extra);
+                case TurnActionKind.MapAction: return rules.Map?.Action(a.Extra, Index)?.Cost(this) ?? 0;   // a campaign map's own purchase
                 case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: case TurnActionKind.Sell: case TurnActionKind.Loan: return 0;
                 case TurnActionKind.Deposit: case TurnActionKind.Invest: return a.Tier;
             }
@@ -810,6 +811,16 @@ namespace Hommage.Core.Economy
         public bool CanApply(TurnAction a, out string reason, bool ignoreGold)
         {
             reason = null;
+            if (!mapSetup && rules.Map?.Forbid?.Invoke(this, a) is string no) { reason = no; return false; }   // a campaign map
+            if (a.Kind == TurnActionKind.MapAction)
+            {
+                var m = rules.Map?.Action(a.Extra, Index);
+                if (m == null) { reason = $"{a.Extra} is not on this map"; return false; }
+                if (m.Blocked(this) is string why) { reason = why; return false; }
+                int mc = m.Cost(this);
+                if (!ignoreGold && mc > Gold) { reason = $"{m.Label} costs {mc}, only {Gold} gold"; return false; }
+                return true;
+            }
             if (!a.IsLineAction && a.Kind != TurnActionKind.BuildFaction) return CanApplyVariety(a, out reason, ignoreGold);
             if (a.Kind == TurnActionKind.BuildFaction)
             {
@@ -830,8 +841,9 @@ namespace Hommage.Core.Economy
                     if (building[a.Tier]) { reason = $"T{a.Tier} building already built"; return false; }
                     if (BuildingsInOrder)
                     {
-                        int i = Faction.Lines.ToList().IndexOf(line);
-                        if (i > 0 && !building[Faction.Lines[i - 1].Tier]) { reason = $"{Hero.Name}: build T{Faction.Lines[i - 1].Tier} first"; return false; }
+                        int i = Faction.Lines.ToList().IndexOf(line) - 1;
+                        while (i >= 0 && (rules.Map?.TierLeftOut?.Invoke(this, Faction.Lines[i].Tier) ?? false)) i--;   // a campaign map's missing tiers
+                        if (i >= 0 && !building[Faction.Lines[i].Tier]) { reason = $"{Hero.Name}: build T{Faction.Lines[i].Tier} first"; return false; }
                     }
                     break;
                 case TurnActionKind.BuildUpgrade:
@@ -938,6 +950,38 @@ namespace Hommage.Core.Economy
             return true;
         }
 
+        /// <summary>A campaign map is setting up its start (its Forbid rules don't apply).</summary>
+        bool mapSetup;
+
+        /// <summary>
+        /// A campaign map's starting position (2 Jan): the action is applied free, before round 1. Starting units don't use up
+        /// a pool; a starting building's pool begins as a new building's does.
+        /// </summary>
+        internal void ApplyFree(TurnAction a, int round = 0)
+        {
+            mapSetup = true;
+            try
+            {
+                int poolBefore = InRange(a.Tier) ? pool[a.Tier] : 0;
+                if (a.Kind == TurnActionKind.Buy && InRange(a.Tier)) pool[a.Tier] = Math.Max(1, pool[a.Tier]);
+                Gold += CostOf(a);
+                Apply(a, round);
+                if (a.Kind == TurnActionKind.Buy && InRange(a.Tier)) pool[a.Tier] = poolBefore;
+            }
+            finally { mapSetup = false; }
+        }
+
+        /// <summary>A unit outside the lines and camps (the Wall, a map's special unit), added free.</summary>
+        internal void AddToArmy(UnitDef u) { army.Add(u); fightDefs.Clear(); }
+
+        /// <summary>Swaps one owned unit for another (the Wall's upgrades).</summary>
+        internal void ReplaceInArmy(UnitDef from, UnitDef to)
+        {
+            int i = army.IndexOf(from);
+            if (i >= 0) army[i] = to;
+            fightDefs.Clear();
+        }
+
         internal void Apply(TurnAction a, int round)
         {
             if (!CanApply(a, out string reason)) throw new InvalidOperationException($"Illegal action '{a}': {reason}");
@@ -946,6 +990,10 @@ namespace Hommage.Core.Economy
             Corpses -= corpsesPaid;
             switch (a.Kind)
             {
+                case TurnActionKind.MapAction:
+                    rules.Map?.Action(a.Extra, Index)?.Apply(this, round);
+                    fightDefs.Clear();
+                    return;
                 case TurnActionKind.Hire:
                     army.Add(a.Unit);
                     if (HireFromFrozen(a.Unit)) FrozenCamp = null;   // at most one from the frozen camp
