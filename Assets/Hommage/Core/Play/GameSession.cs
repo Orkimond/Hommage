@@ -467,7 +467,7 @@ namespace Hommage.Core.Play
             Game.BeginRound();
             Fight = null;
             Phase = SessionPhase.Buying;
-            Message = (Game.Rules.Map?.SeatIncome != null ? $"Round {Game.Round}: you get +{Game.Players[Me].RoundIncome} gold." : $"Round {Game.Round}: both players get +{Game.CurrentIncome} gold.") + (Game.CurrentModifier != null ? $" {Game.CurrentModifier}." : "")
+            Message = (Game.Rules.Map?.SeatIncome != null || Game.Rules.Map?.SeatBonus != null ? $"Round {Game.Round}: you get +{Game.Players[Me].RoundIncome} gold." : $"Round {Game.Round}: both players get +{Game.CurrentIncome} gold.") + (Game.CurrentModifier != null ? $" {Game.CurrentModifier}." : "")
                 + (Game.ActiveBattlefield != null ? $" Battlefield: {Game.ActiveBattlefield.Name} ({Game.BattlefieldRoundsLeft} round{(Game.BattlefieldRoundsLeft == 1 ? "" : "s")} left)." : "");
             Notify();
         }
