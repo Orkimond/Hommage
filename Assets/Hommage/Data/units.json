@@ -159,10 +159,10 @@
       "lines": [
         { "tier": 1,
           "base":    { "name": "Gnoll",             "cost":  3,                 "attack": 1, "health":  3, "keywords": ["Enrage"] },
-          "upgrade": { "name": "Gnoll Marauder",    "cost":  7, "building":  6, "attack": 1, "health":  5, "keywords": ["Enrage", "Sweep", "Heavy 1"] } },
+          "upgrade": { "name": "Gnoll Marauder",    "cost":  7, "building":  6, "attack": 1, "health":  4, "keywords": ["Enrage", "Sweep", "Heavy 1"] } },
         { "tier": 2,
-          "base":    { "name": "Lizardman",         "cost":  5, "building":  6, "attack": 2, "health":  3, "keywords": ["Half-Ranged", "Spear"] },
-          "upgrade": { "name": "Lizard Warrior",    "cost":  8, "building":  7, "attack": 2, "health":  4, "keywords": ["Half-Ranged", "Spear", "Armor 1"] } },
+          "base":    { "name": "Lizardman",         "cost":  6, "building":  6, "attack": 2, "health":  3, "keywords": ["Half-Ranged", "Spear"] },
+          "upgrade": { "name": "Lizard Warrior",    "cost":  9, "building":  7, "attack": 2, "health":  4, "keywords": ["Half-Ranged", "Spear", "Armor 1"] } },
         { "tier": 3,
           "base":    { "name": "Serpent Fly",       "cost":  6, "building":  7, "attack": 2, "health":  3, "keywords": ["Flying", "Applies Weak 2", "Pierce"] },
           "upgrade": { "name": "Dragon Fly",        "cost": 10, "building": 10, "attack": 2, "health":  4, "keywords": ["Flying", "Attacks 2", "Applies Weak 2", "Pierce", "Harass", "Purge 1"] } },
