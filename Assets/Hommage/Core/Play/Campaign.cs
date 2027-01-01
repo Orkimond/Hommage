@@ -48,6 +48,8 @@ namespace Hommage.Core.Play
         public string[] Prefer = Array.Empty<string>();
         /// <summary>The enemy's own step each turn, before its AI (Undead 3: an upgrade building every second round).</summary>
         public Action<TurnContext> EnemyStep;
+        /// <summary>The share of its gold the enemy's AI may spend each turn (Dungeon 1: the Mages hoard about half).</summary>
+        public double EnemySpend = 1;
         public SideStart YouStart = new SideStart(), EnemyStart = new SideStart();
         /// <summary>The normal round whose income this map's round 1 pays (campaign plan D6).</summary>
         public int StartRound = 1;
@@ -87,7 +89,7 @@ namespace Hommage.Core.Play
 
         /// <summary>The enemy's controller around a game AI (or the script): it always takes its set mercenary and buys
         /// the map's preferred units first.</summary>
-        public IPlayerController Opponent(IPlayerController ai) => new CampaignEnemy(Level == EnemyLevel.Scripted && Script != null ? Script() : ai, Prefer, EnemyStep);
+        public IPlayerController Opponent(IPlayerController ai) => new CampaignEnemy(Level == EnemyLevel.Scripted && Script != null ? Script() : ai, Prefer, EnemyStep, EnemySpend);
 
         void Start(PlayerState p, SideStart s)
         {
@@ -131,11 +133,13 @@ namespace Hommage.Core.Play
         readonly IPlayerController inner;
         readonly string[] prefer;
         readonly Action<TurnContext> step;
-        public CampaignEnemy(IPlayerController inner, string[] prefer, Action<TurnContext> step = null)
+        readonly double spend;
+        public CampaignEnemy(IPlayerController inner, string[] prefer, Action<TurnContext> step = null, double spend = 1)
         {
             this.inner = inner;
             this.prefer = prefer ?? Array.Empty<string>();
             this.step = step;
+            this.spend = spend;
         }
         public string Name => inner.Name;
         public IPlayerController Inner => inner;
@@ -160,7 +164,10 @@ namespace Hommage.Core.Play
                     turn.Apply(buy);
                 }
             }
-            inner.TakeTurn(turn);
+            int kept = spend < 1 ? (int)(p.Gold * (1 - spend)) : 0;   // gold its AI doesn't see this turn (a hoard)
+            p.Gold -= kept;
+            try { inner.TakeTurn(turn); }
+            finally { p.Gold += kept; }
         }
 
         public int ChooseItem(PlayerState me, PlayerState opponent, IReadOnlyList<ItemDef> offer, int round, Sim.SeededRng rng) =>
@@ -238,12 +245,12 @@ namespace Hommage.Core.Play
                 Undead1(), Undead2(),
                 Undead3(),
                 Map("Mages", 1, "Build a Golem", "Mages", "Brewmaster Kael", "Elves", "Thalia the Warden", "A Golem of your own, with a new part after every fight."),
-                Map("Mages", 2, "Unfading magic", "Mages", "Hexblade Mirena", "Fortress", "Flykeeper Ossa", "Buffs and debuffs last the whole fight."),
+                Mages2(),
                 Map("Mages", 3, "The great spell", "Mages", "Archmagus Solenne", "Inferno", "Conductor Maleth", "Save 200 gold for one huge spell before Inferno overruns you."),
-                Map("Dungeon", 1, "The heist", "Dungeon", "Tunneller Grix", "Mages", "Brewmaster Kael", "Every retreat steals gold from the rich Mages."),
+                Dungeon1(),
                 Map("Dungeon", 2, "Tight tunnels", "Dungeon", "Nightblade Ysra", "Undead", "Witch King", "Only three cards fit on the table."),
                 Map("Dungeon", 3, "The maze", "Dungeon", "Mazewarden Torvak", "Inferno", "Pyromancer Vesh", "The maze splits the invaders into three groups."),
-                Map("Fortress", 1, "Holding the swamp", "Fortress", "Flykeeper Ossa", "Orcs", "Oluk the Bloodshaman", "Orcs who grow with every win: win one fast."),
+                Fortress1(),
                 Map("Fortress", 2, "Guard the nest", "Fortress", "Bogwitch Tazma", "Dungeon", "Nightblade Ysra", "Keep the Hydra eggs alive until they hatch."),
                 Map("Fortress", 3, "Two fronts", "Fortress", "Warlord Gorrak", "Inferno", "Gatewarden Azkal", "Inferno attacks on two fronts: split your army."),
                 Map("Inferno", 1, "Out of the earth", "Inferno", "Gatewarden Azkal", "Dungeon", "Tunneller Grix", "Rise from the deep, through Dungeon and the Undead."),
@@ -634,7 +641,7 @@ namespace Hommage.Core.Play
             {
                 r.Corpses = (p, n) => p.Index == 0 ? 2 * n : n;        // two corpses per kill
                 r.CycleDelta = (p, tier) => p.Index == 0 ? 1 : 0;     // your pools one round slower
-                r.SeatBonus = seat => seat == 1 ? 5 : 0;              // Fortress +5 gold a round
+                r.SeatBonus = (round, seat) => seat == 1 ? 5 : 0;     // Fortress +5 gold a round
                 r.AfterFightSeen = (p, f) =>
                 {
                     if (p.Index != 0) return;
@@ -677,6 +684,146 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.Victory, "Warlord Gorrak", "The swamp... belongs to the dead now. Something is digging up from the deep, under the swamp. Maybe it eats you next.");
             Say(m, StoryWhen.Victory, "The Grafter", "The living kingdoms can't stop us now. North, south, the forests and the swamps: the world is a graveyard waiting to be planted.");
             Say(m, StoryWhen.Defeat, "Warlord Gorrak", "Bones for the Hydras. Good eating.");
+            return m;
+        }
+
+        // ================================================================ Mages, Dungeon, Fortress (Inferno invades in their last maps)
+
+        static CampaignMap Mages2()
+        {
+            var m = Map("Mages", 2, "Unfading magic", "Mages", "Hexblade Mirena", "Fortress", "Flykeeper Ossa",
+                "In the swamp, buffs and debuffs last the whole fight instead of being used up. Pile them on. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 6;
+            m.YouStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Units = new[] { "Gremlin", "Gremlin", "Alchemist", "Stone Golem" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 3, 5 }, Units = new[] { "Gnoll", "Gnoll", "Serpent Fly" } };
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Serpent Fly", "Hydra", "Lizardman" };   // campaign doc: Flies to pile on Weak, Hydras to shed yours, then Lizardmen
+            m.Rules = r =>
+            {
+                r.Bonus = (p, b) => b.Unfading = true;
+                r.Forbid = (p, a) => p.Index == 1 && a.Kind == TurnActionKind.Buy && (a.Unit?.Name == "Gorgon" || a.Unit?.Name == "Mighty Gorgon") ? "skips Gorgons" : null;
+            };
+            Camp(m, 2, "Hedge Witch", "Fire Mephit", "Hedge Witch");
+            Field(m, 3, "Cursed Ground");
+            Items(m, 4, "Talisman of Resolve", "Smoke Bombs", "Hexing Charm");
+            Event(m, 5, AllTick);
+            Merchant(m, 6, "Tree of Plenty", "Golden Goose", "Caltrops");
+            Field(m, 7, "Mire");
+            Items(m, 8, "Dragonbane", "Mystic Watch", "Elven Bread");
+            Event(m, 9, Sooner(2));
+            Camp(m, 10, "Basilisk", "Witch Doctor", "Plague Bearer");
+            Field(m, 11, "Fog");
+            Items(m, 12, "Amulet of Warding", "Golden Fleece", "Golden Fleece");
+            Event(m, 13, Sooner(4));
+            Merchant(m, 14, "Sun Banner", "Tower Shield", "Elven Bread");
+            Field(m, 15, "Old Forest");
+
+            Say(m, StoryWhen.Intro, "Hexblade Mirena", "They say the swamp's magic never fades. Curses that stick for good... I have to have it.");
+            Say(m, StoryWhen.Intro, "Flykeeper Ossa", "Stay out of my bogs, witch. My flies carry curses that never leave you.");
+            Say(m, StoryWhen.Intro, "Hexblade Mirena", "Here every buff and debuff lasts the whole fight. Pile them on, and choose your targets: their Hydras shed a debuff every turn.");
+            Say(m, StoryWhen.FirstWin, "Flykeeper Ossa", "Your hexes are sticky. So are mine.");
+            Say(m, StoryWhen.FirstLoss, "Hexblade Mirena", "Their Weak never wears off. Immune units, and Toughen that stays, are worth their weight in gold here.");
+            Say(m, StoryWhen.Victory, "Flykeeper Ossa", "Take your swamp magic. And tell your Archmagus the swamp has felt something burning underneath it.");
+            Say(m, StoryWhen.Victory, "Hexblade Mirena", "Burning? Under a swamp? ...I'll tell her.");
+            Say(m, StoryWhen.Defeat, "Flykeeper Ossa", "Stuck in the mud forever, witch.");
+            return m;
+        }
+
+        static CampaignMap Dungeon1()
+        {
+            var m = Map("Dungeon", 1, "The heist", "Dungeon", "Tunneller Grix", "Mages", "Brewmaster Kael",
+                "The Mages are rich: every time one of your units retreats, it steals 1 gold from them. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 5;
+            m.YouStart = new SideStart { Buildings = new[] { 2 }, Extras = new[] { Extras.Tunnels }, Units = new[] { "Troglodyte", "Troglodyte", "Harpy" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Stone Golem", "Stone Golem" } };
+            m.Level = EnemyLevel.Hard;
+            m.EnemySpend = 0.5;   // campaign doc: hoards, spending only about half of what it earns
+            m.Prefer = new[] { "Stone Golem", "Alchemist" };
+            m.Rules = r =>
+            {
+                var start = r.Setup;
+                r.Setup = p => { start(p); if (p.Index == 1) p.Gold += 30; };   // 30 gold in the bank
+                r.AfterFightSeen = (p, f) =>
+                {
+                    if (p.Index != 0 || p.Rival == null) return;
+                    int retreats = f.Events.Count(e => e.Type == Combat.FightEventType.Retreated && e.Actor != null && e.Actor.Side == 0);
+                    int stolen = Math.Min(retreats, p.Rival.Gold);
+                    p.Gold += stolen;
+                    p.Rival.Gold -= stolen;
+                };
+            };
+            Camp(m, 2, "Shieldbearer", "Gargoyle", "Shieldbearer");
+            Field(m, 3, "Open Plains");
+            Items(m, 4, "Smoke Bombs", "Tree of Plenty", "Tree of Plenty");
+            Event(m, 5, Sooner(2));
+            Merchant(m, 6, "Talisman of Resolve", "Whetstone", "Mystic Watch");
+            Field(m, 7, "Drill");
+            Items(m, 8, "Gold Pile", "Dragonbane", "Gold Pile");
+            Event(m, 9, MarketDay);
+            Camp(m, 10, "Siege Breaker", "Inquisitor", "Battle Mage");
+            Field(m, 11, "Cursed Ground");
+            Items(m, 12, "Golden Fleece", "Sun Banner", "Gold Pouch");
+            Event(m, 13, BonusGold);
+            Merchant(m, 14, "Gold Pouch", "Ironshield", "Watchtower");
+            Field(m, 15, "Narrow Pass");
+
+            Say(m, StoryWhen.Intro, "Tunneller Grix", "The Mages sit on piles of gold up there. Every time one of my lads slips away from a fight, he takes a coin with him.");
+            Say(m, StoryWhen.Intro, "Brewmaster Kael", "Thieves in my laboratory? My Golems will grind you into powder.");
+            Say(m, StoryWhen.Intro, "Tunneller Grix", "A unit can only retreat while someone else holds the table. Keep a sturdy one up front and let the Troglodytes slip in and out.");
+            Say(m, StoryWhen.FirstWin, "Brewmaster Kael", "My gold! Guards! More Golems!");
+            Say(m, StoryWhen.FirstLoss, "Tunneller Grix", "Their buffs are strong. Steal those too: a Harpy Hag's Steal takes a buff for itself.");
+            Say(m, StoryWhen.Victory, "Brewmaster Kael", "Take the gold and go! Something down below keeps shaking my shelves... not you, I hope.");
+            Say(m, StoryWhen.Victory, "Tunneller Grix", "Not us. Something deeper. Back home, lads, and quickly.");
+            Say(m, StoryWhen.Defeat, "Brewmaster Kael", "Pocket that, little thief: a Golem's fist.");
+            return m;
+        }
+
+        static CampaignMap Fortress1()
+        {
+            var m = Map("Fortress", 1, "Holding the swamp", "Fortress", "Flykeeper Ossa", "Orcs", "Oluk the Bloodshaman",
+                "Orcs start ahead and grow with every win. You earn much more: win one fight quickly, then outlast them. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 5;
+            m.YouStart = new SideStart { Buildings = new[] { 2 }, Extras = new[] { Extras.TollCauseway }, Units = new[] { "Gnoll", "Gnoll" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2 }, Upgrades = new[] { 1 }, Units = new[] { "Berserker", "Berserker", "Wolf Rider", "Wolf Rider" } };
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Berserker", "Wolf Rider" };   // campaign doc: everything into the army now
+            m.Rules = r =>
+            {
+                r.SeatBonus = (round, seat) => seat == 0 ? 3 : 0;   // your much higher income (a first value)
+                r.AfterFight = (p, outcome, round) => { if (p.Index == 1 && outcome > 0) p.Gold += 3; };   // the Orcs grow with every win
+                r.Forbid = (p, a) => p.Index != 1 ? null
+                    : a.Kind == TurnActionKind.BuildExtra && (Extras.Named(a.Extra)?.FactionEconomy ?? false) ? "no economy: everything into the army"
+                    : p.Round < 10 && a.Kind == TurnActionKind.Buy && (a.Unit?.Name == "Cave Troll" || a.Unit?.Name == "Mountain Troll") ? "no Trolls before round 10" : null;
+            };
+            Camp(m, 2, "Hedge Witch", "Flail Swinger", "Nomad Outriders");
+            Field(m, 3, "Marsh");
+            Items(m, 4, "Hexing Charm", "Tree of Plenty", "Whetstone");
+            Event(m, 5, BonusGold);
+            Merchant(m, 6, "Elven Bread", "Golden Compass", "Whetstone");
+            Field(m, 7, "Mire");
+            Items(m, 8, "Caltrops", "Mystic Watch", "Scroll of Attack");
+            Event(m, 9, Sooner(3));
+            Camp(m, 10, "Inquisitor", "Basilisk", "Dwarven Chain Shooter");
+            Field(m, 11, "Fresh Recruits");
+            Items(m, 12, "Golden Fleece", "Watchtower", "Golden Fleece");
+            Event(m, 13, BonusGold);
+            Merchant(m, 14, "Tower Shield", "Ironshield", "Dragonbane");
+            Field(m, 15, "Open Plains");
+
+            Say(m, StoryWhen.Intro, "Oluk the Bloodshaman", "The swamp folk hide behind their mud. Hit them now, before they grow fat on their tolls!");
+            Say(m, StoryWhen.Intro, "Flykeeper Ossa", "They come strong and fast, and every win makes them richer. Win one fight quickly, before they run away with it.");
+            Say(m, StoryWhen.Intro, "Flykeeper Ossa", "The swamp is on our side: our Toll Causeway pays more after a loss, and the Marsh and the Mire slow their riders. Hold on, and they fade.");
+            Say(m, StoryWhen.FirstWin, "Oluk the Bloodshaman", "The mud bites back! Again, lads, harder!");
+            Say(m, StoryWhen.FirstLoss, "Flykeeper Ossa", "Their Berserkers hit hard early. Weak takes the sting out: my flies, a Hedge Witch, a Hexing Charm.");
+            Say(m, StoryWhen.Victory, "Oluk the Bloodshaman", "The swamp swallowed my warband... Back to the hills!");
+            Say(m, StoryWhen.Victory, "Flykeeper Ossa", "Good riddance. Now, about those Dungeon raiders in the nesting grounds...");
+            Say(m, StoryWhen.Defeat, "Oluk the Bloodshaman", "The swamp is ours. The toll is paid in blood!");
             return m;
         }
 

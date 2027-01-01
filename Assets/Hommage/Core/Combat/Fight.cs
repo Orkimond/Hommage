@@ -259,6 +259,7 @@ namespace Hommage.Core.Combat
             if (firstSide != 0 && firstSide != 1) throw new ArgumentOutOfRangeException(nameof(firstSide));
             ActiveSide = firstSide;
             ActivationCap = activationCap;
+            unfading = (bonuses != null && bonuses.Any(b => b != null && b.Unfading));   // campaign (Mages 2)
             armies[0] = armyA ?? Array.Empty<UnitDef>();
             armies[1] = armyB ?? Array.Empty<UnitDef>();
             setupRng = rng;
@@ -276,6 +277,8 @@ namespace Hommage.Core.Combat
         SeededRng setupRng;
         /// <summary>Waves dealt to an endless side (sim counter and a safety limit).</summary>
         int waves;
+        /// <summary>Campaign (Mages 2): buffs and debuffs aren't used up.</summary>
+        readonly bool unfading;
         /// <summary>Campaign (Undead 1): the side whose Vip died has lost the fight.</summary>
         readonly bool[] vipFallen = new bool[2];
 
@@ -1045,7 +1048,7 @@ namespace Hommage.Core.Combat
         void ResolveAttacks(FightUnit u, int count, FightUnit forcedFirstTarget)
         {
             Attacks(u, count, forcedFirstTarget);
-            if (sides[u.Side].Waiting == u) return;
+            if (sides[u.Side].Waiting == u || unfading) return;
             if (u.Blind > 0) u.Blind--;
             if (u.Slow > 0) u.Slow--;
             if (u.Haste > 0) u.Haste--;
@@ -1086,7 +1089,7 @@ namespace Hommage.Core.Combat
                 u.NextAttackBonus = 0;
                 if (u.Def.FellowshipAttack > 0 && FellowshipOn(u.Side)) attack += u.Def.FellowshipAttack;   // Fellowship (Elves)
                 attack = Math.Max(0, attack + u.Strengthen - u.Weak);   // Mages statuses
-                u.Weak = 0;   // Weak lasts one attack (user, 27 Dec; before: the whole turn)
+                if (!unfading) u.Weak = 0;   // Weak lasts one attack (user, 27 Dec; before: the whole turn)
                 var bonus = Bonus(u.Side);
                 if (bonus != null)
                 {
@@ -1118,7 +1121,7 @@ namespace Hommage.Core.Combat
                 if (u.FreshFromDeck && ++u.FreshAttacks >= (bonus != null && bonus.Labyrinth ? 2 : 1)) { u.FreshFromDeck = false; u.FreshAttacks = 0; }   // Labyrinth: First Strike for 2 attacks
                 int raw = attack + TakeVulnerable(target);
                 int dmg = CombatMath.Damage(u.Def, target.Def, raw, target.ArmorLoss - target.Toughen - FellowArmor(target), u.Sunder > 0 ? 1 : 0);   // Sunder: Heavy 1
-                target.Toughen = 0;
+                if (!unfading) target.Toughen = 0;
                 // Tower Shield: the target side's T1-T4 units take 1 less from T5 attackers.
                 var guard = Bonus(target.Side);
                 if (guard != null && guard.T5DamageReduction > 0 && u.Def.Tier == 5 && target.Def.Tier <= 4) dmg = Math.Max(0, dmg - guard.T5DamageReduction);
@@ -1157,7 +1160,7 @@ namespace Hommage.Core.Combat
                 PackUp();   // a Pack Hunters unit whose partner this attack killed regroups now
                 // Weak lasts one attack; Strengthen the whole turn (both of the Djinn's attacks; user, 25 Dec); Blind, Slow, Haste and Sunder
                 // N turns (ResolveAttacks)
-                if (i == count - 1) u.Strengthen = 0;
+                if (i == count - 1 && !unfading) u.Strengthen = 0;
             }
         }
 
@@ -1237,7 +1240,7 @@ namespace Hommage.Core.Combat
 
         void DealDamage(FightUnit source, FightUnit target, int dmg, FightEventType kind)
         {
-            if (dmg > 0 && target.Vulnerable > 0) { dmg += target.Vulnerable; target.Vulnerable = 0; }   // Vulnerable on damage that ignores armor (hits add it before armor)
+            if (dmg > 0 && target.Vulnerable > 0) { dmg += target.Vulnerable; if (!unfading) target.Vulnerable = 0; }   // Vulnerable on damage that ignores armor (hits add it before armor)
             int before = target.Health;
             target.Health -= dmg;
             Emit(kind, source, target, dmg, target.Health);
@@ -1312,10 +1315,10 @@ namespace Hommage.Core.Combat
         /// Vulnerable X (user, 26 Dec): the next hit on the unit gets X more damage before armor, so it gets through armor,
         /// and any hit uses it up. Damage that ignores armor (Burn, a spill into a pair, the Ballista) adds it in DealDamage.
         /// </summary>
-        static int TakeVulnerable(FightUnit target)
+        int TakeVulnerable(FightUnit target)
         {
             int v = target.Vulnerable;
-            target.Vulnerable = 0;
+            if (!unfading) target.Vulnerable = 0;
             return v;
         }
 

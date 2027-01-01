@@ -146,6 +146,8 @@ namespace Hommage.Core.Combat
         public string Vip;
         /// <summary>Campaign, Undead 2: every enemy this side kills rises as a Skeleton on this side, for the fight.</summary>
         public bool RaiseKills;
+        /// <summary>Campaign, Mages 2: buffs and debuffs aren't used up in this fight (either side's bonus turns it on).</summary>
+        public bool Unfading;
         /// <summary>A copy for a replay (a fight uses up its Fresh Recruits counts).</summary>
         public FightBonus Clone()
         {

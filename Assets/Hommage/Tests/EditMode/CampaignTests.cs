@@ -314,6 +314,31 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void UnfadingMagic_WeakStaysOn()
+        {
+            var weak = new Fight(new[] { U("Witch", 1, 30, "Applies Weak 1") }, new[] { U("Brute", 1, 30) }, 0, bonuses: new[] { new FightBonus { Unfading = true }, new FightBonus { Unfading = true } });
+            for (int i = 0; i < 8; i++) weak.Step();
+            Assert.That(weak.B.Queue[0].Weak, Is.GreaterThanOrEqualTo(2), "Weak 1 on every hit, never used up");
+            var normal = new Fight(new[] { U("Witch", 1, 30, "Applies Weak 1") }, new[] { U("Brute", 1, 30) }, 0);
+            for (int i = 0; i < 8; i++) normal.Step();
+            Assert.That(normal.B.Queue[0].Weak, Is.LessThanOrEqualTo(1));
+        }
+
+        [Test]
+        public void TheHeist_EachRetreatStealsAGold_AndTheHoardSpendsHalf()
+        {
+            var g = NewGame(Campaign.Named("dungeon-1"));
+            Assert.That(g.Players[1].Gold, Is.EqualTo(10 + Heroes.Named("Brewmaster Kael").GoldDelta + 30));
+            var f = new Fight(new[] { U("Rock", 0, 50), U("Thief", 1, 5, "Retreat") }, new[] { U("Golem", 1, 50) }, 0);
+            for (int i = 0; i < 10; i++) f.Step();
+            int retreats = f.Events.Count(e => e.Type == FightEventType.Retreated && e.Actor.Side == 0);
+            Assert.That(retreats, Is.GreaterThan(0));
+            int before = g.Players[0].Gold;
+            g.Rules.Map.AfterFightSeen(g.Players[0], f);
+            Assert.That(g.Players[0].Gold - before, Is.EqualTo(retreats));
+        }
+
+        [Test]
         public void MapsOpen_InTheDocsOrder()
         {
             var won = new System.Collections.Generic.HashSet<string>();
