@@ -131,6 +131,7 @@ namespace Hommage.Tools
                     case "--campaign": CampaignMaps = Next(); break;   // 2 Jan: play the campaign's built maps (an id, or all)
                     case "--campaign-level": CampaignLevel = Next(); break;   // 2 Jan: every map's enemy at this level (Easy, Medium, Hard)
                     case "--campaign-trace": CampaignTrace = true; break;   // 2 Jan: one game per map, round by round
+                    case "--campaign-you": CampaignYou = Next(); break;   // 2 Jan: your seat's AI: value (default, the Hard AI) or expert
                     case "--no-diag": NoDiag = true; break;   // 1 Jan: skip the main/bank printout after --retrain-main
                     case "--synergy-plans": Hommage.Core.AI.SearchAI.DefaultSynergyPlans = true; break;   // 1 Jan: the Expert with its synergy candidates
                     case "--no-synergy-inputs": Hommage.Core.AI.NeuralBrain.SynergyInputs = false; break;   // 1 Jan: the network without its synergy inputs
@@ -1156,7 +1157,7 @@ namespace Hommage.Tools
         static string ValuesPath(string root) => ValuesFile ?? Path.Combine(root, "Assets/Hommage/Data/ai-values.json");
 
         /// <summary>Loads ai-values.json, creating it with starting values if it does not exist yet.</summary>
-        static string CampaignMaps, CampaignLevel;
+        static string CampaignMaps, CampaignLevel, CampaignYou = "value";
         static bool CampaignTrace;
 
         /// <summary>Prints what a seat did each turn (sim --campaign-trace).</summary>
@@ -1186,15 +1187,20 @@ namespace Hommage.Tools
                 CampaignLevel != null && m.Level != Hommage.Core.Play.EnemyLevel.Scripted ? (Hommage.Core.Play.EnemyLevel)Enum.Parse(typeof(Hommage.Core.Play.EnemyLevel), CampaignLevel, true) : m.Level;
             Hommage.Core.AI.ValueTable TableFor(Hommage.Core.Play.EnemyLevel l) =>
                 l == Hommage.Core.Play.EnemyLevel.Easy ? easy : l == Hommage.Core.Play.EnemyLevel.Medium ? medium : values;   // as the app (value shares are 1)
-            Console.WriteLine($"Campaign: {maps.Count} maps, {games} games each, the value AI (Hard) in your seat, seed {seed}" + (CampaignLevel != null ? $", every enemy {CampaignLevel}" : ""));
+            var search = MakeSearch(Path.Combine(root, "Assets/Hommage/Data"), data, values, BRollouts, BDepth, BMargin, BVariations);   // the Expert, as the app
+            IPlayerController EnemyAi(Hommage.Core.Play.CampaignMap m) =>
+                LevelOf(m) == Hommage.Core.Play.EnemyLevel.Expert ? search() : new Hommage.Core.AI.ValueAI(TableFor(LevelOf(m)));
+            IPlayerController YourAi() => CampaignYou == "expert" ? search() : new Hommage.Core.AI.ValueAI(values);
+            string you = CampaignYou == "expert" ? "the Expert (search)" : "the value AI (Hard)";
+            Console.WriteLine($"Campaign: {maps.Count} maps, {games} games each, {you} in your seat, seed {seed}" + (CampaignLevel != null ? $", every enemy {CampaignLevel}" : ""));
             Console.WriteLine("map            | enemy    | you win | rounds | your points - theirs");
             if (CampaignTrace)
             {
                 foreach (var m in maps)
                 {
                     Console.WriteLine($"=== {m.Id} ({m.Title}), enemy {LevelOf(m)}");
-                    var g = new Game(m.FactionFor(data, 0), m.FactionFor(data, 1), new TracedSeat(new CampaignSeat(new Hommage.Core.AI.ValueAI(values)), "YOU "),
-                        new TracedSeat(m.Opponent(new Hommage.Core.AI.ValueAI(TableFor(LevelOf(m)))), "THEM"), m.GameRules(), new SeededRng(seed),
+                    var g = new Game(m.FactionFor(data, 0), m.FactionFor(data, 1), new TracedSeat(new CampaignSeat(YourAi()), "YOU "),
+                        new TracedSeat(m.Opponent(EnemyAi(m)), "THEM"), m.GameRules(), new SeededRng(seed),
                         Heroes.Named(m.YourHero), Heroes.Named(m.EnemyHero));
                     string Army(PlayerState p) => string.Join(",", p.Army.GroupBy(u => u.Name).Select(x => x.Count() > 1 ? $"{x.Key}x{x.Count()}" : x.Key));
                     for (int guard = 0; !g.IsOver && guard < 60; guard++)
@@ -1215,8 +1221,8 @@ namespace Hommage.Tools
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 System.Threading.Tasks.Parallel.For(0, games, i =>
                 {
-                    var g = new Game(m.FactionFor(data, 0), m.FactionFor(data, 1), new CampaignSeat(new Hommage.Core.AI.ValueAI(values)),
-                        m.Opponent(new Hommage.Core.AI.ValueAI(TableFor(LevelOf(m)))), m.GameRules(), new SeededRng(seed + (ulong)i * 7919UL),
+                    var g = new Game(m.FactionFor(data, 0), m.FactionFor(data, 1), new CampaignSeat(YourAi()),
+                        m.Opponent(EnemyAi(m)), m.GameRules(), new SeededRng(seed + (ulong)i * 7919UL),
                         Heroes.Named(m.YourHero), Heroes.Named(m.EnemyHero));
                     for (int guard = 0; !g.IsOver && guard < 60; guard++) g.PlayRound();
                     if (g.Winner == 0) System.Threading.Interlocked.Increment(ref wins);

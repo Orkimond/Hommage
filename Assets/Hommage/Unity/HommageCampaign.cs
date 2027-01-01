@@ -51,7 +51,7 @@ namespace Hommage.UnityUI
             {
                 case EnemyLevel.Easy: ai = Level(Difficulty.EasyKnowledge, Difficulty.EasyValueShare, m.EnemyHero); break;
                 case EnemyLevel.Medium: ai = Level(Difficulty.MediumKnowledge, Difficulty.MediumValueShare, m.EnemyHero); break;
-                case EnemyLevel.Expert: ai = MakeExpert() ?? new ValueAI(valueTable, m.EnemyHero); break;
+                case EnemyLevel.Expert: ai = MakeExpert(m.EnemyHero) ?? new ValueAI(valueTable, m.EnemyHero); break;   // every campaign enemy (user, 2 Jan)
                 case EnemyLevel.Scripted: ai = null; break;
                 default: ai = new ValueAI(valueTable, m.EnemyHero); break;
             }
@@ -150,7 +150,7 @@ namespace Hommage.UnityUI
                 case "humans-3":
                     lessons.Add(new Tip("l:wall", "The Wall", "Your Wall waits beside your deck and comes onto the table behind your first card (Shield). While it stands, every Orc attack has to target it. Strengthen it in the Build screen: 10 health for 5 gold, 15 for 10 more, 20 for 20 more.", () => Buying && session.Round == 1));
                     lessons.Add(new Tip("l:horde", "Raiders: Horde", "Bob's Berserkers, Wolf Riders and Warg Riders have Horde: copies fight stacked as one card. Sweep and Cleave hit several units of a stack at once.", () => Buying && session.Round >= 2));
-                    lessons.Add(new Tip("l:gold", "Gold on this map", "The Orcs get 2 × the round + 1 gold each round, you 1.5 × the round + 1. The Calendar shows each round's gold. Your Money Lender and Recruiting Hall are already built.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:gold", "Gold on this map", "This map starts as round 8 of a game. The Orcs get 2 × that round + 1 gold each round (17 in the first), you 1.5 × it + 1 (13 in the first). The Calendar shows each round's gold. Your Money Lender and Recruiting Hall are already built.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
                 case "elves-1":

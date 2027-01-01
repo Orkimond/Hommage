@@ -214,7 +214,7 @@ namespace Hommage.UnityUI
 
         /// <summary>The Expert AI (the Hard AI before 27 Dec): Hard v2's search with the position judge, or the trained network with
         /// the opening book (null if the files are missing).</summary>
-        IPlayerController MakeExpert()
+        IPlayerController MakeExpert(string name = "Expert AI")
         {
             try
             {
@@ -252,9 +252,9 @@ namespace Hommage.UnityUI
                 }
                 Debug.Log(hardJudge != null ? $"[Hommage] Expert AI (Hard v2): search over {hardStyleTables.Count} styles with the position judge" : "[Hommage] Expert AI (Hard v1): network + opening book");
                 if (hardJudge != null)   // Hard AI v2 (23 Dec): search over strategy styles, judged by the position network
-                    return new SearchAI(gameData, hardBrain, hardValues, hardJudge, hardStyleTables, "Expert AI")
+                    return new SearchAI(gameData, hardBrain, hardValues, hardJudge, hardStyleTables, name)
                         { Book = hardBook, OpponentModel = valueTable, Parallel = !Ui.Web, StrategyBrains = hardStrategies, StrategyBook = hardStrategyBook, TailJudge = hardTailJudge };
-                return new NeuralAI(hardBrain, hardValues, "Expert AI") { Book = hardBook, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = valueTable };   // look-ahead: +5-10 points (22 Dec)
+                return new NeuralAI(hardBrain, hardValues, name) { Book = hardBook, Lookahead = 2, Variations = 4, Rollouts = 12, OpponentModel = valueTable };   // look-ahead: +5-10 points (22 Dec)
             }
             catch (Exception e)
             {
@@ -744,7 +744,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r0101e-df";   // 1 Jan evening: Council Oak, Fellowship, Spotter, Mercenary Guild levels, Bank 4 rounds   // 1 Jan: Dungeon and Fortress (branch dungeon-fortress). 31 Dec: Inferno joins the main build (r3112a); the Order of Fire gets Burn through Immune (r3112b); Mages buff rework, Sunder, Flying reaches the front 3 (r3112c)
+        const string RulesVersion = "r0102a";   // 2 Jan: Dragon Fly 11 gold (user).   1 Jan evening: Council Oak, Fellowship, Spotter, Mercenary Guild levels, Bank 4 rounds   // 1 Jan: Dungeon and Fortress (branch dungeon-fortress). 31 Dec: Inferno joins the main build (r3112a); the Order of Fire gets Burn through Immune (r3112b); Mages buff rework, Sunder, Flying reaches the front 3 (r3112c)
 
         void PollOnline()
         {

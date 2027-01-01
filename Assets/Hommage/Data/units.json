@@ -165,7 +165,7 @@
           "upgrade": { "name": "Lizard Warrior",    "cost":  9, "building":  7, "attack": 2, "health":  4, "keywords": ["Half-Ranged", "Spear", "Armor 1"] } },
         { "tier": 3,
           "base":    { "name": "Serpent Fly",       "cost":  6, "building":  7, "attack": 2, "health":  3, "keywords": ["Flying", "Applies Weak 2", "Pierce"] },
-          "upgrade": { "name": "Dragon Fly",        "cost": 10, "building": 13, "attack": 2, "health":  4, "keywords": ["Flying", "Attacks 2", "Applies Weak 2", "Pierce", "Harass", "Purge 1"] } },
+          "upgrade": { "name": "Dragon Fly",        "cost": 11, "building": 13, "attack": 2, "health":  4, "keywords": ["Flying", "Attacks 2", "Applies Weak 2", "Pierce", "Harass", "Purge 1"] } },
         { "tier": 4,
           "base":    { "name": "Gorgon",            "cost":  7, "building":  9, "attack": 2, "health":  5, "keywords": ["Armor 1", "Taunt"] },
           "upgrade": { "name": "Mighty Gorgon",     "cost": 14, "building": 12, "attack": 3, "health":  7, "keywords": ["Armor 1", "Taunt", "Headshot", "Giant Slayer 1"] } },

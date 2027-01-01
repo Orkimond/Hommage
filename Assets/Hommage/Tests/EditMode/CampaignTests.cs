@@ -71,7 +71,7 @@ namespace Hommage.Core.Tests
             Assert.That(orcs.Army.First(u => u.Name == "Berserker").Horde, Is.True, "Raiders");
             Assert.That(T.Data.Unit("Berserker").Horde, Is.False, "the game's own Berserker is untouched");
             g.BeginRound();
-            Assert.That((you.RoundIncome, orcs.RoundIncome), Is.EqualTo((2, 3)), "D2: 1.5 x round + 1 (down) and 2 x round + 1");
+            Assert.That((you.RoundIncome, orcs.RoundIncome), Is.EqualTo((13, 17)), "D2 from the start round 8 (user, 2 Jan): 1.5 x 8 + 1 and 2 x 8 + 1");
         }
 
         [Test]
@@ -428,6 +428,16 @@ namespace Hommage.Core.Tests
             int before = you.Gold;
             g.Rules.Map.AfterFightSeen(you, kill);
             Assert.That((you.Gold - before, dungeon.MapCounter), Is.EqualTo((4, 1)));
+        }
+
+        [Test]
+        public void Enemies_UseTheExpertsSearch_OrTheirScript_AndGwendalynGetsTwoGoldLess()
+        {
+            // user, 2 Jan: the search adapts to each map's rules; Humans 1 and 2 keep their teaching scripts
+            Assert.That(Campaign.All.Where(m => m.Level != EnemyLevel.Scripted).Select(m => m.Level), Is.All.EqualTo(EnemyLevel.Expert));
+            Assert.That(Campaign.All.Where(m => m.Level == EnemyLevel.Scripted).Select(m => m.Id), Is.EquivalentTo(new[] { "humans-1", "humans-2" }));
+            var rules = Campaign.Named("humans-1").GameRules();
+            for (int r = 1; r <= 8; r++) Assert.That(rules.Map.Income(rules, r, 1), Is.EqualTo(rules.Map.Income(rules, r, 0) - 2), "round " + r);
         }
 
         [Test]

@@ -42,7 +42,8 @@ namespace Hommage.Core.Play
         public string You, YourHero, Enemy, EnemyHero;
         public int PointsToWin = 8;
         public bool Built;
-        public EnemyLevel Level = EnemyLevel.Hard;
+        /// <summary>User, 2 Jan: every enemy uses the Expert's position search, which adapts to the map's rules (scripted maps keep their script).</summary>
+        public EnemyLevel Level = EnemyLevel.Expert;
         public Func<IPlayerController> Script;
         /// <summary>The enemy buys these first each turn, as far as its pools and gold allow.</summary>
         public string[] Prefer = Array.Empty<string>();
@@ -284,6 +285,7 @@ namespace Hommage.Core.Play
                 TutorialAI.Buy("Crossbowman", max: 1, from: 6, ownAtMost: 4));
             m.Rules = r =>
             {
+                r.SeatBonus = (round, seat) => seat == 1 ? -2 : 0;   // user, 2 Jan: Gwendalyn gets 2 gold less a round (easy, but not easy enough)
                 r.TierLeftOut = (p, tier) => LeftOutInTraining(tier);
                 r.Forbid = (p, a) =>
                 {
@@ -381,8 +383,10 @@ namespace Hommage.Core.Play
                 "Marshal Edric holds the border wall against Bob's raiders: spend your gold on the wall or the army. First to 10.");
             m.Built = true;
             m.PointsToWin = 10;
-            // D2 (user, 1 Jan): the Orcs get 2 x round + 1, you 1.5 x round + 1 (rounded down), from round 1
-            m.SeatIncome = (round, seat) => seat == 1 ? 2 * round + 1 : (3 * round) / 2 + 1;
+            // D2 (user, 1 Jan): the Orcs get 2 x round + 1, you 1.5 x round + 1 (rounded down); user, 2 Jan: counted from the map's
+            // start round 8 (the start-round table), so the first round pays the Orcs 17 and you 13 (was 3 and 2)
+            m.StartRound = 8;
+            m.SeatIncome = (round, seat) => { int r8 = round + 7; return seat == 1 ? 2 * r8 + 1 : (3 * r8) / 2 + 1; };
             foreach (var (name, health, _) in WallLevels)
                 m.Special[name] = new UnitDef(name, "Humans", 1, false, 0, 0, health, new[] { "Shield", "Taunt", "Wall" });
             // A7 (campaign plan): the Castle town's Fort, then Citadel, then Castle (private placeholder art in BuildingArt)
@@ -397,7 +401,6 @@ namespace Hommage.Core.Play
             m.AlterFaction = (f, seat) => seat == 1 ? CampaignMap.Altered(f, u =>
                 raiders.Contains(u.Name) ? (u.Name, u.Keywords.Concat(new[] { "Horde" }).ToArray()) : ((string, string[])?)null) : null;
             foreach (var r in raiders) m.Art[r] = (r, "#ff8a70");
-            m.Level = EnemyLevel.Easy;   // 2 Jan, the campaign sim (the Hard AI in your seat): 0% at every level: the rules decide it
             m.Prefer = new[] { "Berserker", "Wolf Rider" };   // D2: Berserkers and Wolf Riders first, the rest by its usual rules
             m.Rules = r =>
             {
@@ -465,7 +468,6 @@ namespace Hommage.Core.Play
             m.StartRound = 6;
             m.YouStart = new SideStart { Buildings = new[] { 2, 3 }, Extras = new[] { Extras.TreeOfLife }, Units = new[] { "Dwarf", "Dwarf", "Dwarf", "Woodsman", "Woodsman" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Skeleton", "Skeleton", "Skeleton", "Skeleton", "Zombie", "Zombie", "Zombie", "Zombie" } };
-            m.Level = EnemyLevel.Hard;
             m.Prefer = new[] { "Skeleton", "Zombie" };   // campaign doc: numbers over quality, never saves
             m.Rules = r =>
             {
@@ -524,7 +526,6 @@ namespace Hommage.Core.Play
                 u.Name == "Spearman" || u.Name == "Pikeman" ? (u.Name, u.Keywords.Concat(new[] { "Stakes" }).ToArray()) : ((string, string[])?)null) : null;
             m.Art["Spearman"] = ("Spearman", "#c8d8ff");
             m.Art["Pikeman"] = ("Pikeman", "#c8d8ff");
-            m.Level = EnemyLevel.Hard;
             m.Prefer = new[] { "Crossbowman", "Spearman" };   // campaign doc: built to kill Dracula, then saves for Knights
             m.Rules = r =>
             {
@@ -568,7 +569,6 @@ namespace Hommage.Core.Play
             m.StartRound = 5;
             m.YouStart = new SideStart { Units = new[] { "Skeleton", "Skeleton", "Skeleton", "Skeleton", "Skeleton", "Skeleton" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 2 }, Units = new[] { "Woodsman", "Woodsman", "Woodsman", "Woodsman", "Dwarf", "Dwarf" } };
-            m.Level = EnemyLevel.Medium;   // 2 Jan, the campaign sim (the Hard AI in your seat): Hard: 30%, Medium: 75%
             m.Prefer = new[] { "Woodsman", "Dwarf" };   // campaign doc: buys wide and cheap, empties its low pools first
             m.Rules = r =>
             {
@@ -619,7 +619,6 @@ namespace Hommage.Core.Play
             m.StartRound = 7;
             m.YouStart = new SideStart { Buildings = new[] { 2 }, Upgrades = new[] { 2 }, Extras = new[] { Extras.Graveyard, Extras.BoneMasonry }, Units = new[] { "Abomination", "Abomination" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 2, 3, 4, 5 }, Units = new[] { "Gnoll", "Lizardman", "Serpent Fly", "Gorgon" } };
-            m.Level = EnemyLevel.Easy;   // 2 Jan, the campaign sim (the Hard AI in your seat): 0% at every level: the rules decide it
             // campaign doc: buys every tier in a steady ratio; one upgrade building about every second round, from tier 1 up,
             // upgrading a unit straight away, so that every part turns up
             m.EnemyStep = turn =>
@@ -698,7 +697,6 @@ namespace Hommage.Core.Play
             m.StartRound = 6;
             m.YouStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Units = new[] { "Gremlin", "Gremlin", "Alchemist", "Stone Golem" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 3, 5 }, Units = new[] { "Gnoll", "Gnoll", "Serpent Fly" } };
-            m.Level = EnemyLevel.Medium;   // 2 Jan, the campaign sim (the Hard AI in your seat): Hard: 1%, Medium: 87%
             m.Prefer = new[] { "Serpent Fly", "Hydra", "Lizardman" };   // campaign doc: Flies to pile on Weak, Hydras to shed yours, then Lizardmen
             m.Rules = r =>
             {
@@ -749,7 +747,6 @@ namespace Hommage.Core.Play
             m.Special[GolemName] = new UnitDef(GolemName, "Mages", 5, false, 0, 2, 10, Array.Empty<string>());   // 2 Jan: was 2/8 (the sim: 26% for the Hard AI in your seat; 2/10 gives 76%)
             m.YouStart = new SideStart { Buildings = new[] { 2 }, Extras = new[] { Extras.MagesGuild }, Units = new[] { GolemName, "Gremlin", "Gremlin" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Woodsman", "Woodsman", "Dwarf", "Dwarf", "Pegasus" } };
-            m.Level = EnemyLevel.Hard;
             m.Prefer = new[] { "Longbowman" };   // campaign doc: goes for Spotter, then mostly Longbowmen to shoot your Golem
             m.Rules = r =>
             {
@@ -823,7 +820,6 @@ namespace Hommage.Core.Play
             m.StartRound = 5;
             m.YouStart = new SideStart { Buildings = new[] { 2, 3 }, Extras = new[] { Extras.CrystalCavern }, Units = new[] { "Gremlin", "Gremlin", "Stone Golem" } };
             m.EnemyStart = new SideStart { Units = new[] { "Imp", "Imp" } };
-            m.Level = EnemyLevel.Hard;
             m.Rules = r =>
             {
                 r.Decide = (you, enemy) => you.MapCounter >= SpellGold ? 0 : enemy.Points >= SpellLosses ? 1 : -1;
@@ -890,7 +886,6 @@ namespace Hommage.Core.Play
             m.StartRound = 5;
             m.YouStart = new SideStart { Buildings = new[] { 2 }, Extras = new[] { Extras.Tunnels }, Units = new[] { "Troglodyte", "Troglodyte", "Harpy" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Stone Golem", "Stone Golem" } };
-            m.Level = EnemyLevel.Hard;
             m.EnemySpend = 0.5;   // campaign doc: hoards, spending only about half of what it earns
             m.Prefer = new[] { "Stone Golem", "Alchemist" };
             m.Rules = r =>
@@ -941,7 +936,6 @@ namespace Hommage.Core.Play
             m.StartRound = 6;
             m.YouStart = new SideStart { Buildings = new[] { 2, 4 }, Units = new[] { "Minotaur", "Harpy", "Harpy" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 3 }, Units = new[] { "Skeleton", "Skeleton", "Skeleton", "Wight", "Wight", "Wight", "Wight" } };
-            m.Level = EnemyLevel.Easy;   // 2 Jan, the campaign sim (the Hard AI in your seat): 0-1% at every level: the rules decide it
             m.Prefer = new[] { "Wight" };   // campaign doc: fewer, bigger cards; finishes each Horde stack
             m.Rules = r =>
             {
@@ -984,7 +978,6 @@ namespace Hommage.Core.Play
             m.StartRound = 7;
             m.YouStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Extras = new[] { Extras.Tunnels }, Units = new[] { "Troglodyte", "Troglodyte", "Harpy", "Harpy", "Minotaur" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Units = new[] { "Imp", "Imp", "Imp", "Imp", "Imp", "Imp", "Gog", "Gog", "Gog", "Houndmaster", "Houndmaster" } };
-            m.Level = EnemyLevel.Easy;   // 2 Jan, the campaign sim (the Hard AI in your seat): Hard: 0%, Medium: 10%, Easy: 17%
             m.Prefer = new[] { "Imp", "Gog" };   // campaign doc: as many units as it can buy, so no group is small
             m.Rules = r =>
             {
@@ -1040,7 +1033,6 @@ namespace Hommage.Core.Play
                 u.Name == "Harpy" || u.Name == "Harpy Hag" ? (u.Name, u.Keywords.Concat(new[] { "Egg Thief" }).ToArray()) : ((string, string[])?)null) : null;
             m.Art["Harpy"] = ("Roc", null);          // A6: the Egg Thieves look like Rocs
             m.Art["Harpy Hag"] = ("Roc", "#d0b0ff");
-            m.Level = EnemyLevel.Hard;
             m.Prefer = new[] { "Harpy", "Harpy Hag" };   // campaign doc: fliers first, then saves for Manticores
             m.Rules = r =>
             {
@@ -1096,7 +1088,6 @@ namespace Hommage.Core.Play
             m.StartRound = 5;
             m.YouStart = new SideStart { Buildings = new[] { 2 }, Extras = new[] { Extras.TollCauseway }, Units = new[] { "Gnoll", "Gnoll" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 2 }, Upgrades = new[] { 1 }, Units = new[] { "Berserker", "Berserker", "Wolf Rider", "Wolf Rider" } };
-            m.Level = EnemyLevel.Medium;   // 2 Jan, the campaign sim (the Hard AI in your seat): Hard: 8%, Medium: 83%
             m.Prefer = new[] { "Berserker", "Wolf Rider" };   // campaign doc: everything into the army now
             m.Rules = r =>
             {
@@ -1143,7 +1134,6 @@ namespace Hommage.Core.Play
             m.StartRound = 5;
             m.YouStart = new SideStart { Extras = new[] { Extras.MercenaryGuild }, Units = new[] { "Grunt", "Grunt", "Hedge Witch" } };
             m.EnemyStart = new SideStart { Extras = new[] { Extras.MercenaryGuild }, Units = new[] { "Grunt", "Grunt", "Hedge Witch" } };
-            m.Level = EnemyLevel.Hard;
             m.Prefer = new[] { "Ogre", "Cave Troll" };   // campaign doc: grows its own tiers first, Ogres and then Trolls
             m.Rules = r =>
             {
@@ -1200,7 +1190,6 @@ namespace Hommage.Core.Play
             // the Loot Runners: Dungeon's Troglodytes carry sacks (Runner), drawn as Leprechauns (A4)
             m.AlterFaction = (f, seat) => seat == 1 ? CampaignMap.Altered(f, u => u.Name == "Troglodyte" ? (u.Name, u.Keywords.Concat(new[] { "Runner" }).ToArray()) : ((string, string[])?)null) : null;
             m.Art["Troglodyte"] = ("Leprechaun", null);
-            m.Level = EnemyLevel.Hard;
             m.Prefer = new[] { "Minotaur" };   // campaign doc: greedy, gold and Minotaurs first, a thin army until about round 7
             m.Rules = r =>
             {
@@ -1265,7 +1254,6 @@ namespace Hommage.Core.Play
             m.Art["Gravestone"] = ("BuildingArt/Undead T1", "#b0b0c0");
             m.YouStart = new SideStart { Buildings = new[] { 3, 4 }, Units = new[] { "Grunt", "Grunt", "Grunt" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 2 }, Units = new[] { "Gravestone", "Gravestone", "Gravestone", "Skeleton", "Skeleton", "Skeleton", "Skeleton", "Zombie", "Zombie" } };
-            m.Level = EnemyLevel.Hard;
             m.Prefer = new[] { "Skeleton", "Zombie" };   // campaign doc: keeps the graves covered, bodies first
             m.Rules = r =>
             {
@@ -1319,7 +1307,6 @@ namespace Hommage.Core.Play
             m.StartRound = 6;
             m.YouStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Units = new[] { "Woodsman", "Woodsman", "Pegasus" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 5 }, Units = new[] { "Dragon", "Woodsman", "Woodsman" } };
-            m.Level = EnemyLevel.Easy;   // 2 Jan, the campaign sim (the Hard AI in your seat): 0-1% at every level: the rules decide it
             m.Prefer = new[] { "Dragon" };   // D1: buying Dragons is his first priority
             m.Rules = r =>
             {
@@ -1363,7 +1350,6 @@ namespace Hommage.Core.Play
             m.StartRound = 6;
             m.YouStart = new SideStart { Buildings = new[] { 2, 3, 5 }, Units = new[] { "Woodsman", "Dwarf", "Pegasus" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Extras = new[] { Extras.MagesGuild }, Units = new[] { "Gremlin", "Gremlin", "Alchemist", "Stone Golem" } };
-            m.Level = EnemyLevel.Hard;
             m.Prefer = new[] { "Stone Golem" };   // campaign doc: likes Stone Golems, because they have Immune
             m.Rules = r =>
             {
