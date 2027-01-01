@@ -297,6 +297,23 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void SpareParts_AKilledUpgradedBeastGivesEveryAbominationItsPart()
+        {
+            var m = Campaign.Named("undead-3");
+            var g = NewGame(m);
+            var you = g.Players[0];
+            var abom = you.Army.First(u => u.Name == "Abomination");
+            Assert.That(you.FightDef(abom).Enrage, Is.False);
+            var marauder = T.Data.Unit("Gnoll Marauder");
+            var f = new Fight(new[] { U("Reaper", 9, 30) }, new[] { marauder }, 0);
+            f.Run();
+            g.Rules.Map.AfterFightSeen(you, f);
+            Assert.That(you.FightDef(abom).Enrage, Is.True, "its rage");
+            Assert.That(g.Rules.Map.Income(g.Rules, 3, 1) - g.Rules.Map.Income(g.Rules, 3, 0), Is.EqualTo(5), "Fortress +5 gold");
+            Assert.That(g.Rules.Map.Corpses(you, 3), Is.EqualTo(6));
+        }
+
+        [Test]
         public void MapsOpen_InTheDocsOrder()
         {
             var won = new System.Collections.Generic.HashSet<string>();

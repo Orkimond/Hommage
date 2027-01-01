@@ -508,7 +508,9 @@ namespace Hommage.Core.Economy
             int deaths = fight.Deaths[0] + fight.Deaths[1];
             for (int i = 0; i < players.Length; i++)
             {
-                players[i].AddCorpses(Rules.Corpses == CorpseSource.Enemy ? fight.Deaths[1 - i] : Rules.Corpses == CorpseSource.All ? deaths : fight.Deaths[i]);
+                int corpses = Rules.Corpses == CorpseSource.Enemy ? fight.Deaths[1 - i] : Rules.Corpses == CorpseSource.All ? deaths : fight.Deaths[i];
+                players[i].AddCorpses(Rules.Map?.Corpses?.Invoke(players[i], corpses) ?? corpses);   // a campaign map may change it (Undead 3)
+                Rules.Map?.AfterFightSeen?.Invoke(players[i], fight);
                 players[i].AddHarvest(fight.Deaths[1 - i]);   // Organ Harvester (26 Dec)
                 players[i].AfterFight(fight, Rng);            // Fortress (1 Jan): Toll Causeway, Scar Pit
                 if (Rules.Map?.AfterFight != null)   // a campaign map (Orcs 2: gold for wins)

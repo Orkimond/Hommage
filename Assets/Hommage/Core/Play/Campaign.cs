@@ -46,6 +46,8 @@ namespace Hommage.Core.Play
         public Func<IPlayerController> Script;
         /// <summary>The enemy buys these first each turn, as far as its pools and gold allow.</summary>
         public string[] Prefer = Array.Empty<string>();
+        /// <summary>The enemy's own step each turn, before its AI (Undead 3: an upgrade building every second round).</summary>
+        public Action<TurnContext> EnemyStep;
         public SideStart YouStart = new SideStart(), EnemyStart = new SideStart();
         /// <summary>The normal round whose income this map's round 1 pays (campaign plan D6).</summary>
         public int StartRound = 1;
@@ -85,7 +87,7 @@ namespace Hommage.Core.Play
 
         /// <summary>The enemy's controller around a game AI (or the script): it always takes its set mercenary and buys
         /// the map's preferred units first.</summary>
-        public IPlayerController Opponent(IPlayerController ai) => new CampaignEnemy(Level == EnemyLevel.Scripted && Script != null ? Script() : ai, Prefer);
+        public IPlayerController Opponent(IPlayerController ai) => new CampaignEnemy(Level == EnemyLevel.Scripted && Script != null ? Script() : ai, Prefer, EnemyStep);
 
         void Start(PlayerState p, SideStart s)
         {
@@ -128,7 +130,13 @@ namespace Hommage.Core.Play
     {
         readonly IPlayerController inner;
         readonly string[] prefer;
-        public CampaignEnemy(IPlayerController inner, string[] prefer) { this.inner = inner; this.prefer = prefer ?? Array.Empty<string>(); }
+        readonly Action<TurnContext> step;
+        public CampaignEnemy(IPlayerController inner, string[] prefer, Action<TurnContext> step = null)
+        {
+            this.inner = inner;
+            this.prefer = prefer ?? Array.Empty<string>();
+            this.step = step;
+        }
         public string Name => inner.Name;
         public IPlayerController Inner => inner;
 
@@ -140,6 +148,7 @@ namespace Hommage.Core.Play
                 var hire = TurnAction.Hire(p.CampOffer[0]);
                 if (turn.CanApply(hire)) turn.Apply(hire);
             }
+            step?.Invoke(turn);
             foreach (var name in prefer)
             {
                 var u = p.Faction.Units.FirstOrDefault(x => x.Name == name);
@@ -227,7 +236,7 @@ namespace Hommage.Core.Play
                 Orcs1(), Orcs2(),
                 Orcs3(),
                 Undead1(), Undead2(),
-                Map("Undead", 3, "Spare parts", "Undead", "The Grafter", "Fortress", "Warlord Gorrak", "Harvest parts from Fortress for your Abominations."),
+                Undead3(),
                 Map("Mages", 1, "Build a Golem", "Mages", "Brewmaster Kael", "Elves", "Thalia the Warden", "A Golem of your own, with a new part after every fight."),
                 Map("Mages", 2, "Unfading magic", "Mages", "Hexblade Mirena", "Fortress", "Flykeeper Ossa", "Buffs and debuffs last the whole fight."),
                 Map("Mages", 3, "The great spell", "Mages", "Archmagus Solenne", "Inferno", "Conductor Maleth", "Save 200 gold for one huge spell before Inferno overruns you."),
@@ -584,6 +593,90 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.Victory, "Galadriel", "The forest is lost... Fall back to the Tree of Life!");
             Say(m, StoryWhen.Victory, "Witch King", "Let them run. We march south, to the swamps. The Grafter wants new parts.");
             Say(m, StoryWhen.Defeat, "Galadriel", "Back to your graves, king of nothing.");
+            return m;
+        }
+
+        /// <summary>Undead 3's parts: the first kill of each upgraded Fortress unit gives every Abomination a keyword (campaign doc).</summary>
+        public static readonly (string unit, string part, string keyword)[] Parts =
+        {
+            ("Gnoll Marauder", "its rage", "Enrage"), ("Lizard Warrior", "its scales", "Armor 1"), ("Dragon Fly", "its venom", "Applies Weak 1"),
+            ("Mighty Gorgon", "her stare", "Headshot"), ("Chaos Hydra", "its blood", "Regenerate 1"),
+        };
+
+        static CampaignMap Undead3()
+        {
+            var m = Map("Undead", 3, "Spare parts", "Undead", "The Grafter", "Fortress", "Warlord Gorrak",
+                "Harvest parts from Fortress's upgraded beasts for your Abominations. Few units, slow pools, plenty of corpses. First to 10.");
+            m.Built = true;
+            m.PointsToWin = 10;
+            m.StartRound = 7;
+            m.YouStart = new SideStart { Buildings = new[] { 2 }, Upgrades = new[] { 2 }, Extras = new[] { Extras.Graveyard, Extras.BoneMasonry }, Units = new[] { "Abomination", "Abomination" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2, 3, 4, 5 }, Units = new[] { "Gnoll", "Lizardman", "Serpent Fly", "Gorgon" } };
+            m.Level = EnemyLevel.Hard;
+            // campaign doc: buys every tier in a steady ratio; one upgrade building about every second round, from tier 1 up,
+            // upgrading a unit straight away, so that every part turns up
+            m.EnemyStep = turn =>
+            {
+                if (turn.Round % 2 != 0) return;
+                var p = turn.Player;
+                foreach (var line in p.Faction.Lines)
+                {
+                    if (!p.HasBuilding(line.Tier) || p.HasUpgradeBuilding(line.Tier)) continue;
+                    var up = TurnAction.BuildUpgrade(line.Tier);
+                    if (!turn.CanApply(up)) return;
+                    turn.Apply(up);
+                    var u = TurnAction.Upgrade(line.Base);
+                    if (p.Count(line.Base) > 0 && turn.CanApply(u)) turn.Apply(u);
+                    return;
+                }
+            };
+            m.Rules = r =>
+            {
+                r.Corpses = (p, n) => p.Index == 0 ? 2 * n : n;        // two corpses per kill
+                r.CycleDelta = (p, tier) => p.Index == 0 ? 1 : 0;     // your pools one round slower
+                r.SeatBonus = seat => seat == 1 ? 5 : 0;              // Fortress +5 gold a round
+                r.AfterFightSeen = (p, f) =>
+                {
+                    if (p.Index != 0) return;
+                    int had = p.MapCounter;
+                    foreach (var e in f.Events.Where(e => e.Type == Combat.FightEventType.Death && e.Actor != null && e.Actor.Side == 1))
+                        for (int k = 0; k < Parts.Length; k++)
+                            if (e.Actor.Def.Original.Name == Parts[k].unit) p.MapCounter |= 1 << k;
+                    if (p.MapCounter != had) p.RefreshFightDefs();
+                };
+                r.AddKeywords = (p, d) => p.Index == 0 && d.Original.Name == "Abomination" && p.MapCounter != 0
+                    ? Enumerable.Range(0, Parts.Length).Where(k => (p.MapCounter & (1 << k)) != 0).Select(k => Parts[k].keyword).ToArray() : null;
+                r.CalendarNote = null;
+            };
+            Camp(m, 2, "Field Surgeon", "Hedge Witch", "Flail Swinger");
+            Field(m, 3, "River Ford");
+            Items(m, 4, "Tree of Plenty", "Golden Goose", "Hexing Charm");
+            Event(m, 5, Sooner(2));
+            Merchant(m, 6, "Dragonbane", "Golden Compass", "Whetstone");
+            Field(m, 7, "Mire");
+            Items(m, 8, "Gold Pile", "Scroll of Attack", "Mystic Watch");
+            Event(m, 9, AllTick);
+            Camp(m, 10, "Siege Breaker", "Plague Bearer", "Basilisk");
+            Field(m, 11, "Cursed Ground");
+            Items(m, 12, "Golden Fleece", "Gold Pouch", "Cornucopia");
+            Event(m, 13, BonusGold);
+            Merchant(m, 14, "Ironshield", "Cornucopia", "Talisman of Resolve");
+            Field(m, 15, "Drill");
+            Items(m, 16, "Tower Shield", "Golden Helm", "Big Axe");
+            Event(m, 17, BonusGold);
+            Camp(m, 18, "Chimera", "Hill Giant", "Chimera");
+            Event(m, 19, ClearanceDay);
+            Items(m, 20, "Spear of Damocles", "Shroud of Turin", "Terracotta Army");
+
+            Say(m, StoryWhen.Intro, "The Grafter", "Swamp beasts! Scales, venom, stares that stop the heart. Such lovely parts, and all of them still walking around.");
+            Say(m, StoryWhen.Intro, "Warlord Gorrak", "The dead came to the swamp? Then the swamp will eat them. Nothing leaves here in one piece.");
+            Say(m, StoryWhen.Intro, "The Grafter", "Exactly my plan. The first time I bring down each of their upgraded beasts, every Abomination I own gets the part: rage, scales, venom, a stare, regenerating blood.");
+            Say(m, StoryWhen.FirstWin, "Warlord Gorrak", "You took a piece of my pack. I'll take ten of yours.");
+            Say(m, StoryWhen.FirstLoss, "The Grafter", "Few bodies, slow to grow... but corpses pay for everything here. Upgrade what I have.");
+            Say(m, StoryWhen.Round, "Warlord Gorrak", "Hydras, awake. Let's see him stitch THAT.", 9);
+            Say(m, StoryWhen.Victory, "Warlord Gorrak", "The swamp... belongs to the dead now. Something is digging up from the deep, under the swamp. Maybe it eats you next.");
+            Say(m, StoryWhen.Victory, "The Grafter", "The living kingdoms can't stop us now. North, south, the forests and the swamps: the world is a graveyard waiting to be planted.");
+            Say(m, StoryWhen.Defeat, "Warlord Gorrak", "Bones for the Hydras. Good eating.");
             return m;
         }
 

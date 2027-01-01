@@ -181,6 +181,10 @@ namespace Hommage.UnityUI
                     lessons.Add(new Tip("l:rise", "The first graves", "Every enemy you kill rises as a Skeleton on your side, at the back of your table, until the fight ends. The first kill starts the flood: Horde and numbers win here.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
+                case "undead-3":
+                    lessons.Add(new Tip("l:parts", "Spare parts", "The first time you kill each upgraded Fortress unit, every Abomination you own gains its part for the rest of the game: Gnoll Marauder Enrage, Lizard Warrior Armor 1, Dragon Fly Applies Weak 1, Mighty Gorgon Headshot, Chaos Hydra Regenerate 1. Every kill leaves two corpses; your pools grow a round slower, and Fortress gets 5 more gold a round.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
                 case "elves-2":
                     lessons.Add(new Tip("l:wild", "Wild magic", "Every unit on both sides starts each fight with one random buff (Strengthen, Toughen, Haste or Sunder) and one random debuff (Weak, Vulnerable, Burn, Blind or Slow). Immune units resist the debuff.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);

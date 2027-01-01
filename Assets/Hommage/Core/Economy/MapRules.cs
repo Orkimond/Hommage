@@ -64,6 +64,14 @@ namespace Hommage.Core.Economy
         public Action<PlayerState, TurnAction> AfterApply;
         /// <summary>Guild offers at the mercenary's own price, no slot markup (Orcs 1).</summary>
         public bool GuildAtCost;
+        /// <summary>Corpses a player gets from a fight: (player, the normal number) -> corpses (Undead 3: two per kill for you).</summary>
+        public Func<PlayerState, int, int> Corpses;
+        /// <summary>A seat's extra gold every round (Undead 3: Fortress +5).</summary>
+        public Func<int, int> SeatBonus;
+        /// <summary>Keywords the map adds to a player's unit (Undead 3: the parts on your Abominations), or null.</summary>
+        public Func<PlayerState, Data.UnitDef, string[]> AddKeywords;
+        /// <summary>After each fight, with the fight itself (Undead 3: which parts were harvested).</summary>
+        public Action<PlayerState, Combat.Fight> AfterFightSeen;
         /// <summary>A line for the calendar about a round (Elves 3: the night's length), or null.</summary>
         public Func<int, string> CalendarNote;
         /// <summary>The map's fight effects for a player.</summary>
@@ -82,7 +90,7 @@ namespace Hommage.Core.Economy
         public ItemDef Item(string name) => ItemOverrides.TryGetValue(name, out var i) ? i : Economy.Items.Named(name);
 
         /// <summary>Gold a seat gets at the start of a round on this map.</summary>
-        public int Income(GameRules rules, int round, int seat) => SeatIncome != null ? SeatIncome(round, seat) : Drawn(rules, round);
+        public int Income(GameRules rules, int round, int seat) => (SeatIncome != null ? SeatIncome(round, seat) : Drawn(rules, round)) + (SeatBonus?.Invoke(seat) ?? 0);
 
         /// <summary>The map's own 1.6-2x draw for a round, counted from its start round.</summary>
         public int Drawn(GameRules rules, int round)

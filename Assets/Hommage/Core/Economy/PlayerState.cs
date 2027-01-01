@@ -229,8 +229,11 @@ namespace Hommage.Core.Economy
             : (rules.Map?.GuildAtCost ?? false) ? guildSlots[slot].Cost
             : Math.Max(1, guildSlots[slot].Cost - rules.GuildDiscount * (GuildOffers - 1 - slot) + rules.GuildMarkup * slot);
 
-        /// <summary>A campaign map's counter for this player (Orcs 2: the win streak).</summary>
+        /// <summary>A campaign map's counter for this player (Orcs 2: the win streak; Undead 3: the parts, as bits).</summary>
         public int MapCounter { get; internal set; }
+
+        /// <summary>A campaign map changed what the player's units fight with (Undead 3: a new part).</summary>
+        internal void RefreshFightDefs() => fightDefs.Clear();
 
         /// <summary>The Guild's offer in a slot (null if empty).</summary>
         public Data.UnitDef GuildSlot(int slot) => slot >= 0 && slot < guildSlots.Length ? guildSlots[slot] : null;
@@ -561,6 +564,11 @@ namespace Hommage.Core.Economy
                     if (HasUpgradeBuilding(kv.Key)) mods.Add(new UnitMod { Unit = d.Name, Add = new[] { kv.Value } });
             int atk = mods.Sum(m => m.Attack), hp = mods.Sum(m => m.Health);
             var add = mods.SelectMany(m => m.Add).ToList();
+            if (rules.Map?.AddKeywords?.Invoke(this, d) is string[] mapAdds && mapAdds.Length > 0)   // a campaign map (Undead 3: parts)
+            {
+                add.AddRange(mapAdds);
+                mods.Add(new UnitMod { Unit = d.Name });   // so the card is derived even with no other change
+            }
             if (Hero?.SingleUnit == d.Name)
             {
                 atk += Hero.SingleUnitAttack * SingleUnitBuffs;
