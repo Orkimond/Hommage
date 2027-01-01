@@ -309,7 +309,9 @@ namespace Hommage.Core.AI
             // Building options per tier: (buy base building, buy upgrade building).
             var options = lines.Select(l =>
             {
-                bool hasBase = p.HasBuilding(l.Tier), hasUp = p.HasUpgradeBuilding(l.Tier) || p.UpgradeBuildingBlocked(l.Tier);
+                bool hasBase = p.HasBuilding(l.Tier), hasUp = p.HasUpgradeBuilding(l.Tier) || p.UpgradeBuildingBlocked(l.Tier)
+                    || MapForbids(p, rules, TurnAction.BuildUpgrade(l.Tier));
+                if (!hasBase && MapForbids(p, rules, TurnAction.Build(l.Tier))) return new[] { (false, false) };   // a campaign map's ban
                 if (hasBase && hasUp) return new[] { (false, false) };
                 if (hasBase) return new[] { (false, false), (false, true) };
                 if (hasUp) return new[] { (false, false), (true, false) };
@@ -373,7 +375,12 @@ namespace Hommage.Core.AI
                 {
                     var l = lines[i];
                     // Arthur: a base building needs the previous tier's building (owned or bought this turn).
-                    if (buyBase && p.BuildingsInOrder && i > 0 && !p.HasBuilding(lines[i - 1].Tier) && !pick[i - 1].buyBase) continue;
+                    if (buyBase && p.BuildingsInOrder && i > 0)
+                    {
+                        int before = i - 1;
+                        while (before > 0 && MapLeavesOut(p, rules, lines[before].Tier)) before--;   // a campaign map's missing tier
+                        if (!p.HasBuilding(lines[before].Tier) && !pick[before].buyBase) continue;
+                    }
                     int cb = p.BuildCost(l.Tier, false), cu = p.BuildCost(l.Tier, true);
                     int cost = (buyBase ? cb : 0) + (buyUp ? cu : 0);
                     double gainB = (buyBase ? v.Building(l.Tier, false, round) - g * cb : 0)
@@ -408,7 +415,7 @@ namespace Hommage.Core.AI
             void AddGroup(IEnumerable<VarietyOption> options, double skipGain = 0)
             {
                 var grp = new List<VarietyOption> { new VarietyOption { Gain = skipGain } };
-                grp.AddRange(options.Where(o => o.Gain > 1e-9));
+                grp.AddRange(options.Where(o => o.Gain > 1e-9 && (rules.Map?.Forbid == null || !o.Actions.Any(a => MapForbids(p, rules, a)))));
                 if (grp.Count > 1) groups.Add(grp);
             }
             // Crystal Cavern (user, 28 Dec: the AI should see the value of leaving an offer frozen): what an offer kept there is
@@ -682,6 +689,14 @@ namespace Hommage.Core.AI
             return (dp[bestC], bestC, result, extras);
         }
 
+        /// <summary>A campaign map forbids this action (2 Jan). Always false outside campaign maps (GameRules.Map is null).</summary>
+        static bool MapForbids(IPlanState p, GameRules rules, TurnAction a) =>
+            rules.Map?.Forbid != null && p is PlayerState ps && rules.Map.Forbid(ps, a) != null;
+
+        /// <summary>A campaign map leaves this tier out of the building order (Humans 1: Arthur skips T3).</summary>
+        static bool MapLeavesOut(IPlanState p, GameRules rules, int tier) =>
+            rules.Map?.TierLeftOut != null && p is PlayerState ps && rules.Map.TierLeftOut(ps, tier);
+
         /// <summary>All worthwhile (buy base, buy upgraded, upgrade owned) combinations for one tier, best gain per cost.</summary>
         static List<TierChoice> TierOptions(IPlanState p, UnitLine line, (bool buyBase, bool buyUp) pick, int budget,
             int round, GameRules rules, FactionValues v, double g)
@@ -698,6 +713,12 @@ namespace Hommage.Core.AI
             int maxB = hasBase && netB > 0 ? Math.Min(pool, budget / Math.Max(1, cb)) : 0;
             int maxU = hasUp && netU > 0 ? Math.Min(pool, budget / Math.Max(1, cu)) : 0;
             int maxK = hasUp && netUpg > 0 && cd > 0 ? Math.Min(owned, budget / cd) : 0;
+            if (rules.Map?.Forbid != null)   // a campaign map's bans (2 Jan): never plan a buy it forbids
+            {
+                if (MapForbids(p, rules, TurnAction.Buy(line.Base))) maxB = 0;
+                if (MapForbids(p, rules, TurnAction.Buy(line.Upgrade))) maxU = 0;
+                if (MapForbids(p, rules, TurnAction.Upgrade(line.Base))) maxK = 0;
+            }
 
             var bestAtCost = new Dictionary<int, TierChoice>();
             for (int b = 0; b <= maxB; b++)

@@ -103,6 +103,7 @@ namespace Hommage.Core.Economy
                 case TurnActionKind.GraveUpgrade: return $"buy {Item.Name} with corpses";
                 case TurnActionKind.GuildHire: return $"hire {Unit.Name} from the Guild";
                 case TurnActionKind.CorpsePay: return Tier != 0 ? "pay for buildings with corpses" : "keep corpses";
+                case TurnActionKind.MapAction: return $"map action {Extra}";   // campaign maps (2 Jan)
                 default: return $"upgrade {Unit.Name} -> {Unit.Line?.Upgrade.Name}";
             }
         }
