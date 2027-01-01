@@ -272,6 +272,16 @@ namespace Hommage.Core.Combat
             setupRng = rng;
             Setup(sides[0], armies[0], rng);
             Setup(sides[1], armies[1], rng);
+            for (int s = 0; s < 2; s++)   // campaign (Dungeon 3): the maze splits an army into groups
+            {
+                int w = Bonus(s)?.Waves ?? 0;
+                var deck = sides[s].Deck;
+                if (w <= 1 || deck.Count < 2) continue;
+                int size = (deck.Count + w - 1) / w;
+                waveSize[s] = size;
+                reserve[s] = deck.Skip(size).ToList();
+                deck.RemoveRange(size, deck.Count - size);
+            }
             StartOfFightCasts();
             PackUp();
             CheckForEnd();
@@ -284,6 +294,9 @@ namespace Hommage.Core.Combat
         SeededRng setupRng;
         /// <summary>Waves dealt to an endless side (sim counter and a safety limit).</summary>
         int waves;
+        /// <summary>Campaign (Dungeon 3): the groups still to come, per side, and how big each is.</summary>
+        readonly List<FightUnit>[] reserve = new List<FightUnit>[2];
+        readonly int[] waveSize = new int[2];
         /// <summary>Campaign (Mages 2): buffs and debuffs aren't used up.</summary>
         readonly bool unfading;
         /// <summary>Campaign (Undead 1): the side whose Vip died has lost the fight.</summary>
@@ -1340,6 +1353,14 @@ namespace Hommage.Core.Combat
             if (IsOver) return;
             for (int s = 0; s < 2; s++)
                 if (vipFallen[s]) { End(s == 0 ? FightOutcome.BWins : FightOutcome.AWins, FightEndReason.Elimination); return; }
+            for (int s = 0; s < 2; s++)   // campaign (Dungeon 3): the next group comes through the maze
+                if (sides[s].IsOut && !sides[1 - s].IsOut && reserve[s] != null && reserve[s].Count > 0)
+                {
+                    int size = Math.Min(reserve[s].Count, waveSize[s]);
+                    sides[s].Deck.AddRange(reserve[s].Take(size));
+                    reserve[s].RemoveRange(0, size);
+                    if (sides[s].SetAsideShield != null && sides[s].HasPlayedFirstCard) { sides[s].Deck.Add(sides[s].SetAsideShield); sides[s].SetAsideShield = null; }
+                }
             for (int s = 0; s < 2; s++)   // campaign (Elves 3): the horde never runs out
                 if (sides[s].IsOut && !sides[1 - s].IsOut && (Bonus(s)?.Endless ?? false) && armies[s].Count > 0 && waves < 200)
                 {

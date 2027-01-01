@@ -213,6 +213,10 @@ namespace Hommage.UnityUI
                     lessons.Add(new Tip("l:spell", "The great spell", $"You don't need to win fights here: save {Campaign.SpellGold} gold in the vault (Build screen) for the spell, and you win. Each round the vault pays 10% of what's in it (rounded down) as gold to spend. Gold in the vault can't come back out. If you lose {Campaign.SpellLosses} fights first, you lose. Inferno gets more gold and faster pools every round.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
+                case "dungeon-3":
+                    lessons.Add(new Tip("l:maze", "The maze", "Inferno's army is far bigger than yours, but in each fight it comes at you in three groups, one after another. Your units keep their damage between groups (no healing), and you win the fight only by beating all three.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
                 case "elves-2":
                     lessons.Add(new Tip("l:wild", "Wild magic", "Every unit on both sides starts each fight with one random buff (Strengthen, Toughen, Haste or Sunder) and one random debuff (Weak, Vulnerable, Burn, Blind or Slow). Immune units resist the debuff.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);

@@ -249,7 +249,7 @@ namespace Hommage.Core.Play
                 Mages3(),
                 Dungeon1(),
                 Dungeon2(),
-                Map("Dungeon", 3, "The maze", "Dungeon", "Mazewarden Torvak", "Inferno", "Pyromancer Vesh", "The maze splits the invaders into three groups."),
+                Dungeon3(),
                 Fortress1(),
                 Fortress2(),
                 Map("Fortress", 3, "Two fronts", "Fortress", "Warlord Gorrak", "Inferno", "Gatewarden Azkal", "Inferno attacks on two fronts: split your army."),
@@ -972,6 +972,53 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.Victory, "Witch King", "The tunnels are yours. But listen: beneath even your deepest halls, something is knocking.");
             Say(m, StoryWhen.Victory, "Nightblade Ysra", "We hear it too. And it is getting louder.");
             Say(m, StoryWhen.Defeat, "Witch King", "The tunnels make such fine tombs.");
+            return m;
+        }
+
+        static CampaignMap Dungeon3()
+        {
+            var m = Map("Dungeon", 3, "The maze", "Dungeon", "Mazewarden Torvak", "Inferno", "Pyromancer Vesh",
+                "Inferno breaks in from the deep with a far bigger army, but the maze splits it into three groups: beat all three, with no healing between. First to 10.");
+            m.Built = true;
+            m.PointsToWin = 10;
+            m.StartRound = 7;
+            m.YouStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Extras = new[] { Extras.Tunnels }, Units = new[] { "Troglodyte", "Troglodyte", "Harpy", "Harpy", "Minotaur" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Units = new[] { "Imp", "Imp", "Imp", "Imp", "Imp", "Imp", "Gog", "Gog", "Gog", "Houndmaster", "Houndmaster" } };
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Imp", "Gog" };   // campaign doc: as many units as it can buy, so no group is small
+            m.Rules = r =>
+            {
+                r.Bonus = (p, b) => { if (p.Index == 1) b.Waves = 3; };
+                r.Forbid = (p, a) => p.Index == 1 && p.Round < 10 && a.Kind == TurnActionKind.Buy && a.Unit != null && a.Unit.Tier == 5 ? "no saving for Devils before round 10" : null;
+            };
+            Camp(m, 2, "Flail Swinger", "Gargoyle", "Fire Mephit");
+            Field(m, 3, "Narrow Pass");
+            Items(m, 4, "Talisman of Resolve", "Golden Compass", "Tree of Plenty");
+            Event(m, 5, AllTick);
+            Merchant(m, 6, "Tree of Plenty", "Smoke Bombs", "Mystic Watch");
+            Field(m, 7, "Drill");
+            Items(m, 8, "Elven Bread", "Caltrops", "Mystic Watch");
+            Event(m, 9, Sooner(3));
+            Camp(m, 10, "Siege Breaker", "Dwarven Ballista", "Plague Bearer");
+            Field(m, 11, "Cursed Ground");
+            Items(m, 12, "Amulet of Warding", "Sun Banner", "Watchtower");
+            Event(m, 13, Sooner(4));
+            Merchant(m, 14, "Tower Shield", "Ironshield", "Cornucopia");
+            Field(m, 15, "Mire");
+            Items(m, 16, "Big Axe", "Great Attractor", "Arcane Focus");
+            Event(m, 17, BonusGold);
+            Camp(m, 18, "Fire Elemental", "Medusa", "Fire Elemental");
+            Event(m, 19, Sooner(5));
+            Items(m, 20, "Gold Mountain", "Spear of Damocles", "Spear of Damocles");
+
+            Say(m, StoryWhen.Intro, "Mazewarden Torvak", "The knocking has stopped. Now the deep tunnels are burning: Inferno has broken through beneath us.");
+            Say(m, StoryWhen.Intro, "Pyromancer Vesh", "Your little maze is kindling, Mazewarden. We'll pour through it like fire through dry grass.");
+            Say(m, StoryWhen.Intro, "Mazewarden Torvak", "Pour away. The maze splits any army into three, and we meet each group in turn, with no rest between. Save some strikers for the later groups.");
+            Say(m, StoryWhen.FirstWin, "Pyromancer Vesh", "Three groups, and you beat them all? Then we'll send four.");
+            Say(m, StoryWhen.FirstLoss, "Mazewarden Torvak", "We spent ourselves on the first group. Retreat keeps strikers fresh, and Burn carries from one group to the next: resist it.");
+            Say(m, StoryWhen.Victory, "Pyromancer Vesh", "The maze swallowed us... Fine. We go up instead, through the swamps and the forests. Civilisation burns brighter anyway.");
+            Say(m, StoryWhen.Victory, "Mazewarden Torvak", "Seal the deep gates. And send word up top: Inferno is coming for everyone.");
+            Say(m, StoryWhen.Defeat, "Pyromancer Vesh", "Lost in your own maze, Mazewarden. How fitting.");
             return m;
         }
 

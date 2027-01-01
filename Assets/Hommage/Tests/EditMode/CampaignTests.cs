@@ -402,6 +402,17 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void TheMaze_TheArmyComesInThreeGroups()
+        {
+            var b = new FightBonus { Waves = 3 };
+            var f = new Fight(new[] { U("Minotaur", 3, 40) }, Enumerable.Range(0, 6).Select(i => U("Imp" + i, 1, 2)).ToArray(), 0, bonuses: new[] { null, b });
+            Assert.That(f.B.Deck.Count + f.B.Queue.Count, Is.EqualTo(2), "the first group");
+            f.Run();
+            Assert.That(f.Result.Outcome, Is.EqualTo(FightOutcome.AWins));
+            Assert.That(f.Deaths[1], Is.EqualTo(6), "all three groups beaten");
+        }
+
+        [Test]
         public void MapsOpen_InTheDocsOrder()
         {
             var won = new System.Collections.Generic.HashSet<string>();

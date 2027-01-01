@@ -150,6 +150,8 @@ namespace Hommage.Core.Combat
         public bool Unfading;
         /// <summary>Campaign, Dungeon 2: at most this many cards on this side's table (0: no limit).</summary>
         public int TableLimit;
+        /// <summary>Campaign, Dungeon 3: this side's army comes in this many groups, one after another (0 or 1: all at once).</summary>
+        public int Waves;
         /// <summary>A copy for a replay (a fight uses up its Fresh Recruits counts).</summary>
         public FightBonus Clone()
         {
