@@ -181,8 +181,11 @@ namespace Hommage.Core.Tests
             var m = Campaign.Named("elves-1");
             var g = NewGame(m);
             var smaug = g.Players[1];
-            Assert.That(smaug.Army.Count(u => u.Name == "Dragon"), Is.EqualTo(1));
+            Assert.That(smaug.Army.Count(u => u.Name == "Dragon"), Is.EqualTo(0), "Starting positions: no Dragon yet");
             Assert.That(smaug.CanApply(TurnAction.Build(4), out _, true), Is.False);
+            var first = NewGame(m);
+            first.PlayRound();
+            Assert.That(first.Players[1].Army.Count(u => u.Name == "Dragon"), Is.EqualTo(1), "he buys his Dragon on turn 1, unbuffed");
             int grown = 0;
             for (int round = 1; round <= 6 && !g.IsOver; round++)   // nobody can have 8 points yet
             {

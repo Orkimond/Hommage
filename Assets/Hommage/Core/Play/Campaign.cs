@@ -1306,7 +1306,7 @@ namespace Hommage.Core.Play
             m.PointsToWin = 8;
             m.StartRound = 6;
             m.YouStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Units = new[] { "Woodsman", "Woodsman", "Pegasus" } };
-            m.EnemyStart = new SideStart { Buildings = new[] { 5 }, Units = new[] { "Dragon", "Woodsman", "Woodsman" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 5 }, Units = new[] { "Woodsman", "Woodsman" } };   // Starting positions: he buys his Dragon on turn 1, so it starts unbuffed (was given it, then bought a second)
             m.Prefer = new[] { "Dragon" };   // D1: buying Dragons is his first priority
             m.Rules = r =>
             {
