@@ -254,6 +254,8 @@ namespace Hommage.UnityUI
             ["Sweep"] = "Strong against pairs and triples.",
             ["Wound"] = "The counter to healers.",
             ["Immune"] = "Debuffs don't stick to it.",
+            ["Spotter"] = "Keep one on the table and your Longbowmen and Snipers go for tier 5 units.",
+            ["Fellowship"] = "Field all five tiers at once to switch it on.",
         };
 
         static readonly Regex TrailingNumber = new Regex(@"\s+\d+$");
