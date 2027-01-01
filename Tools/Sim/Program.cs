@@ -129,6 +129,8 @@ namespace Hommage.Tools
                     case "--league-sample": LeagueSample = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // 1 Jan: --retrain-main against a random K of the league per faction-generation
                     case "--retrain-games": RetrainGames = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // 1 Jan: --retrain-main games per (faction, opponent, seat)
                     case "--campaign": CampaignMaps = Next(); break;   // 2 Jan: play the campaign's built maps (an id, or all)
+                    case "--campaign-level": CampaignLevel = Next(); break;   // 2 Jan: every map's enemy at this level (Easy, Medium, Hard)
+                    case "--campaign-trace": CampaignTrace = true; break;   // 2 Jan: one game per map, round by round
                     case "--no-diag": NoDiag = true; break;   // 1 Jan: skip the main/bank printout after --retrain-main
                     case "--synergy-plans": Hommage.Core.AI.SearchAI.DefaultSynergyPlans = true; break;   // 1 Jan: the Expert with its synergy candidates
                     case "--no-synergy-inputs": Hommage.Core.AI.NeuralBrain.SynergyInputs = false; break;   // 1 Jan: the network without its synergy inputs
@@ -1154,15 +1156,59 @@ namespace Hommage.Tools
         static string ValuesPath(string root) => ValuesFile ?? Path.Combine(root, "Assets/Hommage/Data/ai-values.json");
 
         /// <summary>Loads ai-values.json, creating it with starting values if it does not exist yet.</summary>
-        static string CampaignMaps;
+        static string CampaignMaps, CampaignLevel;
+        static bool CampaignTrace;
+
+        /// <summary>Prints what a seat did each turn (sim --campaign-trace).</summary>
+        sealed class TracedSeat : IPlayerController, IItemChooser
+        {
+            readonly IPlayerController inner; readonly string who;
+            public TracedSeat(IPlayerController inner, string who) { this.inner = inner; this.who = who; }
+            public string Name => inner.Name;
+            public void TakeTurn(TurnContext turn)
+            {
+                int before = turn.Player.Gold;
+                inner.TakeTurn(turn);
+                Console.WriteLine($"  r{turn.Round} {who} gold {before}->{turn.Player.Gold} (counter {turn.Player.MapCounter}): {string.Join("; ", turn.Taken.Select(a => a.ToString()))}");
+            }
+            public int ChooseItem(PlayerState me, PlayerState opponent, IReadOnlyList<ItemDef> offer, int round, SeededRng rng) =>
+                inner is IItemChooser c ? c.ChooseItem(me, opponent, offer, round, rng) : 0;
+        }
 
         /// <summary>sim --campaign (2 Jan): each built map, the value AI in your seat against the map's enemy.</summary>
         static int CampaignSim(string root, Hommage.Core.AI.ValueTable values, string which, int games, ulong seed)
         {
             var data = GameData.FromJson(File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/units.json")));
-            var maps = Hommage.Core.Play.Campaign.All.Where(m => m.Built && (which == "all" || m.Id == which)).ToList();
-            Console.WriteLine($"Campaign: {maps.Count} maps, {games} games each, the value AI (Hard) in your seat, seed {seed}");
-            Console.WriteLine("map            | you win | rounds | your points - theirs");
+            var maps = Hommage.Core.Play.Campaign.All.Where(m => m.Built && (which == "all" || which.Split(',').Contains(m.Id))).ToList();
+            var easy = Hommage.Core.AI.ValueTable.Blend(values, data, Hommage.Core.AI.Difficulty.EasyKnowledge);
+            var medium = Hommage.Core.AI.ValueTable.Blend(values, data, Hommage.Core.AI.Difficulty.MediumKnowledge);
+            Hommage.Core.Play.EnemyLevel LevelOf(Hommage.Core.Play.CampaignMap m) =>
+                CampaignLevel != null && m.Level != Hommage.Core.Play.EnemyLevel.Scripted ? (Hommage.Core.Play.EnemyLevel)Enum.Parse(typeof(Hommage.Core.Play.EnemyLevel), CampaignLevel, true) : m.Level;
+            Hommage.Core.AI.ValueTable TableFor(Hommage.Core.Play.EnemyLevel l) =>
+                l == Hommage.Core.Play.EnemyLevel.Easy ? easy : l == Hommage.Core.Play.EnemyLevel.Medium ? medium : values;   // as the app (value shares are 1)
+            Console.WriteLine($"Campaign: {maps.Count} maps, {games} games each, the value AI (Hard) in your seat, seed {seed}" + (CampaignLevel != null ? $", every enemy {CampaignLevel}" : ""));
+            Console.WriteLine("map            | enemy    | you win | rounds | your points - theirs");
+            if (CampaignTrace)
+            {
+                foreach (var m in maps)
+                {
+                    Console.WriteLine($"=== {m.Id} ({m.Title}), enemy {LevelOf(m)}");
+                    var g = new Game(m.FactionFor(data, 0), m.FactionFor(data, 1), new TracedSeat(new CampaignSeat(new Hommage.Core.AI.ValueAI(values)), "YOU "),
+                        new TracedSeat(m.Opponent(new Hommage.Core.AI.ValueAI(TableFor(LevelOf(m)))), "THEM"), m.GameRules(), new SeededRng(seed),
+                        Heroes.Named(m.YourHero), Heroes.Named(m.EnemyHero));
+                    string Army(PlayerState p) => string.Join(",", p.Army.GroupBy(u => u.Name).Select(x => x.Count() > 1 ? $"{x.Key}x{x.Count()}" : x.Key));
+                    for (int guard = 0; !g.IsOver && guard < 60; guard++)
+                    {
+                        g.PlayRound();
+                        var f = g.ReplayLastFight(); f?.Run();
+                        Console.WriteLine($"  -> points {g.Players[0].Points}-{g.Players[1].Points}" + (f != null ? $"; fight: {f.Result.Outcome} ({f.Result.Reason}, survivors {f.A.Queue.Count + f.A.Deck.Count}/{f.B.Queue.Count + f.B.Deck.Count})" : ""));
+                        Console.WriteLine($"     you [{Army(g.Players[0])}]");
+                        Console.WriteLine($"     them [{Army(g.Players[1])}]");
+                    }
+                    Console.WriteLine($"  winner: {(g.Winner == 0 ? "you" : g.Winner == 1 ? "them" : "none")}");
+                }
+                return 0;
+            }
             foreach (var m in maps)
             {
                 int wins = 0, rounds = 0, mine = 0, theirs = 0;
@@ -1170,7 +1216,7 @@ namespace Hommage.Tools
                 System.Threading.Tasks.Parallel.For(0, games, i =>
                 {
                     var g = new Game(m.FactionFor(data, 0), m.FactionFor(data, 1), new CampaignSeat(new Hommage.Core.AI.ValueAI(values)),
-                        m.Opponent(new Hommage.Core.AI.ValueAI(values)), m.GameRules(), new SeededRng(seed + (ulong)i * 7919UL),
+                        m.Opponent(new Hommage.Core.AI.ValueAI(TableFor(LevelOf(m)))), m.GameRules(), new SeededRng(seed + (ulong)i * 7919UL),
                         Heroes.Named(m.YourHero), Heroes.Named(m.EnemyHero));
                     for (int guard = 0; !g.IsOver && guard < 60; guard++) g.PlayRound();
                     if (g.Winner == 0) System.Threading.Interlocked.Increment(ref wins);
@@ -1178,7 +1224,7 @@ namespace Hommage.Tools
                     System.Threading.Interlocked.Add(ref mine, g.Players[0].Points);
                     System.Threading.Interlocked.Add(ref theirs, g.Players[1].Points);
                 });
-                Console.WriteLine($"{m.Id,-14} | {100.0 * wins / games,6:0}% | {(double)rounds / games,6:0.0} | {(double)mine / games:0.0} - {(double)theirs / games:0.0}   ({sw.Elapsed.TotalSeconds:0}s)");
+                Console.WriteLine($"{m.Id,-14} | {LevelOf(m),-8} | {100.0 * wins / games,6:0}% | {(double)rounds / games,6:0.0} | {(double)mine / games:0.0} - {(double)theirs / games:0.0}   ({sw.Elapsed.TotalSeconds:0}s)");
             }
             return 0;
         }
