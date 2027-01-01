@@ -226,7 +226,16 @@ namespace Hommage.Core.Economy
         }
         /// <summary>A Guild slot's price: 2, 1 or 0 gold off (at least 1).</summary>
         public int GuildPrice(int slot) => slot < 0 || slot >= GuildOffers || guildSlots[slot] == null ? 0
+            : (rules.Map?.GuildAtCost ?? false) ? guildSlots[slot].Cost
             : Math.Max(1, guildSlots[slot].Cost - rules.GuildDiscount * (GuildOffers - 1 - slot) + rules.GuildMarkup * slot);
+
+        /// <summary>A campaign map's counter for this player (Orcs 2: the win streak).</summary>
+        public int MapCounter { get; internal set; }
+
+        /// <summary>The Guild's offer in a slot (null if empty).</summary>
+        public Data.UnitDef GuildSlot(int slot) => slot >= 0 && slot < guildSlots.Length ? guildSlots[slot] : null;
+        /// <summary>Orcs 1 (shared row): an offer hired by the rival leaves this row too.</summary>
+        internal void TakeFromGuild(int slot, Data.UnitDef unit) { if (slot >= 0 && slot < guildSlots.Length && guildSlots[slot] == unit) guildSlots[slot] = null; }
         /// <summary>How many offers the Guild has (GameRules.GuildSlots, 1-3): [0] the oldest, leaving next round ... the newest.</summary>
         public int GuildOffers => rules.GuildInLevels ? Math.Max(1, Math.Min(GuildSlotCount, 1 + MercGuildLevel)) : Math.Max(1, Math.Min(GuildSlotCount, rules.GuildSlots));
         /// <summary>Mercenary Guild level (0-3; Orcs, user 1 Jan).</summary>
@@ -404,6 +413,7 @@ namespace Hommage.Core.Economy
             c.guildRng = guildRng?.Copy();
             c.hallRng = hallRng?.Copy();
             c.guildHires = guildHires;
+            c.MapCounter = MapCounter;
             c.loanRound = loanRound;
             c.loans.AddRange(loans);
             c.deposits.AddRange(deposits);
@@ -455,6 +465,7 @@ namespace Hommage.Core.Economy
             HarvestDeaths = s.HarvestDeaths; EconomyNews = s.EconomyNews; StrategyNote = s.StrategyNote;
             FrozenCamp = s.FrozenCamp; FrozenCampRound = s.FrozenCampRound; FrozenMerchant = s.FrozenMerchant; FrozenMerchantRound = s.FrozenMerchantRound;
             hallNext = s.hallNext; CorpsesForBuildings = s.CorpsesForBuildings; guildHires = s.guildHires; loanRound = s.loanRound;
+            MapCounter = s.MapCounter;
             Array.Copy(s.guildSlots, guildSlots, GuildSlotCount);
             guildRng = s.guildRng?.Copy();
             hallRng = s.hallRng?.Copy();
@@ -533,7 +544,7 @@ namespace Hommage.Core.Economy
         {
             int c = tier + 1;
             foreach (var i in items) if (i.Cycle.TryGetValue(tier, out int v)) c = Math.Min(c, v);
-            return c;
+            return c + (rules.Map?.CycleDelta?.Invoke(this, tier) ?? 0);   // a campaign map
         }
 
         /// <summary>Round this tier's bank timer counts from (0 if it isn't growing yet).</summary>

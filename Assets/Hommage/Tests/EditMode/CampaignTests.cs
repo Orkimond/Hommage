@@ -226,6 +226,55 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void Plunder_PaysForWins_MoreForAStreak_AndALossResetsIt()
+        {
+            var r = Campaign.Named("orcs-2").GameRules();
+            var g = new Game(T.Data.Faction("Orcs"), T.Data.Faction("Dungeon"), new TrivialAI(), new TrivialAI(), r, new SeededRng(3));
+            var you = g.Players[0];
+            int gold = you.Gold;
+            r.Map.AfterFight(you, 1, 1);
+            r.Map.AfterFight(you, 1, 2);
+            r.Map.AfterFight(you, 1, 3);
+            Assert.That(you.Gold - gold, Is.EqualTo(1 + 2 + 3));
+            r.Map.AfterFight(you, -1, 4);
+            r.Map.AfterFight(you, 1, 5);
+            Assert.That(you.Gold - gold, Is.EqualTo(6 + 1), "the loss reset the streak");
+            r.Map.AfterFight(g.Players[1], 1, 5);
+            Assert.That(g.Players[1].MapCounter, Is.EqualTo(0), "only for you");
+        }
+
+        [Test]
+        public void HiredBlades_OneGuildRow_AHireLeavesBothRows_AndYourPoolsAreSlower()
+        {
+            var m = Campaign.Named("orcs-1");
+            var g = NewGame(m);
+            g.BeginRound();
+            var (you, rival) = (g.Players[0], g.Players[1]);
+            Assert.That(you.GuildSlot(0), Is.Not.Null);
+            Assert.That(rival.GuildSlot(0), Is.SameAs(you.GuildSlot(0)), "the same offer");
+            var unit = you.GuildSlot(0);
+            Assert.That(you.GuildPrice(0), Is.EqualTo(unit.Cost), "no markup on this map");
+            you.Gold = 50;
+            g.BuyTurn(0).Apply(TurnAction.GuildHire(0, unit));
+            Assert.That(rival.GuildSlot(0), Is.Null, "gone from the rival's row too");
+            Assert.That(you.Cycle(1), Is.EqualTo(rival.Cycle(1) + 1), "your pools grow one round slower");
+        }
+
+        [Test]
+        public void UntilDawn_YouWinIfStandingAtDawn_AndTheHordeComesAgain()
+        {
+            var dawn = new FightBonus { DawnAt = 20 };
+            var endless = new FightBonus { Endless = true };
+            var f = new Fight(new[] { U("Dwarf", 1, 40) }, new[] { U("Skeleton", 1, 2), U("Skeleton", 1, 2) }, 0, bonuses: new[] { dawn, endless });
+            f.Run();
+            Assert.That((f.Result.Outcome, f.Result.Reason), Is.EqualTo((FightOutcome.AWins, FightEndReason.Dawn)));
+            Assert.That(f.Deaths[1], Is.GreaterThan(2), "the skeletons kept coming");
+            var lost = new Fight(new[] { U("Elf", 0, 2) }, new[] { U("Skeleton", 3, 9) }, 1, bonuses: new[] { new FightBonus { DawnAt = 40 }, new FightBonus { Endless = true } });
+            lost.Run();
+            Assert.That(lost.Result.Outcome, Is.EqualTo(FightOutcome.BWins), "wiped out before dawn");
+        }
+
+        [Test]
         public void MapsOpen_InTheDocsOrder()
         {
             var won = new System.Collections.Generic.HashSet<string>();

@@ -73,6 +73,7 @@ namespace Hommage.Core.Economy
             if (taken.Count >= MaxActionsPerTurn) throw new InvalidOperationException("Too many actions in one turn");
             Player.Apply(a, Round);
             taken.Add(a);
+            Player.Rules?.Map?.AfterApply?.Invoke(Player, a);   // a campaign map (Orcs 1: the shared Guild row)
         }
 
         /// <summary>The shop's Undo (user, 30 Dec): forget the actions after the first <paramref name="count"/> (the player's

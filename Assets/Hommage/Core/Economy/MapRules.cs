@@ -56,6 +56,16 @@ namespace Hommage.Core.Economy
         public Func<PlayerState, int, bool> TierLeftOut;
         /// <summary>After the pools grow, at the start of every round.</summary>
         public Action<PlayerState, int> RoundStart;
+        /// <summary>After each fight: the player, +1 won / -1 lost / 0 draw, the round (Orcs 2's streak gold).</summary>
+        public Action<PlayerState, int, int> AfterFight;
+        /// <summary>Extra rounds per unit for a player's tier pool (Orcs 1: your pools grow slower).</summary>
+        public Func<PlayerState, int, int> CycleDelta;
+        /// <summary>After a player's purchase (Orcs 1: a hire leaves the shared Guild row).</summary>
+        public Action<PlayerState, TurnAction> AfterApply;
+        /// <summary>Guild offers at the mercenary's own price, no slot markup (Orcs 1).</summary>
+        public bool GuildAtCost;
+        /// <summary>A line for the calendar about a round (Elves 3: the night's length), or null.</summary>
+        public Func<int, string> CalendarNote;
         /// <summary>The map's fight effects for a player.</summary>
         public Action<PlayerState, FightBonus> Bonus;
         /// <summary>Items that work differently on this map (by name).</summary>

@@ -223,10 +223,8 @@ namespace Hommage.Core.Play
             var list = new List<CampaignMap>
             {
                 Humans1(), Humans2(), Humans3(),
-                Elves1(), Elves2(),
-                Map("Elves", 3, "Until dawn", "Elves", "Galadriel", "Undead", "Dracula", "The dead are rising and the horde never ends: stay alive until dawn."),
-                Map("Orcs", 1, "Hired blades", "Orcs", "Oluk the Bloodshaman", "Orcs", "Grog", "A rival clan hires from the same Mercenary Guild."),
-                Map("Orcs", 2, "Plunder", "Orcs", "Bob", "Dungeon", "Mazewarden Torvak", "Gold for every win, and more for every win in a row."),
+                Elves1(), Elves2(), Elves3(),
+                Orcs1(), Orcs2(),
                 Orcs3(),
                 Map("Undead", 1, "Protect Dracula", "Undead", "Dracula", "Humans", "Gwendalyn", "Dracula fights on the table: if he falls, the fight is lost."),
                 Map("Undead", 2, "The first graves", "Undead", "Witch King", "Elves", "Galadriel", "Every enemy you kill rises as a Skeleton on your side."),
@@ -439,7 +437,163 @@ namespace Hommage.Core.Play
             return m;
         }
 
+        /// <summary>Elves 3: how many turns (activations) a night lasts in a round. A first value, to be tuned against the
+        /// typical Elves-Undead fight at that round plus 3 or 4 turns (campaign plan D8).</summary>
+        public static int NightTurns(int round) => 12 + 2 * round;
+
+        static CampaignMap Elves3()
+        {
+            var m = Map("Elves", 3, "Until dawn", "Elves", "Galadriel", "Undead", "Dracula",
+                "The dead rise, and their horde never runs out. Each fight is a night: win it by still standing at dawn. First to 10.");
+            m.Built = true;
+            m.PointsToWin = 10;
+            m.StartRound = 6;
+            m.YouStart = new SideStart { Buildings = new[] { 2, 3 }, Extras = new[] { Extras.TreeOfLife }, Units = new[] { "Dwarf", "Dwarf", "Dwarf", "Woodsman", "Woodsman" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Skeleton", "Skeleton", "Skeleton", "Skeleton", "Zombie", "Zombie", "Zombie", "Zombie" } };
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Skeleton", "Zombie" };   // campaign doc: numbers over quality, never saves
+            m.Rules = r =>
+            {
+                r.Bonus = (p, b) => { if (p.Index == 0) b.DawnAt = NightTurns(p.Round); else b.Endless = true; };
+                r.Forbid = (p, a) => p.Index == 1 && p.Round < 5 && a.Kind == TurnActionKind.Buy && (a.Unit?.Name == "Wight" || a.Unit?.Name == "Banshee") ? "no Wights before round 5" : null;
+                r.CalendarNote = round => $"night: {NightTurns(round)} turns";
+            };
+            Camp(m, 2, "Shieldbearer", "Field Surgeon", "Gargoyle");
+            Field(m, 3, "Old Forest");
+            Items(m, 4, "Tree of Plenty", "Hexing Charm", "Tree of Plenty");
+            Event(m, 5, Sooner(2));
+            Merchant(m, 6, "Talisman of Resolve", "Caltrops", "Golden Goose");
+            Field(m, 7, "Fog");
+            Items(m, 8, "Gold Pile", "Mystic Watch", "Elven Bread");
+            Event(m, 9, PlagueDay);
+            Camp(m, 10, "Dwarven Chain Shooter", "Inquisitor", "Plague Bearer");
+            Field(m, 11, "Cursed Ground");
+            Items(m, 12, "Holy Water", "Golden Fleece", "Watchtower");
+            Event(m, 13, AllTick);
+            Merchant(m, 14, "Tower Shield", "Gold Pouch", "Dragonbane");
+            Field(m, 15, "Drill");
+            Items(m, 16, "Big Axe", "Golden Helm", "Getafixian Potion");
+            Event(m, 17, BonusGold);
+            Camp(m, 18, "Steel Golem", "Chimera", "Wyvern");
+            Event(m, 19, AllTick);
+            Items(m, 20, "Shroud of Turin", "Terracotta Army", "Terracotta Army");
+
+            Say(m, StoryWhen.Intro, "Galadriel", "Smaug's warning was true. The dead walk in the Silverwood's shadow, and they do not stop.");
+            Say(m, StoryWhen.Intro, "Dracula", "Stop? Why would we stop, my lady? The night is long, and my children are many.");
+            Say(m, StoryWhen.Intro, "Galadriel", "The night is long, but it ends. Whoever still stands at sunrise wins the night. Dwarves to the front, and let the Tree of Life keep them standing.");
+            Say(m, StoryWhen.Round, "Dracula", "Wights, my children. Fly.", 5);
+            Say(m, StoryWhen.FirstWin, "Dracula", "Sunrise. How tiresome. Tomorrow night, then.");
+            Say(m, StoryWhen.FirstLoss, "Galadriel", "Every one we cut down rises again. Don't chase kills: stay alive. Armour, health and healing win the night.");
+            Say(m, StoryWhen.Victory, "Dracula", "Enough nights. The forest is yours, elf. But my brothers rise all over the world, and some of them don't fear the sun.");
+            Say(m, StoryWhen.Victory, "Galadriel", "Then the Elves will warn the world. Send word to the duke, and to the Orc clans.");
+            Say(m, StoryWhen.Defeat, "Dracula", "The forest sleeps. Forever. Good night, my lady.");
+            return m;
+        }
+
         // ================================================================ Orcs (they find the dead rising in their last map)
+
+        static CampaignMap Orcs1()
+        {
+            var m = Map("Orcs", 1, "Hired blades", "Orcs", "Oluk the Bloodshaman", "Orcs", "Grog",
+                "Two clans, one Mercenary Guild: whatever you don't hire, Grog can. Your own pools grow slowly. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 5;
+            m.YouStart = new SideStart { Extras = new[] { Extras.MercenaryGuild }, Units = new[] { "Grunt", "Grunt", "Hedge Witch" } };
+            m.EnemyStart = new SideStart { Extras = new[] { Extras.MercenaryGuild }, Units = new[] { "Grunt", "Grunt", "Hedge Witch" } };
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Ogre", "Cave Troll" };   // campaign doc: grows its own tiers first, Ogres and then Trolls
+            m.Rules = r =>
+            {
+                // campaign doc + R7: one Guild row for both clans (the same draws; a hire leaves both rows), no slot markup;
+                // you choose first; at the camps the rival gets the mercenary you leave
+                var start = r.Setup;
+                r.Setup = p => { p.SeedGuild(0x0C5C0DE5UL); start(p); };
+                r.GuildAtCost = true;
+                r.AfterApply = (p, a) =>
+                {
+                    if (p.Rival == null) return;
+                    if (a.Kind == TurnActionKind.GuildHire) p.Rival.TakeFromGuild(a.Tier, a.Unit);
+                    if (a.Kind == TurnActionKind.Hire && p.Rival.CampOffer != null) p.Rival.CampOffer = p.Rival.CampOffer.Where(u => u != a.Unit).ToArray();
+                };
+                r.CycleDelta = (p, tier) => p.Index == 0 ? 1 : 0;   // your pools grow one round slower
+            };
+            void BothCamp(int round, string a, string b) { var d = Day(m, round); d.Camp[0] = new[] { a, b }; d.Camp[1] = new[] { a, b }; }
+            BothCamp(2, "Nomad Outriders", "Flail Swinger");
+            Field(m, 3, "Fresh Recruits");
+            Items(m, 4, "Golden Compass", "Golden Goose", "Tree of Plenty");
+            Event(m, 5, Loses(1));
+            Merchant(m, 6, "Whetstone", "Talisman of Resolve", "Mystic Watch");
+            Field(m, 7, "Open Plains");
+            Items(m, 8, "Gold Pile", "Elven Bread", "Elven Bread");
+            Event(m, 9, MarketDay);
+            BothCamp(10, "Dwarven Chain Shooter", "Siege Breaker");
+            Field(m, 11, "Drill");
+            Items(m, 12, "Gold Pouch", "Watchtower", "Watchtower");
+            Event(m, 13, BonusGold);
+            Merchant(m, 14, "Dragonbane", "Ironshield", "Cornucopia");
+            Field(m, 15, "Marsh");
+
+            Say(m, StoryWhen.Intro, "Grog", "Bloodshaman! The Guild is mine this season. Whatever you leave, I take.");
+            Say(m, StoryWhen.Intro, "Oluk the Bloodshaman", "Then I'll leave you nothing worth taking. Our own warriors grow slowly this year: the Guild will have to fill our ranks.");
+            Say(m, StoryWhen.Intro, "Oluk the Bloodshaman", "One row of blades for both clans. I choose first, but every hire I skip can end up in Grog's army.");
+            Say(m, StoryWhen.FirstWin, "Grog", "Lucky blades! Next time I hire better ones.");
+            Say(m, StoryWhen.FirstLoss, "Oluk the Bloodshaman", "His Ogres and Trolls grow from his own pools. Hire what breaks armour, and hire it before he does.");
+            Say(m, StoryWhen.Round, "Grog", "The camp is open. Take your pick, shaman. I'll have the other.", 2);
+            Say(m, StoryWhen.Victory, "Grog", "Fine, fine! The clans ride together, then. Bob says there's plunder in the tunnels.");
+            Say(m, StoryWhen.Victory, "Oluk the Bloodshaman", "Then we ride for plunder. Tell Bob to bring sacks.");
+            Say(m, StoryWhen.Defeat, "Grog", "Go home, shaman. The Guild knows who pays best.");
+            return m;
+        }
+
+        static CampaignMap Orcs2()
+        {
+            var m = Map("Orcs", 2, "Plunder", "Orcs", "Bob", "Dungeon", "Mazewarden Torvak",
+                "Raid the Dungeon's tunnels: 1 gold for every win, 1 more for each win in a row (up to 5); a loss resets it. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 5;
+            m.YouStart = new SideStart { Buildings = new[] { 2 }, Units = new[] { "Wolf Rider", "Wolf Rider", "Grunt", "Grunt" } };
+            m.EnemyStart = new SideStart { Extras = new[] { Extras.DenOfThieves, Extras.Tunnels }, Units = new[] { "Troglodyte", "Troglodyte", "Troglodyte" } };
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Minotaur" };   // campaign doc: greedy, gold and Minotaurs first, a thin army until about round 7
+            m.Rules = r =>
+            {
+                r.AfterFight = (p, outcome, round) =>
+                {
+                    if (p.Index != 0) return;
+                    if (outcome > 0) { p.MapCounter++; p.Gold += Math.Min(5, p.MapCounter); }
+                    else if (outcome < 0) p.MapCounter = 0;
+                };
+                r.Forbid = (p, a) => p.Index == 1 && p.Round < 7 && p.Army.Count >= 5 && (a.Kind == TurnActionKind.Buy || a.Kind == TurnActionKind.Hire) && a.Unit?.Name != "Minotaur"
+                    ? "a thin army until round 7" : null;
+            };
+            Camp(m, 2, "Nomad Outriders", "Gargoyle", "Flail Swinger");
+            Field(m, 3, "Open Plains");
+            Items(m, 4, "Whetstone", "Tree of Plenty", "Hexing Charm");
+            Event(m, 5, Sooner(2));
+            Merchant(m, 6, "Golden Compass", "Smoke Bombs", "Scroll of Attack");
+            Field(m, 7, "Marsh");
+            Items(m, 8, "Caltrops", "Mystic Watch", "Caltrops");
+            Event(m, 9, AllTick);
+            Camp(m, 10, "Basilisk", "Battle Mage", "Basilisk");
+            Field(m, 11, "Narrow Pass");
+            Items(m, 12, "Golden Fleece", "Gold Pouch", "Watchtower");
+            Event(m, 13, BonusGold);
+            Merchant(m, 14, "Ironshield", "Tower Shield", "Watchtower");
+            Field(m, 15, "Fresh Recruits");
+
+            Say(m, StoryWhen.Intro, "Bob", "The humans had walls. WALLS! But the tunnel folk have gold, and gold doesn't build walls.");
+            Say(m, StoryWhen.Intro, "Mazewarden Torvak", "Orcs in my maze. How quaint. Every corridor down here ends at a Minotaur, little raider.");
+            Say(m, StoryWhen.Intro, "Bob", "Every win, Bob gets gold. Every win in a row, MORE gold. Lose once, and Bob starts again from nothing. So nobody loses!");
+            Say(m, StoryWhen.FirstWin, "Mazewarden Torvak", "One lucky corridor. The maze is long.");
+            Say(m, StoryWhen.FirstLoss, "Bob", "Streak's gone! Riders first next time: hit them before the Minotaurs wake up.");
+            Say(m, StoryWhen.Round, "Mazewarden Torvak", "The treasury has paid for my guards. Now the Minotaurs come for you.", 7);
+            Say(m, StoryWhen.Victory, "Mazewarden Torvak", "Take your gold, then. Something is moving in the deep tunnels below us, and it isn't mine.");
+            Say(m, StoryWhen.Victory, "Bob", "Deep tunnels? Bob doesn't go deeper. Bob goes home, rich.");
+            Say(m, StoryWhen.Defeat, "Mazewarden Torvak", "Lost in the maze, like all the others.");
+            return m;
+        }
 
         static CampaignMap Orcs3()
         {

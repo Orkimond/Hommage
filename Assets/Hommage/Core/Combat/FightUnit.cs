@@ -136,6 +136,10 @@ namespace Hommage.Core.Combat
     {
         /// <summary>Campaign, Elves 2 (2 Jan): every unit starts each fight with a random buff and a random debuff.</summary>
         public bool WildMagic;
+        /// <summary>Campaign, Elves 3: this side wins at this many activations if it still stands (dawn); 0 = no dawn.</summary>
+        public int DawnAt;
+        /// <summary>Campaign, Elves 3: this side's army is dealt again whenever it is wiped out (the horde never runs out).</summary>
+        public bool Endless;
         /// <summary>A copy for a replay (a fight uses up its Fresh Recruits counts).</summary>
         public FightBonus Clone()
         {

@@ -9,7 +9,7 @@ namespace Hommage.Core.Combat
 {
     public enum FightOutcome { InProgress, AWins, BWins, Draw }
 
-    public enum FightEndReason { None, Elimination, MutualElimination, Stalemate, ActivationCap }
+    public enum FightEndReason { None, Elimination, MutualElimination, Stalemate, ActivationCap, Dawn }
 
     public sealed class FightResult
     {
@@ -259,14 +259,23 @@ namespace Hommage.Core.Combat
             if (firstSide != 0 && firstSide != 1) throw new ArgumentOutOfRangeException(nameof(firstSide));
             ActiveSide = firstSide;
             ActivationCap = activationCap;
-            Setup(sides[0], armyA ?? Array.Empty<UnitDef>(), rng);
-            Setup(sides[1], armyB ?? Array.Empty<UnitDef>(), rng);
+            armies[0] = armyA ?? Array.Empty<UnitDef>();
+            armies[1] = armyB ?? Array.Empty<UnitDef>();
+            setupRng = rng;
+            Setup(sides[0], armies[0], rng);
+            Setup(sides[1], armies[1], rng);
             StartOfFightCasts();
             PackUp();
             CheckForEnd();
         }
 
         public static string SideLabel(int side) => side == 0 ? "A" : "B";
+
+        /// <summary>Each side's army as it started (Elves 3: an endless side is dealt it again).</summary>
+        readonly IReadOnlyList<UnitDef>[] armies = new IReadOnlyList<UnitDef>[2];
+        SeededRng setupRng;
+        /// <summary>Waves dealt to an endless side (sim counter and a safety limit).</summary>
+        int waves;
 
         readonly bool[] hasGate = new bool[2];
 
@@ -507,6 +516,12 @@ namespace Hommage.Core.Combat
             PackUp();
             CheckForEnd();
             ActiveSide = 1 - ActiveSide;
+            if (!IsOver)
+            {
+                for (int s = 0; s < 2 && !IsOver; s++)   // campaign (Elves 3): dawn
+                    if ((Bonus(s)?.DawnAt ?? 0) > 0 && Activations >= Bonus(s).DawnAt && !sides[s].IsOut)
+                        End(s == 0 ? FightOutcome.AWins : FightOutcome.BWins, FightEndReason.Dawn);
+            }
             if (!IsOver)
             {
                 if (!seenStates.Add(StateKey()))
@@ -1297,6 +1312,17 @@ namespace Hommage.Core.Combat
         void CheckForEnd()
         {
             if (IsOver) return;
+            for (int s = 0; s < 2; s++)   // campaign (Elves 3): the horde never runs out
+                if (sides[s].IsOut && !sides[1 - s].IsOut && (Bonus(s)?.Endless ?? false) && armies[s].Count > 0 && waves < 200)
+                {
+                    waves++;
+                    Setup(sides[s], armies[s], setupRng);
+                    if (sides[s].HasPlayedFirstCard && sides[s].SetAsideShield != null)   // its first card was played long ago
+                    {
+                        sides[s].Deck.Add(sides[s].SetAsideShield);
+                        sides[s].SetAsideShield = null;
+                    }
+                }
             bool aOut = sides[0].IsOut, bOut = sides[1].IsOut;
             if (aOut && bOut) End(FightOutcome.Draw, FightEndReason.MutualElimination);
             else if (aOut) End(FightOutcome.BWins, FightEndReason.Elimination);

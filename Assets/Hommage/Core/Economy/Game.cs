@@ -511,6 +511,11 @@ namespace Hommage.Core.Economy
                 players[i].AddCorpses(Rules.Corpses == CorpseSource.Enemy ? fight.Deaths[1 - i] : Rules.Corpses == CorpseSource.All ? deaths : fight.Deaths[i]);
                 players[i].AddHarvest(fight.Deaths[1 - i]);   // Organ Harvester (26 Dec)
                 players[i].AfterFight(fight, Rng);            // Fortress (1 Jan): Toll Causeway, Scar Pit
+                if (Rules.Map?.AfterFight != null)   // a campaign map (Orcs 2: gold for wins)
+                {
+                    int outcome = fight.Result.Outcome == Combat.FightOutcome.Draw ? 0 : (fight.Result.Outcome == Combat.FightOutcome.AWins) == (i == 0) ? 1 : -1;
+                    Rules.Map.AfterFight(players[i], outcome, Round);
+                }
                 players[i].EndOfRound();
             }
             for (int i = 0; i < 2; i++)

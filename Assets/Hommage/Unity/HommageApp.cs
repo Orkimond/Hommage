@@ -2917,6 +2917,7 @@ namespace Hommage.UnityUI
             {
                 int gold = rules.Map.Income(rules, r, session.Me);
                 sub = (string.IsNullOrEmpty(sub) ? "" : sub + " · ") + $"{gold} gold";
+                if (rules.Map.CalendarNote?.Invoke(r) is string note) { sub += " · " + note; tip += "\n" + note + "."; }
                 tip += $"\nGold this round: {gold}" + (rules.Map.SeatIncome != null ? $" (the enemy gets {rules.Map.Income(rules, r, session.Them)})." : ".");
             }
             if (past) c = Color.Lerp(c, Ui.Panel, 0.6f);

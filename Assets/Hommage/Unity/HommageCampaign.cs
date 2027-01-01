@@ -157,6 +157,22 @@ namespace Hommage.UnityUI
                     lessons.Add(new Tip("l:spotter", "Spotter", "While a Pegasus or Unicorn is on your table, your Longbowmen and Snipers have Hunter: they shoot tier 5 enemies first, wherever they stand. Smaug's Dragon is tier 5.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
+                case "elves-3":
+                    lessons.Add(new Tip("l:dawn", "Until dawn", $"Each fight is a night: it lasts a set number of turns ({Campaign.NightTurns(session.Round)} this round; the Calendar shows the coming nights). If any of your units is still standing at dawn, you win the fight. The Undead horde never runs out: wipe it out and it comes again. Stay alive rather than chase kills.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
+                case "orcs-1":
+                    lessons.Add(new Tip("l:guild", "One Guild, two clans", "Both clans hire from the same Mercenary Guild row: you choose first, and whatever you hire is gone from Grog's row too. On this map the Guild's places cost no extra. At the camps, Grog gets the mercenary you leave. Your own pools grow a round slower than usual.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
+                case "orcs-2":
+                    lessons.Add(new Tip("l:streak", "Plunder", "Each fight you win gives you 1 gold, and 1 more for each win in a row (up to 5). A loss resets the streak. Strike early, with your riders.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
+                case "orcs-3":
+                    lessons.Add(new Tip("l:graves", "The gravestones", "Each gravestone summons a Skeleton when it comes round, then rests a turn (Kennel); it is Fast, so the next Undead card still plays. A grave can be attacked like any unit (6 health): Ranged units and Cleave reach them sooner.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
                 case "elves-2":
                     lessons.Add(new Tip("l:wild", "Wild magic", "Every unit on both sides starts each fight with one random buff (Strengthen, Toughen, Haste or Sunder) and one random debuff (Weak, Vulnerable, Burn, Blind or Slow). Immune units resist the debuff.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
