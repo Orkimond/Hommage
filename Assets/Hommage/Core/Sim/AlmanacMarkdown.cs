@@ -16,12 +16,15 @@ namespace Hommage.Core.Sim
     /// </summary>
     public static class AlmanacMarkdown
     {
-        /// <summary>(file name, Markdown) per section: one per faction, then Mercenaries, Items, Keywords.</summary>
+        /// <summary>(file name, Markdown) per section: the buildings every faction can build, one per faction, then Mercenaries,
+        /// Items, Keywords.</summary>
         public static List<(string name, string text)> Sections(GameData data, GameRules rules = null)
         {
             rules ??= new GameRules();
             var list = new List<(string, string)>();
             int n = 1;
+            string shared = SharedBuildingsPage(rules);   // 1 Jan (user): the Recruiting Hall was missing
+            if (shared != null) list.Add(("00-Shared-buildings.md", shared));
             foreach (var f in data.Factions) list.Add(($"{n++:00}-{f.Name}.md", Faction(f, rules)));
             list.Add(($"{n++:00}-Mercenaries.md", MercenaryPage()));
             list.Add(($"{n++:00}-Items.md", ItemPage(rules)));
@@ -83,6 +86,17 @@ namespace Hommage.Core.Sim
         }
 
         static string Cap(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1) + (s.EndsWith(".") ? "" : ".");
+
+        /// <summary>Extra buildings with no faction (the Recruiting Hall), which the faction pages leave out; null if none.</summary>
+        static string SharedBuildingsPage(GameRules rules)
+        {
+            var shared = Extras.All.Where(e => e.Faction == null && !e.EconomyTest).ToList();
+            if (shared.Count == 0) return null;
+            var sb = new StringBuilder("## Buildings every faction can build\n\n| Building | Cost | Effect |\n|---|---|---|\n");
+            foreach (var e in shared)
+                sb.Append($"| **{Esc(e.Name)}** | {Extras.Cost(rules, e)} gold{(e.Requires != null ? ", needs " + Esc(e.Requires) : "")} | {Esc(e.Description)} |\n");
+            return sb.ToString();
+        }
 
         static string MercenaryPage()
         {
