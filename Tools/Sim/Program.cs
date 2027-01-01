@@ -325,6 +325,8 @@ namespace Hommage.Tools
                 "medium" => MediumValueShare < 1 ? () => new Hommage.Core.AI.EasyAI(mediumTable, MediumValueShare, "Medium AI") : () => new Hommage.Core.AI.ValueAI(mediumTable, "Medium AI"),
                 "hard2" => MakeSearch(BDir ?? AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data"),
                     GameData.FromJson(File.ReadAllText(UnitsFile ?? Path.Combine(projectRoot, "Assets/Hommage/Data/units.json"))), values, BRollouts, BDepth, BMargin, BVariations),
+                "hard2syn" => Syn(MakeSearch(BDir ?? AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data"),
+                    GameData.FromJson(File.ReadAllText(UnitsFile ?? Path.Combine(projectRoot, "Assets/Hommage/Data/units.json"))), values, BRollouts, BDepth, BMargin, BVariations)),
                 "hard2plain" => Plain(MakeSearch(BDir ?? AnnDir ?? Path.Combine(projectRoot, "Assets/Hommage/Data"),
                     GameData.FromJson(File.ReadAllText(UnitsFile ?? Path.Combine(projectRoot, "Assets/Hommage/Data/units.json"))), values, BRollouts, BDepth, BMargin, BVariations)),
                 "value" => () => new Hommage.Core.AI.ValueAI(values),
@@ -336,7 +338,7 @@ namespace Hommage.Tools
             if (SeatB != null)
             {
                 var b = difficulty(SeatB);
-                if (b == null) { Console.Error.WriteLine("--seat-b takes trivial, oldeasy, easy, medium, value, hard, hard1la, hard2 or hard2plain"); return 2; }
+                if (b == null) { Console.Error.WriteLine("--seat-b takes trivial, oldeasy, easy, medium, value, hard, hard1la, hard2, hard2plain or hard2syn"); return 2; }
                 config.ControllerB = b;
             }
             BalanceTuner.IncomeMin = config.IncomeMin;
@@ -865,6 +867,8 @@ namespace Hommage.Tools
         /// <summary>An Expert (SearchAI) from the AI files in <paramref name="dir"/>.</summary>
         /// <summary>1 Jan: seat B's Expert without the synergy candidates (--seat-b hard2plain), for the with/without check.</summary>
         static Func<IPlayerController> Plain(Func<IPlayerController> make) => () => { var s = (Hommage.Core.AI.SearchAI)make(); s.SynergyPlans = false; return s; };
+        /// <summary>1 Jan: seat B's Expert with the synergy candidates (--seat-b hard2syn), for the reverse seating of the check.</summary>
+        static Func<IPlayerController> Syn(Func<IPlayerController> make) => () => { var s = (Hommage.Core.AI.SearchAI)make(); s.SynergyPlans = true; return s; };
         static Func<IPlayerController> MakeSearch(string dir, GameData gameData, Hommage.Core.AI.ValueTable values, int rollouts, int depth, double margin, int variations)
         {
             var brain = Hommage.Core.AI.NeuralBrain.FromJson(File.ReadAllText(Path.Combine(dir, "ann-weights.json")));
