@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hommage – Campaign plan</title>
+<style>
+  :root {
+    --bg: #f6f3ec; --panel: #fffdf8; --ink: #2a2620; --muted: #6d665a; --line: #e2dccf;
+    --accent: #8a5a1f; --accent-soft: #f3e6d3; --block: #a8322d; --block-soft: #f7e0de;
+    --ok: #2f6b3a; --ok-soft: #e1efe2; --code: #f1ece2; --chg: #fff1c2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1915; --panel: #24211c; --ink: #ece6da; --muted: #a89f90; --line: #3a352d;
+      --accent: #e0a85a; --accent-soft: #3a2f20; --block: #ec7d75; --block-soft: #3d2422;
+      --ok: #8fcf98; --ok-soft: #22332a; --code: #2d2923; --chg: #4a3d14;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; line-height: 1.25; }
+  h1 { font-size: 2rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.45rem; margin: 2.5rem 0 .75rem; padding-bottom: .35rem; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 1.1rem; margin: 1.6rem 0 .5rem; }
+  a { color: var(--accent); }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: .88em; background: var(--code); border-radius: 4px; padding: 1px 5px; }
+  pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: .85em; background: var(--code); border-radius: 4px; padding: 12px 14px; overflow-x: auto; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; font-size: .9rem; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.id { font-weight: 700; color: var(--accent); white-space: nowrap; }
+
+  .toolbar { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line);
+    display: flex; gap: 12px; align-items: center; padding: 10px 20px; flex-wrap: wrap; }
+  .toolbar .title { font-family: Georgia, serif; font-weight: bold; margin-right: auto; }
+  .progress { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+  .bar { width: 140px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #1b1915; } }
+  .status { font-size: .85rem; color: var(--muted); min-width: 120px; }
+
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+  nav.toc { position: sticky; top: 70px; align-self: start; font-size: .88rem; max-height: calc(100vh - 90px); overflow: auto; }
+  nav.toc a { display: block; padding: 3px 0; color: var(--muted); text-decoration: none; }
+  nav.toc a:hover { color: var(--accent); }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } nav.toc { display: none; } }
+
+  .lede { color: var(--muted); font-size: 1.02rem; max-width: 72ch; }
+  .callout { background: var(--accent-soft); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; margin: 1rem 0; }
+  .callout.block { background: var(--block-soft); border-color: var(--block); }
+  .callout.ok { background: var(--ok-soft); border-color: var(--ok); }
+  ul.decided li { margin-bottom: .5rem; }
+
+  /* Questions */
+  .q { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 0 0 14px; }
+  .q.answered { border-left: 4px solid var(--ok); }
+  .q:not(.answered).blocking { border-left: 4px solid var(--block); }
+  .q-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .q-id { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .q-title { font-weight: 600; flex: 1; }
+  .pill { font-size: .72rem; padding: 1px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; }
+  .pill.blocking { background: var(--block-soft); color: var(--block); }
+  .pill.default { background: var(--accent-soft); color: var(--accent); }
+  .pill.done { background: var(--ok-soft); color: var(--ok); }
+  .q-ctx { color: var(--muted); font-size: .92rem; margin: 6px 0 8px; }
+  .q-links { font-size: .85rem; margin: 0 0 6px; }
+  .q-links a { margin-right: 12px; }
+  .q-opts label { display: flex; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; align-items: flex-start; }
+  .q-opts label:hover { background: var(--accent-soft); }
+  .q-opts input { margin-top: 5px; accent-color: var(--accent); }
+  .rec { color: var(--ok); font-size: .8rem; font-weight: 600; margin-left: 4px; }
+  textarea { width: 100%; min-height: 54px; margin-top: 8px; padding: 8px 10px; font: inherit; font-size: .92rem; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .pick-ui { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 6px; font-size: .84rem; color: var(--muted); }
+  .pick-ui label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+  .pick-ui input { accent-color: var(--accent); }
+  .pick-ui textarea { flex-basis: 100%; min-height: 34px; margin-top: 2px; font-size: .85rem; }
+  td.pick-ui { display: table-cell; min-width: 210px; }
+  td.pick-ui label { margin-right: 8px; }
+  [data-pick].picked { box-shadow: inset 3px 0 0 var(--ok); }
+  div[data-pick], li[data-pick] { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; }
+  #savedAnswersBox:empty, #savedAnswersBox:not(:has(pre:not(:empty))) { display: none; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span class="title">Hommage · Campaign plan</span>
+  <span class="progress"><span class="bar"><div id="bar" style="width: 100%;"></div></span><span id="progressText">17 / 17 questions · 22 / 22 suggestions</span></span>
+  <span class="status" id="status"></span>
+  <button id="copyBtn" title="Copy all answers as plain text">Copy answers</button>
+  <button id="saveBtn" class="primary" title="Save your answers as a file for Claude to read">Save answers</button>
+</div>
+
+<div class="layout">
+<nav class="toc">
+  <a href="#decided">1. Decided</a>
+  <a href="#review">2. Review of the doc</a>
+  <a href="#numbers">3. Open numbers</a>
+  <a href="#art">4. Art</a>
+  <a href="#code">5. How it fits the code</a>
+  <a href="#maps">6. What each map needs</a>
+  <a href="#ai">7. Enemy AI behaviours</a>
+  <a href="#testing">8. Testing and difficulty</a>
+  <a href="#phases">9. Phases</a>
+  <a href="#questions">10. Other questions</a>
+  <a href="#notes">11. General notes</a>
+</nav>
+<main>
+  <h1>Hommage: Campaign plan</h1>
+  <p class="lede">The plan for building the 24-game campaign in the Claude Doc <a href="https://claude.ai/artifact/QedRAi4RRofmze7mXdTyeu">Hommage campaign</a> (its main tab, "Set choices" and "Starting positions", read on 1 Jan 2027). The doc says everything goes in as written and changes after a full playthrough, so the plan builds it as written. Where the doc leaves a number open, the plan suggests a first value, and you decide. Nothing is built yet.</p>
+
+  <div class="callout block"><span id="blockingLeft">The questions needed before building are answered ✓</span>. Each question has options, with the recommended one marked, and a notes box. Each suggestion has <b>Accept / Reject / Change</b> ticks and a comment box. Your answers stay in this browser as you go. When you're done, press <b>Save answers</b> and save the file in <code>C:\Users\james\Hommage\Plan</code>, for example <code>Campaign plan answers 2027-01-02.html</code>. Claude reads it from there. A question left blank gets its recommended option. A suggestion left blank stays open.</div>
+
+  <div id="savedAnswersBox" class="callout ok" style=""><b>Answers saved in this file</b> (as text, for Claude):<pre id="answers-text">Hommage campaign plan: answers (2027-01-01T12:40:03.978Z)
+
+
+## Art
+A1 Dracula on the table (Undead 1): Heroes 3 Vampire Lord
+    Notes: This can probably be added to the normal Dracula characters Reaper/Grim. They can use the Vampire/Vampire Lord art.
+A2 Blood Priests and Blood Archpriests (Humans 2): Monk and Zealot tinted red: no new download
+A3 Raiders: Berserkers, Wolf Riders and Warg Riders with Horde (Humans 3): Their current art with a red tint and a torch badge
+A4 Loot Runners: Troglodytes carrying sacks of gold (Orcs 2): Horn of the Abyss Leprechaun
+A5 Vampire Hunters: Spearmen and Pikemen (Undead 1): Pikeman and Halberdier art with a silver tint and a stake badge
+A6 Egg Thieves: Harpies and Harpy Hags (Fortress 2): Heroes 3 Roc: a big bird raiding the nest
+A7 The Wall (Humans 3): The Heroes 3 Castle town's Fort, Citadel and Castle icons as it is upgraded: start and upgrade 1 Fort, upgrade 2 Citadel, upgrade 3 Castle
+A8 Gravestones (Orcs 3): Heroes 3 Warrior's Tomb
+A9 Hydra eggs (Fortress 2): game-icons.net "Egg clutch" (CC BY 3.0: free to use with credit, even in a release)
+A10 The Golem (Mages 1): Heroes 3 Diamond Golem
+A11 The Golem's parts (Mages 1): Those artifact icons, one per part
+A12 When should the chosen images be downloaded?: As each map is built
+
+## Other questions
+Q1 When should dungeon-fortress merge into master?: After tonight's retrain, once its results look right
+Q2 Humans 3: how does 1.5 × round round?: Down
+Q3 Humans 3: when does the +1 gold start?: From round 1, as you wrote it
+Q4 Write D1 to D5 into the Hommage campaign doc too?: Yes, so the doc stays the design's source
+Q5 When should phase 1 start?: After tomorrow's review of items, events and battlefields
+
+## Suggestions (Accept / Reject / Change)
+R4 R4 Elves 3: endless horde and dawn rules: Accept
+R5 R5 Dungeon 2: what counts toward the 3-card table: Change (say how)
+    Comment: A summon that finds no room goes to the deck.
+R6 R6 Multi-army maps last (coalition engine): Accept
+R7 R7 Orcs 1: one shared Guild row: Change (say how)
+    Comment: For this map specifically remove the per-slot price.
+R8 R8 New AI behaviours as doctrine switches: Accept
+R9 R9 Expert AI on special maps: Accept
+N-H3 Humans 3 wall health and prices: Accept
+N-E3 Elves 3 night length: Change (say how)
+    Comment: Yes, make it the median length of an elves/undead fight per round (but using n+3 or n+4 (to be tuned) because the starting position has a lot going for it, then display in the calendar the durations for upcoming rounds.
+N-O1 Orcs 1 slower pools: Accept
+N-O2 Orcs 2 win and streak gold: Accept
+N-O3 Orcs 3 grave health: Accept
+N-U3 Undead 3 Fortress extra gold: Accept
+N-M1 Mages 1 Golem parts list: Accept
+N-M3 Mages 3 Inferno growth and interest rounding: Accept
+N-F1 Fortress 1 Orcs growing with wins: Accept
+N-F2 Fortress 2 fights for an egg to hatch: Accept
+N-F3 Fortress 3 how equal the halves must be: Accept
+N-D3 Dungeon 3 scoring against three groups: Accept
+N-I1 Inferno 1 normal pool growth stops: Accept
+N-I2 Inferno 2 burnt building's pool: Accept
+T1 Win-rate targets for the Expert: Accept
+    Comment: Inferno 50-60%.
+PH Phase order: Accept
+
+## General notes
+In general the gold per round should probably be different for different maps. Always displayed in the calendar for that map. I suggest choosing a round number that is approximately when a player would usually have access the total gold of the pre-built buildings and units for each map, then use the usual 1.6-2.0x the round worth of gold but starting at that chosen round number instead of from 1. The 1.6-2x numbers should be randomly made but then linked to the map, so when I play the map repeatedly I get the same gold distribution but the distribution seems random. During play testing I will likely be giving feedback on the gold distribution for each map.</pre></div>
+
+  <h2 id="decided">1. Decided</h2>
+  <p>Your decisions so far (1 Jan 2027). Where they differ from the campaign doc, they replace it.</p>
+  <ul class="decided">
+    <li><b>D1. Elves 1, dragon hunt.</b> The enemy AI's top priority is buying more Dragons; for Smaug, each one grows the Dragon he has. The enemy's Dragon pool (tier 5) grows twice as fast as normal: every 3 rounds instead of 6. There is no other growth rule.</li>
+    <li><b>D2. Humans 3, border raid.</b>
+      <ul>
+        <li>You also start with the Recruiting Hall and the Money Lender. Your head start becomes 61 plus the wall (it was 46). In the doc, "head start" is the normal price of the buildings and units a side starts with; everyone still starts with the normal 10 gold.</li>
+        <li>The Orcs get +1 tick each round, alternating between the Berserkers' pool and the Wolf Riders' pool, Berserkers first.</li>
+        <li>Income: the Orcs get 2 × round + 1 gold, and you get 1.5 × round + 1. These replace the normal random income (Q2 and Q3 below settle the details).</li>
+        <li>The Orcs' AI prioritises Berserkers and Wolf Riders and buys everything else by its usual rules. This replaces the doc's "raiders only" plan.</li>
+      </ul></li>
+    <li><b>D3. Undead 1, protect Dracula.</b> Dracula always comes out last in your deck.</li>
+    <li><b>D4. Branch.</b> The campaign goes on the main branch (master). Dungeon and Fortress are still only on the <code>dungeon-fortress</code> branch, so Q1 asks when that merges.</li>
+    <li><b>D5. Difficulty.</b> One difficulty for now. A hard version of every map may come later, so each map keeps its tunable values (head starts, enemy gold, enemy AI) in one place, ready for a second set.</li>
+  </ul>
+
+  <h2 id="review">2. Review of the campaign doc</h2>
+  <h3>What checks out</h3>
+  <ul>
+    <li>Every mercenary, item, battlefield, daily event, hero, unit and building the doc names exists in the game. ("Trolls" is shorthand for Cave and Mountain Trolls.)</li>
+    <li>Item offers match the calendar. Item rounds 4, 8, 12, 16 and 20 offer tier 1 to 5 items, and the merchant never sells above the next item round's tier.</li>
+    <li>No side is offered an item its faction can never get. The one exception is Sun Banner for the Elves in Elves 2, which the doc marks as a map rule.</li>
+    <li>Every daily event appears only from the round it becomes available, and no game repeats a battlefield.</li>
+    <li>Heroes: every hero is an enemy once. Gwendalyn, Smaug, Bob and the Grafter are enemies twice, as the doc says, and you never face your own hero.</li>
+    <li>Head starts use today's prices. For example, Orcs 1's 24 includes the Mercenary Guild at 15.</li>
+    <li>The Graveyard and Bone Masonry hold 30 corpses each, 60 together. That covers Honed Scythes at 60, so Undead 3's "start with both" works.</li>
+    <li>Leech, Steal, Fast (as on the Catapult), Shield placement and Taunt work as the doc describes them.</li>
+  </ul>
+
+  <h3>Problems still open</h3>
+  <p>R1 to R3 are decided (D1 to D3). For each of the rest: accept my suggestion, reject it, or change it.</p>
+  <table>
+    <tbody><tr><th>#</th><th>Map</th><th>Problem</th><th>Suggestion</th><th>Your call</th></tr>
+    <tr data-pick="R4" data-label="R4 Elves 3: endless horde and dawn rules" class=""><td class="id">R4</td><td>Elves 3</td><td>"The horde never runs out" and "dawn" need exact rules: what comes back, when, and how a fight scores.</td><td>Each enemy unit that dies goes to the bottom of their deck. The fight ends after N turns. You win it if any of your units is standing; they win if you are wiped out first.</td></tr>
+    <tr data-pick="R5" data-label="R5 Dungeon 2: what counts toward the 3-card table" class=""><td class="id">R5</td><td>Dungeon 2</td><td>The game has no table limit today, so "three cards" is a new fight rule. It has to say what counts.</td><td>Summons and Shield units count. A retreat frees a place. A summon that finds no room is lost.</td></tr>
+    <tr data-pick="R6" data-label="R6 Multi-army maps last (coalition engine)" class=""><td class="id">R6</td><td>Inferno 1–3, Fortress 3, Dungeon 3</td><td>The engine has one army per side. These maps need merged enemy armies, two fronts, a maze of three groups and two cities.</td><td>It is the biggest piece of work, so it comes last (phase 5). Fortress 3 and Dungeon 3 come in phase 4 on simpler terms.</td></tr>
+    <tr data-pick="R7" data-label="R7 Orcs 1: one shared Guild row" class=""><td class="id">R7</td><td>Orcs 1</td><td>Both clans hire from one Guild row, but the Guild now has levels and per-slot prices (changed on 1 Jan).</td><td>You choose first and the rival takes from what's left. Each clan's own Guild level decides which slots it may buy from.</td></tr>
+    <tr data-pick="R8" data-label="R8 New AI behaviours as doctrine switches" class=""><td class="id">R8</td><td>Many</td><td>Several enemy plans need behaviours the AI doesn't have yet (section 7).</td><td>Add them as switches on the existing doctrine, or use scripted steps like the current tutorial opponents.</td></tr>
+    <tr data-pick="R9" data-label="R9 Expert AI on special maps" class=""><td class="id">R9</td><td>All special maps</td><td>The AI's learned values assume normal rules, so the Hard network would misjudge a wall, eggs or a 3-card table.</td><td>Enemies use the Expert, which plays its plans out in real fights under the map's rules, plus the map's doctrine.</td></tr>
+  </tbody></table>
+
+  <h2 id="numbers">3. Numbers the doc leaves open</h2>
+  <p>First guesses, to be tuned with the sim and by playing.</p>
+  <table>
+    <tbody><tr><th>Map</th><th>What's open</th><th>Suggested first value</th><th>Your call</th></tr>
+    <tr data-pick="N-H3" data-label="Humans 3 wall health and prices" class=""><td>Humans 3</td><td>Wall health and prices</td><td>As in the doc: 5 / 10 / 15 / 20 health for free / 5 / 10 / 20 gold</td></tr>
+    <tr data-pick="N-E3" data-label="Elves 3 night length" class=""><td>Elves 3</td><td>How long a night lasts</td><td>The usual length of a normal fight at that round, measured in the sim</td></tr>
+    <tr data-pick="N-O1" data-label="Orcs 1 slower pools" class=""><td>Orcs 1</td><td>How much slower your pools grow</td><td>One round slower per tier, the same rule as Undead 3</td></tr>
+    <tr data-pick="N-O2" data-label="Orcs 2 win and streak gold" class=""><td>Orcs 2</td><td>Gold for a win and for a streak</td><td>+1 for a win, +1 more for each win in a row, at most +5. A loss resets it</td></tr>
+    <tr data-pick="N-O3" data-label="Orcs 3 grave health" class=""><td>Orcs 3</td><td>Grave health</td><td>6, with Fast</td></tr>
+    <tr data-pick="N-U3" data-label="Undead 3 Fortress extra gold" class=""><td>Undead 3</td><td>Fortress's extra gold</td><td>+5 a round, as the doc says</td></tr>
+    <tr data-pick="N-M1" data-label="Mages 1 Golem parts list" class=""><td>Mages 1</td><td>The Golem's parts</td><td>Pick 1 of 3 after each fight from: +1 attack, +2 health, Armor 1, Taunt, Immune 1, Regenerate 1, Cleave, Leech 1</td></tr>
+    <tr data-pick="N-M3" data-label="Mages 3 Inferno growth and interest rounding" class=""><td>Mages 3</td><td>Inferno's growth, and rounding on interest</td><td>Interest rounds down. Inferno gets +1 gold a round on top of the last (+10 by round 10)</td></tr>
+    <tr data-pick="N-F1" data-label="Fortress 1 Orcs growing with wins" class=""><td>Fortress 1</td><td>How the Orcs get stronger with each win</td><td>+3 gold in the round after each win</td></tr>
+    <tr data-pick="N-F2" data-label="Fortress 2 fights for an egg to hatch" class=""><td>Fortress 2</td><td>Fights an egg must survive to hatch</td><td>3</td></tr>
+    <tr data-pick="N-F3" data-label="Fortress 3 how equal the halves must be" class=""><td>Fortress 3</td><td>How equal the halves must be</td><td>Within the price of your cheapest unit</td></tr>
+    <tr data-pick="N-D3" data-label="Dungeon 3 scoring against three groups" class=""><td>Dungeon 3</td><td>How a round scores against three groups</td><td>You win the round only by beating all three. Survivors carry on, with no healing</td></tr>
+    <tr data-pick="N-I1" data-label="Inferno 1 normal pool growth stops" class=""><td>Inferno 1</td><td>Whether your normal pool growth still runs</td><td>It stops: the ticks you choose replace it</td></tr>
+    <tr data-pick="N-I2" data-label="Inferno 2 burnt building's pool" class=""><td>Inferno 2</td><td>What burning a unit building does to its pool</td><td>The pool is kept, and grows again once they rebuild</td></tr>
+  </tbody></table>
+
+  <h2 id="art">4. Art</h2>
+  <p>The game's current art is private placeholder art: Heroes 3 and Horn of the Abyss images from the <a href="https://heroes.thelazy.net/">Heroes 3 wiki</a>. It is git-ignored and never shared. The campaign's new pieces would follow the same rule.</p>
+  <ul>
+    <li>Every Heroes 3 wiki page linked below was checked and exists.</li>
+    <li>The Heroes 4 and 5 wiki (mightandmagic.fandom.com) blocks automated reading, so those options are marked unchecked.</li>
+    <li><a href="https://game-icons.net/about.html">game-icons.net</a> icons are CC BY 3.0. They are free to use, even in a released game, as long as the author is credited.</li>
+    <li>Heroes 3 creatures not yet used in the game include the Vampire and Vampire Lord, the Diamond and Gold Golems, the Roc and Thunderbird, and Griffins.</li>
+  </ul>
+  <div id="artRoot"></div>
+
+  <h2 id="code">5. How it fits the code</h2>
+  <p>The campaign builds on the tutorials:</p>
+  <ul>
+    <li><code>Core/Play/Tutorials.cs</code> has <code>TutorialDef</code> (who plays whom, points, a scripted opponent) and <code>TutorialAI</code> (Buy and Build steps with from, until and max).</li>
+    <li><code>Unity/HommageTutorial.cs</code> handles tips, locks and progress kept on the device.</li>
+  </ul>
+  <ul>
+    <li><b>Map definitions.</b> <code>Core/Play/Campaign.cs</code> has one <code>CampaignMap</code> per game. Each map holds:
+      <ul>
+        <li>the briefing and lesson;</li>
+        <li>your faction and hero, and each enemy's faction, hero and AI;</li>
+        <li>points to win, or another victory rule;</li>
+        <li>each side's start;</li>
+        <li>the set calendar;</li>
+        <li>the allowed buildings;</li>
+        <li>unit and item changes;</li>
+        <li>its map rules.</li>
+      </ul>
+      The tunable values sit together, ready for a hard version later (D5).</li>
+    <li><b>Set calendar.</b> <code>Game.BeginRound</code> checks the map before drawing at random. The enemy takes its set mercenary and item, and chooses for itself at the merchant. After the last set round, draws are random again.</li>
+    <li><b>Starting positions</b> are applied before round 1:
+      <ul>
+        <li>Starting units don't use up a pool.</li>
+        <li>A starting building's pool begins at 1.</li>
+        <li>Rounds, income and the calendar still start from round 1.</li>
+      </ul></li>
+    <li><b>Map rules.</b> An <code>IMapRule</code> interface with hooks that Game and Fight call:
+      <ul>
+        <li>round start, fight start, a unit dying and fight end;</li>
+        <li>scoring, targeting, and whether a purchase is allowed.</li>
+      </ul>
+      Each mechanic is one tested class. Nothing runs unless a map switches it on, so skirmish, online play, the sims and AI training stay exactly as they are.</li>
+    <li><b>Unit and item changes</b>: renamed units with different keywords (Blood Priests, Raiders, Loot Runners, Vampire Hunters, Egg Thieves); map-only pieces (Wall, Gravestone, Hydra Egg, Dracula, Golem); and item changes (Sun Banner on tier 3).</li>
+    <li><b>Enemy AI.</b> The Expert plays with the map's doctrine (<code>Core/AI/Doctrine.cs</code>: never-buy lists, "from round N", leaning toward units). Simple plans use scripted steps instead.</li>
+    <li><b>Progress and unlocks</b> are saved on the device:
+      <ul>
+        <li>Humans opens Elves and Orcs.</li>
+        <li>Finishing both opens the Undead.</li>
+        <li>The Undead open Mages, Dungeon and Fortress.</li>
+        <li>Finishing all three opens Inferno.</li>
+      </ul></li>
+    <li><b>Screens.</b>
+      <ul>
+        <li>A campaign screen (8 factions × 3 games) and a briefing for each map.</li>
+        <li>Banners for map rules, and a victory or defeat screen that leads on.</li>
+        <li>It replaces the Tutorials menu and its locks.</li>
+        <li>Starting a skirmish before Humans 1 asks: "Are you sure you want to skip the tutorial level of the campaign? We suggest you play it first."</li>
+      </ul></li>
+    <li><b>Sim.</b> <code>--campaign &lt;map&gt;</code> plays a map with the Expert in your seat. It reports the win rate, the number of rounds, and whether the lesson came up (for example wall upgrades bought, Spotter shots, eggs hatched). Each player choice the AI can't make yet gets a simple default.</li>
+  </ul>
+
+  <h2 id="maps">6. What each map needs</h2>
+  <p>Size is the relative effort: S small, M medium, L large.</p>
+  <table>
+    <tbody><tr><th>Map</th><th>Needs beyond the framework</th><th>Size</th></tr>
+    <tr><td>Humans 1: training match</td><td>Allowed buildings; Arthur may skip tier 3; enemy AI: one new thing at a time, no Swordsmen before round 5</td><td>S</td></tr>
+    <tr><td>Humans 2: blood priests</td><td>Blood Priests (Leech 1 / Leech 2 instead of Heal, new name); no Workshop</td><td>S</td></tr>
+    <tr><td>Humans 3: border raid</td><td>The Wall (0 attack, Shield, Taunt, health bought in three steps); every enemy attacks it while it stands; Raiders (Horde); set incomes and the Orcs' alternating ticks (D2)</td><td>M</td></tr>
+    <tr><td>Elves 1: dragon hunt</td><td>The enemy's tier 5 pool grows twice as fast; its AI leans on Dragons (D1)</td><td>S</td></tr>
+    <tr><td>Elves 2: wild magic</td><td>A random buff and a random debuff on every unit each fight (reusing the Mages Guild's picks); the Sun Banner change</td><td>S</td></tr>
+    <tr><td>Elves 3: until dawn</td><td>A fight turn limit; the endless horde (R4); win the fight by still standing</td><td>M</td></tr>
+    <tr><td>Orcs 1: hired blades</td><td>One Guild row shared by both clans (R7); slower pools</td><td>M</td></tr>
+    <tr><td>Orcs 2: plunder</td><td>Streak gold; Loot Runners (a sack worth 2 gold on the first kill; they flee after one attack)</td><td>M</td></tr>
+    <tr><td>Orcs 3: smash the graves</td><td>Gravestones (summon a Skeleton, rest a turn, Fast, can be attacked)</td><td>M</td></tr>
+    <tr><td>Undead 1: protect Dracula</td><td>Dracula as a unit, always last in your deck (D3); you lose the fight if he dies; Vampire Hunters (Leech does nothing to them)</td><td>M</td></tr>
+    <tr><td>Undead 2: the first graves</td><td>Enemies you kill rise as Skeletons on your side for that fight</td><td>M</td></tr>
+    <tr><td>Undead 3: spare parts</td><td>Two corpses per kill; slower pools; parts from the first kill of each upgraded Fortress tier; enemy +5 gold; enemy AI: steady ratio, early upgrades</td><td>M</td></tr>
+    <tr><td>Mages 1: build a Golem</td><td>A Golem that counts as tier 5, with a part chosen after every fight (a new choice screen)</td><td>L</td></tr>
+    <tr><td>Mages 2: unfading magic</td><td>Buffs and debuffs aren't used up</td><td>S</td></tr>
+    <tr><td>Mages 3: the great spell</td><td>A savings vault with 10% interest; win at 200 saved, lose at 6 losses, no points; Inferno's growth</td><td>L</td></tr>
+    <tr><td>Dungeon 1: the heist</td><td>A retreat steals 1 gold; enemy AI spends about half</td><td>S</td></tr>
+    <tr><td>Dungeon 2: tight tunnels</td><td>A 3-card table; when full, the back card attacks (R5); enemy AI finishes Horde stacks</td><td>M</td></tr>
+    <tr><td>Dungeon 3: the maze</td><td>The enemy army in 3 groups, fought in turn, with no healing between (R6)</td><td>L</td></tr>
+    <tr><td>Fortress 1: holding the swamp</td><td>Higher income for you; the Orcs grow with each win</td><td>S</td></tr>
+    <tr><td>Fortress 2: guard the nest</td><td>Hydra eggs (can't fight; hatch after N fights); Egg Thieves (Harpies go for eggs unless Taunt stops them)</td><td>M</td></tr>
+    <tr><td>Fortress 3: two fronts</td><td>Split into two equal halves; two fights; scoring; the enemy splits too; enemy AI buys in twos</td><td>L</td></tr>
+    <tr><td>Inferno 1: out of the earth</td><td>Two enemies with one merged deck (the coalition); 1.5× income; choose ticks for a tier each round</td><td>L</td></tr>
+    <tr><td>Inferno 2: the outskirts</td><td>Coalition; burn one enemy building after each fight</td><td>M</td></tr>
+    <tr><td>Inferno 3: the grand finale</td><td>A coalition of three; two cities with shared gold and separate units, merged for the fight; a city switch</td><td>L</td></tr>
+  </tbody></table>
+  <p><b>The coalition.</b> The enemy side becomes a group of enemies. Each has its own state, AI, buildings, hero and items, and its bonuses reach only its own faction's units. Before each fight their decks are shuffled into one, which plays one card a turn, like a single enemy. Inferno 3's two cities reuse the same idea on your side.</p>
+
+  <h2 id="ai">7. Enemy AI behaviours to add</h2>
+  <p>New doctrine switches, each tested on its own:</p>
+  <ul>
+    <li><b>Spend limit:</b> spend about half its gold (Dungeon 1).</li>
+    <li><b>Never save:</b> spend everything every round (Elves 3, Mages 3).</li>
+    <li><b>One new unit type per round</b> (Humans 1).</li>
+    <li><b>Buy units in twos</b> (Fortress 3).</li>
+    <li><b>Finish each Horde stack before starting another</b> (Elves 3, Dungeon 2).</li>
+    <li><b>Steady ratio:</b> buy across all tiers and upgrade straight away (Undead 3).</li>
+    <li><b>Hire the mercenary you left</b> (Orcs 1).</li>
+    <li><b>Shared plan for a coalition</b> (Inferno 1).</li>
+    <li><b>Rebuild a burnt building only if its pool has units waiting</b> (Inferno 2).</li>
+  </ul>
+  <p>The existing doctrine fields already cover the rest, including D1 (Dragons first) and D2 (Berserkers and Wolf Riders first).</p>
+
+  <h2 id="testing">8. Testing and difficulty</h2>
+  <ul>
+    <li><b>Rules:</b> tests for every map rule, plus one that checks a normal game never calls a map rule.</li>
+    <li><b>Skirmish unchanged:</b> the existing tests and sims keep running without map rules, and the AI isn't retrained for the campaign.</li>
+    <li><b>Simulated games:</b> each map plays 200 games in the sim with the Expert in your seat. It reports the win rate, game length, and how often the lesson comes up. The doc's head starts are the first thing to tune.</li>
+    <li><b>Playtests:</b> an APK goes to OneDrive after each phase.</li>
+  </ul>
+  <p><b>Win-rate targets for the Expert in your seat</b> (first guesses):</p>
+  <table>
+    <tbody><tr><th>Campaign</th><th>Target win rate</th></tr>
+    <tr><td>Humans 1</td><td>95%</td></tr>
+    <tr><td>Humans 2–3</td><td>85–90%</td></tr>
+    <tr><td>Elves and Orcs</td><td>75–85%</td></tr>
+    <tr><td>Undead</td><td>70–80%</td></tr>
+    <tr><td>Mages, Dungeon and Fortress</td><td>65–75%</td></tr>
+    <tr><td>Inferno</td><td>60–70%</td></tr>
+  </tbody></table>
+  <div data-pick="T1" data-label="Win-rate targets for the Expert" class="">Use these targets?</div>
+
+  <h2 id="phases">9. Phases</h2>
+  <p>Each phase ends with tests passing, sim numbers for its maps, an APK, and the docs updated: the campaign doc's status and a campaign section in the almanac.</p>
+  <ol start="0">
+    <li><b>Decisions:</b> your answers on this page.</li>
+    <li><b>Framework and the tutorial replacement:</b> map definitions, set calendar, starting positions, map-rule hooks, unit changes, progress, the campaign screens and <code>--campaign</code> in the sim. Then Humans 1 and 2; the old tutorials and locks come out, and the skip prompt goes in.</li>
+    <li><b>Humans 3, Elves and Orcs:</b> the Wall, wild magic, dawn, the shared Guild, streak gold with Loot Runners, and gravestones.</li>
+    <li><b>Undead:</b> Dracula on the table, rising Skeletons, spare parts.</li>
+    <li><b>Mages, Dungeon and Fortress:</b> the small ones first (unfading magic, the heist, the swamp), then the 3-card table and the nest, then the large ones (the Golem, the great spell, the maze, two fronts).</li>
+    <li><b>Inferno:</b> the coalition, then Inferno 1, 2 and 3, with the two cities last.</li>
+  </ol>
+  <div data-pick="PH" data-label="Phase order" class="">Build in this order?</div>
+
+  <h2 id="questions">10. Other questions</h2>
+  <div id="otherRoot"></div>
+
+  <h2 id="notes">11. General notes</h2>
+  <textarea id="generalNotes" placeholder="Anything else for Claude…"></textarea>
+</main>
+</div>
+
+<script id="saved-answers" type="application/json">{
+  "savedAt": "2027-01-01T12:40:03.978Z",
+  "answers": {
+    "A1": {
+      "sel": [
+        0
+      ],
+      "note": " This can probably be added to the normal Dracula characters Reaper/Grim. They can use the Vampire/Vampire Lord art."
+    },
+    "A2": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "A3": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "A4": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "A5": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "A6": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "A7": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "A8": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "A9": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "A10": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "A11": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "A12": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "Q1": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "Q2": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "Q3": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "Q4": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "Q5": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "R4": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "R5": {
+      "sel": [
+        2
+      ],
+      "note": "A summon that finds no room goes to the deck."
+    },
+    "R6": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "R7": {
+      "sel": [
+        2
+      ],
+      "note": "For this map specifically remove the per-slot price."
+    },
+    "R8": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "R9": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-H3": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-E3": {
+      "sel": [
+        2
+      ],
+      "note": "Yes, make it the median length of an elves/undead fight per round (but using n+3 or n+4 (to be tuned) because the starting position has a lot going for it, then display in the calendar the durations for upcoming rounds."
+    },
+    "N-O1": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-O2": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-O3": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-U3": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-M1": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-M3": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-F1": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-F2": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-F3": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-D3": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-I1": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "N-I2": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "T1": {
+      "sel": [
+        0
+      ],
+      "note": "Inferno 50-60%."
+    },
+    "PH": {
+      "sel": [
+        0
+      ],
+      "note": ""
+    },
+    "_general": {
+      "note": "In general the gold per round should probably be different for different maps. Always displayed in the calendar for that map. I suggest choosing a round number that is approximately when a player would usually have access the total gold of the pre-built buildings and units for each map, then use the usual 1.6-2.0x the round worth of gold but starting at that chosen round number instead of from 1. The 1.6-2x numbers should be randomly made but then linked to the map, so when I play the map repeatedly I get the same gold distribution but the distribution seems random. During play testing I will likely be giving feedback on the gold distribution for each map."
+    }
+  }
+}</script>
+<script>
+const STORE_KEY = "hommage-campaign-plan-v1";
+const PICK_OPTS = ["Accept", "Reject", "Change (say how)"];
+const WIKI = "https://heroes.thelazy.net/index.php/";
+const QUESTIONS = [
+  { root: "artRoot", id: "A1", title: "Dracula on the table (Undead 1)",
+    links: [["Vampire and Vampire Lord", WIKI + "Vampire"]],
+    opts: [ { t: "Heroes 3 Vampire Lord", rec: true }, { t: "Heroes 3 Vampire" }, { t: "The Grim's art, tinted red" } ] },
+  { root: "artRoot", id: "A2", title: "Blood Priests and Blood Archpriests (Humans 2)",
+    ctx: "The Priest and Archpriest use the Heroes 3 Monk and Zealot now.",
+    opts: [ { t: "Monk and Zealot tinted red: no new download", rec: true }, { t: "Heroes 5 Priest and Inquisitor (unchecked)" }, { t: "Heroes 4 Monk (unchecked)" } ] },
+  { root: "artRoot", id: "A3", title: "Raiders: Berserkers, Wolf Riders and Warg Riders with Horde (Humans 3)",
+    opts: [ { t: "Their current art with a red tint and a torch badge", rec: true }, { t: "Only a badge, no tint" }, { t: "Heroes 4 Berserker and Nomad (unchecked)" } ] },
+  { root: "artRoot", id: "A4", title: "Loot Runners: Troglodytes carrying sacks of gold (Orcs 2)",
+    links: [["Leprechaun", WIKI + "Leprechaun"]],
+    opts: [ { t: "Horn of the Abyss Leprechaun", rec: true }, { t: "Troglodyte art with a gold-sack badge" }, { t: "Heroes 4 Bandit (unchecked)" } ] },
+  { root: "artRoot", id: "A5", title: "Vampire Hunters: Spearmen and Pikemen (Undead 1)",
+    ctx: "The Bounty Hunter is the upgraded form of the Gunslinger, which is already the Dwarven Chain Shooter.",
+    links: [["Gunslinger and Bounty Hunter", WIKI + "Bounty_Hunter"]],
+    opts: [ { t: "Pikeman and Halberdier art with a silver tint and a stake badge", rec: true }, { t: "Horn of the Abyss Bounty Hunter for both" }, { t: "Heroes 5 Vindicator (unchecked)" } ] },
+  { root: "artRoot", id: "A6", title: "Egg Thieves: Harpies and Harpy Hags (Fortress 2)",
+    links: [["Roc and Thunderbird", WIKI + "Roc"]],
+    opts: [ { t: "Heroes 3 Roc: a big bird raiding the nest", rec: true }, { t: "Heroes 3 Thunderbird" }, { t: "Harpy art with an egg badge" } ] },
+  { root: "artRoot", id: "A7", title: "The Wall (Humans 3)",
+    links: [["Fortifications (Fort, Citadel, Castle)", WIKI + "Fortifications"]],
+    opts: [ { t: "The Heroes 3 Castle town's Fort, Citadel and Castle icons as it is upgraded: start and upgrade 1 Fort, upgrade 2 Citadel, upgrade 3 Castle", rec: true }, { t: "One wall picture for every level" } ] },
+  { root: "artRoot", id: "A8", title: "Gravestones (Orcs 3)",
+    links: [["Warrior's Tomb", WIKI + "Warrior%27s_Tomb"], ["Churchyard", WIKI + "Churchyard"]],
+    opts: [ { t: "Heroes 3 Warrior's Tomb", rec: true }, { t: "Horn of the Abyss Churchyard" } ] },
+  { root: "artRoot", id: "A9", title: "Hydra eggs (Fortress 2)",
+    links: [["game-icons.net", "https://game-icons.net/"]],
+    opts: [ { t: "game-icons.net \"Egg clutch\" (CC BY 3.0: free to use with credit, even in a release)", rec: true }, { t: "The Heroes 3 Fortress town's Hydra Pond icon" }, { t: "A plain egg drawn by the game, no image" } ] },
+  { root: "artRoot", id: "A10", title: "The Golem (Mages 1)",
+    links: [["Diamond Golem", WIKI + "Diamond_Golem"], ["Gold Golem", WIKI + "Gold_Golem"]],
+    opts: [ { t: "Heroes 3 Diamond Golem", rec: true }, { t: "Heroes 3 Gold Golem" } ] },
+  { root: "artRoot", id: "A11", title: "The Golem's parts (Mages 1)",
+    ctx: "Heroes 3 artifacts that the items don't use yet: Sword of Hellfire (+1 attack), Ring of Life (+2 health), Breastplate of Petrified Wood (Armor 1), Dragon Scale Shield (Taunt), Pendant of Dispassion (Immune 1), Vial of Lifeblood (Regenerate 1), Titan's Gladius (Cleave), Vampire's Cowl (Leech 1).",
+    opts: [ { t: "Those artifact icons, one per part", rec: true }, { t: "The keyword's own status icon" } ] },
+  { root: "artRoot", id: "A12", title: "When should the chosen images be downloaded?",
+    ctx: "They go in the private, git-ignored art folders, like the current placeholders.",
+    opts: [ { t: "As each map is built", rec: true }, { t: "Now, all at once" } ] },
+
+  { root: "otherRoot", id: "Q1", blocking: true, title: "When should dungeon-fortress merge into master?",
+    ctx: "The campaign goes on master (D4), but Dungeon and Fortress are only on the dungeon-fortress branch, and several maps need them.",
+    opts: [ { t: "After tonight's retrain, once its results look right", rec: true }, { t: "Now" }, { t: "Later: build the first phases on master without them" } ] },
+  { root: "otherRoot", id: "Q2", title: "Humans 3: how does 1.5 × round round?",
+    opts: [ { t: "Down", rec: true }, { t: "Up" }, { t: "To the nearest" } ] },
+  { root: "otherRoot", id: "Q3", title: "Humans 3: when does the +1 gold start?",
+    ctx: "In a normal game the +1 starts in round 3.",
+    opts: [ { t: "From round 1, as you wrote it", rec: true }, { t: "From round 3, as in a normal game" } ] },
+  { root: "otherRoot", id: "Q4", title: "Write D1 to D5 into the Hommage campaign doc too?",
+    opts: [ { t: "Yes, so the doc stays the design's source", rec: true }, { t: "No, this plan is enough" } ] },
+  { root: "otherRoot", id: "Q5", title: "When should phase 1 start?",
+    opts: [ { t: "After tomorrow's review of items, events and battlefields", rec: true }, { t: "As soon as the retrain results are in" }, { t: "Later: I'll say" } ] },
+];
+
+let answers = {}, updatedAt = null, fileHandle = null;
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function renderQuestions() {
+  for (const q of QUESTIONS) {
+    const root = document.getElementById(q.root);
+    const div = document.createElement("div");
+    div.className = "q" + (q.blocking ? " blocking" : "");
+    div.id = "q-" + q.id;
+    div.innerHTML = `
+      <div class="q-head"><span class="q-id">${q.id}</span><span class="q-title">${esc(q.title)}</span>
+        <span class="pill ${q.blocking ? "blocking" : "default"}" data-pill></span></div>
+      ${q.ctx ? `<div class="q-ctx">${esc(q.ctx)}</div>` : ""}
+      ${q.links ? `<div class="q-links">${q.links.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</div>` : ""}
+      <div class="q-opts">${q.opts.map((o, i) => `
+        <label><input type="radio" name="${q.id}" value="${i}"><span>${esc(o.t)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span></label>`).join("")}
+      </div>
+      <textarea data-key="${q.id}" placeholder="Notes or a different answer…"></textarea>`;
+    root.appendChild(div);
+  }
+}
+
+function picks() { return [...document.querySelectorAll("[data-pick]")]; }
+function renderPicks() {
+  for (const el of picks()) {
+    const id = el.dataset.pick;
+    const ui = document.createElement(el.tagName === "TR" ? "td" : "div");
+    ui.className = "pick-ui";
+    ui.innerHTML = PICK_OPTS.map((o, i) => `<label><input type="radio" name="${id}" value="${i}"> ${o}</label>`).join("") +
+      `<textarea data-key="${id}" placeholder="Comment…"></textarea>`;
+    el.appendChild(ui);
+  }
+}
+
+function readAnswers() {
+  const out = {};
+  const grab = id => {
+    const sel = [...document.querySelectorAll(`input[name="${id}"]:checked`)].map(i => +i.value);
+    const ta = document.querySelector(`textarea[data-key="${id}"]`);
+    const note = ta ? ta.value : "";
+    if (sel.length || note.trim()) out[id] = { sel, note };
+  };
+  for (const q of QUESTIONS) grab(q.id);
+  for (const el of picks()) grab(el.dataset.pick);
+  const g = document.getElementById("generalNotes").value;
+  if (g.trim()) out._general = { note: g };
+  return out;
+}
+
+function applyAnswers() {
+  const put = id => {
+    const a = answers[id] || {};
+    document.querySelectorAll(`input[name="${id}"]`).forEach(inp => { inp.checked = (a.sel || []).includes(+inp.value); });
+    const ta = document.querySelector(`textarea[data-key="${id}"]`);
+    if (ta) ta.value = a.note || "";
+  };
+  for (const q of QUESTIONS) put(q.id);
+  for (const el of picks()) put(el.dataset.pick);
+  document.getElementById("generalNotes").value = (answers._general || {}).note || "";
+  refreshStatus();
+}
+
+function onInput(e) {
+  if (e && e.target && !e.target.matches("input, textarea")) return;
+  answers = readAnswers();
+  updatedAt = new Date().toISOString();
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ updatedAt, answers })); } catch (err) {}
+  setStatus("Saved in browser");
+  refreshStatus();
+}
+
+function refreshStatus() {
+  let done = 0, blockingLeft = 0;
+  for (const q of QUESTIONS) {
+    const el = document.getElementById("q-" + q.id);
+    const isDone = !!answers[q.id];
+    el.classList.toggle("answered", isDone);
+    const pill = el.querySelector("[data-pill]");
+    pill.className = "pill " + (isDone ? "done" : q.blocking ? "blocking" : "default");
+    pill.textContent = isDone ? "answered" : q.blocking ? "needed first" : "has a default";
+    if (isDone) done++; else if (q.blocking) blockingLeft++;
+  }
+  const ps = picks();
+  let pdone = 0;
+  for (const el of ps) { const on = !!answers[el.dataset.pick]; el.classList.toggle("picked", on); if (on) pdone++; }
+  const total = QUESTIONS.length + ps.length;
+  document.getElementById("progressText").textContent = `${done} / ${QUESTIONS.length} questions · ${pdone} / ${ps.length} suggestions`;
+  document.getElementById("bar").style.width = (total ? 100 * (done + pdone) / total : 100) + "%";
+  document.getElementById("blockingLeft").textContent = blockingLeft
+    ? `${blockingLeft} question${blockingLeft > 1 ? "s" : ""} needed before building (marked red)`
+    : "The questions needed before building are answered ✓";
+}
+
+function setStatus(msg) {
+  const s = document.getElementById("status");
+  s.textContent = msg;
+  clearTimeout(setStatus.t);
+  setStatus.t = setTimeout(() => { s.textContent = ""; }, 4000);
+}
+
+function answersAsText() {
+  const lines = ["Hommage campaign plan: answers" + (updatedAt ? " (" + updatedAt + ")" : ""), ""];
+  let root = null;
+  for (const q of QUESTIONS) {
+    if (q.root !== root) { root = q.root; lines.push("", root === "artRoot" ? "## Art" : "## Other questions"); }
+    const a = answers[q.id];
+    if (!a) { lines.push(`${q.id} ${q.title}: (no answer${q.blocking ? ", NEEDED FIRST" : ": use the recommended option"})`); continue; }
+    const chosen = (a.sel || []).map(i => q.opts[i].t).join(" | ");
+    lines.push(`${q.id} ${q.title}: ${chosen || "(no option picked)"}${a.note && a.note.trim() ? "\n    Notes: " + a.note.trim().replace(/\n/g, "\n    ") : ""}`);
+  }
+  lines.push("", "## Suggestions (Accept / Reject / Change)");
+  for (const el of picks()) {
+    const id = el.dataset.pick, a = answers[id];
+    const label = el.dataset.label || id;
+    if (!a) { lines.push(`${id} ${label}: (no answer)`); continue; }
+    const pick = (a.sel || []).map(i => PICK_OPTS[i]).join(" | ") || "(no tick)";
+    lines.push(`${id} ${label}: ${pick}${a.note && a.note.trim() ? "\n    Comment: " + a.note.trim().replace(/\n/g, "\n    ") : ""}`);
+  }
+  if (answers._general) lines.push("", "## General notes", answers._general.note.trim());
+  return lines.join("\n");
+}
+
+function buildFileHtml() {
+  const clone = document.documentElement.cloneNode(true);
+  for (const id of ["artRoot", "otherRoot"]) clone.querySelector("#" + id).innerHTML = "";
+  clone.querySelectorAll(".pick-ui").forEach(n => n.remove());
+  clone.querySelectorAll(".picked").forEach(n => n.classList.remove("picked"));
+  clone.querySelector("#status").textContent = "";
+  clone.querySelector("#generalNotes").textContent = "";
+  clone.querySelector("#answers-text").textContent = answersAsText();
+  clone.querySelector("#savedAnswersBox").style.display = "";
+  const payload = JSON.stringify({ savedAt: updatedAt || new Date().toISOString(), answers }, null, 2).replace(/</g, "\\u003c");
+  clone.querySelector("#saved-answers").textContent = payload;
+  return "<!doctype html>\n" + clone.outerHTML + "\n";
+}
+
+async function saveToFile() {
+  answers = readAnswers();
+  if (!updatedAt) updatedAt = new Date().toISOString();
+  const html = buildFileHtml();
+  const name = "Campaign plan answers " + new Date().toISOString().slice(0, 10) + ".html";
+  const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  const offerLink = why => {
+    document.getElementById("status").innerHTML = `${why} <a href="${url}" download="${name}"><b>Download your answers</b></a>, then move the file into the Plan folder. Or use Copy answers.`;
+  };
+  if (!window.showSaveFilePicker) {
+    const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+    offerLink("Downloaded: check your Downloads folder.");
+    return;
+  }
+  try {
+    if (!fileHandle) fileHandle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "HTML file", accept: { "text/html": [".html"] } }] });
+    const w = await fileHandle.createWritable();
+    await w.write(html);
+    await w.close();
+    setStatus("Saved to " + fileHandle.name);
+  } catch (e) {
+    if (e && e.name === "AbortError") { setStatus("Save cancelled"); return; }
+    fileHandle = null;
+    offerLink(`Couldn't save directly (${e && e.name ? e.name : e}).`);
+  }
+}
+
+async function copyAnswers() {
+  answers = readAnswers();
+  try { await navigator.clipboard.writeText(answersAsText()); setStatus("Answers copied"); }
+  catch (e) { setStatus("Couldn't copy: use Save answers"); }
+}
+
+function load() {
+  let embedded = {};
+  try { embedded = JSON.parse(document.getElementById("saved-answers").textContent || "{}"); } catch (e) {}
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
+  const eTime = embedded.savedAt || "", lTime = (local && local.updatedAt) || "";
+  if (local && lTime > eTime) { answers = local.answers || {}; updatedAt = lTime; }
+  else { answers = embedded.answers || {}; updatedAt = eTime || null; }
+}
+
+renderQuestions();
+renderPicks();
+document.querySelector("main").addEventListener("change", onInput);
+document.querySelector("main").addEventListener("input", onInput);
+document.getElementById("saveBtn").addEventListener("click", saveToFile);
+document.getElementById("copyBtn").addEventListener("click", copyAnswers);
+load();
+applyAnswers();
+if (!document.getElementById("answers-text").textContent.trim()) document.getElementById("savedAnswersBox").style.display = "none";
+</script>
+
+
+</body></html>
