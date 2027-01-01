@@ -61,6 +61,16 @@ namespace Hommage.Core.Data
         public bool SuperCleave { get; private set; }
         /// <summary>Taunt (mercenaries, 23 Dec): while it is on the table, enemy Ranged and Flying units must target it.</summary>
         public bool Taunt { get; private set; }
+        /// <summary>Wall (campaign, Humans 3): while it is on the table, every enemy attack must target it.</summary>
+        public bool Wall { get; private set; }
+        /// <summary>Stakes (campaign, Undead 1: the Vampire Hunters): Leech doesn't heal a unit that hits this one.</summary>
+        public bool Stakes { get; private set; }
+        /// <summary>Egg (campaign, Fortress 2): a Hydra egg that can't fight; it hatches after surviving fights.</summary>
+        public bool Egg { get; private set; }
+        /// <summary>Egg Thief (campaign, Fortress 2: the Dungeon's Harpies): goes for an egg first, unless a Taunt unit stops it.</summary>
+        public bool EggThief { get; private set; }
+        /// <summary>Runner (campaign, Orcs 2: the Loot Runners): after its first attack, it leaves the fight on its next turn.</summary>
+        public bool Runner { get; private set; }
         /// <summary>Immune (user, 24 Dec): it can't be given debuffs (Weak, Vulnerable, Burn, Blind, Slow, the Hexblade's hex).</summary>
         /// <summary>Immune N (user, 28 Dec): debuffs on it are N smaller, Blind and Slow too (30 Dec). "Immune" alone is Immune 1.</summary>
         public int Immune { get; private set; }
@@ -284,6 +294,11 @@ namespace Hommage.Core.Data
                 case "leech": Leech = Require(number, text); break;
                 case "firststrike": FirstStrike = Require(number, text); break;
                 case "taunt": Taunt = true; break;
+                case "wall": Wall = true; break;
+                case "stakes": Stakes = true; break;
+                case "egg": Egg = true; break;
+                case "eggthief": EggThief = true; break;
+                case "runner": Runner = true; break;
                 case "immune": Immune = number ?? 1; break;
                 case "enrage": Enrage = true; break;
                 case "skyhunter": Skyhunter = Require(number, text); break;

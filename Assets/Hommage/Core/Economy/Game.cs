@@ -84,6 +84,7 @@ namespace Hommage.Core.Economy
                     players[i].SetHero(hero);
                 }
             if (StartItemsRound <= 1) GiveStartItems();
+            if (Rules.Map?.Setup != null) foreach (var p in players) Rules.Map.Setup(p);   // a campaign map's starting positions
         }
 
         /// <summary>Simulator experiments (29 Dec): items a faction gets free at the start of round StartItemsRound
@@ -273,6 +274,7 @@ namespace Hommage.Core.Economy
                     case UniqueEffect.BloodObelisk: b.BloodObelisk = true; break;
                     case UniqueEffect.CouncilOak: b.CouncilOak = true; break;
                 }
+            p.Rules?.Map?.Bonus?.Invoke(p, b);   // a campaign map's fight effects
             return b;
         }
         /// <summary>Sim: fights, activations and fights that hit the activation cap, by pairing ("Inferno-Orcs").</summary>
@@ -298,17 +300,24 @@ namespace Hommage.Core.Economy
             if (current != null) throw new InvalidOperationException("A round is already in progress");
             Round++;
             current = new RoundRecord { Round = Round };
-            var (min, max) = Rules.IncomeRange(Round);
-            current.Income = min == max ? min : Rng.Range(min, max);
+            var map = Rules.Map;
+            if (map != null) current.Income = map.Income(Rules, Round, 0);   // a campaign map: its own draws from its start round
+            else
+            {
+                var (min, max) = Rules.IncomeRange(Round);
+                current.Income = min == max ? min : Rng.Range(min, max);
+            }
             foreach (var p in players)
             {
                 p.Round = Round;
-                p.RoundIncome = current.Income;
+                int income = map != null ? map.Income(Rules, Round, p.Index) : current.Income;
+                p.RoundIncome = income;
                 p.OpenSelling(SellEvent.None);
-                p.Gold += current.Income + p.IncomeBonus;
+                p.Gold += income + p.IncomeBonus;
                 p.EconomyAtRoundStart(Round, Rng);   // loan repaid, deposits and crystals due (26 Dec)
                 p.GrowPools(Round);
                 p.GuildRoundStart(Round);   // Mercenary Guild (28 Dec): the cheapest offer leaves, a new one arrives
+                map?.RoundStart?.Invoke(p, Round);
             }
             if (StartItems != null && Round == StartItemsRound && Round > 1) GiveStartItems();
             int interval = Math.Max(1, Rules.ItemInterval);
@@ -322,9 +331,10 @@ namespace Hommage.Core.Economy
                 if (ActiveBattlefield == null && Battlefields.StartRounds.Contains(Round))
                 {
                     var left = Battlefields.Pool.Where(b => !usedBattlefields.Contains(b.Name)).ToList();
-                    if (left.Count > 0)
+                    var setField = map?.SetFor(Round)?.Battlefield is string bf ? Battlefields.Named(bf) : null;   // a campaign map's
+                    if (setField != null || left.Count > 0)
                     {
-                        ActiveBattlefield = left[Rng.Next(left.Count)];
+                        ActiveBattlefield = setField ?? left[Rng.Next(left.Count)];
                         usedBattlefields.Add(ActiveBattlefield.Name);
                         BattlefieldLastRound = Round + Battlefields.Duration - 1;
                         battlefieldStarts = true;
@@ -342,6 +352,7 @@ namespace Hommage.Core.Economy
                     var pool = Mercenaries.ForTier(tier).ToList();
                     var offer = new List<UnitDef>();
                     while (offer.Count < 2 && pool.Count > 0) { int k = Rng.Next(pool.Count); offer.Add(pool[k]); pool.RemoveAt(k); }
+                    if (map?.SetFor(Round)?.Camp[p.Index] is string[] setCamp) offer = setCamp.Select(Mercenaries.Named).Where(u => u != null).ToList();
                     p.CampOffer = offer.ToArray();
                     current.CampOffers[p.Index] = p.CampOffer;
                 }
@@ -349,7 +360,11 @@ namespace Hommage.Core.Economy
             }
             else if (current.Event == RoundEvent.Merchant)
             {
-                foreach (var p in players) { p.MerchantOffer = Merchant.Offer(p, Round, Rules, Rng); current.MerchantOffers[p.Index] = p.MerchantOffer; }
+                foreach (var p in players)
+                {
+                    p.MerchantOffer = map?.SetFor(Round)?.Merchant is string[] setItems ? Merchant.SetOffer(p, setItems, Rules) : Merchant.Offer(p, Round, Rules, Rng);
+                    current.MerchantOffers[p.Index] = p.MerchantOffer;
+                }
                 current.Modifier = "Travelling Merchant: buy an item";
             }
             else if (battlefieldStarts) { }   // a new battlefield replaces this round's daily modifier
@@ -361,6 +376,7 @@ namespace Hommage.Core.Economy
                     var pool = Items.Offerable(itemTier, p.Faction.Name).Where(i => !p.Items.Contains(i)).ToList();   // never one you own (user, 26 Dec)
                     var offer = new List<ItemDef>();
                     while (offer.Count < 2 && pool.Count > 0) { int k = Rng.Next(pool.Count); offer.Add(pool[k]); pool.RemoveAt(k); }
+                    if (map?.SetFor(Round)?.Items[p.Index] is string[] setOffer) offer = setOffer.Select(map.Item).Where(i => i != null).ToList();
                     p.PendingOffer = offer.ToArray();
                 }
                 current.Modifier = $"Item round: choose a T{itemTier} item";
@@ -381,6 +397,8 @@ namespace Hommage.Core.Economy
                     var m = available[Rng.Next(available.Count)];
                     if (ForcedModifiers != null && ForcedModifiers.TryGetValue(Round, out var forced))   // simulator test (27 Dec)
                         m = available.FirstOrDefault(x => x.Name.StartsWith(forced, StringComparison.OrdinalIgnoreCase)) ?? m;
+                    if (map?.SetFor(Round)?.DailyEvent is string setEvent)   // a campaign map's set daily event
+                        m = modifierBank.FirstOrDefault(x => x.Name.StartsWith(setEvent, StringComparison.OrdinalIgnoreCase)) ?? m;
                     m.Apply(this);
                     current.Modifier = m.Name;
                     ActiveModifier = m;
@@ -490,9 +508,16 @@ namespace Hommage.Core.Economy
             int deaths = fight.Deaths[0] + fight.Deaths[1];
             for (int i = 0; i < players.Length; i++)
             {
-                players[i].AddCorpses(Rules.Corpses == CorpseSource.Enemy ? fight.Deaths[1 - i] : Rules.Corpses == CorpseSource.All ? deaths : fight.Deaths[i]);
+                int corpses = Rules.Corpses == CorpseSource.Enemy ? fight.Deaths[1 - i] : Rules.Corpses == CorpseSource.All ? deaths : fight.Deaths[i];
+                players[i].AddCorpses(Rules.Map?.Corpses?.Invoke(players[i], corpses) ?? corpses);   // a campaign map may change it (Undead 3)
+                Rules.Map?.AfterFightSeen?.Invoke(players[i], fight);
                 players[i].AddHarvest(fight.Deaths[1 - i]);   // Organ Harvester (26 Dec)
                 players[i].AfterFight(fight, Rng);            // Fortress (1 Jan): Toll Causeway, Scar Pit
+                if (Rules.Map?.AfterFight != null)   // a campaign map (Orcs 2: gold for wins)
+                {
+                    int outcome = fight.Result.Outcome == Combat.FightOutcome.Draw ? 0 : (fight.Result.Outcome == Combat.FightOutcome.AWins) == (i == 0) ? 1 : -1;
+                    Rules.Map.AfterFight(players[i], outcome, Round);
+                }
                 players[i].EndOfRound();
             }
             for (int i = 0; i < 2; i++)
@@ -512,7 +537,13 @@ namespace Hommage.Core.Economy
 
             // Win check: reach the target and be strictly ahead; a tie at or above it plays on.
             int a = players[0].Points, b = players[1].Points;
-            if (Math.Max(a, b) >= Rules.PointsToWin && a != b)
+            int decided = Rules.Map?.Decide?.Invoke(players[0], players[1]) ?? -1;   // a campaign map's own end (Mages 3)
+            if (decided >= 0)
+            {
+                Winner = decided;
+                EndReason = GameEndReason.PointsReached;
+            }
+            else if (Math.Max(a, b) >= Rules.PointsToWin && a != b)
             {
                 Winner = a > b ? 0 : 1;
                 EndReason = GameEndReason.PointsReached;

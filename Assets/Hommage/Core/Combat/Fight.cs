@@ -9,7 +9,7 @@ namespace Hommage.Core.Combat
 {
     public enum FightOutcome { InProgress, AWins, BWins, Draw }
 
-    public enum FightEndReason { None, Elimination, MutualElimination, Stalemate, ActivationCap }
+    public enum FightEndReason { None, Elimination, MutualElimination, Stalemate, ActivationCap, Dawn }
 
     public sealed class FightResult
     {
@@ -145,6 +145,13 @@ namespace Hommage.Core.Combat
             var side = sides[by.Side];
             var s = new FightUnit(nextUid++, def, by.Side, 0) { Summoned = true };
             var b = Bonus(by.Side);
+            if (b != null && b.TableLimit > 0 && side.Queue.Count >= b.TableLimit)   // campaign (Dungeon 2): no room, so to the bottom of the deck
+            {
+                side.Deck.Add(s);
+                firstSummonDone[by.Side] = true;
+                Emit(FightEventType.Summoned, s, by);
+                return s;
+            }
             if (b != null && b.FirstSummonFront && !firstSummonDone[by.Side]) side.Queue.Insert(0, s);
             else side.Queue.Add(s);
             firstSummonDone[by.Side] = true;
@@ -259,14 +266,41 @@ namespace Hommage.Core.Combat
             if (firstSide != 0 && firstSide != 1) throw new ArgumentOutOfRangeException(nameof(firstSide));
             ActiveSide = firstSide;
             ActivationCap = activationCap;
-            Setup(sides[0], armyA ?? Array.Empty<UnitDef>(), rng);
-            Setup(sides[1], armyB ?? Array.Empty<UnitDef>(), rng);
+            unfading = (bonuses != null && bonuses.Any(b => b != null && b.Unfading));   // campaign (Mages 2)
+            armies[0] = armyA ?? Array.Empty<UnitDef>();
+            armies[1] = armyB ?? Array.Empty<UnitDef>();
+            setupRng = rng;
+            Setup(sides[0], armies[0], rng);
+            Setup(sides[1], armies[1], rng);
+            for (int s = 0; s < 2; s++)   // campaign (Dungeon 3): the maze splits an army into groups
+            {
+                int w = Bonus(s)?.Waves ?? 0;
+                var deck = sides[s].Deck;
+                if (w <= 1 || deck.Count < 2) continue;
+                int size = (deck.Count + w - 1) / w;
+                waveSize[s] = size;
+                reserve[s] = deck.Skip(size).ToList();
+                deck.RemoveRange(size, deck.Count - size);
+            }
             StartOfFightCasts();
             PackUp();
             CheckForEnd();
         }
 
         public static string SideLabel(int side) => side == 0 ? "A" : "B";
+
+        /// <summary>Each side's army as it started (Elves 3: an endless side is dealt it again).</summary>
+        readonly IReadOnlyList<UnitDef>[] armies = new IReadOnlyList<UnitDef>[2];
+        SeededRng setupRng;
+        /// <summary>Waves dealt to an endless side (sim counter and a safety limit).</summary>
+        int waves;
+        /// <summary>Campaign (Dungeon 3): the groups still to come, per side, and how big each is.</summary>
+        readonly List<FightUnit>[] reserve = new List<FightUnit>[2];
+        readonly int[] waveSize = new int[2];
+        /// <summary>Campaign (Mages 2): buffs and debuffs aren't used up.</summary>
+        readonly bool unfading;
+        /// <summary>Campaign (Undead 1): the side whose Vip died has lost the fight.</summary>
+        readonly bool[] vipFallen = new bool[2];
 
         readonly bool[] hasGate = new bool[2];
 
@@ -322,6 +356,11 @@ namespace Hommage.Core.Combat
             {
                 var striker = units.FirstOrDefault(u => !u.Def.OneUse && u.Def.Retreat);
                 if (striker != null) { units.Remove(striker); units.Insert(0, striker); }
+            }
+            if (Bonus(side.Index)?.LastCard is string last)   // campaign (Undead 1): Dracula comes out last
+            {
+                var v = units.FirstOrDefault(u => u.Def.Name == last);
+                if (v != null) { units.Remove(v); units.Add(v); }
             }
             side.Deck.AddRange(units);
             var first = side.Deck.FirstOrDefault(u => !u.Def.OneUse);   // the first unit this side plays (not a Catapult)
@@ -435,8 +474,9 @@ namespace Hommage.Core.Combat
                 if (!c.Def.Fast) turnUsed = true;
             }
 
+            int limit = Bonus(p.Index)?.TableLimit ?? 0;   // campaign (Dungeon 2): a full table plays its back card instead
             if (turnUsed) { }
-            else if (p.Deck.Count > 0 && !p.Deck[0].Def.OneUse)
+            else if (p.Deck.Count > 0 && !p.Deck[0].Def.OneUse && !(limit > 0 && p.Queue.Count >= limit))
             {
                 var u = p.Deck[0];
                 p.Deck.RemoveAt(0);
@@ -509,6 +549,12 @@ namespace Hommage.Core.Combat
             ActiveSide = 1 - ActiveSide;
             if (!IsOver)
             {
+                for (int s = 0; s < 2 && !IsOver; s++)   // campaign (Elves 3): dawn
+                    if ((Bonus(s)?.DawnAt ?? 0) > 0 && Activations >= Bonus(s).DawnAt && !sides[s].IsOut)
+                        End(s == 0 ? FightOutcome.AWins : FightOutcome.BWins, FightEndReason.Dawn);
+            }
+            if (!IsOver)
+            {
                 if (!seenStates.Add(StateKey()))
                     End(FightOutcome.Draw, FightEndReason.Stalemate);
                 else if (Activations >= ActivationCap)
@@ -523,6 +569,12 @@ namespace Hommage.Core.Combat
         internal void Activate(FightUnit u, bool allowDead, List<FightUnit> played = null)
         {
             if (u.IsDead && !allowDead) return;
+            if (u.Def.Runner && u.IsAlive && u.AttacksMade >= 1 && sides[u.Side].Queue.Contains(u))   // campaign (Orcs 2): it runs with its sack
+            {
+                sides[u.Side].Queue.Remove(u);
+                Emit2(u, u, "Runs from the fight");
+                return;
+            }
             var stack = played ?? u.Stack();
             acting = stack;
             int attacksBefore = stack.Sum(m => m.AttacksMade);
@@ -833,6 +885,12 @@ namespace Hommage.Core.Combat
                 }
                 var mine = Units(s);
                 var theirs = Units(1 - s);
+                if (b.WildMagic)   // campaign (Elves 2): every unit starts the fight with a random buff and a random debuff
+                    foreach (var u in mine)
+                    {
+                        GiveBuff(null, u, R(RandomBuffKinds), 1);
+                        if (!u.IsImmune) GiveDebuff(null, u, R(DebuffNames.Length), 1);
+                    }
                 for (int i = 0; i < b.GuildLevel; i++)
                 {
                     if (mine.Count > 0) GiveBuff(null, mine[R(mine.Count)], R(RandomBuffKinds), 1);
@@ -1017,7 +1075,7 @@ namespace Hommage.Core.Combat
         void ResolveAttacks(FightUnit u, int count, FightUnit forcedFirstTarget)
         {
             Attacks(u, count, forcedFirstTarget);
-            if (sides[u.Side].Waiting == u) return;
+            if (sides[u.Side].Waiting == u || unfading) return;
             if (u.Blind > 0) u.Blind--;
             if (u.Slow > 0) u.Slow--;
             if (u.Haste > 0) u.Haste--;
@@ -1058,7 +1116,7 @@ namespace Hommage.Core.Combat
                 u.NextAttackBonus = 0;
                 if (u.Def.FellowshipAttack > 0 && FellowshipOn(u.Side)) attack += u.Def.FellowshipAttack;   // Fellowship (Elves)
                 attack = Math.Max(0, attack + u.Strengthen - u.Weak);   // Mages statuses
-                u.Weak = 0;   // Weak lasts one attack (user, 27 Dec; before: the whole turn)
+                if (!unfading) u.Weak = 0;   // Weak lasts one attack (user, 27 Dec; before: the whole turn)
                 var bonus = Bonus(u.Side);
                 if (bonus != null)
                 {
@@ -1090,7 +1148,7 @@ namespace Hommage.Core.Combat
                 if (u.FreshFromDeck && ++u.FreshAttacks >= (bonus != null && bonus.Labyrinth ? 2 : 1)) { u.FreshFromDeck = false; u.FreshAttacks = 0; }   // Labyrinth: First Strike for 2 attacks
                 int raw = attack + TakeVulnerable(target);
                 int dmg = CombatMath.Damage(u.Def, target.Def, raw, target.ArmorLoss - target.Toughen - FellowArmor(target), u.Sunder > 0 ? 1 : 0);   // Sunder: Heavy 1
-                target.Toughen = 0;
+                if (!unfading) target.Toughen = 0;
                 // Tower Shield: the target side's T1-T4 units take 1 less from T5 attackers.
                 var guard = Bonus(target.Side);
                 if (guard != null && guard.T5DamageReduction > 0 && u.Def.Tier == 5 && target.Def.Tier <= 4) dmg = Math.Max(0, dmg - guard.T5DamageReduction);
@@ -1116,8 +1174,8 @@ namespace Hommage.Core.Combat
                 }
                 lastHit = target;
                 // Leech: heals itself after each attack.
-                if (u.Def.Leech > 0 && u.IsAlive && !u.Wounded && PutOutBurn(u, u)) { }   // the leech puts its own burn out instead of healing
-                else if (u.Def.Leech > 0 && u.IsAlive && !u.Wounded && u.Health < u.MaxHealth)
+                if (u.Def.Leech > 0 && !target.Def.Stakes && u.IsAlive && !u.Wounded && PutOutBurn(u, u)) { }   // the leech puts its own burn out instead of healing
+                else if (u.Def.Leech > 0 && !target.Def.Stakes && u.IsAlive && !u.Wounded && u.Health < u.MaxHealth)
                 {
                     int heal = Math.Min(u.Def.Leech, u.MaxHealth - u.Health);
                     u.Health += heal;
@@ -1129,7 +1187,7 @@ namespace Hommage.Core.Combat
                 PackUp();   // a Pack Hunters unit whose partner this attack killed regroups now
                 // Weak lasts one attack; Strengthen the whole turn (both of the Djinn's attacks; user, 25 Dec); Blind, Slow, Haste and Sunder
                 // N turns (ResolveAttacks)
-                if (i == count - 1) u.Strengthen = 0;
+                if (i == count - 1 && !unfading) u.Strengthen = 0;
             }
         }
 
@@ -1138,6 +1196,8 @@ namespace Hommage.Core.Combat
         {
             IList<FightUnit> enemies = sides[1 - attacker.Side].Queue;
             if (enemies.Count == 0) return null;
+            var wall = enemies.FirstOrDefault(e => e.Def.Wall && e.IsAlive);   // campaign (Humans 3): every attack goes to the Wall
+            if (wall != null) return wall;
             // Harass: skip the unit just hit when there is another enemy.
             if (avoid != null && enemies.Count > 1 && enemies.Contains(avoid)) enemies = enemies.Where(e => e != avoid).ToList();
             var a = attacker.Def;
@@ -1155,6 +1215,11 @@ namespace Hommage.Core.Combat
             {
                 var taunt = reach.FirstOrDefault(e => e.Def.Taunt);
                 if (taunt != null) return taunt;
+            }
+            if (a.EggThief)   // campaign (Fortress 2): the Harpies go for an egg first
+            {
+                var egg = enemies.FirstOrDefault(e => e.Def.Egg && e.IsAlive);
+                if (egg != null) return egg;
             }
 
             // Hunter (21 Dec): a tier 5 enemy if there is one, preferring one it can kill (least waste), else the nearest.
@@ -1207,7 +1272,7 @@ namespace Hommage.Core.Combat
 
         void DealDamage(FightUnit source, FightUnit target, int dmg, FightEventType kind)
         {
-            if (dmg > 0 && target.Vulnerable > 0) { dmg += target.Vulnerable; target.Vulnerable = 0; }   // Vulnerable on damage that ignores armor (hits add it before armor)
+            if (dmg > 0 && target.Vulnerable > 0) { dmg += target.Vulnerable; if (!unfading) target.Vulnerable = 0; }   // Vulnerable on damage that ignores armor (hits add it before armor)
             int before = target.Health;
             target.Health -= dmg;
             Emit(kind, source, target, dmg, target.Health);
@@ -1235,6 +1300,9 @@ namespace Hommage.Core.Combat
             target.Burn = 0;   // a burn ends with death: a revived unit comes back without it
             target.BurnLingered = false;
             if (!target.Summoned) Deaths[target.Side]++;   // a summoned unit vanishes: no corpse
+            if (Bonus(target.Side)?.Vip is string vip && target.Def.Name == vip) vipFallen[target.Side] = true;   // campaign (Undead 1): Dracula fell
+            if (source != null && source.Side != target.Side && !target.Summoned && (Bonus(source.Side)?.RaiseKills ?? false))
+                PlaceSummon(source, "Skeleton");   // campaign (Undead 2): the dead rise on the killer's side
             if (hasGate[target.Side]) gatePending.Add(target.Side);
             Wildfire(target, burnAtDeath);
             var under = target.Partner;
@@ -1279,16 +1347,37 @@ namespace Hommage.Core.Combat
         /// Vulnerable X (user, 26 Dec): the next hit on the unit gets X more damage before armor, so it gets through armor,
         /// and any hit uses it up. Damage that ignores armor (Burn, a spill into a pair, the Ballista) adds it in DealDamage.
         /// </summary>
-        static int TakeVulnerable(FightUnit target)
+        int TakeVulnerable(FightUnit target)
         {
             int v = target.Vulnerable;
-            target.Vulnerable = 0;
+            if (!unfading) target.Vulnerable = 0;
             return v;
         }
 
         void CheckForEnd()
         {
             if (IsOver) return;
+            for (int s = 0; s < 2; s++)
+                if (vipFallen[s]) { End(s == 0 ? FightOutcome.BWins : FightOutcome.AWins, FightEndReason.Elimination); return; }
+            for (int s = 0; s < 2; s++)   // campaign (Dungeon 3): the next group comes through the maze
+                if (sides[s].IsOut && !sides[1 - s].IsOut && reserve[s] != null && reserve[s].Count > 0)
+                {
+                    int size = Math.Min(reserve[s].Count, waveSize[s]);
+                    sides[s].Deck.AddRange(reserve[s].Take(size));
+                    reserve[s].RemoveRange(0, size);
+                    if (sides[s].SetAsideShield != null && sides[s].HasPlayedFirstCard) { sides[s].Deck.Add(sides[s].SetAsideShield); sides[s].SetAsideShield = null; }
+                }
+            for (int s = 0; s < 2; s++)   // campaign (Elves 3): the horde never runs out
+                if (sides[s].IsOut && !sides[1 - s].IsOut && (Bonus(s)?.Endless ?? false) && armies[s].Count > 0 && waves < 200)
+                {
+                    waves++;
+                    Setup(sides[s], armies[s], setupRng);
+                    if (sides[s].HasPlayedFirstCard && sides[s].SetAsideShield != null)   // its first card was played long ago
+                    {
+                        sides[s].Deck.Add(sides[s].SetAsideShield);
+                        sides[s].SetAsideShield = null;
+                    }
+                }
             bool aOut = sides[0].IsOut, bOut = sides[1].IsOut;
             if (aOut && bOut) End(FightOutcome.Draw, FightEndReason.MutualElimination);
             else if (aOut) End(FightOutcome.BWins, FightEndReason.Elimination);

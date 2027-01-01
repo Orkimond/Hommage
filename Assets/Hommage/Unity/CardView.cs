@@ -48,11 +48,16 @@ namespace Hommage.UnityUI
 
 
         /// <summary>The unit's picture from Resources/UnitArt, or null.</summary>
-        public static Texture2D ArtFor(string unit) => Art(unit);
+        public static Texture2D ArtFor(string unit) => Aliases.TryGetValue(unit, out var a) && Art(a.art) is Texture2D t ? t : Art(unit);
 
         /// <summary>A card's picture: its unit art, or for a machine card (the Workshop's Catapult, 30 Dec) its Workshop picture.</summary>
+        /// <summary>Cards that use another unit's picture, tinted (a campaign map's altered units, Dracula's Reapers): unit -> (picture, tint).</summary>
+        public static readonly Dictionary<string, (string art, Color tint)> Aliases = new Dictionary<string, (string, Color)>();
+        static Color TintFor(UnitDef u) => Aliases.TryGetValue(u.Name, out var a) ? a.tint : Color.white;
+
         static Texture2D ArtFor(UnitDef u)
         {
+            if (Aliases.TryGetValue(u.Name, out var alias) && Art(alias.art) is Texture2D aliased) return aliased;
             var t = Art(u.Name);
             if (t != null || !IsMachine(u)) return t;
             if (!art.TryGetValue("machine:" + u.Name, out t)) art["machine:" + u.Name] = t = Resources.Load<Texture2D>("BuildingArt/Humans " + u.Name);
@@ -64,7 +69,7 @@ namespace Hommage.UnityUI
 
         static Texture2D Art(string unit)
         {
-            if (!art.TryGetValue(unit, out var t)) art[unit] = t = Resources.Load<Texture2D>("UnitArt/" + unit);
+            if (!art.TryGetValue(unit, out var t)) art[unit] = t = Resources.Load<Texture2D>(unit.Contains("/") ? unit : "UnitArt/" + unit);   // an alias may name another folder
             return t;
         }
 
@@ -121,6 +126,7 @@ namespace Hommage.UnityUI
                 Ui.Stretch(glow.rectTransform, -10, -6, -10, -16);
                 var raw = Ui.Node("Picture", backdrop.transform).gameObject.AddComponent<RawImage>();
                 raw.texture = tex;
+                raw.color = TintFor(u);
                 raw.raycastTarget = false;
                 Ui.Stretch(raw.rectTransform, 2, height * 0.1f, 2, 1);
                 var fit = raw.gameObject.AddComponent<AspectRatioFitter>();

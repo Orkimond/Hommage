@@ -27,6 +27,7 @@ namespace Hommage.Core.AI
                 case TurnActionKind.Hire: return "H:" + a.Unit.Name;
                 case TurnActionKind.BuyItem: return "I:" + a.Item.Name;
                 case TurnActionKind.BuildExtra: return "X:" + a.Extra;
+                case TurnActionKind.MapAction: return "Q:" + a.Extra;
                 case TurnActionKind.CorpseBuy: return "C:" + a.Unit.Name;
                 case TurnActionKind.CorpseUpgrade: return "D:" + a.Unit.Name;
                 case TurnActionKind.Sell: return "S:" + a.Unit.Name;
@@ -73,6 +74,7 @@ namespace Hommage.Core.AI
                     }
                 }
             }
+            if (s.StartsWith("Q:")) return TurnAction.Map(s.Substring(2));   // a campaign map's own purchase (2 Jan)
             if (s.StartsWith("Y:") || s.StartsWith("P:"))
             {
                 var u = f.Units.FirstOrDefault(x => x.Name == s.Substring(2));

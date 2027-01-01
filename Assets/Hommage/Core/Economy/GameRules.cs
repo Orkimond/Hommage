@@ -168,6 +168,8 @@ namespace Hommage.Core.Economy
         /// <summary>Recruiting Hall (user, 29 Dec): each round two random tier timers tick a round sooner - one always on a built tier,
         /// the other may land on an unbuilt one and be wasted. False: one tick a round, on the built tiers in turn (28 Dec).</summary>
         public bool HallRandom { get; set; } = true;
+        /// <summary>A campaign map's rules (2 Jan), or null in every other game.</summary>
+        public MapRules Map { get; set; }
         /// <summary>Bank: the most one deposit can be, the rounds until it comes back, what it is multiplied by, deposits at once.</summary>
         public int BankMaxDeposit { get; set; } = 5;
         public int BankDelay { get; set; } = 4;   // 1 Jan (user): a whole extra round to pay back (was 3)

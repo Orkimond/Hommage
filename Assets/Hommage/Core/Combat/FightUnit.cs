@@ -134,6 +134,24 @@ namespace Hommage.Core.Combat
     /// <summary>One side's bonuses in a fight (from faction buildings).</summary>
     public sealed class FightBonus
     {
+        /// <summary>Campaign, Elves 2 (2 Jan): every unit starts each fight with a random buff and a random debuff.</summary>
+        public bool WildMagic;
+        /// <summary>Campaign, Elves 3: this side wins at this many activations if it still stands (dawn); 0 = no dawn.</summary>
+        public int DawnAt;
+        /// <summary>Campaign, Elves 3: this side's army is dealt again whenever it is wiped out (the horde never runs out).</summary>
+        public bool Endless;
+        /// <summary>Campaign, Undead 1: the card with this name comes out last from this side's deck.</summary>
+        public string LastCard;
+        /// <summary>Campaign, Undead 1: this side loses the fight if its unit with this name dies.</summary>
+        public string Vip;
+        /// <summary>Campaign, Undead 2: every enemy this side kills rises as a Skeleton on this side, for the fight.</summary>
+        public bool RaiseKills;
+        /// <summary>Campaign, Mages 2: buffs and debuffs aren't used up in this fight (either side's bonus turns it on).</summary>
+        public bool Unfading;
+        /// <summary>Campaign, Dungeon 2: at most this many cards on this side's table (0: no limit).</summary>
+        public int TableLimit;
+        /// <summary>Campaign, Dungeon 3: this side's army comes in this many groups, one after another (0 or 1: all at once).</summary>
+        public int Waves;
         /// <summary>A copy for a replay (a fight uses up its Fresh Recruits counts).</summary>
         public FightBonus Clone()
         {

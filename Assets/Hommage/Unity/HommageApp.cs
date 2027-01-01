@@ -159,16 +159,17 @@ namespace Hommage.UnityUI
             else if (lines[0].StartsWith("ai|")) aiChoice = Difficulty.FromOldSave(lines[0].Substring(3));   // saved before 27 Dec: Medium is now Hard, Hard is now Expert
             var tut = lines.FirstOrDefault(l => l.StartsWith("tutorial|"))?.Split('|');
             var def = tut != null ? Tutorials.Named(tut[1]) : null;
-            tutorialOn = def != null;
+            var savedMap = tut != null ? Campaign.Named(tut[1]) : null;   // a campaign map (2 Jan)
+            tutorialOn = def != null || savedMap != null;
             tutorialSeen.Clear();
-            if (def != null)
+            if (def != null || savedMap != null)
             {
-                tutorialId = def.Id;
+                tutorialId = def?.Id ?? savedMap.Id;
                 if (tut.Length > 2) foreach (var id in tut[2].Split(',')) if (id.Length > 0) tutorialSeen.Add(id);
                 tipsHidden = tut.Length > 3 && tut[3] == "1";
             }
-            var journal = lines.SkipWhile(l => !l.StartsWith("start|")).ToList();
-            if (!session.Replay(journal, def != null ? def.NewOpponent() : MakeOpponent(), def?.Rules()))
+            var journal = lines.SkipWhile(l => !l.StartsWith("start|") && !l.StartsWith("campaign|")).ToList();
+            if (!session.Replay(journal, savedMap != null ? CampaignOpponent(savedMap) : def != null ? def.NewOpponent() : MakeOpponent(), def?.Rules()))
             {
                 System.IO.File.Delete(SavePath);
                 Render();
@@ -470,6 +471,7 @@ namespace Hommage.UnityUI
 
         void Render()
         {
+            ApplyArtAliases();
             Tooltip.Hide();
             if (replay != null && session.Phase != SessionPhase.FightOver && session.Phase != SessionPhase.GameOver) replay = null;
             Remember(almanacArea, ref almanacScroll);
@@ -1089,17 +1091,19 @@ namespace Hommage.UnityUI
             {
                 var head = saved.FirstOrDefault(l => l.StartsWith("start|"))?.Split('|');
                 int rounds = saved.Count(l => l == "next") + 1;
-                var savedTut = Tutorials.Named(saved.FirstOrDefault(l => l.StartsWith("tutorial|"))?.Split('|')[1] ?? "");
-                var resume = Ui.Btn(col.transform, savedTut != null ? $"Resume the {Plain(savedTut)} tutorial, round {rounds}"
+                string savedId = saved.FirstOrDefault(l => l.StartsWith("tutorial|"))?.Split('|')[1] ?? "";
+                var savedTut = Tutorials.Named(savedId);
+                var savedMap = Campaign.Named(savedId);
+                var resume = Ui.Btn(col.transform, savedMap != null ? $"Resume {savedMap.Label}, round {rounds}" : savedTut != null ? $"Resume the {Plain(savedTut)} tutorial, round {rounds}"
                     : head == null ? "Resume game" : $"Resume your game: {head[1]} vs {head[2]}, round {rounds}", () => ResumeGame(saved), Ui.Good, 20);
                 resume.GetComponentInChildren<UnityEngine.UI.Text>().color = Ui.Page;
                 Ui.Layout(resume, prefH: 50);
             }
             var buttons = Ui.Row(col.transform, 16);
             Ui.Layout(buttons, prefH: 58, flexH: 0);
-            bool newPlayer = !Cleared(Tutorials.Basics);
-            var tut = Ui.Btn(buttons.transform, portrait ? "<b>Tutorials</b>" : newPlayer ? "<b>Tutorials</b>  <size=13>start here</size>" : "<b>Tutorials</b>  <size=13>guided games</size>",
-                () => { tutorialsWindow = true; Render(); }, newPlayer ? Color.Lerp(Ui.Raised, Ui.Accent, 0.45f) : Ui.Raised, 18, sound: "open");
+            bool newPlayer = Progress(FirstMap) == 0;
+            var tut = Ui.Btn(buttons.transform, portrait ? "<b>Campaign</b>" : newPlayer ? "<b>Campaign</b>  <size=13>start here</size>" : "<b>Campaign</b>  <size=13>24 maps</size>",
+                () => { campaignWindow = true; Render(); }, newPlayer ? Color.Lerp(Ui.Raised, Ui.Accent, 0.45f) : Ui.Raised, 18, sound: "open");
             Ui.Layout(tut, flexW: 1, flexH: 1);
             if (!Ui.Web)   // the browser build has no sockets
             {
@@ -1114,6 +1118,7 @@ namespace Hommage.UnityUI
             if (setupMenu != null && anchors.TryGetValue(setupMenu, out var anchor)) SetupMenu(r, anchor, setupMenu);
             if (onlineView != null) OnlineWindow();
             if (tutorialsWindow) TutorialsWindow();
+            if (campaignWindow) CampaignWindow();
             if (gate != null) GateWindow();
         }
 
@@ -2333,6 +2338,9 @@ namespace Hommage.UnityUI
                 list.Add(p => ExtraTile(p, you, r));
                 foreach (var d in all.Where(x => x.Requires == root.Name && !InRecruit(x))) { var dd = d; list.Add(p => ExtraTile(p, you, dd)); }
             }
+            var map = session.Game.Rules.Map;   // a campaign map's own purchases (the Wall)
+            if (map != null)
+                foreach (var act in map.Actions.Where(a => a.Seat == you.Index && a.Blocked(you) == null)) { var aa = act; list.Add(p => MapTile(p, you, aa)); }
             return list;
         }
 
@@ -2888,6 +2896,7 @@ namespace Hommage.UnityUI
                     tip = "Travelling Merchant: buy 1 of 3 items (optional); one is on sale, one in short supply.";
                     break;
                 case CalendarSlot.Battlefield:
+                    field ??= rules.Map?.SetFor(r)?.Battlefield;   // a campaign map's set battlefield is known in advance
                     (title, sub, c) = ("Battlefield", field ?? "new, random", CalBattlefield);
                     tip = field != null ? $"Battlefield for {Battlefields.Duration} rounds: {field}. {Battlefields.Named(field)?.Description}." : $"A new battlefield starts and lasts {Battlefields.Duration} rounds (drawn at random, no repeats).";
                     break;
@@ -2904,6 +2913,13 @@ namespace Hommage.UnityUI
                     (title, sub, c) = ("Start", "", Ui.Panel2);
                     tip = "Round 1: 10 gold plus your hero's, and nothing else.";
                     break;
+            }
+            if (rules.Map != null)   // a campaign map: each round's gold is set in advance
+            {
+                int gold = rules.Map.Income(rules, r, session.Me);
+                sub = (string.IsNullOrEmpty(sub) ? "" : sub + " · ") + $"{gold} gold";
+                if (rules.Map.CalendarNote?.Invoke(r) is string note) { sub += " · " + note; tip += "\n" + note + "."; }
+                tip += $"\nGold this round: {gold}" + (rules.Map.SeatIncome != null ? $" (the enemy gets {rules.Map.Income(rules, r, session.Them)})." : ".");
             }
             if (past) c = Color.Lerp(c, Ui.Panel, 0.6f);
             var cell = Ui.Round(Ui.Box(parent, c, $"Round {r}"), 8, Ui.Shape.Panel);

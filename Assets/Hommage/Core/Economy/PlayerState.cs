@@ -226,7 +226,19 @@ namespace Hommage.Core.Economy
         }
         /// <summary>A Guild slot's price: 2, 1 or 0 gold off (at least 1).</summary>
         public int GuildPrice(int slot) => slot < 0 || slot >= GuildOffers || guildSlots[slot] == null ? 0
+            : (rules.Map?.GuildAtCost ?? false) ? guildSlots[slot].Cost
             : Math.Max(1, guildSlots[slot].Cost - rules.GuildDiscount * (GuildOffers - 1 - slot) + rules.GuildMarkup * slot);
+
+        /// <summary>A campaign map's counter for this player (Orcs 2: the win streak; Undead 3: the parts, as bits).</summary>
+        public int MapCounter { get; internal set; }
+
+        /// <summary>A campaign map changed what the player's units fight with (Undead 3: a new part).</summary>
+        internal void RefreshFightDefs() => fightDefs.Clear();
+
+        /// <summary>The Guild's offer in a slot (null if empty).</summary>
+        public Data.UnitDef GuildSlot(int slot) => slot >= 0 && slot < guildSlots.Length ? guildSlots[slot] : null;
+        /// <summary>Orcs 1 (shared row): an offer hired by the rival leaves this row too.</summary>
+        internal void TakeFromGuild(int slot, Data.UnitDef unit) { if (slot >= 0 && slot < guildSlots.Length && guildSlots[slot] == unit) guildSlots[slot] = null; }
         /// <summary>How many offers the Guild has (GameRules.GuildSlots, 1-3): [0] the oldest, leaving next round ... the newest.</summary>
         public int GuildOffers => rules.GuildInLevels ? Math.Max(1, Math.Min(GuildSlotCount, 1 + MercGuildLevel)) : Math.Max(1, Math.Min(GuildSlotCount, rules.GuildSlots));
         /// <summary>Mercenary Guild level (0-3; Orcs, user 1 Jan).</summary>
@@ -404,6 +416,7 @@ namespace Hommage.Core.Economy
             c.guildRng = guildRng?.Copy();
             c.hallRng = hallRng?.Copy();
             c.guildHires = guildHires;
+            c.MapCounter = MapCounter;
             c.loanRound = loanRound;
             c.loans.AddRange(loans);
             c.deposits.AddRange(deposits);
@@ -455,6 +468,7 @@ namespace Hommage.Core.Economy
             HarvestDeaths = s.HarvestDeaths; EconomyNews = s.EconomyNews; StrategyNote = s.StrategyNote;
             FrozenCamp = s.FrozenCamp; FrozenCampRound = s.FrozenCampRound; FrozenMerchant = s.FrozenMerchant; FrozenMerchantRound = s.FrozenMerchantRound;
             hallNext = s.hallNext; CorpsesForBuildings = s.CorpsesForBuildings; guildHires = s.guildHires; loanRound = s.loanRound;
+            MapCounter = s.MapCounter;
             Array.Copy(s.guildSlots, guildSlots, GuildSlotCount);
             guildRng = s.guildRng?.Copy();
             hallRng = s.hallRng?.Copy();
@@ -533,7 +547,7 @@ namespace Hommage.Core.Economy
         {
             int c = tier + 1;
             foreach (var i in items) if (i.Cycle.TryGetValue(tier, out int v)) c = Math.Min(c, v);
-            return c;
+            return c + (rules.Map?.CycleDelta?.Invoke(this, tier) ?? 0);   // a campaign map
         }
 
         /// <summary>Round this tier's bank timer counts from (0 if it isn't growing yet).</summary>
@@ -550,6 +564,11 @@ namespace Hommage.Core.Economy
                     if (HasUpgradeBuilding(kv.Key)) mods.Add(new UnitMod { Unit = d.Name, Add = new[] { kv.Value } });
             int atk = mods.Sum(m => m.Attack), hp = mods.Sum(m => m.Health);
             var add = mods.SelectMany(m => m.Add).ToList();
+            if (rules.Map?.AddKeywords?.Invoke(this, d) is string[] mapAdds && mapAdds.Length > 0)   // a campaign map (Undead 3: parts)
+            {
+                add.AddRange(mapAdds);
+                mods.Add(new UnitMod { Unit = d.Name });   // so the card is derived even with no other change
+            }
             if (Hero?.SingleUnit == d.Name)
             {
                 atk += Hero.SingleUnitAttack * SingleUnitBuffs;
@@ -789,6 +808,7 @@ namespace Hommage.Core.Economy
                     if (BuyFromFrozen(a.Item)) return FrozenPrice(FrozenItem(a.Item).Price, FrozenMerchantRound);
                     return MerchantOffer?.FirstOrDefault(o => o.Item == a.Item)?.Price ?? Merchant.BasePrice(rules, a.Item.Tier);
                 case TurnActionKind.BuildExtra: return ExtraCost(a.Extra);
+                case TurnActionKind.MapAction: return rules.Map?.Action(a.Extra, Index)?.Cost(this) ?? 0;   // a campaign map's own purchase
                 case TurnActionKind.CorpseBuy: case TurnActionKind.CorpseUpgrade: case TurnActionKind.Sell: case TurnActionKind.Loan: return 0;
                 case TurnActionKind.Deposit: case TurnActionKind.Invest: return a.Tier;
             }
@@ -810,6 +830,16 @@ namespace Hommage.Core.Economy
         public bool CanApply(TurnAction a, out string reason, bool ignoreGold)
         {
             reason = null;
+            if (!mapSetup && rules.Map?.Forbid?.Invoke(this, a) is string no) { reason = no; return false; }   // a campaign map
+            if (a.Kind == TurnActionKind.MapAction)
+            {
+                var m = rules.Map?.Action(a.Extra, Index);
+                if (m == null) { reason = $"{a.Extra} is not on this map"; return false; }
+                if (m.Blocked(this) is string why) { reason = why; return false; }
+                int mc = m.Cost(this);
+                if (!ignoreGold && mc > Gold) { reason = $"{m.Label} costs {mc}, only {Gold} gold"; return false; }
+                return true;
+            }
             if (!a.IsLineAction && a.Kind != TurnActionKind.BuildFaction) return CanApplyVariety(a, out reason, ignoreGold);
             if (a.Kind == TurnActionKind.BuildFaction)
             {
@@ -830,8 +860,9 @@ namespace Hommage.Core.Economy
                     if (building[a.Tier]) { reason = $"T{a.Tier} building already built"; return false; }
                     if (BuildingsInOrder)
                     {
-                        int i = Faction.Lines.ToList().IndexOf(line);
-                        if (i > 0 && !building[Faction.Lines[i - 1].Tier]) { reason = $"{Hero.Name}: build T{Faction.Lines[i - 1].Tier} first"; return false; }
+                        int i = Faction.Lines.ToList().IndexOf(line) - 1;
+                        while (i >= 0 && (rules.Map?.TierLeftOut?.Invoke(this, Faction.Lines[i].Tier) ?? false)) i--;   // a campaign map's missing tiers
+                        if (i >= 0 && !building[Faction.Lines[i].Tier]) { reason = $"{Hero.Name}: build T{Faction.Lines[i].Tier} first"; return false; }
                     }
                     break;
                 case TurnActionKind.BuildUpgrade:
@@ -938,6 +969,38 @@ namespace Hommage.Core.Economy
             return true;
         }
 
+        /// <summary>A campaign map is setting up its start (its Forbid rules don't apply).</summary>
+        bool mapSetup;
+
+        /// <summary>
+        /// A campaign map's starting position (2 Jan): the action is applied free, before round 1. Starting units don't use up
+        /// a pool; a starting building's pool begins as a new building's does.
+        /// </summary>
+        internal void ApplyFree(TurnAction a, int round = 0)
+        {
+            mapSetup = true;
+            try
+            {
+                int poolBefore = InRange(a.Tier) ? pool[a.Tier] : 0;
+                if (a.Kind == TurnActionKind.Buy && InRange(a.Tier)) pool[a.Tier] = Math.Max(1, pool[a.Tier]);
+                Gold += CostOf(a);
+                Apply(a, round);
+                if (a.Kind == TurnActionKind.Buy && InRange(a.Tier)) pool[a.Tier] = poolBefore;
+            }
+            finally { mapSetup = false; }
+        }
+
+        /// <summary>A unit outside the lines and camps (the Wall, a map's special unit), added free.</summary>
+        internal void AddToArmy(UnitDef u) { army.Add(u); fightDefs.Clear(); }
+
+        /// <summary>Swaps one owned unit for another (the Wall's upgrades).</summary>
+        internal void ReplaceInArmy(UnitDef from, UnitDef to)
+        {
+            int i = army.IndexOf(from);
+            if (i >= 0) army[i] = to;
+            fightDefs.Clear();
+        }
+
         internal void Apply(TurnAction a, int round)
         {
             if (!CanApply(a, out string reason)) throw new InvalidOperationException($"Illegal action '{a}': {reason}");
@@ -946,6 +1009,10 @@ namespace Hommage.Core.Economy
             Corpses -= corpsesPaid;
             switch (a.Kind)
             {
+                case TurnActionKind.MapAction:
+                    rules.Map?.Action(a.Extra, Index)?.Apply(this, round);
+                    fightDefs.Clear();
+                    return;
                 case TurnActionKind.Hire:
                     army.Add(a.Unit);
                     if (HireFromFrozen(a.Unit)) FrozenCamp = null;   // at most one from the frozen camp

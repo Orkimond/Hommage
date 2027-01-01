@@ -1,0 +1,447 @@
+using System.Linq;
+using Hommage.Core.AI;
+using Hommage.Core.Combat;
+using Hommage.Core.Data;
+using Hommage.Core.Economy;
+using Hommage.Core.Play;
+using Hommage.Core.Sim;
+using NUnit.Framework;
+using static Hommage.Core.Tests.T;
+
+namespace Hommage.Core.Tests
+{
+    /// <summary>The campaign (user, 2 Jan 2027): maps, their starts, set calendars, gold, rules and story.</summary>
+    public class CampaignTests
+    {
+        static Game NewGame(CampaignMap m, ulong seed = 7, IPlayerController you = null) =>
+            new Game(m.FactionFor(T.Data, 0), m.FactionFor(T.Data, 1), you ?? new TrivialAI(), m.Opponent(new TrivialAI()), m.GameRules(),
+                new SeededRng(seed), Heroes.Named(m.YourHero), Heroes.Named(m.EnemyHero));
+
+        [Test]
+        public void TheCampaign_Has24Maps_InEightCampaigns_AndItsHeroesAndNamesExist()
+        {
+            Assert.That(Campaign.All.Count, Is.EqualTo(24));
+            Assert.That(Campaign.Order.Select(c => Campaign.For(c).Count()), Is.All.EqualTo(3));
+            foreach (var m in Campaign.All)
+            {
+                Assert.That(Heroes.Named(m.YourHero)?.Faction, Is.EqualTo(m.You), m.Id);
+                Assert.That(Heroes.Named(m.EnemyHero)?.Faction, Is.EqualTo(m.Enemy), m.Id);
+                foreach (var s in m.Rounds.Values)
+                {
+                    foreach (var side in s.Camp.Where(c => c != null)) Assert.That(side.All(n => Mercenaries.Named(n) != null), m.Id + " camp");
+                    foreach (var side in s.Items.Where(c => c != null)) Assert.That(side.All(n => m.GameRules().Map.Item(n) != null), m.Id + " items");
+                    if (s.Merchant != null) Assert.That(s.Merchant.All(n => Items.Named(n) != null), m.Id + " merchant");
+                    if (s.Battlefield != null) Assert.That(Battlefields.Named(s.Battlefield), Is.Not.Null, m.Id + " battlefield");
+                }
+                foreach (var l in m.Story) Assert.That(l.Speaker, Is.Not.Empty, m.Id);
+            }
+        }
+
+        [Test]
+        public void EveryBuiltMap_PlaysToTheEnd()
+        {
+            foreach (var m in Campaign.All.Where(x => x.Built))
+                for (ulong seed = 1; seed <= 3; seed++)
+                {
+                    var g = NewGame(m, seed);
+                    for (int guard = 0; !g.IsOver && guard < 60; guard++) g.PlayRound();
+                    Assert.That(g.Round, Is.GreaterThanOrEqualTo(System.Math.Min(m.PointsToWin, Campaign.SpellLosses)), m.Id);
+                }
+        }
+
+        [Test]
+        public void EveryBuiltMap_HasAStory_WithAnIntroAVictoryAndADefeat()
+        {
+            foreach (var m in Campaign.All.Where(x => x.Built))
+                Assert.That(new[] { StoryWhen.Intro, StoryWhen.Victory, StoryWhen.Defeat }.All(w => m.Story.Any(l => l.When == w)), m.Id);
+        }
+
+        [Test]
+        public void BorderRaid_StartsAsTheDocSays_AndItsRaidersHaveHorde()
+        {
+            var g = NewGame(Campaign.Named("humans-3"));
+            var you = g.Players[0];
+            var orcs = g.Players[1];
+            Assert.That(new[] { 1, 2, 3, 4, 5 }.All(you.HasBuilding), Is.True);
+            Assert.That(you.HasExtra(Extras.RecruitingHall) && you.HasExtra(Extras.MoneyLender), Is.True, "D2");
+            Assert.That(you.Army.Select(u => u.Name), Is.EquivalentTo(new[] { "Wall", "Spearman", "Spearman", "Crossbowman" }));
+            Assert.That(you.Gold, Is.EqualTo(10 + Heroes.Named("Marshal Edric").GoldDelta), "a free start");
+            Assert.That(orcs.HasUpgradeBuilding(1) && orcs.HasBuilding(2), Is.True);
+            Assert.That(orcs.Army.Count(u => u.Name == "Berserker"), Is.EqualTo(2));
+            Assert.That(orcs.Army.First(u => u.Name == "Berserker").Horde, Is.True, "Raiders");
+            Assert.That(T.Data.Unit("Berserker").Horde, Is.False, "the game's own Berserker is untouched");
+            g.BeginRound();
+            Assert.That((you.RoundIncome, orcs.RoundIncome), Is.EqualTo((2, 3)), "D2: 1.5 x round + 1 (down) and 2 x round + 1");
+        }
+
+        [Test]
+        public void MapGold_StartsFromTheStartRound_AndIsTheSameEveryTime()
+        {
+            var m = Campaign.Named("humans-2");
+            Assert.That(m.StartRound, Is.EqualTo(5));
+            var r = m.GameRules();
+            var again = m.GameRules();
+            for (int round = 1; round <= 12; round++)
+            {
+                var (min, max) = r.IncomeRange(round + 4);
+                int gold = r.Map.Income(r, round, 0);
+                Assert.That(gold, Is.InRange(min, max), $"round {round}");
+                Assert.That((r.Map.Income(r, round, 1), again.Map.Income(again, round, 0)), Is.EqualTo((gold, gold)), "both sides, every replay");
+            }
+            Assert.That(new GameRules().Map, Is.Null, "other games have no map");
+        }
+
+        [Test]
+        public void TheSetCalendar_IsUsed_AndTheEnemyHiresItsMercenary()
+        {
+            var g = NewGame(Campaign.Named("humans-1"));
+            g.PlayRound();
+            g.BeginRound();
+            Assert.That(g.Players[0].CampOffer.Select(u => u.Name), Is.EqualTo(new[] { "Shieldbearer", "Nomad Outriders" }));
+            Assert.That(g.Players[1].CampOffer.Select(u => u.Name), Is.EqualTo(new[] { "Flail Swinger" }));
+            g.RunController(0);
+            g.RunController(1);
+            Assert.That(g.Players[1].Army.Any(u => u.Name == "Flail Swinger"), Is.True);
+            g.BeginFight().Run();
+            g.EndRound();
+            g.BeginRound();
+            Assert.That(g.ActiveBattlefield?.Name, Is.EqualTo("River Ford"));
+        }
+
+        [Test]
+        public void TrainingMatch_HasNoTier3Or5_AndArthurSkipsTier3()
+        {
+            var g = NewGame(Campaign.Named("humans-1"));
+            g.BeginRound();
+            var you = g.Players[0];
+            you.Gold = 100;
+            Assert.That(you.CanApply(TurnAction.Build(3), out _, false), Is.False);
+            Assert.That(you.CanApply(TurnAction.Build(4), out _, false), Is.False, "Arthur: tier 2 first");
+            Assert.That(you.CanApply(TurnAction.BuildExtra(Extras.Workshop), out _, false), Is.False);
+            g.BuyTurn(0).Apply(TurnAction.Build(2));
+            Assert.That(you.CanApply(TurnAction.Build(4), out var why, false), Is.True, why);
+            Assert.That(you.CanApply(TurnAction.BuildExtra(Extras.RecruitingHall), out why, false), Is.True, why);
+        }
+
+        [Test]
+        public void TheWall_TakesEveryAttack_WhileItStands()
+        {
+            var wall = Campaign.Named("humans-3").Special["Wall"];
+            var archer = U("Archer", 0, 9, "Ranged");
+            var f = new Fight(new[] { archer, wall }, new[] { U("Orc", 1, 20), U("Orc", 1, 20) }, 1);
+            int checkedSteps = 0;
+            for (int i = 0; i < 12 && !f.IsOver; i++)
+            {
+                // once the wall stands on the table, nothing else of yours is hit while it stands (the first card can take a
+                // waiting attacker's hit as it comes in, before the Shield places the wall behind it)
+                bool wallUp = f.A.Queue.Any(u => u.Def.Wall && u.IsAlive);
+                var before = f.A.Queue.Where(u => !u.Def.Wall).ToDictionary(u => u, u => u.Health);
+                f.Step();
+                if (!wallUp || !f.A.Queue.Any(u => u.Def.Wall && u.IsAlive)) continue;
+                checkedSteps++;
+                Assert.That(before.All(kv => kv.Key.Health == kv.Value), Is.True, $"step {i}: the wall stands, so nobody else is hit");
+            }
+            Assert.That(checkedSteps, Is.GreaterThan(2));
+        }
+
+        [Test]
+        public void TheWallsUpgrades_CostGold_AndComeInOrder()
+        {
+            var m = Campaign.Named("humans-3");
+            var g = NewGame(m);
+            g.BeginRound();
+            var you = g.Players[0];
+            you.Gold = 50;
+            var turn = g.BuyTurn(0);
+            Assert.That(turn.CanApply(TurnAction.Map("wall2")), Is.False, "in order");
+            turn.Apply(TurnAction.Map("wall1"));
+            Assert.That(you.Gold, Is.EqualTo(45));
+            Assert.That(you.Army.Single(u => u.Wall).Health, Is.EqualTo(10));
+            Assert.That(turn.CanApply(TurnAction.Map("wall1")), Is.False);
+            Assert.That(g.Players[1].CanApply(TurnAction.Map("wall1"), out _, false), Is.False, "the Orcs can't build your wall");
+            Assert.That(Openings.Decode(you.Faction, Openings.Encode(TurnAction.Map("wall2"))).Extra, Is.EqualTo("wall2"));
+        }
+
+        [Test]
+        public void BloodPriests_LeechInsteadOfHealing_OnlyForTheEnemy()
+        {
+            var m = Campaign.Named("humans-2");
+            var g = NewGame(m);
+            var blood = g.Players[1].Faction.Units.Single(u => u.Name == "Blood Priest");
+            Assert.That((blood.Leech, blood.Heal), Is.EqualTo((1, 0)));
+            Assert.That(g.Players[1].Army.Any(u => u.Name == "Blood Priest"), Is.True);
+            Assert.That(g.Players[0].Faction.Units.Any(u => u.Name == "Priest"), Is.True, "yours still heal");
+            g.BeginRound();
+            Assert.That(g.Players[0].CanApply(TurnAction.BuildExtra(Extras.Workshop), out _, true), Is.False, "no Workshop");
+        }
+
+        [Test]
+        public void DragonHunt_SmaugsDragonPoolGrowsTwiceAsFast_AndHeNeverBuildsTier4()
+        {
+            var m = Campaign.Named("elves-1");
+            var g = NewGame(m);
+            var smaug = g.Players[1];
+            Assert.That(smaug.Army.Count(u => u.Name == "Dragon"), Is.EqualTo(1));
+            Assert.That(smaug.CanApply(TurnAction.Build(4), out _, true), Is.False);
+            int grown = 0;
+            for (int round = 1; round <= 6 && !g.IsOver; round++)   // nobody can have 8 points yet
+            {
+                int before = smaug.Pool(5);
+                g.BeginRound();
+                grown += smaug.Pool(5) - before;
+                g.BeginFight().Run();   // nobody buys: the pool only grows
+                g.EndRound();
+            }
+            Assert.That(grown, Is.EqualTo(2), "rounds 3 and 6: every 3 rounds, not every 6");
+        }
+
+        [Test]
+        public void WildMagic_GivesEveryUnitABuffAndADebuff()
+        {
+            var g = NewGame(Campaign.Named("elves-2"));
+            Assert.That(Game.BonusFor(g.Players[0]).WildMagic && Game.BonusFor(g.Players[1]).WildMagic, Is.True);
+            var b = new FightBonus { WildMagic = true };
+            var f = new Fight(new[] { U("A", 1, 5), U("B", 1, 5), U("C", 1, 5, "Immune 1") }, new[] { U("X", 1, 5) }, 0, bonuses: new[] { b, null });
+            f.Step();
+            var mine = f.A.Deck.Concat(f.A.Queue).ToList();
+            Assert.That(mine.All(u => u.Strengthen + u.Toughen + u.Haste + u.Sunder > 0), Is.True, "a buff each");
+            Assert.That(mine.Where(u => !u.IsImmune).All(u => u.Weak + u.Vulnerable + u.Burn + u.Blind + u.Slow > 0), Is.True, "a debuff each, unless Immune");
+        }
+
+        [Test]
+        public void ACampaignGame_SavesAndResumes()
+        {
+            var m = Campaign.Named("humans-3");
+            var s = new GameSession(T.Data);
+            s.StartCampaign(m, 11, m.Opponent(new TrivialAI()));
+            s.Apply(TurnAction.Map("wall1"));
+            s.EndTurn();
+            s.SkipFight();
+            s.NextRound();
+            string hash = s.StateHash();
+            var again = new GameSession(T.Data);
+            Assert.That(again.Replay(s.Journal.ToList(), m.Opponent(new TrivialAI())), Is.True);
+            Assert.That(again.StateHash(), Is.EqualTo(hash));
+            Assert.That(again.Map?.Id, Is.EqualTo("humans-3"));
+        }
+
+        [Test]
+        public void Plunder_PaysForWins_MoreForAStreak_AndALossResetsIt()
+        {
+            var r = Campaign.Named("orcs-2").GameRules();
+            var g = new Game(T.Data.Faction("Orcs"), T.Data.Faction("Dungeon"), new TrivialAI(), new TrivialAI(), r, new SeededRng(3));
+            var you = g.Players[0];
+            int gold = you.Gold;
+            r.Map.AfterFight(you, 1, 1);
+            r.Map.AfterFight(you, 1, 2);
+            r.Map.AfterFight(you, 1, 3);
+            Assert.That(you.Gold - gold, Is.EqualTo(1 + 2 + 3));
+            r.Map.AfterFight(you, -1, 4);
+            r.Map.AfterFight(you, 1, 5);
+            Assert.That(you.Gold - gold, Is.EqualTo(6 + 1), "the loss reset the streak");
+            int sacks = g.Players[1].MapCounter;
+            r.Map.AfterFight(g.Players[1], 1, 5);
+            Assert.That(g.Players[1].MapCounter, Is.EqualTo(sacks), "the streak is only yours");
+        }
+
+        [Test]
+        public void HiredBlades_OneGuildRow_AHireLeavesBothRows_AndYourPoolsAreSlower()
+        {
+            var m = Campaign.Named("orcs-1");
+            var g = NewGame(m);
+            g.BeginRound();
+            var (you, rival) = (g.Players[0], g.Players[1]);
+            Assert.That(you.GuildSlot(0), Is.Not.Null);
+            Assert.That(rival.GuildSlot(0), Is.SameAs(you.GuildSlot(0)), "the same offer");
+            var unit = you.GuildSlot(0);
+            Assert.That(you.GuildPrice(0), Is.EqualTo(unit.Cost), "no markup on this map");
+            you.Gold = 50;
+            g.BuyTurn(0).Apply(TurnAction.GuildHire(0, unit));
+            Assert.That(rival.GuildSlot(0), Is.Null, "gone from the rival's row too");
+            Assert.That(you.Cycle(1), Is.EqualTo(rival.Cycle(1) + 1), "your pools grow one round slower");
+        }
+
+        [Test]
+        public void UntilDawn_YouWinIfStandingAtDawn_AndTheHordeComesAgain()
+        {
+            var dawn = new FightBonus { DawnAt = 20 };
+            var endless = new FightBonus { Endless = true };
+            var f = new Fight(new[] { U("Dwarf", 1, 40) }, new[] { U("Skeleton", 1, 2), U("Skeleton", 1, 2) }, 0, bonuses: new[] { dawn, endless });
+            f.Run();
+            Assert.That((f.Result.Outcome, f.Result.Reason), Is.EqualTo((FightOutcome.AWins, FightEndReason.Dawn)));
+            Assert.That(f.Deaths[1], Is.GreaterThan(2), "the skeletons kept coming");
+            var lost = new Fight(new[] { U("Elf", 0, 2) }, new[] { U("Skeleton", 3, 9) }, 1, bonuses: new[] { new FightBonus { DawnAt = 40 }, new FightBonus { Endless = true } });
+            lost.Run();
+            Assert.That(lost.Result.Outcome, Is.EqualTo(FightOutcome.BWins), "wiped out before dawn");
+        }
+
+        [Test]
+        public void ProtectDracula_HeComesOutLast_AndIfHeFallsTheFightIsLost()
+        {
+            var dracula = Campaign.Named("undead-1").Special["Dracula"];
+            var b = new FightBonus { LastCard = "Dracula", Vip = "Dracula" };
+            var f = new Fight(new[] { dracula, U("Skeleton", 1, 3), U("Skeleton", 1, 3) }, new[] { U("Knight", 9, 30) }, 0, new SeededRng(5), bonuses: new[] { b, null });
+            Assert.That(f.A.Deck.Last().Def.Name, Is.EqualTo("Dracula"));
+            f.Run();
+            Assert.That(f.Result.Outcome, Is.EqualTo(FightOutcome.BWins));
+            var stake = new Fight(new[] { U("Leecher", 2, 10, "Leech 2") }, new[] { U("Hunter", 0, 20, "Stakes"), U("Target", 0, 20) }, 0);
+            for (int i = 0; i < 4; i++) stake.Step();
+            Assert.That(stake.Events.Any(e => e.Type == FightEventType.Heal), Is.False, "no Leech off a unit with stakes");
+        }
+
+        [Test]
+        public void FirstGraves_KillsRiseAsSkeletons_OnYourSide()
+        {
+            var f = new Fight(new[] { U("Reaper", 5, 30) }, new[] { U("Elf", 1, 2), U("Elf", 1, 2), U("Elf", 1, 2) }, 0, bonuses: new[] { new FightBonus { RaiseKills = true }, null });
+            f.Run();
+            Assert.That(f.Events.Count(e => e.Type == FightEventType.Summoned && e.Actor.Def.Name == "Skeleton"), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void SpareParts_AKilledUpgradedBeastGivesEveryAbominationItsPart()
+        {
+            var m = Campaign.Named("undead-3");
+            var g = NewGame(m);
+            var you = g.Players[0];
+            var abom = you.Army.First(u => u.Name == "Abomination");
+            Assert.That(you.FightDef(abom).Enrage, Is.False);
+            var marauder = T.Data.Unit("Gnoll Marauder");
+            var f = new Fight(new[] { U("Reaper", 9, 30) }, new[] { marauder }, 0);
+            f.Run();
+            g.Rules.Map.AfterFightSeen(you, f);
+            Assert.That(you.FightDef(abom).Enrage, Is.True, "its rage");
+            Assert.That(g.Rules.Map.Income(g.Rules, 3, 1) - g.Rules.Map.Income(g.Rules, 3, 0), Is.EqualTo(5), "Fortress +5 gold");
+            Assert.That(g.Rules.Map.Corpses(you, 3), Is.EqualTo(6));
+        }
+
+        [Test]
+        public void UnfadingMagic_WeakStaysOn()
+        {
+            var weak = new Fight(new[] { U("Witch", 1, 30, "Applies Weak 1") }, new[] { U("Brute", 1, 30) }, 0, bonuses: new[] { new FightBonus { Unfading = true }, new FightBonus { Unfading = true } });
+            for (int i = 0; i < 8; i++) weak.Step();
+            Assert.That(weak.B.Queue[0].Weak, Is.GreaterThanOrEqualTo(2), "Weak 1 on every hit, never used up");
+            var normal = new Fight(new[] { U("Witch", 1, 30, "Applies Weak 1") }, new[] { U("Brute", 1, 30) }, 0);
+            for (int i = 0; i < 8; i++) normal.Step();
+            Assert.That(normal.B.Queue[0].Weak, Is.LessThanOrEqualTo(1));
+        }
+
+        [Test]
+        public void TheHeist_EachRetreatStealsAGold_AndTheHoardSpendsHalf()
+        {
+            var g = NewGame(Campaign.Named("dungeon-1"));
+            Assert.That(g.Players[1].Gold, Is.EqualTo(10 + Heroes.Named("Brewmaster Kael").GoldDelta + 30));
+            var f = new Fight(new[] { U("Rock", 0, 50), U("Thief", 1, 5, "Retreat") }, new[] { U("Golem", 1, 50) }, 0);
+            for (int i = 0; i < 10; i++) f.Step();
+            int retreats = f.Events.Count(e => e.Type == FightEventType.Retreated && e.Actor.Side == 0);
+            Assert.That(retreats, Is.GreaterThan(0));
+            int before = g.Players[0].Gold;
+            g.Rules.Map.AfterFightSeen(g.Players[0], f);
+            Assert.That(g.Players[0].Gold - before, Is.EqualTo(retreats));
+        }
+
+        [Test]
+        public void TightTunnels_NeverMoreThanThreeCardsOnATable()
+        {
+            var b = new FightBonus { TableLimit = 3 };
+            var f = new Fight(Enumerable.Range(0, 6).Select(i => U("Orc" + i, 1, 30)).ToArray(), Enumerable.Range(0, 6).Select(i => U("Elf" + i, 1, 30)).ToArray(), 0,
+                bonuses: new[] { b, b });
+            for (int i = 0; i < 30 && !f.IsOver; i++) { f.Step(); Assert.That(f.A.Queue.Count <= 3 && f.B.Queue.Count <= 3, Is.True, $"step {i}"); }
+        }
+
+        [Test]
+        public void GuardTheNest_HarpiesGoForEggs_AndAnEggHatchesAfterThreeFights()
+        {
+            var m = Campaign.Named("fortress-2");
+            var egg = m.Special["Hydra Egg"];
+            var thief = U("Harpy", 1, 5, "Flying", "Egg Thief");
+            var f = new Fight(new[] { U("Gnoll", 1, 9), egg }, new[] { thief }, 0);
+            for (int i = 0; i < 6 && !f.IsOver; i++) f.Step();
+            Assert.That(f.Events.Any(e => e.Type == FightEventType.Attack && e.Target?.Def.Egg == true), Is.True, "the Harpy went for the egg");
+            var g = NewGame(m);
+            var you = g.Players[0];
+            var calm = new Fight(new[] { U("Rock", 1, 50) }, new[] { U("Rat", 0, 1) }, 0);
+            calm.Run();
+            for (int k = 0; k < Campaign.EggFights; k++) g.Rules.Map.AfterFightSeen(you, calm);
+            Assert.That(you.Army.Count(u => u.Name == "Hydra"), Is.EqualTo(2), "both eggs survived three fights and hatched");
+            Assert.That(you.Army.Any(u => u.Egg), Is.False);
+        }
+
+        [Test]
+        public void BuildAGolem_ThreePartsOnOfferAfterAFight_TakeOne()
+        {
+            var g = NewGame(Campaign.Named("mages-1"));
+            g.BeginRound();
+            var you = g.Players[0];
+            g.Rules.Map.AfterFight(you, 1, 1);
+            var open = g.Rules.Map.Actions.Where(a => a.Blocked(you) == null).ToList();
+            Assert.That(open.Count, Is.EqualTo(3));
+            var turn = g.BuyTurn(0);
+            var golem = you.Army.First(u => u.Original.Name == "Great Golem");
+            turn.Apply(TurnAction.Map(open[0].Id));
+            Assert.That(g.Rules.Map.Actions.Count(a => a.Blocked(you) == null), Is.EqualTo(0), "the other offers go");
+            Assert.That(you.Army.Contains(golem), Is.False, "the Golem was rebuilt with its part");
+        }
+
+        [Test]
+        public void TheGreatSpell_SavingWins_SixLossesLose_TheVaultPaysInterest()
+        {
+            var g = NewGame(Campaign.Named("mages-3"));
+            g.BeginRound();
+            var you = g.Players[0];
+            you.Gold = 300;
+            g.BuyTurn(0).Apply(TurnAction.Map("save10"));
+            Assert.That(you.MapCounter, Is.EqualTo(10));
+            g.BuyTurn(0).Apply(TurnAction.Map("saveall"));
+            Assert.That((you.MapCounter, you.Gold), Is.EqualTo((300, 0)));
+            Assert.That(g.Rules.Map.Decide(you, g.Players[1]), Is.EqualTo(0), "the spell is cast");
+            you.MapCounter = 50;
+            g.Rules.Map.RoundStart(you, 2);
+            Assert.That(you.Gold, Is.EqualTo(5), "10% interest");
+            g.Players[1].Points = 6;
+            you.MapCounter = 0;
+            Assert.That(g.Rules.Map.Decide(you, g.Players[1]), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TheMaze_TheArmyComesInThreeGroups()
+        {
+            var b = new FightBonus { Waves = 3 };
+            var f = new Fight(new[] { U("Minotaur", 3, 40) }, Enumerable.Range(0, 6).Select(i => U("Imp" + i, 1, 2)).ToArray(), 0, bonuses: new[] { null, b });
+            Assert.That(f.B.Deck.Count + f.B.Queue.Count, Is.EqualTo(2), "the first group");
+            f.Run();
+            Assert.That(f.Result.Outcome, Is.EqualTo(FightOutcome.AWins));
+            Assert.That(f.Deaths[1], Is.EqualTo(6), "all three groups beaten");
+        }
+
+        [Test]
+        public void LootRunners_RunAfterOneAttack_AndEachSackPaysOnce()
+        {
+            var f = new Fight(new[] { U("Wall", 0, 50) }, new[] { U("Troglodyte", 1, 20, "Runner"), U("Orc", 1, 20) }, 1);
+            for (int i = 0; i < 8; i++) f.Step();
+            Assert.That(f.B.Queue.Any(u => u.Def.Name == "Troglodyte"), Is.False, "it ran");
+            var g = NewGame(Campaign.Named("orcs-2"));
+            var (you, dungeon) = (g.Players[0], g.Players[1]);
+            Assert.That(dungeon.MapCounter, Is.EqualTo(3), "three sacks");
+            var trogs = dungeon.Army.Where(u => u.Name == "Troglodyte").Take(2).ToArray();
+            var kill = new Fight(new[] { U("Rider", 9, 30) }, trogs, 0);
+            kill.Run();
+            int before = you.Gold;
+            g.Rules.Map.AfterFightSeen(you, kill);
+            Assert.That((you.Gold - before, dungeon.MapCounter), Is.EqualTo((4, 1)));
+        }
+
+        [Test]
+        public void MapsOpen_InTheDocsOrder()
+        {
+            var won = new System.Collections.Generic.HashSet<string>();
+            bool Won(string id) => won.Contains(id);
+            Assert.That(Campaign.Open(Campaign.Named("humans-1"), Won), Is.True);
+            Assert.That(Campaign.Open(Campaign.Named("humans-2"), Won), Is.False);
+            Assert.That(Campaign.Open(Campaign.Named("elves-1"), Won), Is.False);
+            won.UnionWith(new[] { "humans-1", "humans-2", "humans-3" });
+            Assert.That(Campaign.Open(Campaign.Named("elves-1"), Won) && Campaign.Open(Campaign.Named("orcs-1"), Won), Is.True);
+            Assert.That(Campaign.Open(Campaign.Named("undead-1"), Won), Is.False);
+            Assert.That(Campaign.NextAfter(Campaign.Named("humans-3"), Won).Id, Is.EqualTo("elves-1"));
+        }
+    }
+}

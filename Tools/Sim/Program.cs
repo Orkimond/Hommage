@@ -128,6 +128,7 @@ namespace Hommage.Tools
                     case "--train-factions": TrainFactions = Next().Split(','); break;
                     case "--league-sample": LeagueSample = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // 1 Jan: --retrain-main against a random K of the league per faction-generation
                     case "--retrain-games": RetrainGames = int.Parse(Next(), CultureInfo.InvariantCulture); break;   // 1 Jan: --retrain-main games per (faction, opponent, seat)
+                    case "--campaign": CampaignMaps = Next(); break;   // 2 Jan: play the campaign's built maps (an id, or all)
                     case "--no-diag": NoDiag = true; break;   // 1 Jan: skip the main/bank printout after --retrain-main
                     case "--synergy-plans": Hommage.Core.AI.SearchAI.DefaultSynergyPlans = true; break;   // 1 Jan: the Expert with its synergy candidates
                     case "--no-synergy-inputs": Hommage.Core.AI.NeuralBrain.SynergyInputs = false; break;   // 1 Jan: the network without its synergy inputs
@@ -226,6 +227,7 @@ namespace Hommage.Tools
 
             string projectRoot = FindProjectRoot();
             var values = LoadValues(projectRoot);
+            if (CampaignMaps != null) return CampaignSim(projectRoot, values, CampaignMaps, config.GamesPerPairing, config.Seed);
             if (explore) return Explore(projectRoot, values);
             if (grand) return Grand(projectRoot, values);
             if (retrainMain > 0) return RetrainMain(projectRoot, values, retrainMain);
@@ -1152,6 +1154,68 @@ namespace Hommage.Tools
         static string ValuesPath(string root) => ValuesFile ?? Path.Combine(root, "Assets/Hommage/Data/ai-values.json");
 
         /// <summary>Loads ai-values.json, creating it with starting values if it does not exist yet.</summary>
+        static string CampaignMaps;
+
+        /// <summary>sim --campaign (2 Jan): each built map, the value AI in your seat against the map's enemy.</summary>
+        static int CampaignSim(string root, Hommage.Core.AI.ValueTable values, string which, int games, ulong seed)
+        {
+            var data = GameData.FromJson(File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/units.json")));
+            var maps = Hommage.Core.Play.Campaign.All.Where(m => m.Built && (which == "all" || m.Id == which)).ToList();
+            Console.WriteLine($"Campaign: {maps.Count} maps, {games} games each, the value AI (Hard) in your seat, seed {seed}");
+            Console.WriteLine("map            | you win | rounds | your points - theirs");
+            foreach (var m in maps)
+            {
+                int wins = 0, rounds = 0, mine = 0, theirs = 0;
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                System.Threading.Tasks.Parallel.For(0, games, i =>
+                {
+                    var g = new Game(m.FactionFor(data, 0), m.FactionFor(data, 1), new CampaignSeat(new Hommage.Core.AI.ValueAI(values)),
+                        m.Opponent(new Hommage.Core.AI.ValueAI(values)), m.GameRules(), new SeededRng(seed + (ulong)i * 7919UL),
+                        Heroes.Named(m.YourHero), Heroes.Named(m.EnemyHero));
+                    for (int guard = 0; !g.IsOver && guard < 60; guard++) g.PlayRound();
+                    if (g.Winner == 0) System.Threading.Interlocked.Increment(ref wins);
+                    System.Threading.Interlocked.Add(ref rounds, g.Round);
+                    System.Threading.Interlocked.Add(ref mine, g.Players[0].Points);
+                    System.Threading.Interlocked.Add(ref theirs, g.Players[1].Points);
+                });
+                Console.WriteLine($"{m.Id,-14} | {100.0 * wins / games,6:0}% | {(double)rounds / games,6:0.0} | {(double)mine / games:0.0} - {(double)theirs / games:0.0}   ({sw.Elapsed.TotalSeconds:0}s)");
+            }
+            return 0;
+        }
+
+        /// <summary>Your seat in a campaign sim: the map's own purchases by simple defaults, then the AI.</summary>
+        sealed class CampaignSeat : IPlayerController, IItemChooser
+        {
+            readonly IPlayerController inner;
+            public CampaignSeat(IPlayerController inner) { this.inner = inner; }
+            public string Name => "You (sim)";
+            public void TakeTurn(TurnContext turn)
+            {
+                var p = turn.Player;
+                var map = p.Rules.Map;
+                if (map != null)
+                {
+                    foreach (var a in map.Actions.Where(a => a.Seat == p.Index && a.Blocked(p) == null).ToList())
+                    {
+                        var act = TurnAction.Map(a.Id);
+                        if (!turn.CanApply(act)) continue;
+                        if (a.Id.StartsWith("wall") && p.Gold - a.Cost(p) < 5) continue;
+                        if (a.Id.StartsWith("save"))
+                        {
+                            if (turn.Round < 2 || a.Id != "save5") continue;
+                            while (p.Gold > 11 && turn.CanApply(act)) turn.Apply(act);   // keep about 6
+                            continue;
+                        }
+                        turn.Apply(act);
+                        if (a.Id.StartsWith("part")) break;   // one part per offer
+                    }
+                }
+                inner.TakeTurn(turn);
+            }
+            public int ChooseItem(PlayerState me, PlayerState opponent, IReadOnlyList<ItemDef> offer, int round, SeededRng rng) =>
+                inner is IItemChooser c ? c.ChooseItem(me, opponent, offer, round, rng) : 0;
+        }
+
         static Hommage.Core.AI.ValueTable LoadValues(string root)
         {
             var data = GameData.FromJson(File.ReadAllText(Path.Combine(root, "Assets/Hommage/Data/units.json")));
