@@ -47,7 +47,8 @@ namespace Hommage.Core.Tests
             Assert.That((Fight.SummonDefs["Hound"].Horde, Fight.SummonDefs["Hound"].PackHunters, Fight.SummonDefs["Cerberus"].Horde, Fight.SummonDefs["Cerberus"].PackHunters,
                 D("Houndmaster").Horde, D("Kennel Master").PackHunters), Is.EqualTo((true, true, true, true, false, false)));
             var econ = Extras.EconomyFor("Inferno");
-            Assert.That((econ?.Name, econ?.FactionEconomy, Extras.Cost(new GameRules(), econ)), Is.EqualTo((Extras.SoulExchange, true, 8)));   // user, 30 Dec: 7, then 8
+            Assert.That(econ, Is.Not.Null);
+            Assert.That((econ.Name, econ.FactionEconomy, Extras.Cost(new GameRules(), econ)), Is.EqualTo((Extras.SoulExchange, true, 8)));   // user, 30 Dec: 7, then 8
             Assert.That((D("Arch Devil").Attack, D("Arch Devil").Health, D("Arch Devil").Cost), Is.EqualTo((4, 7, 18)), "user, 30 Dec");
             // user, 30 Dec evening: the hounds are Mounted, their masters not; the Devils Purge 1; Wildfire -1 gold
             Assert.That((Fight.SummonDefs["Hound"].Mounted, Fight.SummonDefs["Cerberus"].Mounted, D("Houndmaster").Mounted, D("Kennel Master").Mounted),
@@ -76,9 +77,11 @@ namespace Hommage.Core.Tests
 
         static string DataFile(string name)
         {
-            var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
-            while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "Assets/Hommage/Data", name))) dir = dir.Parent;
-            return System.IO.Path.Combine(dir.FullName, "Assets/Hommage/Data", name);
+            foreach (var start in new[] { System.AppContext.BaseDirectory, System.IO.Directory.GetCurrentDirectory() })   // Unity: the project folder
+                for (var dir = new System.IO.DirectoryInfo(start); dir != null; dir = dir.Parent)
+                    if (System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "Assets/Hommage/Data", name)))
+                        return System.IO.Path.Combine(dir.FullName, "Assets/Hommage/Data", name);
+            throw new System.IO.FileNotFoundException(name);
         }
 
         [Test]
