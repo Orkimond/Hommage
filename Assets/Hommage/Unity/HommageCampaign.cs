@@ -173,6 +173,14 @@ namespace Hommage.UnityUI
                     lessons.Add(new Tip("l:graves", "The gravestones", "Each gravestone summons a Skeleton when it comes round, then rests a turn (Kennel); it is Fast, so the next Undead card still plays. A grave can be attacked like any unit (6 health): Ranged units and Cleave reach them sooner.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
+                case "undead-1":
+                    lessons.Add(new Tip("l:dracula", "Protect Dracula", "Dracula fights on your table: he is always your last card, and if he dies, you lose that fight even if everything else stands. He has Leech 1, but the Humans' Spearmen and Pikemen carry stakes: Leech doesn't heal him when he hits them. You can't build any other tier 5 units.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
+                case "undead-2":
+                    lessons.Add(new Tip("l:rise", "The first graves", "Every enemy you kill rises as a Skeleton on your side, at the back of your table, until the fight ends. The first kill starts the flood: Horde and numbers win here.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
                 case "elves-2":
                     lessons.Add(new Tip("l:wild", "Wild magic", "Every unit on both sides starts each fight with one random buff (Strengthen, Toughen, Haste or Sunder) and one random debuff (Weak, Vulnerable, Burn, Blind or Slow). Immune units resist the debuff.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);

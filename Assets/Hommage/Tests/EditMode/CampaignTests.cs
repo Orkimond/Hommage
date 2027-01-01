@@ -275,6 +275,28 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void ProtectDracula_HeComesOutLast_AndIfHeFallsTheFightIsLost()
+        {
+            var dracula = Campaign.Named("undead-1").Special["Dracula"];
+            var b = new FightBonus { LastCard = "Dracula", Vip = "Dracula" };
+            var f = new Fight(new[] { dracula, U("Skeleton", 1, 3), U("Skeleton", 1, 3) }, new[] { U("Knight", 9, 30) }, 0, new SeededRng(5), bonuses: new[] { b, null });
+            Assert.That(f.A.Deck.Last().Def.Name, Is.EqualTo("Dracula"));
+            f.Run();
+            Assert.That(f.Result.Outcome, Is.EqualTo(FightOutcome.BWins));
+            var stake = new Fight(new[] { U("Leecher", 2, 10, "Leech 2") }, new[] { U("Hunter", 0, 20, "Stakes"), U("Target", 0, 20) }, 0);
+            for (int i = 0; i < 4; i++) stake.Step();
+            Assert.That(stake.Events.Any(e => e.Type == FightEventType.Heal), Is.False, "no Leech off a unit with stakes");
+        }
+
+        [Test]
+        public void FirstGraves_KillsRiseAsSkeletons_OnYourSide()
+        {
+            var f = new Fight(new[] { U("Reaper", 5, 30) }, new[] { U("Elf", 1, 2), U("Elf", 1, 2), U("Elf", 1, 2) }, 0, bonuses: new[] { new FightBonus { RaiseKills = true }, null });
+            f.Run();
+            Assert.That(f.Events.Count(e => e.Type == FightEventType.Summoned && e.Actor.Def.Name == "Skeleton"), Is.EqualTo(3));
+        }
+
+        [Test]
         public void MapsOpen_InTheDocsOrder()
         {
             var won = new System.Collections.Generic.HashSet<string>();

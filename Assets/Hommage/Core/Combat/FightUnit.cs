@@ -140,6 +140,12 @@ namespace Hommage.Core.Combat
         public int DawnAt;
         /// <summary>Campaign, Elves 3: this side's army is dealt again whenever it is wiped out (the horde never runs out).</summary>
         public bool Endless;
+        /// <summary>Campaign, Undead 1: the card with this name comes out last from this side's deck.</summary>
+        public string LastCard;
+        /// <summary>Campaign, Undead 1: this side loses the fight if its unit with this name dies.</summary>
+        public string Vip;
+        /// <summary>Campaign, Undead 2: every enemy this side kills rises as a Skeleton on this side, for the fight.</summary>
+        public bool RaiseKills;
         /// <summary>A copy for a replay (a fight uses up its Fresh Recruits counts).</summary>
         public FightBonus Clone()
         {

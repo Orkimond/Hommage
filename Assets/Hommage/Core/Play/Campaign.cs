@@ -226,8 +226,7 @@ namespace Hommage.Core.Play
                 Elves1(), Elves2(), Elves3(),
                 Orcs1(), Orcs2(),
                 Orcs3(),
-                Map("Undead", 1, "Protect Dracula", "Undead", "Dracula", "Humans", "Gwendalyn", "Dracula fights on the table: if he falls, the fight is lost."),
-                Map("Undead", 2, "The first graves", "Undead", "Witch King", "Elves", "Galadriel", "Every enemy you kill rises as a Skeleton on your side."),
+                Undead1(), Undead2(),
                 Map("Undead", 3, "Spare parts", "Undead", "The Grafter", "Fortress", "Warlord Gorrak", "Harvest parts from Fortress for your Abominations."),
                 Map("Mages", 1, "Build a Golem", "Mages", "Brewmaster Kael", "Elves", "Thalia the Warden", "A Golem of your own, with a new part after every fight."),
                 Map("Mages", 2, "Unfading magic", "Mages", "Hexblade Mirena", "Fortress", "Flykeeper Ossa", "Buffs and debuffs last the whole fight."),
@@ -487,6 +486,104 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.Victory, "Dracula", "Enough nights. The forest is yours, elf. But my brothers rise all over the world, and some of them don't fear the sun.");
             Say(m, StoryWhen.Victory, "Galadriel", "Then the Elves will warn the world. Send word to the duke, and to the Orc clans.");
             Say(m, StoryWhen.Defeat, "Dracula", "The forest sleeps. Forever. Good night, my lady.");
+            return m;
+        }
+
+        // ================================================================ Undead: spreading and growing
+
+        static CampaignMap Undead1()
+        {
+            var m = Map("Undead", 1, "Protect Dracula", "Undead", "Dracula", "Humans", "Gwendalyn",
+                "Dracula fights on the table, always your last card. If he falls, the fight is lost. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 7;
+            // Dracula as your one Grim, with his own rule: Leech 1 instead of Revive
+            m.Special["Dracula"] = new UnitDef("Dracula", "Undead", 5, true, 0, 4, 7, new[] { "Heavy", "Reap", "Leech 1" });
+            m.Art["Dracula"] = ("Vampire Lord", null);
+            m.YouStart = new SideStart { Buildings = new[] { 2 }, Units = new[] { "Dracula", "Skeleton", "Skeleton", "Skeleton", "Skeleton", "Zombie", "Zombie" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Spearman", "Spearman", "Crossbowman", "Crossbowman" } };
+            // the Vampire Hunters: the Humans' Spearmen and Pikemen carry stakes (Leech doesn't heal Dracula when he hits them)
+            m.AlterFaction = (f, seat) => seat == 1 ? CampaignMap.Altered(f, u =>
+                u.Name == "Spearman" || u.Name == "Pikeman" ? (u.Name, u.Keywords.Concat(new[] { "Stakes" }).ToArray()) : ((string, string[])?)null) : null;
+            m.Art["Spearman"] = ("Spearman", "#c8d8ff");
+            m.Art["Pikeman"] = ("Pikeman", "#c8d8ff");
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Crossbowman", "Spearman" };   // campaign doc: built to kill Dracula, then saves for Knights
+            m.Rules = r =>
+            {
+                r.Bonus = (p, b) => { if (p.Index == 0) { b.LastCard = "Dracula"; b.Vip = "Dracula"; } };
+                r.Forbid = ForbidSellingSpecial((p, a) => p.Index == 0 && a.Tier == 5 && (a.Kind == TurnActionKind.Build || a.Kind == TurnActionKind.Buy || a.Kind == TurnActionKind.BuildUpgrade)
+                    ? "Dracula is your only tier 5 unit here" : null);
+            };
+            Camp(m, 2, "Shieldbearer", "Hedge Witch", "Nomad Outriders");
+            Field(m, 3, "River Ford");
+            Items(m, 4, "Smoke Bombs", "Hexing Charm", "Whetstone");
+            Event(m, 5, Sooner(1));
+            Merchant(m, 6, "Golden Goose", "Tree of Plenty", "Caltrops");
+            Field(m, 7, "Fog");
+            Items(m, 8, "Dragonbane", "Elven Bread", "Dragonbane");
+            Event(m, 9, BonusGold);
+            Camp(m, 10, "Inquisitor", "Basilisk", "Inquisitor");
+            Field(m, 11, "Open Plains");
+            Items(m, 12, "Holy Water", "Watchtower", "Holy Water");
+            Event(m, 13, Sooner(4));
+            Merchant(m, 14, "Ironshield", "Golden Fleece", "Getafixian Potion");
+            Field(m, 15, "Marsh");
+
+            Say(m, StoryWhen.Intro, "Dracula", "The Silverwood was only a taste. Now the duke's lands: rich, warm, and so very full of blood.");
+            Say(m, StoryWhen.Intro, "Gwendalyn", "Vampire. My hunters carry stakes. Your leech's kiss won't mend you when you bite them.");
+            Say(m, StoryWhen.Intro, "Dracula", "Then my children will hold the line while I feed from the back of it. I come out last, and if I fall, the night is lost.");
+            Say(m, StoryWhen.FirstWin, "Gwendalyn", "He's still standing. Crossbows, aim for the tall one!");
+            Say(m, StoryWhen.FirstLoss, "Dracula", "They aim their bolts at me. Keep bodies in front of me, my children, and keep them standing.");
+            Say(m, StoryWhen.Round, "Gwendalyn", "The Knights are saddled. Ride him down.", 11);
+            Say(m, StoryWhen.Victory, "Gwendalyn", "Fall back to the chapel! He's too strong... someone warn the duke.");
+            Say(m, StoryWhen.Victory, "Dracula", "Run, little priestess. Tell your duke the night has come to stay.");
+            Say(m, StoryWhen.Defeat, "Gwendalyn", "Ashes, vampire. Back into the dark with you.");
+            return m;
+        }
+
+        static CampaignMap Undead2()
+        {
+            var m = Map("Undead", 2, "The first graves", "Undead", "Witch King", "Elves", "Galadriel",
+                "Every enemy you kill rises as a Skeleton on your side until the fight ends. Win on numbers. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 5;
+            m.YouStart = new SideStart { Units = new[] { "Skeleton", "Skeleton", "Skeleton", "Skeleton", "Skeleton", "Skeleton" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2 }, Units = new[] { "Woodsman", "Woodsman", "Woodsman", "Woodsman", "Dwarf", "Dwarf" } };
+            m.Level = EnemyLevel.Hard;
+            m.Prefer = new[] { "Woodsman", "Dwarf" };   // campaign doc: buys wide and cheap, empties its low pools first
+            m.Rules = r =>
+            {
+                var start = r.Setup;
+                r.Setup = p => { if (p.Index == 0) p.ApplyFree(TurnAction.BuildFaction(1)); start(p); };   // you start with Pairing I
+                r.Bonus = (p, b) => { if (p.Index == 0) b.RaiseKills = true; };
+                r.Forbid = (p, a) => p.Index == 1 && p.Round < 10 && a.Tier == 5 && (a.Kind == TurnActionKind.Buy || a.Kind == TurnActionKind.Build) ? "no Dragons before round 10" : null;
+            };
+            Camp(m, 2, "Nomad Outriders", "Fire Mephit", "Shieldbearer");
+            Field(m, 3, "Fresh Recruits");
+            Items(m, 4, "Whetstone", "Hexing Charm", "Tree of Plenty");
+            Event(m, 5, Sooner(1));
+            Merchant(m, 6, "Tree of Plenty", "Smoke Bombs", "Mystic Watch");
+            Field(m, 7, "Narrow Pass");
+            Items(m, 8, "Caltrops", "Scroll of Attack", "Elven Bread");
+            Event(m, 9, Sooner(3));
+            Camp(m, 10, "Siege Breaker", "Battle Mage", "Dwarven Chain Shooter");
+            Field(m, 11, "Old Forest");
+            Items(m, 12, "Golden Fleece", "Watchtower", "Watchtower");
+            Event(m, 13, AllTick);
+            Merchant(m, 14, "Getafixian Potion", "Ironshield", "Cornucopia");
+            Field(m, 15, "Drill");
+
+            Say(m, StoryWhen.Intro, "Witch King", "The Silverwood's dead belong to me now. Every elf who falls here stands up again, in my ranks.");
+            Say(m, StoryWhen.Intro, "Galadriel", "Dracula was beaten back at dawn. Why do his kind keep coming?");
+            Say(m, StoryWhen.Intro, "Witch King", "Dracula hunts the night. I serve the grave, and the grave is patient. Rise, my Skeletons. The more they lose, the more we become.");
+            Say(m, StoryWhen.FirstWin, "Galadriel", "They use our own fallen against us. Hit hard, and don't let them have the first kill.");
+            Say(m, StoryWhen.FirstLoss, "Witch King", "Their opening blows are sharp. Once the first of them falls, they are fighting their own dead.");
+            Say(m, StoryWhen.Victory, "Galadriel", "The forest is lost... Fall back to the Tree of Life!");
+            Say(m, StoryWhen.Victory, "Witch King", "Let them run. We march south, to the swamps. The Grafter wants new parts.");
+            Say(m, StoryWhen.Defeat, "Galadriel", "Back to your graves, king of nothing.");
             return m;
         }
 

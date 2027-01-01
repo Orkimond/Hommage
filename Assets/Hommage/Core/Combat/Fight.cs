@@ -276,6 +276,8 @@ namespace Hommage.Core.Combat
         SeededRng setupRng;
         /// <summary>Waves dealt to an endless side (sim counter and a safety limit).</summary>
         int waves;
+        /// <summary>Campaign (Undead 1): the side whose Vip died has lost the fight.</summary>
+        readonly bool[] vipFallen = new bool[2];
 
         readonly bool[] hasGate = new bool[2];
 
@@ -331,6 +333,11 @@ namespace Hommage.Core.Combat
             {
                 var striker = units.FirstOrDefault(u => !u.Def.OneUse && u.Def.Retreat);
                 if (striker != null) { units.Remove(striker); units.Insert(0, striker); }
+            }
+            if (Bonus(side.Index)?.LastCard is string last)   // campaign (Undead 1): Dracula comes out last
+            {
+                var v = units.FirstOrDefault(u => u.Def.Name == last);
+                if (v != null) { units.Remove(v); units.Add(v); }
             }
             side.Deck.AddRange(units);
             var first = side.Deck.FirstOrDefault(u => !u.Def.OneUse);   // the first unit this side plays (not a Catapult)
@@ -1137,8 +1144,8 @@ namespace Hommage.Core.Combat
                 }
                 lastHit = target;
                 // Leech: heals itself after each attack.
-                if (u.Def.Leech > 0 && u.IsAlive && !u.Wounded && PutOutBurn(u, u)) { }   // the leech puts its own burn out instead of healing
-                else if (u.Def.Leech > 0 && u.IsAlive && !u.Wounded && u.Health < u.MaxHealth)
+                if (u.Def.Leech > 0 && !target.Def.Stakes && u.IsAlive && !u.Wounded && PutOutBurn(u, u)) { }   // the leech puts its own burn out instead of healing
+                else if (u.Def.Leech > 0 && !target.Def.Stakes && u.IsAlive && !u.Wounded && u.Health < u.MaxHealth)
                 {
                     int heal = Math.Min(u.Def.Leech, u.MaxHealth - u.Health);
                     u.Health += heal;
@@ -1258,6 +1265,9 @@ namespace Hommage.Core.Combat
             target.Burn = 0;   // a burn ends with death: a revived unit comes back without it
             target.BurnLingered = false;
             if (!target.Summoned) Deaths[target.Side]++;   // a summoned unit vanishes: no corpse
+            if (Bonus(target.Side)?.Vip is string vip && target.Def.Name == vip) vipFallen[target.Side] = true;   // campaign (Undead 1): Dracula fell
+            if (source != null && source.Side != target.Side && !target.Summoned && (Bonus(source.Side)?.RaiseKills ?? false))
+                PlaceSummon(source, "Skeleton");   // campaign (Undead 2): the dead rise on the killer's side
             if (hasGate[target.Side]) gatePending.Add(target.Side);
             Wildfire(target, burnAtDeath);
             var under = target.Partner;
@@ -1312,6 +1322,8 @@ namespace Hommage.Core.Combat
         void CheckForEnd()
         {
             if (IsOver) return;
+            for (int s = 0; s < 2; s++)
+                if (vipFallen[s]) { End(s == 0 ? FightOutcome.BWins : FightOutcome.AWins, FightEndReason.Elimination); return; }
             for (int s = 0; s < 2; s++)   // campaign (Elves 3): the horde never runs out
                 if (sides[s].IsOut && !sides[1 - s].IsOut && (Bonus(s)?.Endless ?? false) && armies[s].Count > 0 && waves < 200)
                 {
