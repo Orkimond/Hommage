@@ -92,7 +92,7 @@ namespace Hommage.Core.Economy
             ["Undead:1"] = 8, ["Undead:2"] = 13, ["Undead:3"] = 16,    // Undead II 9, III 16
             ["Mages:1"] = 9, ["Mages:2"] = 17, ["Mages:3"] = 28,
             ["Inferno:1"] = 10, ["Inferno:2"] = 16, ["Inferno:3"] = 30,
-            ["Dungeon:1"] = 10, ["Dungeon:2"] = 16, ["Dungeon:3"] = 28, ["Fortress:1"] = 10, ["Fortress:2"] = 16, ["Fortress:3"] = 30,   // design draft (31 Dec), built 1 Jan   // Inferno draft (30 Dec): Order of Fire 30; pairings near the others' average      // Mages (24 Dec): tuned with Hard v2 from Pairing I 11, II 16, University 40
+            ["Dungeon:1"] = 10, ["Dungeon:2"] = 16, ["Dungeon:3"] = 28, ["Fortress:1"] = 11, ["Fortress:2"] = 16, ["Fortress:3"] = 30,   // design draft (31 Dec), built 1 Jan; 2 Jan (user): Pairing I 10 -> 11   // Inferno draft (30 Dec): Order of Fire 30; pairings near the others' average      // Mages (24 Dec): tuned with Hard v2 from Pairing I 11, II 16, University 40
         };
         /// <summary>When true, simulations (Simulation() and batch runs) include modifiers and faction buildings: the full game.</summary>
         public static bool SimulateFullGame;

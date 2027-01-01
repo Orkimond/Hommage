@@ -354,7 +354,7 @@ namespace Hommage.Core.Economy
             new ExtraDef { Name = Tunnels + " II", Faction = "Dungeon", Requires = Tunnels, DefaultCost = 5, Description = "Level 2: the first of your units to retreat each fight comes back as your next card." },
             new ExtraDef { Name = DenOfThieves, Faction = "Dungeon", FactionEconomy = true, DefaultCost = 10,
                 Description = "+1 gold per turn. Stolen plans: your unit building or upgrade building for a tier costs 2 less if your opponent already has theirs." },
-            new ExtraDef { Name = ScarPit, Faction = "Fortress", DefaultCost = 8, Description = "After each fight, one random unit of yours that was damaged and survived gains 1 health for the rest of the game. Each unit can gain this once." },
+            new ExtraDef { Name = ScarPit, Faction = "Fortress", DefaultCost = 8, Description = "After each fight, one random unit of yours that was damaged and survived gains 1 health for the rest of the game, and keeps it if you upgrade it. Each unit can gain this once." },
             new ExtraDef { Name = TollCauseway, Faction = "Fortress", FactionEconomy = true, DefaultCost = 9, Description = "+1 gold per turn, and 1 more after a fight you lose." },
             // Orcs (user, 1 Jan): the Mercenary Guild's levels II and III, last so the others keep their places
             new ExtraDef { Name = MercenaryGuild + " II", Faction = "Orcs", Requires = MercenaryGuild, DefaultCost = 20,

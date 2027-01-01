@@ -744,7 +744,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r0102a";   // 2 Jan: Dragon Fly 11 gold (user).   1 Jan evening: Council Oak, Fellowship, Spotter, Mercenary Guild levels, Bank 4 rounds   // 1 Jan: Dungeon and Fortress (branch dungeon-fortress). 31 Dec: Inferno joins the main build (r3112a); the Order of Fire gets Burn through Immune (r3112b); Mages buff rework, Sunder, Flying reaches the front 3 (r3112c)
+        const string RulesVersion = "r0102b";   // 2 Jan: Gnoll health 2 (f5), Fortress Pairing I 11, Scar Pit scars survive upgrades (user). r0102a: Dragon Fly 11 gold (user).   1 Jan evening: Council Oak, Fellowship, Spotter, Mercenary Guild levels, Bank 4 rounds   // 1 Jan: Dungeon and Fortress (branch dungeon-fortress). 31 Dec: Inferno joins the main build (r3112a); the Order of Fire gets Burn through Immune (r3112b); Mages buff rework, Sunder, Flying reaches the front 3 (r3112c)
 
         void PollOnline()
         {

@@ -444,6 +444,24 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void ScarPit_AScarredUnitKeepsItsHealthWhenUpgraded()
+        {
+            // user, 2 Jan: the Scar Pit's +1 health lasts through an upgrade
+            var rules = new GameRules();
+            var fortress = T.Data.Factions.First(f => f.Name == "Fortress");
+            var p = new PlayerState(0, fortress, rules);
+            var gnoll = fortress.Units.First(u => u.Name == "Gnoll");
+            p.ApplyFree(TurnAction.Buy(gnoll));
+            p.ApplyFree(TurnAction.Buy(gnoll));
+            p.ScarCounts["Gnoll"] = 1;
+            p.ApplyFree(TurnAction.BuildUpgrade(1));
+            p.ApplyFree(TurnAction.Upgrade(gnoll));
+            Assert.That((p.ScarCounts["Gnoll"], p.ScarCounts["Gnoll Marauder"]), Is.EqualTo((0, 1)));
+            Assert.That(fortress.Units.First(u => u.Name == "Gnoll").Health, Is.EqualTo(2), "f5 (user, 2 Jan)");
+            Assert.That(FactionBuildings.Cost(rules, fortress, 1), Is.EqualTo(11), "Fortress Pairing I (user, 2 Jan)");
+        }
+
+        [Test]
         public void MapsOpen_InTheDocsOrder()
         {
             var won = new System.Collections.Generic.HashSet<string>();

@@ -1104,6 +1104,14 @@ namespace Hommage.Core.Economy
                     break;
                 case TurnActionKind.Upgrade:
                     army[army.IndexOf(a.Unit)] = a.Unit.Line.Upgrade;
+                    // Scar Pit (user, 2 Jan): the +1 health lasts through an upgrade. Scars are counted by unit name, so a
+                    // scarred card is upgraded first and takes its scar along to the upgraded name.
+                    if (ScarCounts.TryGetValue(a.Unit.Name, out int scars) && scars > 0)
+                    {
+                        ScarCounts[a.Unit.Name] = scars - 1;
+                        string up = a.Unit.Line.Upgrade.Name;
+                        ScarCounts[up] = (ScarCounts.TryGetValue(up, out int upScars) ? upScars : 0) + 1;
+                    }
                     break;
                 case TurnActionKind.BuildFaction:
                     factionBuilding[a.Tier] = true;

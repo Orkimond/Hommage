@@ -25,7 +25,7 @@ namespace Hommage.Core.Tests
                 Assert.That(Heroes.For(name).Count(), Is.EqualTo(3), name);
                 Assert.That(FactionBuildings.Name(f, 3), Is.EqualTo(unique));
                 Assert.That(FactionBuildings.Cost(new GameRules(), f, 3), Is.EqualTo(cost));
-                Assert.That((FactionBuildings.Cost(new GameRules(), f, 1), FactionBuildings.Cost(new GameRules(), f, 2)), Is.EqualTo((10, 16)));
+                Assert.That((FactionBuildings.Cost(new GameRules(), f, 1), FactionBuildings.Cost(new GameRules(), f, 2)), Is.EqualTo((f.Name == "Fortress" ? 11 : 10, 16)));   // 2 Jan (user): Fortress Pairing I 11
             }
             var rules = new GameRules { UseExtraBuildings = true, UseFactionEconomy = true };
             Assert.That(Extras.For("Dungeon", rules).Select(e => e.Name), Is.SupersetOf(new[] { "Tunnels", "Tunnels II", "Den of Thieves" }));
