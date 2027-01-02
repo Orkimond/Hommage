@@ -858,7 +858,7 @@ namespace Hommage.Core.Play
         }
 
         /// <summary>Mages 3: the gold to save for the spell, and the lost fights that end it (campaign doc; Q10: re-measured later).</summary>
-        public const int SpellGold = 140, SpellLosses = 6;   // 2 Jan: was 200 (the sim: 0% for the Hard AI in your seat; 140 gives 43%)
+        public const int SpellGold = 120, SpellLosses = 6;   // 2 Jan: was 200 (the sim: 0% for the Hard AI in your seat; 140 gave 43%); after the counted-round gold 140 gave 12% / 48% (Expert), 120 gives 75% / 81%
 
         static CampaignMap Mages3()
         {
@@ -1547,7 +1547,7 @@ namespace Hommage.Core.Play
         public static bool Orcs1HireEveryTurn = true;
 
         /// <summary>Orcs 3: the Undead's gold cut after round 6 and after round 10 (playtest, user 2 Jan: 1 and 2, to tune in the sim).</summary>
-        public static (int early, int late) Orcs3GoldCut = (1, 2);
+        public static (int early, int late) Orcs3GoldCut = (8, 12);   // the sim (2 Jan, 200 games): 1/2 gave 0% (Hard AI as you) and 4% (Expert); 8/12 gives 44% and 48%
 
         /// <summary>
         /// Orcs 2 (playtest, user 2 Jan): the emptied vaults. The enemy spends the round on the strongest army it can: again and

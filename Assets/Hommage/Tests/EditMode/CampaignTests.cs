@@ -257,7 +257,8 @@ namespace Hommage.Core.Tests
             f.Activate(f.B.Queue[0], false);
             Assert.That(f.B.Queue.Where(u => u.Summoned).Select(u => u.Def.Name), Is.EqualTo(new[] { "Skeleton Warrior" }));
             int Gap(int round) => g.Rules.Map.Income(g.Rules, round, 0) - g.Rules.Map.Income(g.Rules, round, 1);
-            Assert.That((Gap(6), Gap(7), Gap(10), Gap(11)), Is.EqualTo((0, 1, 1, 2)));
+            var cut = Campaign.Orcs3GoldCut;   // tuned in the sim (2 Jan): 8 and 12
+            Assert.That((Gap(6), Gap(7), Gap(10), Gap(11)), Is.EqualTo((0, cut.early, cut.early, cut.late)));
         }
 
         [Test]
