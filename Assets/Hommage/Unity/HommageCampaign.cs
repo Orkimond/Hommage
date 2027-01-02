@@ -175,7 +175,7 @@ namespace Hommage.UnityUI
                     lessons.AddRange(strategy);
                     break;
                 case "fortress-3":
-                    lessons.Add(new Tip("l:fronts", "Two fronts", "Before each fight your army is split in two halves, and each half fights its own battle against half of Inferno's. Hold both fronts (lose neither) and you score; lose both and Inferno scores; one each is a draw. The halves start even by gold value. Open Your army to move units between the fronts: they must stay within the price of your cheapest unit of each other.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:fronts", "Two fronts", "Before each fight your army is split in two halves, and each half fights its own battle against half of Inferno's. Hold both fronts (lose neither) and you score; lose both and Inferno scores; one each is a draw. The halves start even by gold value. Open Your army to move units between the fronts: they must stay within the price of your cheapest unit of each other. Inferno gets 6 more gold a round than you.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
                 case "orcs-1":

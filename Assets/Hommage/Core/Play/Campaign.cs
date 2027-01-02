@@ -1210,6 +1210,9 @@ namespace Hommage.Core.Play
             m.Rules = r =>
             {
                 r.TwoFronts = true;
+                // a first number (the sim, 2 Jan, 200 games): with even gold you won 100% (Hard AI and Expert in your seat); Inferno
+                // +4 a round gave 65% / 93%, +6 gives 35% / 78%, +8 8% / 31%
+                r.SeatBonus = (round, seat) => seat == 1 ? 6 : 0;
                 r.BeforeFight = p => p.Index == 0 && p.SecondFront != null ? Fronts.Check(p.Army, p.SecondFront) : null;
             };
             Camp(m, 2, "Shieldbearer", "Flail Swinger", "Fire Mephit");
