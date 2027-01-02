@@ -132,6 +132,7 @@ namespace Hommage.Tools
                     case "--campaign-level": CampaignLevel = Next(); break;   // 2 Jan: every map's enemy at this level (Easy, Medium, Hard)
                     case "--campaign-trace": CampaignTrace = true; break;   // 2 Jan: one game per map, round by round
                     case "--campaign-you": CampaignYou = Next(); break;
+                    case "--orcs1-hire": Hommage.Core.Play.Campaign.Orcs1HireEveryTurn = true; break;   // 2 Jan: Grog hires a Guild mercenary every turn
                     case "--orcs3-cut": { var c = Next().Split(','); Hommage.Core.Play.Campaign.Orcs3GoldCut = (int.Parse(c[0]), int.Parse(c[1])); break; }   // 2 Jan: Orcs 3's enemy gold cut after round 6 and after round 10   // 2 Jan: your seat's AI: value (default, the Hard AI) or expert
                     case "--no-diag": NoDiag = true; break;   // 1 Jan: skip the main/bank printout after --retrain-main
                     case "--synergy-plans": Hommage.Core.AI.SearchAI.DefaultSynergyPlans = true; break;   // 1 Jan: the Expert with its synergy candidates
@@ -1194,7 +1195,7 @@ namespace Hommage.Tools
             IPlayerController YourAi() => CampaignYou == "expert" ? search() : new Hommage.Core.AI.ValueAI(values);
             string you = CampaignYou == "expert" ? "the Expert (search)" : "the value AI (Hard)";
             Console.WriteLine($"Campaign: {maps.Count} maps, {games} games each, {you} in your seat, seed {seed}" + (CampaignLevel != null ? $", every enemy {CampaignLevel}" : ""));
-            Console.WriteLine("map            | enemy    | you win | rounds | your points - theirs");
+            Console.WriteLine("map            | enemy    | you win | rounds | your points - theirs | enemy mercs a round, rounds with one");
             if (CampaignTrace)
             {
                 foreach (var m in maps)
@@ -1218,7 +1219,7 @@ namespace Hommage.Tools
             }
             foreach (var m in maps)
             {
-                int wins = 0, rounds = 0, mine = 0, theirs = 0;
+                int wins = 0, rounds = 0, mine = 0, theirs = 0, mercs = 0, mercRounds = 0;
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 System.Threading.Tasks.Parallel.For(0, games, i =>
                 {
@@ -1230,8 +1231,17 @@ namespace Hommage.Tools
                     System.Threading.Interlocked.Add(ref rounds, g.Round);
                     System.Threading.Interlocked.Add(ref mine, g.Players[0].Points);
                     System.Threading.Interlocked.Add(ref theirs, g.Players[1].Points);
+                    int hired = 0, withOne = 0;   // 2 Jan: the enemy's mercenaries (camp and Guild hires)
+                    foreach (var rec in g.History)
+                    {
+                        int n = rec.Actions[1]?.Count(a => a.Kind == TurnActionKind.Hire || a.Kind == TurnActionKind.GuildHire) ?? 0;
+                        hired += n;
+                        if (n > 0) withOne++;
+                    }
+                    System.Threading.Interlocked.Add(ref mercs, hired);
+                    System.Threading.Interlocked.Add(ref mercRounds, withOne);
                 });
-                Console.WriteLine($"{m.Id,-14} | {LevelOf(m),-8} | {100.0 * wins / games,6:0}% | {(double)rounds / games,6:0.0} | {(double)mine / games:0.0} - {(double)theirs / games:0.0}   ({sw.Elapsed.TotalSeconds:0}s)");
+                Console.WriteLine($"{m.Id,-14} | {LevelOf(m),-8} | {100.0 * wins / games,6:0}% | {(double)rounds / games,6:0.0} | {(double)mine / games:0.0} - {(double)theirs / games:0.0} | {(double)mercs / Math.Max(1, rounds):0.00}, {100.0 * mercRounds / Math.Max(1, rounds):0}%   ({sw.Elapsed.TotalSeconds:0}s)");
             }
             return 0;
         }

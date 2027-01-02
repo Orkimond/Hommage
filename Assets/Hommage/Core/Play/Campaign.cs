@@ -1367,6 +1367,13 @@ namespace Hommage.Core.Play
             m.YouStart = new SideStart { Extras = new[] { Extras.MercenaryGuild }, Units = new[] { "Grunt", "Grunt", "Hedge Witch" } };
             m.EnemyStart = new SideStart { Extras = new[] { Extras.MercenaryGuild }, Units = new[] { "Grunt", "Grunt", "Hedge Witch" } };
             m.Prefer = new[] { "Ogre", "Cave Troll" };   // campaign doc: grows its own tiers first, Ogres and then Trolls
+            // user, 2 Jan: if the AI doesn't already, it hires at least one mercenary from the Guild every turn (the dearest it can afford)
+            m.EnemyStep = turn =>
+            {
+                if (!Orcs1HireEveryTurn) return;
+                var hire = turn.LegalActions().Where(a => a.Kind == TurnActionKind.GuildHire && turn.CanApply(a)).OrderByDescending(a => a.Unit.Cost).FirstOrDefault();
+                if (hire != null) turn.Apply(hire);
+            };
             m.Rules = r =>
             {
                 // campaign doc + R7: one Guild row for both clans (the same draws; a hire leaves both rows), no slot markup;
@@ -1534,6 +1541,9 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.Defeat, "The Grafter", "Fertiliser. Lovely.");
             return m;
         }
+
+        /// <summary>Orcs 1 (user, 2 Jan): Grog hires at least one Guild mercenary every turn (on if the sim shows he doesn't by himself).</summary>
+        public static bool Orcs1HireEveryTurn;
 
         /// <summary>Orcs 3: the Undead's gold cut after round 6 and after round 10 (playtest, user 2 Jan: 1 and 2, to tune in the sim).</summary>
         public static (int early, int late) Orcs3GoldCut = (1, 2);
