@@ -270,7 +270,7 @@ namespace Hommage.Core.Play
                 Dungeon3(),
                 Fortress1(),
                 Fortress2(),
-                Map("Fortress", 3, "Two fronts", "Fortress", "Warlord Gorrak", "Inferno", "Gatewarden Azkal", "Inferno attacks on two fronts: split your army."),
+                Fortress3(),
                 Map("Inferno", 1, "Out of the earth", "Inferno", "Gatewarden Azkal", "Dungeon", "Tunneller Grix", "Rise from the deep, through Dungeon and the Undead."),
                 Map("Inferno", 2, "The outskirts", "Inferno", "Pyromancer Vesh", "Fortress", "Bogwitch Tazma", "Burn the outlands: Fortress and the Orcs."),
                 Map("Inferno", 3, "The grand finale", "Inferno", "Conductor Maleth", "Humans", "Arthur", "Civilisation itself: Humans, Elves and Mages together."),
@@ -1044,6 +1044,52 @@ namespace Hommage.Core.Play
 
         /// <summary>Fortress 2: fights an egg must survive to hatch (campaign plan: a first value).</summary>
         public const int EggFights = 3;
+
+        static CampaignMap Fortress3()
+        {
+            var m = Map("Fortress", 3, "Two fronts", "Fortress", "Warlord Gorrak", "Inferno", "Gatewarden Azkal",
+                "Inferno attacks from two sides at once. Split your army in two even halves: hold both fronts to score. First to 10.");
+            m.Built = true;
+            m.PointsToWin = 10;
+            m.StartRound = 7;   // head start 52 and 49 (Starting positions)
+            m.YouStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Units = new[] { "Gnoll", "Gnoll", "Lizardman", "Lizardman", "Serpent Fly", "Serpent Fly" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Imp", "Imp", "Imp", "Imp", "Gog", "Gog", "Houndmaster", "Houndmaster" } };
+            m.Rules = r =>
+            {
+                r.TwoFronts = true;
+                r.BeforeFight = p => p.Index == 0 && p.SecondFront != null ? Fronts.Check(p.Army, p.SecondFront) : null;
+            };
+            Camp(m, 2, "Shieldbearer", "Flail Swinger", "Fire Mephit");
+            Field(m, 3, "River Ford");
+            Items(m, 4, "Talisman of Resolve", "Tree of Plenty", "Talisman of Resolve");
+            Event(m, 5, AllTick);
+            Merchant(m, 6, "Smoke Bombs", "Golden Goose", "Caltrops");
+            Field(m, 7, "Cursed Ground");
+            Items(m, 8, "Scroll of Attack", "Mystic Watch", "Caltrops");
+            Event(m, 9, Sooner(2));
+            Camp(m, 10, "Dwarven Ballista", "Siege Breaker", "Witch Doctor");
+            Field(m, 11, "Open Plains");
+            Items(m, 12, "Holy Water", "Sun Banner", "Cornucopia");
+            Event(m, 13, BonusGold);
+            Merchant(m, 14, "Ironshield", "Watchtower", "Dragonbane");
+            Field(m, 15, "Mire");
+            Items(m, 16, "Getafixian Potion", "Great Attractor", "Golden Helm");
+            Event(m, 17, ClearanceDay);
+            Camp(m, 18, "Steel Golem", "Wyvern", "Medusa");
+            Event(m, 19, AllTick);
+            Items(m, 20, "Terracotta Army", "Shroud of Turin", "Shroud of Turin");
+
+            Say(m, StoryWhen.Intro, "Gatewarden Azkal", "The swamp folk guard one causeway well. How many do they guard at once, I wonder? My gates open east and west.");
+            Say(m, StoryWhen.Intro, "Warlord Gorrak", "Fire on both banks. Split the warband: every fight, half of us holds the east causeway and half the west.");
+            Say(m, StoryWhen.Intro, "Warlord Gorrak", "Hold both and they break. Lose both and the swamp is theirs. One each buys nobody anything. And keep the halves even: the Gatewarden hits the thin one.");
+            Say(m, StoryWhen.FirstWin, "Gatewarden Azkal", "Both fronts held? Then I will open more gates.");
+            Say(m, StoryWhen.FirstLoss, "Warlord Gorrak", "They broke through on both banks. Each front needs a wall and a blade: Gorgons in front, Flies and Hydras behind, on both sides.");
+            Say(m, StoryWhen.Round, "Gatewarden Azkal", "My Pit Fiends are through. Each one calls an Imp out of the fire, on both fronts.", 8);
+            Say(m, StoryWhen.Victory, "Gatewarden Azkal", "Keep your mud, then. The swamp was only the edge of it. The deep is rising everywhere.");
+            Say(m, StoryWhen.Victory, "Warlord Gorrak", "Let it rise. Send word to the Mages and the tunnel folk: the fire came for us too.");
+            Say(m, StoryWhen.Defeat, "Gatewarden Azkal", "Both banks burn. The swamp is ours, and the way north is open.");
+            return m;
+        }
 
         static CampaignMap Fortress2()
         {

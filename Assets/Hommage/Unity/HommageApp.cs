@@ -3048,7 +3048,8 @@ namespace Hommage.UnityUI
             if (yours)
             {
                 Ui.Label(col.transform, p.Army.Count == 0 ? "No units yet: everything you own fights." : $"{p.Army.Count} units · worth {p.ArmyValue} gold", 14, Ui.Muted);
-                ArmyGrid(col.transform, p.Army);
+                if (session.Game.Rules.Map?.TwoFronts ?? false) FrontsPanel(col.transform, p);   // Fortress 3
+                else ArmyGrid(col.transform, p.Army);
                 var taken = session.TakenThisTurn;
                 if (taken.Count > 0) Ui.Label(col.transform, "This turn: " + string.Join(", ", taken.Select(GameSession.Describe)), 13, Ui.Muted);
             }
@@ -3249,6 +3250,38 @@ namespace Hommage.UnityUI
                     Ui.Layout(label, prefH: 40 * Ui.TextScale, prefW: cell + 8);
                 }
             }
+        }
+
+        /// <summary>Fortress 3: your two fronts, with a button on each unit to move one to the other front.</summary>
+        void FrontsPanel(Transform parent, PlayerState p)
+        {
+            var (one, two) = Fronts.Split(p.Army, p.SecondFront);
+            int a = Fronts.Value(one), b = Fronts.Value(two), allowed = Fronts.Allowed(p.Army);
+            bool ok = Math.Abs(a - b) <= allowed;
+            Ui.Label(parent, $"Front 1: <b>{a}</b> gold · front 2: <b>{b}</b> gold · at most {allowed} apart  "
+                + (ok ? $"<color={Ui.AccentHex}>even enough</color>" : "<color=#e07070>too uneven</color>"), 15, Ui.Ink);
+            var area = Ui.Node("Fronts", parent);
+            Ui.Layout(area, flexH: 1, flexW: 1);
+            float scroll = 1;
+            var list = ScrollColumn(area, 6, ref scroll);
+            foreach (var (title, units, to) in new[] { ("Front 1", one, 2), ("Front 2", two, 1) })
+            {
+                Ui.Label(list.transform, $"<b>{title}</b>", 16, Ui.Accent);
+                if (units.Count == 0) Ui.Label(list.transform, $"<color={Ui.MutedHex}>Nobody: this front will fall.</color>", 14, Ui.Ink);
+                foreach (var g in units.GroupBy(u => u).OrderByDescending(g => g.Key.TierRank))
+                {
+                    var row = Ui.Row(list.transform, 6);
+                    row.childForceExpandWidth = false;
+                    row.childForceExpandHeight = false;
+                    Ui.Layout(row, prefH: Ui.Mobile ? 40 : 34, flexH: 0);
+                    Ui.Layout(Ui.Label(row.transform, $"{g.Count()}× <b>{g.Key.Name}</b>  <color={Ui.MutedHex}>{g.Key.Cost} gold each</color>", 14, Ui.Ink), flexW: 1);
+                    var u = g.Key;
+                    var move = Ui.Btn(row.transform, $"To front {to}", () => { session.MoveToFront(u, to); Render(); }, Ui.Raised, 14);
+                    Ui.Layout(move, prefW: 120, prefH: Ui.Mobile ? 38 : 32, flexW: 0);
+                }
+            }
+            var even = Ui.Btn(parent, "Even split", () => { session.SetFronts(null); Render(); }, Ui.Raised, 15);
+            Ui.Layout(even, prefH: 40 * Ui.TextScale, flexH: 0);
         }
 
         static string ArmyList(IReadOnlyList<UnitDef> army)

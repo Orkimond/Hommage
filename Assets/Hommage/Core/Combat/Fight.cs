@@ -18,6 +18,8 @@ namespace Hommage.Core.Combat
         public int Activations { get; internal set; }
         public int PointsA { get; internal set; }
         public int PointsB { get; internal set; }
+        /// <summary>Fortress 3 (two fronts): each front's outcome, or null for a single fight.</summary>
+        public FightOutcome[] FrontOutcomes { get; internal set; }
 
         public override string ToString() => $"{Outcome} ({Reason}) after {Activations} activations";
     }

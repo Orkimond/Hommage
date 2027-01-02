@@ -551,6 +551,55 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void TwoFronts_EvenHalves_EachFightsItsOwnBattle_HoldBothToScore()
+        {
+            // the campaign doc, Fortress 3: split in two even halves; hold both fronts (lose neither) and you score, lose both and
+            // they score, anything else is a draw; the halves must be within the price of the cheapest unit
+            var m = Campaign.Named("fortress-3");
+            Assert.That(m.Built, Is.True);
+            var army = new[] { T.Data.Unit("Gnoll"), T.Data.Unit("Gnoll"), T.Data.Unit("Lizardman"), T.Data.Unit("Lizardman"), T.Data.Unit("Serpent Fly"), T.Data.Unit("Serpent Fly") };
+            var (one, two) = Fronts.Even(army);
+            Assert.That((Fronts.Value(one), Fronts.Value(two)), Is.EqualTo((15, 15)), "your first split is even");
+            Assert.That(Fronts.Check(army, new System.Collections.Generic.Dictionary<string, int> { ["Serpent Fly"] = 2, ["Lizardman"] = 2 }), Is.Not.Null, "24 against 6");
+            Assert.That(Fronts.Check(army, new System.Collections.Generic.Dictionary<string, int> { ["Serpent Fly"] = 1, ["Lizardman"] = 1, ["Gnoll"] = 1 }), Is.Null);
+            Assert.That(Fronts.Allowed(new[] { T.Data.Unit("Hydra"), T.Data.Unit("Gnoll") }), Is.EqualTo(11 - 3), "the closest split there is");
+            FightResult R(FightOutcome o) { var f = new FightResult { Outcome = o }; return f; }
+            var (w, l, d) = (FightOutcome.AWins, FightOutcome.BWins, FightOutcome.Draw);
+            Assert.That(new[] { (w, w), (w, d), (w, l), (d, l), (l, l), (d, d) }.Select(x => Fronts.Combine(R(x.Item1), R(x.Item2)).Outcome),
+                Is.EqualTo(new[] { w, w, d, d, l, w }), "you hold a front you don't lose");
+            // a round: two fights, one point at most
+            var g = NewGame(m);
+            g.BeginRound();
+            var fight = g.BeginFight();
+            Assert.That(g.SecondFront, Is.Not.Null);
+            fight.Run();
+            g.EndRound();
+            var rec = g.History.Last();
+            Assert.That(rec.FightResult.FrontOutcomes.Length, Is.EqualTo(2));
+            Assert.That(g.Players[0].Points + g.Players[1].Points, Is.LessThanOrEqualTo(1));
+        }
+
+        [Test]
+        public void TwoFronts_YourSplitIsJournaled_AndTheSessionPlaysBothFronts()
+        {
+            var s = new GameSession(T.Data, new TrivialAI());
+            var m = Campaign.Named("fortress-3");
+            s.StartCampaign(m, 5, m.Opponent(new TrivialAI()));
+            s.MoveToFront(T.Data.Unit("Gnoll"), 2);
+            var you = s.Player(GameSession.You);
+            Assert.That(you.SecondFront, Is.Not.Null);
+            s.EndTurn();
+            Assert.That((s.Phase, s.Message), Is.EqualTo((SessionPhase.Buying, Fronts.Check(you.Army, you.SecondFront))), "too uneven to fight");
+            s.SetFronts(new System.Collections.Generic.Dictionary<string, int> { ["Serpent Fly"] = 1, ["Lizardman"] = 1, ["Gnoll"] = 1 });
+            s.EndTurn();
+            s.SkipFight();
+            Assert.That(s.Message, Does.StartWith("Front 1"));
+            var again = new GameSession(T.Data, new TrivialAI());
+            Assert.That(again.Replay(s.Journal.ToList(), m.Opponent(new TrivialAI())), Is.True);
+            Assert.That(again.StateHash(), Is.EqualTo(s.StateHash()), "the replay split the same way");
+        }
+
+        [Test]
         public void MapsOpen_InTheDocsOrder()
         {
             var won = new System.Collections.Generic.HashSet<string>();

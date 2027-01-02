@@ -55,6 +55,8 @@ namespace Hommage.Core.Economy
         public Func<double, int, int> SeatIncome;
         /// <summary>Why a player can't end their buy phase yet (Mages 1: a Golem part to choose), or null.</summary>
         public Func<PlayerState, string> BeforeFight;
+        /// <summary>Fortress 3: each army is split in two halves, and each half fights its own battle (see <see cref="Fronts"/>).</summary>
+        public bool TwoFronts;
         /// <summary>Round -> what the map sets that round.</summary>
         public readonly Dictionary<int, SetRound> Rounds = new Dictionary<int, SetRound>();
         /// <summary>Why an action is not allowed on this map (null: allowed).</summary>

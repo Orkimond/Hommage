@@ -88,6 +88,7 @@ namespace Hommage.Core.Play
                         case "act": Apply(Openings.Decode(Game.Players[You].Faction, line.Substring(4))); break;   // any action, by its opening-book code
                         case "auto": AutoBuy(); break;
                         case "item": ChooseItem(int.Parse(p[1])); break;
+                        case "fronts": SetFronts(DecodeFronts(line.Substring(7))); break;
                         case "end": EndTurn(); break;
                         case "step": StepFight(); break;
                         case "skip": SkipFight(); break;
@@ -427,6 +428,47 @@ namespace Hommage.Core.Play
             Notify();
         }
 
+        // ---------- Fortress 3: two fronts ----------
+
+        /// <summary>Your split for this round's two fronts (unit name -> copies on the second front), or null for the even split.</summary>
+        public void SetFronts(IReadOnlyDictionary<string, int> second)
+        {
+            if (Phase != SessionPhase.Buying || Game?.Rules.Map == null || !Game.Rules.Map.TwoFronts) return;
+            var you = Game.Players[Me];
+            you.SecondFront = second == null ? null : second.Where(kv => kv.Value > 0).ToDictionary(kv => kv.Key, kv => kv.Value);
+            Record("fronts|" + EncodeFronts(you.SecondFront));
+            Notify();
+        }
+
+        /// <summary>Moves one of your units to front 1 or 2 (starting from the even split if you haven't changed it).</summary>
+        public void MoveToFront(UnitDef unit, int front)
+        {
+            var you = Game?.Players[Me];
+            if (you == null) return;
+            var (_, two) = Fronts.Split(you.Army, you.SecondFront);
+            var counts = two.GroupBy(u => u.Name).ToDictionary(g => g.Key, g => g.Count());
+            counts.TryGetValue(unit.Name, out int n);
+            counts[unit.Name] = front == 2 ? Math.Min(you.Army.Count(u => u.Name == unit.Name), n + 1) : Math.Max(0, n - 1);
+            SetFronts(counts);
+        }
+
+        static string EncodeFronts(IReadOnlyDictionary<string, int> second) =>
+            second == null ? "" : string.Join(";", second.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + kv.Value));
+
+        static Dictionary<string, int> DecodeFronts(string s) => s.Length == 0 ? null
+            : s.Split(';').Select(x => x.Split('=')).ToDictionary(x => x[0], x => int.Parse(x[1]));
+
+        /// <summary>After the first front: on to the second (true), or nothing left (false).</summary>
+        bool NextFront()
+        {
+            var second = Game.SecondFront;
+            if (second == null || Fight == second || second.IsOver) return false;
+            string first = Fight.Result.Outcome == FightOutcome.Draw ? "a draw" : (Fight.Result.Outcome == FightOutcome.AWins) == (Me == 0) ? "you held it" : "it broke";
+            Fight = second;
+            Message = $"The first front is over: {first}. Now the second front.";
+            return true;
+        }
+
         // ---------- fight ----------
 
         /// <summary>Plays one activation. Returns false when there is nothing left to play.</summary>
@@ -435,7 +477,7 @@ namespace Hommage.Core.Play
             if (Phase != SessionPhase.Fighting) return false;
             Record("step");
             Fight.Step();
-            if (Fight.IsOver) FinishFight();
+            if (Fight.IsOver && !NextFront()) FinishFight();
             Notify();
             return true;
         }
@@ -445,6 +487,7 @@ namespace Hommage.Core.Play
             if (Phase != SessionPhase.Fighting) return;
             Record("skip");
             while (!Fight.IsOver) Fight.Step();
+            if (NextFront()) while (!Fight.IsOver) Fight.Step();   // Fortress 3: both fronts
             FinishFight();
             Notify();
         }
@@ -452,9 +495,14 @@ namespace Hommage.Core.Play
         void FinishFight()
         {
             Game.EndRound();
-            var r = Fight.Result;
+            var r = Game.History.Count > 0 ? Game.History[Game.History.Count - 1].FightResult : Fight.Result;   // Fortress 3: both fronts together
             int o = Outcome(r);
             string what = o == 0 ? "Draw: nobody scores" : o > 0 ? "You win the fight: +1 point" : $"You lose the fight: {(Online ? OpponentName : "the opponent")} scores";
+            if (r.FrontOutcomes != null)
+            {
+                string Front(FightOutcome f) => Fronts.Held(f, Me) ? (f == FightOutcome.Draw ? "held (a draw)" : "held") : "lost";
+                what = $"Front 1 {Front(r.FrontOutcomes[0])}, front 2 {Front(r.FrontOutcomes[1])}. " + (o == 0 ? "Nobody scores" : o > 0 ? "Both held: +1 point" : "Both lost: Inferno scores");
+            }
             Message = $"{what}. Score {Game.Players[Me].Points}–{Game.Players[Them].Points}.";
             Phase = Game.IsOver ? SessionPhase.GameOver : SessionPhase.FightOver;
             if (Online)

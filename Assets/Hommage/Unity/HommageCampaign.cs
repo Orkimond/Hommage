@@ -163,6 +163,10 @@ namespace Hommage.UnityUI
                     lessons.Add(new Tip("l:dawn", "Until dawn", $"Each fight is a night: it lasts a set number of turns ({Campaign.NightTurns(session.Round)} this round; the Calendar shows the coming nights). If any of your units is still standing at dawn, you win the fight. The Undead horde never runs out: wipe it out and it comes again. Stay alive rather than chase kills.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
+                case "fortress-3":
+                    lessons.Add(new Tip("l:fronts", "Two fronts", "Before each fight your army is split in two halves, and each half fights its own battle against half of Inferno's. Hold both fronts (lose neither) and you score; lose both and Inferno scores; one each is a draw. The halves start even by gold value. Open Your army to move units between the fronts: they must stay within the price of your cheapest unit of each other.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
                 case "orcs-1":
                     lessons.Add(new Tip("l:guild", "One Guild, two clans", "Both clans hire from the same Mercenary Guild row: you choose first, and whatever you hire is gone from Grog's row too. On this map the Guild's places cost no extra. At the camps, Grog gets the mercenary you leave. Your own pools grow a round slower than usual.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);

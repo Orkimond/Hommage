@@ -34,6 +34,8 @@ namespace Hommage.Core.Economy
         public FightResult FightResult { get; internal set; }
         /// <summary>The fight itself (event log); null when GameRules.KeepFights is off.</summary>
         public Fight Fight { get; internal set; }
+        /// <summary>Fortress 3: the second front's fight, when GameRules.KeepFights is on.</summary>
+        public Fight SecondFight { get; internal set; }
         public int[] PointsAfter { get; } = new int[2];
     }
 
@@ -310,6 +312,7 @@ namespace Hommage.Core.Economy
             foreach (var p in players)
             {
                 p.Round = Round;
+                p.SecondFront = null;   // Fortress 3: each round starts from the even split
                 int income = map != null ? map.Income(Rules, Round, p.Index) : current.Income;
                 p.RoundIncome = income;
                 p.OpenSelling(SellEvent.None);
@@ -462,6 +465,27 @@ namespace Hommage.Core.Economy
             var armyB = players[1].FightArmy();
             var bonuses = new[] { WithFresh(0, BonusFor(players[0], ActiveModifier, ActiveBattlefield)), WithFresh(1, BonusFor(players[1], ActiveModifier, ActiveBattlefield)) };
             for (int i = 0; i < 2; i++) if (curseLeft[i] > 0) bonuses[i].Cast(0, 1, 3);   // Witch's Hut test
+            secondFront = null;
+            replay2 = null;
+            if (Rules.Map?.TwoFronts ?? false)   // Fortress 3: each half fights its own battle, the first front and then the second
+            {
+                var halves = new (List<UnitDef> one, List<UnitDef> two)[2];
+                for (int i = 0; i < 2; i++)
+                {
+                    var p = players[i];
+                    var (one, two) = Fronts.Split(p.Army, p.SecondFront);
+                    halves[i] = (one.Select(p.FightDef).ToList(), two.Select(p.FightDef).ToList());
+                }
+                armyA = halves[0].one;
+                armyB = halves[1].one;
+                var bonuses2 = bonuses.Select(b => b?.Clone()).ToArray();
+                ulong seed2 = Rng.NextULong();
+                int first2 = current.FirstSide, cap2 = Rules.FightActivationCap;
+                var a2 = halves[0].two;
+                var b2 = halves[1].two;
+                if (!lookahead) { var rb = bonuses2.Select(b => b?.Clone()).ToArray(); replay2 = () => new Fight(a2.ToList(), b2.ToList(), first2, new SeededRng(seed2), cap2, bonuses: rb.Select(b => b?.Clone()).ToArray()); }
+                secondFront = new Fight(a2, b2, first2, new SeededRng(seed2), cap2, bonuses: bonuses2, recordEvents: !lookahead);
+            }
             if (!lookahead)   // 30 Dec: an AI's look-ahead is never replayed, and nobody reads its fights' logs
             {
                 // what a replay needs, taken before the fight uses any of it
@@ -474,7 +498,14 @@ namespace Hommage.Core.Economy
             return currentFight;
         }
 
-        Func<Fight> replay;
+        Func<Fight> replay, replay2;
+        Fight secondFront;
+
+        /// <summary>Fortress 3: this round's second front (played after the first), or null.</summary>
+        public Fight SecondFront => secondFront;
+
+        /// <summary>Fortress 3: the latest second front again from its start (null if the round had one front).</summary>
+        public Fight ReplaySecondFront() => replay2?.Invoke();
 
         /// <summary>
         /// The latest fight again from its start, identical (user, 26 Dec: Replay fight): same cards, order, bonuses and
@@ -490,12 +521,16 @@ namespace Hommage.Core.Economy
             if (currentFight == null || !currentFight.IsOver) throw new InvalidOperationException("The fight is not finished");
             var rec = current;
             var fight = currentFight;
+            var front2 = secondFront;
+            if (front2 != null && !front2.IsOver) front2.Run();   // the sim plays the second front straight after the first
             current = null;
             currentFight = null;
+            secondFront = null;
             turns = null;
             roundStart = null;
 
-            rec.FightResult = fight.Result;
+            rec.FightResult = front2 == null ? fight.Result : Fronts.Combine(fight.Result, front2.Result);
+            var fights = front2 == null ? new[] { fight } : new[] { fight, front2 };
             {   // Inferno (30 Dec): fight lengths by pairing, to see whether summons make fights run long
                 var key = string.CompareOrdinal(players[0].Faction.Name, players[1].Faction.Name) <= 0
                     ? players[0].Faction.Name + "-" + players[1].Faction.Name : players[1].Faction.Name + "-" + players[0].Faction.Name;
@@ -504,18 +539,22 @@ namespace Hommage.Core.Economy
                 System.Threading.Interlocked.Add(ref arr[1], fight.Result.Activations);
                 if (fight.Result.Reason == FightEndReason.ActivationCap) System.Threading.Interlocked.Increment(ref arr[2]);
             }
-            if (Rules.KeepFights) rec.Fight = fight;
-            int deaths = fight.Deaths[0] + fight.Deaths[1];
+            if (Rules.KeepFights) { rec.Fight = fight; rec.SecondFight = front2; }
             for (int i = 0; i < players.Length; i++)
             {
-                int corpses = Rules.Corpses == CorpseSource.Enemy ? fight.Deaths[1 - i] : Rules.Corpses == CorpseSource.All ? deaths : fight.Deaths[i];
-                players[i].AddCorpses(Rules.Map?.Corpses?.Invoke(players[i], corpses) ?? corpses);   // a campaign map may change it (Undead 3)
-                Rules.Map?.AfterFightSeen?.Invoke(players[i], fight);
-                players[i].AddHarvest(fight.Deaths[1 - i]);   // Organ Harvester (26 Dec)
-                players[i].AfterFight(fight, Rng);            // the Tree of Learning (Elves), the Scar Pit (Fortress)
+                foreach (var f in fights)   // Fortress 3: each front is a fight of its own for these
+                {
+                    int deaths = f.Deaths[0] + f.Deaths[1];
+                    int corpses = Rules.Corpses == CorpseSource.Enemy ? f.Deaths[1 - i] : Rules.Corpses == CorpseSource.All ? deaths : f.Deaths[i];
+                    players[i].AddCorpses(Rules.Map?.Corpses?.Invoke(players[i], corpses) ?? corpses);   // a campaign map may change it (Undead 3)
+                    Rules.Map?.AfterFightSeen?.Invoke(players[i], f);
+                    players[i].AddHarvest(f.Deaths[1 - i]);   // Organ Harvester (26 Dec)
+                    players[i].AfterFight(f, Rng);            // the Tree of Learning (Elves), the Scar Pit (Fortress)
+                }
                 if (Rules.Map?.AfterFight != null)   // a campaign map (Orcs 2: gold for wins)
                 {
-                    int outcome = fight.Result.Outcome == Combat.FightOutcome.Draw ? 0 : (fight.Result.Outcome == Combat.FightOutcome.AWins) == (i == 0) ? 1 : -1;
+                    var res = rec.FightResult;
+                    int outcome = res.Outcome == Combat.FightOutcome.Draw ? 0 : (res.Outcome == Combat.FightOutcome.AWins) == (i == 0) ? 1 : -1;
                     Rules.Map.AfterFight(players[i], outcome, Round);
                 }
                 players[i].EndOfRound();

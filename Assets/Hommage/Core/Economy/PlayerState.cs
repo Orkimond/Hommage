@@ -231,6 +231,10 @@ namespace Hommage.Core.Economy
 
         /// <summary>A campaign map's counter for this player (Orcs 2: the win streak; Undead 3: the parts, as bits).</summary>
         public int MapCounter { get; internal set; }
+        /// <summary>Fortress 3, two fronts: the player's own split this round (unit name -> copies on the second front), or null
+        /// for the even split. It goes back to the even split at the start of every round.</summary>
+        public Dictionary<string, int> SecondFront { get; internal set; }
+
         /// <summary>A second campaign counter (Orcs 2: 1 = the vaults are emptied for this round's army, 2 = done).</summary>
         public int MapCounter2 { get; internal set; }
 
