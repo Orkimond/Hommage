@@ -1255,7 +1255,10 @@ namespace Hommage.Tools
                         var pick = swarm.OrderByDescending(a => p.HasBuilding(int.Parse(a.Id.Substring(5))) ? int.Parse(a.Id.Substring(5)) : 0).First();
                         if (turn.CanApply(TurnAction.Map(pick.Id))) turn.Apply(TurnAction.Map(pick.Id));
                     }
-                    foreach (var a in map.Actions.Where(a => a.Seat == p.Index && !a.Id.StartsWith("swarm") && a.Blocked(p) == null).ToList())
+                    // Inferno 2: burn the highest-tier building either enemy has (the main enemy first on a tie)
+                    var burn = map.Actions.Where(a => a.Seat == p.Index && a.Id.StartsWith("burn") && a.Blocked(p) == null).OrderByDescending(a => a.Id[5]).ThenBy(a => a.Id[4]).FirstOrDefault();
+                    if (burn != null && turn.CanApply(TurnAction.Map(burn.Id))) turn.Apply(TurnAction.Map(burn.Id));
+                    foreach (var a in map.Actions.Where(a => a.Seat == p.Index && !a.Id.StartsWith("swarm") && !a.Id.StartsWith("burn") && a.Blocked(p) == null).ToList())
                     {
                         var act = TurnAction.Map(a.Id);
                         if (!turn.CanApply(act)) continue;

@@ -169,6 +169,11 @@ namespace Hommage.UnityUI
                     lessons.Add(new Tip("l:swarm", "The swarm", "Your pools don't grow by themselves here. Each round, choose one tier in the Build screen: the swarm adds ticks to its pool, 5 at first and 1 fewer each time you choose that tier (at least 1). A unit is 2 ticks at tier 1, 3 at tier 2, up to 6 at tier 5, and it waits in the pool until you have the building. You also get 1.5 times the usual gold.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
+                case "inferno-2":
+                    lessons.Add(new Tip("l:allies", "Two enemies, one fight", "Fortress and the Orcs each build their own army from their own city. At the fight their decks are shuffled together into one, which plays one card a turn against yours. Each one's buildings, hero and items only help its own units.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:burn", "Scorched earth", "After every fight, win or lose, burn one of their buildings: tap a Burn tile in the Build screen (the fight waits for it). They keep their units and can rebuild it at full price, but its pool stops growing until they do.", () => Buying && session.Round == 2));
+                    lessons.AddRange(strategy);
+                    break;
                 case "fortress-3":
                     lessons.Add(new Tip("l:fronts", "Two fronts", "Before each fight your army is split in two halves, and each half fights its own battle against half of Inferno's. Hold both fronts (lose neither) and you score; lose both and Inferno scores; one each is a draw. The halves start even by gold value. Open Your army to move units between the fronts: they must stay within the price of your cheapest unit of each other.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);

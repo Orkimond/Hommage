@@ -114,6 +114,7 @@ namespace Hommage.Core.Economy
                     allies[seat].Add(ally);
                     allyControllers[seat].Add(spec.Controller ?? throw new ArgumentNullException(nameof(alliesOf)));
                 }
+            foreach (var p in Everyone) p.RivalAllies = allies[1 - p.Index];   // Inferno 2 burns either enemy's buildings
             if (StartItemsRound <= 1) GiveStartItems();
             if (Rules.Map?.Setup != null) foreach (var p in Everyone) Rules.Map.Setup(p);   // a campaign map's starting positions
         }
@@ -155,6 +156,7 @@ namespace Hommage.Core.Economy
                     allies[seat].Add(c);
                     allyControllers[seat].Add(from.allyControllers[seat][k]);
                 }
+            foreach (var p in Everyone) p.RivalAllies = allies[1 - p.Index];
             controllers = new IPlayerController[2];
             controllers[me] = myController;
             controllers[opp] = opponentController;

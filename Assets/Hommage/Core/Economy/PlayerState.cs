@@ -252,6 +252,23 @@ namespace Hommage.Core.Economy
             if (units > 0) { pool[tier] += units; Gained(tier, units, "the swarm"); }
         }
 
+        /// <summary>Campaign, Inferno maps: the rival seat's allies (set by the game), e.g. for Inferno 2's burning.</summary>
+        public IReadOnlyList<PlayerState> RivalAllies { get; internal set; } = Array.Empty<PlayerState>();
+
+        /// <summary>Inferno 2 (campaign doc): a tier's building (and its upgrade building) burns down. Units stay; the pool is
+        /// kept and stops growing until it is rebuilt at full price, which brings no new units.</summary>
+        internal void BurnBuilding(int tier)
+        {
+            if (!InRange(tier) || !building[tier]) return;
+            building[tier] = false;
+            upgradeBuilding[tier] = false;
+            MapInts[13] |= 1 << tier;
+            fightDefs.Clear();
+        }
+
+        /// <summary>Inferno 2: whether this tier's building was burnt and not yet rebuilt.</summary>
+        public bool Burnt(int tier) => (MapInts[13] & (1 << tier)) != 0;
+
         /// <summary>Campaign, Inferno maps: 0 for a seat's own player, 1 and up for its allies (their own cities and AIs).</summary>
         public int AllyNumber { get; internal set; }
 
@@ -1118,7 +1135,8 @@ namespace Hommage.Core.Economy
                     building[a.Tier] = true;
                     builtRound[a.Tier] = round;
                     if (!earlyGrowth[a.Tier]) growthStart[a.Tier] = round;
-                    int fresh = a.Tier == Faction.Lines[0].Tier ? rules.Tier1StartingPool : rules.NewBuildingPool;
+                    int fresh = Burnt(a.Tier) ? 0 : a.Tier == Faction.Lines[0].Tier ? rules.Tier1StartingPool : rules.NewBuildingPool;   // Inferno 2: a rebuild brings none
+                    MapInts[13] &= ~(1 << a.Tier);
                     pool[a.Tier] += fresh;
                     Gained(a.Tier, fresh, "new building");
                     break;

@@ -295,7 +295,7 @@ namespace Hommage.Core.Play
                 Fortress2(),
                 Fortress3(),
                 Inferno1(),
-                Map("Inferno", 2, "The outskirts", "Inferno", "Pyromancer Vesh", "Fortress", "Bogwitch Tazma", "Burn the outlands: Fortress and the Orcs."),
+                Inferno2(),
                 Map("Inferno", 3, "The grand finale", "Inferno", "Conductor Maleth", "Humans", "Arthur", "Civilisation itself: Humans, Elves and Mages together."),
             };
             return list;
@@ -1130,6 +1130,71 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.Victory, "Gatewarden Azkal", "The deep is ours. Now the surface: the swamp folk and the Orc clans live at its edge.");
             Say(m, StoryWhen.Victory, "Tunneller Grix", "Go, then. Go up. The sun will find you soon enough.");
             Say(m, StoryWhen.Defeat, "Tunneller Grix", "Back into the dark with you, and stay there.");
+            return m;
+        }
+
+        static CampaignMap Inferno2()
+        {
+            var m = Map("Inferno", 2, "The outskirts", "Inferno", "Pyromancer Vesh", "Fortress", "Bogwitch Tazma",
+                "Fortress and the Orcs together, at the edge of civilisation. After every fight you burn one of their buildings. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 6;   // head start 37, them 68 together (Starting positions)
+            m.YouStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Imp", "Imp", "Imp", "Imp", "Gog", "Houndmaster" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Extras = new[] { Extras.ScarPit }, Units = new[] { "Gnoll", "Gnoll" } };
+            m.Allies.Add(new CampaignMap.AllySpec { Faction = "Orcs", Hero = "Bob", Start = new SideStart { Buildings = new[] { 2, 3, 4 }, Units = new[] { "Grunt", "Grunt" } } });
+            m.EnemySpend = 0.85;   // plenty of buildings and few units; each keeps a little gold back
+            string[] enemies = { "Fortress", "Orcs" };
+            PlayerState Target(PlayerState you, int k) => k == 0 ? you.Rival : k <= you.RivalAllies.Count ? you.RivalAllies[k - 1] : null;
+            m.Rules = r =>
+            {
+                // scorched earth: after every fight, win or lose, you burn one of their buildings (MapInts[12]: a burn to make)
+                r.AfterFight = (p, outcome, round) => { if (p.Index == 0 && p.AllyNumber == 0) p.MapInts[12] = 1; };
+                r.BeforeFight = p => p.Index == 0 && p.MapInts[12] > 0 && Enumerable.Range(0, 2).Any(k => Target(p, k) is PlayerState t && t.Tiers.Any(t.HasBuilding))
+                    ? "Burn one of their buildings first: tap one of the Burn tiles in the Build screen." : null;
+                for (int k = 0; k < enemies.Length; k++)
+                    for (int tier = 1; tier <= 5; tier++)
+                    {
+                        int kk = k, t = tier;
+                        r.Actions.Add(new MapAction
+                        {
+                            Id = $"burn{kk}{t}", Seat = 0, Label = $"Burn: {enemies[kk]} tier {t}", Art = "BuildingArt/Inferno Unique",
+                            Description = $"Burn down the {enemies[kk]} tier {t} building (and its upgrade building). They keep their units, and can rebuild it at full price; its pool stops growing until they do.",
+                            Blocked = p => p.MapInts[12] <= 0 ? "burn one after each fight" : Target(p, kk) is PlayerState e && e.HasBuilding(t) ? null : "not built",
+                            Apply = (p, round) => { Target(p, kk)?.BurnBuilding(t); p.MapInts[12] = 0; },
+                        });
+                    }
+            };
+            Camp(m, 2, "Fire Mephit", "Gargoyle", "Hedge Witch");
+            AllyCamp(m, 2, 1, "Nomad Outriders");
+            Field(m, 3, "Marsh");
+            Items(m, 4, "Tree of Plenty", "Golden Compass", "Hexing Charm");
+            AllyItems(m, 4, 1, "Golden Compass");
+            Event(m, 5, Sooner(2));
+            Merchant(m, 6, "Golden Goose", "Scroll of Attack", "Talisman of Resolve");
+            Field(m, 7, "Old Forest");
+            Items(m, 8, "Dragonbane", "Mystic Watch", "Elven Bread");
+            AllyItems(m, 8, 1, "Gold Pile");
+            Event(m, 9, Loses(3));
+            Camp(m, 10, "Plague Bearer", "Witch Doctor", "Basilisk");
+            AllyCamp(m, 10, 1, "Siege Breaker");
+            Field(m, 11, "Open Plains");
+            Items(m, 12, "Gold Pouch", "Cornucopia", "Amulet of Warding");
+            AllyItems(m, 12, 1, "Gold Pouch");
+            Event(m, 13, Loses(4));
+            Merchant(m, 14, "Tower Shield", "Great Attractor", "Golden Fleece");
+            Field(m, 15, "Narrow Pass");
+
+            Say(m, StoryWhen.Intro, "Pyromancer Vesh", "The surface, at last. The swamp folk and the Orc clans live out here on the edges, where nobody will come to help them.");
+            Say(m, StoryWhen.Intro, "Bogwitch Tazma", "Bob! The fire-witch is out of the ground. Your clans, my swamp: together, or we both burn.");
+            Say(m, StoryWhen.Intro, "Bob", "Bob rebuilds anything! Burn it, Bob builds it again. Cheaper, too.");
+            Say(m, StoryWhen.Intro, "Pyromancer Vesh", "Then I'll burn faster than he builds. After every fight, one of their buildings goes up in flames. Its pool stays, but it stops growing until they rebuild.");
+            Say(m, StoryWhen.FirstWin, "Bogwitch Tazma", "The mud holds. Keep the gates shut, Bob!");
+            Say(m, StoryWhen.FirstLoss, "Pyromancer Vesh", "Burn what they are about to use: a building whose pool is full, or the one their best units come from.");
+            Say(m, StoryWhen.Round, "Bob", "Bob's riders don't need buildings! Bob's riders need something to hit!", 7);
+            Say(m, StoryWhen.Victory, "Pyromancer Vesh", "The edges are ash. Now the heart of it: the duke, the Silverwood and the Mages' towers.");
+            Say(m, StoryWhen.Victory, "Bogwitch Tazma", "Run, Bob. Warn the duke. The fire is coming for all of them.");
+            Say(m, StoryWhen.Defeat, "Bob", "Told you! Bob always builds it back!");
             return m;
         }
 

@@ -643,6 +643,33 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void TheOutskirts_AfterEveryFightYouBurnABuilding_ItsPoolWaitsForTheRebuild()
+        {
+            // campaign doc, Inferno 2: Fortress and the Orcs; after every fight you burn one building of either; they keep their
+            // units and can rebuild it at full price; its pool is kept and grows again once it is rebuilt
+            var m = Campaign.Named("inferno-2");
+            var g = NewGame(m);
+            var (you, tazma) = (g.Players[0], g.Players[1]);
+            var bob = g.AlliesOf(1).Single();
+            Assert.That((bob.Faction.Name, bob.HasBuilding(4), tazma.HasExtra(Extras.ScarPit)), Is.EqualTo(("Orcs", true, true)));
+            g.BeginRound();
+            Assert.That(g.Rules.Map.BeforeFight(you), Is.Null, "nothing to burn before the first fight");
+            g.BeginFight().Run();
+            g.EndRound();
+            g.BeginRound();
+            Assert.That(g.Rules.Map.BeforeFight(you), Is.Not.Null, "a building to burn first");
+            int pool = bob.Pool(4), units = bob.Army.Count;
+            g.BuyTurn(0).Apply(TurnAction.Map("burn14"));   // the Orcs' tier 4
+            Assert.That((bob.HasBuilding(4), bob.Pool(4), bob.Army.Count, g.Rules.Map.BeforeFight(you)), Is.EqualTo((false, pool, units, (string)null)));
+            Assert.That(g.BuyTurn(0).CanApply(TurnAction.Map("burn03")), Is.False, "one a fight");
+            for (int r = 0; r < 6; r++) { g.RunController(1); g.BeginFight().Run(); g.EndRound(); g.BeginRound(); }   // Bob sits still (his AI would rebuild)
+            Assert.That(bob.Pool(4), Is.EqualTo(pool), "no growth while it is burnt");
+            bob.Gold += 100;
+            bob.Apply(TurnAction.Build(4), g.Round);
+            Assert.That((bob.HasBuilding(4), bob.Pool(4)), Is.EqualTo((true, pool)), "rebuilt: no new units, and it grows again from here");
+        }
+
+        [Test]
         public void MapsOpen_InTheDocsOrder()
         {
             var won = new System.Collections.Generic.HashSet<string>();
