@@ -131,7 +131,8 @@ namespace Hommage.Tools
                     case "--campaign": CampaignMaps = Next(); break;   // 2 Jan: play the campaign's built maps (an id, or all)
                     case "--campaign-level": CampaignLevel = Next(); break;   // 2 Jan: every map's enemy at this level (Easy, Medium, Hard)
                     case "--campaign-trace": CampaignTrace = true; break;   // 2 Jan: one game per map, round by round
-                    case "--campaign-you": CampaignYou = Next(); break;   // 2 Jan: your seat's AI: value (default, the Hard AI) or expert
+                    case "--campaign-you": CampaignYou = Next(); break;
+                    case "--orcs3-cut": { var c = Next().Split(','); Hommage.Core.Play.Campaign.Orcs3GoldCut = (int.Parse(c[0]), int.Parse(c[1])); break; }   // 2 Jan: Orcs 3's enemy gold cut after round 6 and after round 10   // 2 Jan: your seat's AI: value (default, the Hard AI) or expert
                     case "--no-diag": NoDiag = true; break;   // 1 Jan: skip the main/bank printout after --retrain-main
                     case "--synergy-plans": Hommage.Core.AI.SearchAI.DefaultSynergyPlans = true; break;   // 1 Jan: the Expert with its synergy candidates
                     case "--no-synergy-inputs": Hommage.Core.AI.NeuralBrain.SynergyInputs = false; break;   // 1 Jan: the network without its synergy inputs
