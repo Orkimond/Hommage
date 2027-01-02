@@ -1542,8 +1542,9 @@ namespace Hommage.Core.Play
             return m;
         }
 
-        /// <summary>Orcs 1 (user, 2 Jan): Grog hires at least one Guild mercenary every turn (on if the sim shows he doesn't by himself).</summary>
-        public static bool Orcs1HireEveryTurn;
+        /// <summary>Orcs 1 (user, 2 Jan): Grog hires at least one Guild mercenary every turn. On: by himself he hired one in only
+        /// about 40% of rounds (the sim, 200 games; 96% with this).</summary>
+        public static bool Orcs1HireEveryTurn = true;
 
         /// <summary>Orcs 3: the Undead's gold cut after round 6 and after round 10 (playtest, user 2 Jan: 1 and 2, to tune in the sim).</summary>
         public static (int early, int late) Orcs3GoldCut = (1, 2);

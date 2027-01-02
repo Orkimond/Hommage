@@ -179,7 +179,7 @@ namespace Hommage.UnityUI
                     lessons.AddRange(strategy);
                     break;
                 case "orcs-1":
-                    lessons.Add(new Tip("l:guild", "One Guild, two clans", "Both clans hire from the same Mercenary Guild row: you choose first, and whatever you hire is gone from Grog's row too. On this map the Guild's places cost no extra. At the camps, Grog gets the mercenary you leave. Your own pools grow a round slower than usual.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:guild", "One Guild, two clans", "Both clans hire from the same Mercenary Guild row: you choose first, and whatever you hire is gone from Grog's row too. On this map the Guild's places cost no extra. At the camps, Grog gets the mercenary you leave, and he hires at least one from the Guild every turn. Your own pools grow a round slower than usual.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
                 case "orcs-2":
