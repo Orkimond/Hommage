@@ -1252,13 +1252,20 @@ namespace Hommage.Core.Combat
             }
 
             // Half-Ranged: the first unit from the front it can kill, skipping Ranged units (Flying allowed since 19 Dec).
+            // Scorch (user, 2 Jan; the Devil line): its Scorch counts against a burning enemy when it looks for a kill, and when
+            // it can't kill it attacks the enemy it would deal the most damage to (nearest the front on a tie).
             if (half)
             {
+                FightUnit most = null;
+                int mostDamage = -1;
                 foreach (var e in enemies)
                 {
                     if (e.Def.Ranged) continue;
-                    if (CombatMath.Damage(a, e.Def, a.Attack, e.ArmorLoss) >= e.Health) return e;
+                    int dmg = CombatMath.Damage(a, e.Def, a.Attack + (e.Burn > 0 ? a.Scorch : 0), e.ArmorLoss);
+                    if (dmg >= e.Health) return e;
+                    if (a.Scorch > 0 && dmg > mostDamage) { most = e; mostDamage = dmg; }
                 }
+                if (most != null) return most;
             }
 
             var front = enemies[0];

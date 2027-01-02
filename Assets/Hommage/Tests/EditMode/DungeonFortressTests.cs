@@ -28,8 +28,8 @@ namespace Hommage.Core.Tests
                 Assert.That((FactionBuildings.Cost(new GameRules(), f, 1), FactionBuildings.Cost(new GameRules(), f, 2)), Is.EqualTo((f.Name == "Fortress" ? 11 : 10, 16)));   // 2 Jan (user): Fortress Pairing I 11
             }
             var rules = new GameRules { UseExtraBuildings = true, UseFactionEconomy = true };
-            Assert.That(Extras.For("Dungeon", rules).Select(e => e.Name), Is.SupersetOf(new[] { "Tunnels", "Tunnels II", "Den of Thieves" }));
-            Assert.That(Extras.For("Fortress", rules).Select(e => e.Name), Is.SupersetOf(new[] { "Scar Pit", "Toll Causeway" }));
+            Assert.That(Extras.For("Dungeon", rules).Select(e => e.Name), Is.SupersetOf(new[] { "Tunnels", "Tunnels II", "Bank" }));   // 2 Jan (user): the Bank
+            Assert.That(Extras.For("Fortress", rules).Select(e => e.Name), Is.SupersetOf(new[] { "Scar Pit", "Den of Thieves" }));     // and the Den of Thieves
             Assert.That(T.Data.Unit("Harpy Hag").Steal, Is.EqualTo(1));
             Assert.That(T.Data.Unit("Chaos Hydra").Regenerate, Is.EqualTo(1));
             Assert.That(T.Data.Unit("Minotaur King").Rearguard, Is.EqualTo(2));
@@ -42,17 +42,47 @@ namespace Hommage.Core.Tests
         public void DenOfThieves_StolenPlans_TwoLessIfTheRivalHasIt_AlsoInTheAIsTrialCopies()
         {
             // 1 Jan: the AI plans on clones of the player; a clone without the rival priced the T5 building at 14 instead of 12
-            var g = new Game(T.Data.Faction("Dungeon"), T.Data.Faction("Orcs"), new PassController(), new PassController(),
+            var g = new Game(T.Data.Faction("Fortress"), T.Data.Faction("Orcs"), new PassController(), new PassController(),   // Fortress's since 2 Jan
                 new GameRules { StartingGold = 100, UseExtraBuildings = true, UseFactionBuildings = true, KeepFights = false }, new SeededRng(7));
             g.BeginRound();
-            var dungeon = g.Players[0];
+            var fortress = g.Players[0];
             var orcs = g.Players[1];
-            int full = dungeon.BuildCost(2, false);
-            dungeon.Apply(TurnAction.BuildExtra(Extras.DenOfThieves), 1);
-            Assert.That(dungeon.BuildCost(2, false), Is.EqualTo(full), "the rival has no T2 building yet");
+            int full = fortress.BuildCost(2, false);
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.DenOfThieves)), Is.True);
+            Assert.That(fortress.BuildCost(2, false), Is.EqualTo(full), "the rival has no T2 building yet");
             orcs.Apply(TurnAction.Build(2), 1);
-            Assert.That(dungeon.BuildCost(2, false), Is.EqualTo(full - 2));
-            Assert.That(dungeon.Clone(g.Rules).BuildCost(2, false), Is.EqualTo(full - 2), "a trial copy prices it the same");
+            Assert.That(fortress.BuildCost(2, false), Is.EqualTo(full - 2));
+            Assert.That(fortress.Clone(g.Rules).BuildCost(2, false), Is.EqualTo(full - 2), "a trial copy prices it the same");
+        }
+
+        [Test]
+        public void EconomyBuildings_Rotated_DungeonBank_FortressDenOfThieves_ElvesTreeOfLearning()
+        {
+            // user, 2 Jan: Fortress had one building that rewards winning (the Scar Pit) and one that rewards losing (the Toll
+            // Causeway); the Toll Causeway is the Elves' Tree of Learning now, the Den of Thieves Fortress's, the Bank the Dungeon's
+            var prices = new GameRules();
+            Assert.That(new[] { "Elves", "Dungeon", "Fortress" }.Select(f => (Extras.EconomyFor(f).Name, Extras.Cost(prices, Extras.EconomyFor(f)))),
+                Is.EqualTo(new[] { (Extras.TreeOfLearning, 9), (Extras.Bank, 10), (Extras.DenOfThieves, 10) }), "each keeps its price");
+            Assert.That(Extras.EconomyBuildings.Select(e => e.Faction), Is.EqualTo(new[] { "Humans", "Elves", "Undead", "Orcs", "Mages", "Inferno", "Dungeon", "Fortress" }),
+                "the judge's inputs keep their places");
+            var g = new Game(T.Data.Faction("Elves"), T.Data.Faction("Orcs"), new PassController(), new PassController(),
+                new GameRules { StartingGold = 100, UseExtraBuildings = true, UseFactionBuildings = true, KeepFights = false }, new SeededRng(7));
+            g.BeginRound();
+            var elves = g.Players[0];
+            Assert.That(g.BuyTurn(0).TryApply(TurnAction.BuildExtra(Extras.TreeOfLearning)), Is.True);
+            Assert.That(g.BuyTurn(1).TryApply(TurnAction.Buy(g.Players[1].Faction.Lines[0].Base)), Is.True);   // the Orcs field a unit, the Elves none
+            g.BeginFight().Run();
+            int gold = elves.Gold;
+            g.EndRound();
+            Assert.That(elves.Gold, Is.EqualTo(gold + 1), "1 more gold after a fight you lose");
+        }
+
+        [Test]
+        public void Gorgons_HaveHeavy1_AndCostOneMore()
+        {
+            // user, 2 Jan
+            Assert.That((T.Data.Unit("Gorgon").Heavy, T.Data.Unit("Mighty Gorgon").Heavy), Is.EqualTo((1, 1)));
+            Assert.That((T.Data.Unit("Gorgon").Cost, T.Data.Unit("Mighty Gorgon").Cost), Is.EqualTo((8, 15)));
         }
 
         [Test]

@@ -64,7 +64,7 @@ namespace Hommage.Core.Data
             ["Summons"] = "Summons: after a turn in which it attacked, it summons the unit it names to the back of your table. After summoning it waits a turn before it can summon again.",
             ["Fireball"] = "Fireball x: each of its attacks also gives Burn x to one other random enemy on the table.",
             ["Fire"] = "Fire Shield x: an enemy that hits it in melee gets Burn x, even if the hit kills it. The burn waits for that enemy's next turn.",
-            ["Scorch"] = "Scorch x: +x attack against a burning enemy.",
+            ["Scorch"] = "Scorch x: +x attack against a burning enemy. A Half-Ranged unit counts it when it looks for a kill, and when it can't kill it attacks the enemy it would deal the most damage to.",
             ["Purge"] = "Purge x: when it activates, before attacking, the enemy on the table with the most different buffs (Strengthen, Toughen, Haste, Sunder; ties at random) has each of those buffs reduced by x.",
             // Dungeon and Fortress (design draft 31 Dec, built 1 Jan)
             ["Retreat"] = "Retreat: after a turn in which it attacked, it goes to the bottom of your deck, if you have another unit on the table. It drops Weak, Vulnerable, Blind and Slow, but keeps Burn and its damage. Once per fight.",

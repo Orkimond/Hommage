@@ -214,7 +214,7 @@ namespace Hommage.Core.AI
                 case Extras.Tunnels: case Extras.Tunnels + " II": return Ramp.Flat(0.04);   // Dungeon (1 Jan): starting guesses, training refines them
                 case Extras.ScarPit: return Ramp.Flat(0.05);                                // Fortress
                 case Extras.DenOfThieves: return new Ramp(12, 2, 2, 15);
-                case Extras.TollCauseway: return new Ramp(10, 1, 2, 15);
+                case Extras.TreeOfLearning: return new Ramp(10, 1, 2, 15);   // Elves (2 Jan; was Fortress's Toll Causeway)
                 case Extras.Graveyard: return new Ramp(12, 4, 2, 14);
                 case Extras.RecruitingHall: return new Ramp(8, 2, 2, 14);
                 case Extras.Market: return new Ramp(16, 3, 2, 15);

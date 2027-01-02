@@ -66,7 +66,7 @@ namespace Hommage.Core.Economy
             Rules = rules ?? new GameRules();
             Rng = rng ?? throw new ArgumentNullException(nameof(rng));
             players = new[] { new PlayerState(0, factionA, Rules), new PlayerState(1, factionB, Rules) };
-            players[0].Rival = players[1]; players[1].Rival = players[0];   // Den of Thieves (Dungeon) looks at the rival's buildings
+            players[0].Rival = players[1]; players[1].Rival = players[0];   // Den of Thieves (Fortress) looks at the rival's buildings
             for (int i = 0; i < 2; i++) players[i].SeedGuild(Rng.Seed * 0x9E3779B97F4A7C15UL + (ulong)i + 1);   // the Guild's own draws (28 Dec)
             for (int i = 0; i < 2; i++) players[i].SeedHall(Rng.Seed * 0xD6E8FEB86659FD93UL + (ulong)i + 7);    // the Recruiting Hall's (29 Dec)
             controllers = new[]
@@ -512,7 +512,7 @@ namespace Hommage.Core.Economy
                 players[i].AddCorpses(Rules.Map?.Corpses?.Invoke(players[i], corpses) ?? corpses);   // a campaign map may change it (Undead 3)
                 Rules.Map?.AfterFightSeen?.Invoke(players[i], fight);
                 players[i].AddHarvest(fight.Deaths[1 - i]);   // Organ Harvester (26 Dec)
-                players[i].AfterFight(fight, Rng);            // Fortress (1 Jan): Toll Causeway, Scar Pit
+                players[i].AfterFight(fight, Rng);            // the Tree of Learning (Elves), the Scar Pit (Fortress)
                 if (Rules.Map?.AfterFight != null)   // a campaign map (Orcs 2: gold for wins)
                 {
                     int outcome = fight.Result.Outcome == Combat.FightOutcome.Draw ? 0 : (fight.Result.Outcome == Combat.FightOutcome.AWins) == (i == 0) ? 1 : -1;

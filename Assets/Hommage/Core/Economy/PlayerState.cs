@@ -359,12 +359,12 @@ namespace Hommage.Core.Economy
         /// <summary>Scar Pit (Fortress, 1 Jan): unit name -> how many of those cards have gained +1 health for the rest of the game.</summary>
         public Dictionary<string, int> ScarCounts { get; } = new Dictionary<string, int>();
 
-        /// <summary>After each fight (1 Jan): Toll Causeway's gold for a lost fight, and the Scar Pit's +1 health for one random
+        /// <summary>After each fight (1 Jan): the Tree of Learning's gold for a lost fight (Elves since 2 Jan; was Fortress's Toll Causeway), and the Scar Pit's +1 health for one random
         /// damaged survivor (each card once).</summary>
         internal void AfterFight(Combat.Fight fight, Sim.SeededRng rng)
         {
             bool lost = fight.Result.Outcome == (Index == 0 ? Combat.FightOutcome.BWins : Combat.FightOutcome.AWins);
-            if (lost && HasExtra(Extras.TollCauseway)) Gold += 1;
+            if (lost && HasExtra(Extras.TreeOfLearning)) Gold += 1;
             if (!HasExtra(Extras.ScarPit)) return;
             var hurt = fight.Survivors(Index).Where(u => u.IsDamaged && !u.Summoned && !u.Def.OneUse
                 && army.Count(a => a.Name == u.Def.Name) > (ScarCounts.TryGetValue(u.Def.Name, out int s) ? s : 0)).ToList();
@@ -607,7 +607,7 @@ namespace Hommage.Core.Economy
                 if (HasItem(i => i.Compass)) cost -= CompassCount;   // Golden Compass (user, 28 Dec)
             }
             if (HasExtra(Extras.Mine)) cost -= rules.MineDiscount;
-            // Den of Thieves (Dungeon, 1 Jan): stolen plans, 2 less if the rival already has theirs for this tier
+            // Den of Thieves (Dungeon, 1 Jan; Fortress since 2 Jan): stolen plans, 2 less if the rival already has theirs for this tier
             if (HasExtra(Extras.DenOfThieves) && Rival != null && (upgrade ? Rival.HasUpgradeBuilding(tier) : Rival.HasBuilding(tier))) cost -= 2;
             return Math.Max(1, cost);
         }

@@ -281,8 +281,9 @@ namespace Hommage.Core.Economy
             BoneMasonry = "Bone Masonry", MercenaryGuild = "Mercenary Guild",
             BrimstoneVents = "Brimstone Vents",   // Inferno (draft, 30 Dec)
             SoulExchange = "Soul Exchange",       // Inferno's economy building, for testing (user, 30 Dec)
-            Tunnels = "Tunnels", DenOfThieves = "Den of Thieves",   // Dungeon (design draft 31 Dec, built 1 Jan)
-            ScarPit = "Scar Pit", TollCauseway = "Toll Causeway";   // Fortress
+            Tunnels = "Tunnels", DenOfThieves = "Den of Thieves",   // Dungeon (design draft 31 Dec, built 1 Jan); the Den is Fortress's since 2 Jan
+            ScarPit = "Scar Pit",                                   // Fortress
+            TreeOfLearning = "Tree of Learning";                    // Elves (user, 2 Jan): was Fortress's Toll Causeway
 
         /// <summary>Inferno's Brimstone Vents levels in order (each needs the one before).</summary>
         public static readonly string[] VentLevels = { BrimstoneVents, BrimstoneVents + " II", BrimstoneVents + " III" };   // 28 Dec: Bone Masonry and the Guild replace the Organ Harvester and the Mine
@@ -333,8 +334,9 @@ namespace Hommage.Core.Economy
             // Faction economy buildings (user, 26 Dec night): +1 gold per turn each, and a unique effect. Prices are the user's.
             new ExtraDef { Name = MoneyLender, Faction = "Humans", FactionEconomy = true, DefaultCost = 8,   // user, 28 Dec: 8, repaid 2 rounds later
                 Description = "+1 gold per turn. Take a loan of gold equal to the round number (one at a time): two rounds later you lose gold equal to that round's number; what you can't pay then comes off the round after." },
-            new ExtraDef { Name = Bank, Faction = "Elves", FactionEconomy = true, DefaultCost = 10,   // user, 28 Dec: 10
-                Description = "+1 gold per turn. Deposit up to 5 gold (one deposit at a time): 4 rounds later you get it back doubled." },   // 1 Jan (user): 4 rounds (was 3)
+            // Economy buildings rotated (user, 2 Jan): the Elves' is the Tree of Learning (was Fortress's Toll Causeway, 9), here
+            // where the Elves' Bank was so the judge's inputs keep their places; the Bank is the Dungeon's, the Den of Thieves the Fortress's.
+            new ExtraDef { Name = TreeOfLearning, Faction = "Elves", FactionEconomy = true, DefaultCost = 9, Description = "+1 gold per turn, and 1 more after a fight you lose." },
             // Bone Masonry (user, 28 Dec; was the Organ Harvester): corpses, and they pay for buildings.
             new ExtraDef { Name = BoneMasonry, Faction = "Undead", FactionEconomy = true, DefaultCost = 11,
                 Description = "+1 gold per turn. Holds up to 30 corpses (1 for each enemy unit that dies in your fights). Corpses pay for any building: 5 corpses = 1 gold." },
@@ -352,10 +354,11 @@ namespace Hommage.Core.Economy
             // Dungeon and Fortress (design draft 31 Dec, built 1 Jan): last, so the others keep their places
             new ExtraDef { Name = Tunnels, Faction = "Dungeon", DefaultCost = 5, Description = "At the start of each fight, one of your Retreat units (at random) goes to the top of your deck, so a striker opens the fight." },
             new ExtraDef { Name = Tunnels + " II", Faction = "Dungeon", Requires = Tunnels, DefaultCost = 5, Description = "Level 2: the first of your units to retreat each fight comes back as your next card." },
-            new ExtraDef { Name = DenOfThieves, Faction = "Dungeon", FactionEconomy = true, DefaultCost = 10,
-                Description = "+1 gold per turn. Stolen plans: your unit building or upgrade building for a tier costs 2 less if your opponent already has theirs." },
+            new ExtraDef { Name = Bank, Faction = "Dungeon", FactionEconomy = true, DefaultCost = 10,   // user, 28 Dec: 10 (the Elves'); 2 Jan: the Dungeon's
+                Description = "+1 gold per turn. Deposit up to 5 gold (one deposit at a time): 4 rounds later you get it back doubled." },   // 1 Jan (user): 4 rounds (was 3)
             new ExtraDef { Name = ScarPit, Faction = "Fortress", DefaultCost = 8, Description = "After each fight, one random unit of yours that was damaged and survived gains 1 health for the rest of the game, and keeps it if you upgrade it. Each unit can gain this once." },
-            new ExtraDef { Name = TollCauseway, Faction = "Fortress", FactionEconomy = true, DefaultCost = 9, Description = "+1 gold per turn, and 1 more after a fight you lose." },
+            new ExtraDef { Name = DenOfThieves, Faction = "Fortress", FactionEconomy = true, DefaultCost = 10,   // the Dungeon's until 2 Jan (user)
+                Description = "+1 gold per turn. Stolen plans: your unit building or upgrade building for a tier costs 2 less if your opponent already has theirs." },
             // Orcs (user, 1 Jan): the Mercenary Guild's levels II and III, last so the others keep their places
             new ExtraDef { Name = MercenaryGuild + " II", Faction = "Orcs", Requires = MercenaryGuild, DefaultCost = 20,
                 Description = "Level 2: a third offer (at 2 gold more), T3.5 mercenaries join the offers, and your T1.5 mercenaries fight in pairs. Costs 1 less for every other building you own." },

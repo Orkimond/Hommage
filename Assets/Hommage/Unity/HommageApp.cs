@@ -744,7 +744,7 @@ namespace Hommage.UnityUI
         /// Bumped whenever the fight or game rules change in code (not in units.json), so two builds with different rules
         /// refuse to play online instead of drifting apart. 26 Dec evening: Vulnerable before armor, the pair fix.
         /// </summary>
-        const string RulesVersion = "r0102b";   // 2 Jan: Gnoll health 2 (f5), Fortress Pairing I 11, Scar Pit scars survive upgrades (user). r0102a: Dragon Fly 11 gold (user).   1 Jan evening: Council Oak, Fellowship, Spotter, Mercenary Guild levels, Bank 4 rounds   // 1 Jan: Dungeon and Fortress (branch dungeon-fortress). 31 Dec: Inferno joins the main build (r3112a); the Order of Fire gets Burn through Immune (r3112b); Mages buff rework, Sunder, Flying reaches the front 3 (r3112c)
+        const string RulesVersion = "r0102c";   // 2 Jan midday: Devils Half-Ranged with Scorch targeting, Gorgons Heavy 1 and +1 gold, economy buildings rotated (Dungeon Bank, Fortress Den of Thieves, Elves Tree of Learning) (user). r0102b: Gnoll health 2 (f5), Fortress Pairing I 11, Scar Pit scars survive upgrades (user). r0102a: Dragon Fly 11 gold (user).   1 Jan evening: Council Oak, Fellowship, Spotter, Mercenary Guild levels, Bank 4 rounds   // 1 Jan: Dungeon and Fortress (branch dungeon-fortress). 31 Dec: Inferno joins the main build (r3112a); the Order of Fire gets Burn through Immune (r3112b); Mages buff rework, Sunder, Flying reaches the front 3 (r3112c)
 
         void PollOnline()
         {
@@ -1708,8 +1708,9 @@ namespace Hommage.UnityUI
                 : Extras.For(you.Faction.Name, session.Game.Rules).Where(x => x.Requires == buildingInfoSells && InRecruit(x)).ToList();
             var econ = buildingInfoSells == null ? null : Extras.Named(buildingInfoSells);
             if (econ != null && !((econ.FactionEconomy || econ.Name == Extras.Graveyard) && you.HasExtra(econ.Name))) econ = null;
+            bool levels = econ != null && Extras.All.Any(x => x.Requires == econ.Name);   // the Mercenary Guild: its levels and its hires
             var col = Modal("Building", portrait ? 820 : sold.Count > 0 ? 760 : 680,
-                portrait ? (sold.Count > 0 ? 1100 : econ != null ? 700 : 640) : sold.Count > 0 ? 760 : econ != null ? 520 : 460, Close);
+                portrait ? (sold.Count > 0 ? 1100 : econ != null ? (levels ? 1000 : 700) : 640) : sold.Count > 0 ? 760 : econ != null ? (levels ? 760 : 520) : 460, Close);
             col.spacing = 12;
             var head = Ui.Row(col.transform, 10);
             head.childForceExpandWidth = false;
@@ -2653,7 +2654,7 @@ namespace Hommage.UnityUI
                     for (int i = 0; i < chain.Count; i++) text.Append($"\n{(i < lv ? "✓" : "·")} {chain[i].Description} ({you.ExtraCost(chain[i].Name)} gold)");
                     return (chain[0].Name + (lv > 0 ? $"  {lv}/{chain.Count}" : ""), text.ToString(), nd == null ? null : TurnAction.BuildExtra(nd.Name),
                         lv == 0 ? "Build" : $"Build level {lv + 1}", "All levels", BuildingArt(you.Faction.Name, chain[Math.Max(0, lv - 1)].Name));
-                }));
+                }, chain[0].FactionEconomy ? chain[0].Name : null));   // 2 Jan fix: the Mercenary Guild (three levels since 1 Jan) lists its hires again
         }
 
         /// <summary>Bank +N chips already bumped (once per round and tier).</summary>

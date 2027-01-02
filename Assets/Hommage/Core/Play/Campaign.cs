@@ -1086,13 +1086,19 @@ namespace Hommage.Core.Play
             m.Built = true;
             m.PointsToWin = 8;
             m.StartRound = 5;
-            m.YouStart = new SideStart { Buildings = new[] { 2 }, Extras = new[] { Extras.TollCauseway }, Units = new[] { "Gnoll", "Gnoll" } };
+            // 2 Jan: Fortress's economy building is the Den of Thieves now (the Toll Causeway became the Elves' Tree of Learning);
+            // its 1 more gold after a loss stays on this map as the swamp's tolls
+            m.YouStart = new SideStart { Buildings = new[] { 2 }, Extras = new[] { Extras.DenOfThieves }, Units = new[] { "Gnoll", "Gnoll" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 2 }, Upgrades = new[] { 1 }, Units = new[] { "Berserker", "Berserker", "Wolf Rider", "Wolf Rider" } };
             m.Prefer = new[] { "Berserker", "Wolf Rider" };   // campaign doc: everything into the army now
             m.Rules = r =>
             {
                 r.SeatBonus = (round, seat) => seat == 0 ? 3 : 0;   // your much higher income (a first value)
-                r.AfterFight = (p, outcome, round) => { if (p.Index == 1 && outcome > 0) p.Gold += 3; };   // the Orcs grow with every win
+                r.AfterFight = (p, outcome, round) =>
+                {
+                    if (p.Index == 1 && outcome > 0) p.Gold += 3;   // the Orcs grow with every win
+                    if (p.Index == 0 && outcome < 0) p.Gold += 1;   // the swamp's tolls: 1 more after a fight you lose
+                };
                 r.Forbid = (p, a) => p.Index != 1 ? null
                     : a.Kind == TurnActionKind.BuildExtra && (Extras.Named(a.Extra)?.FactionEconomy ?? false) ? "no economy: everything into the army"
                     : p.Round < 10 && a.Kind == TurnActionKind.Buy && (a.Unit?.Name == "Cave Troll" || a.Unit?.Name == "Mountain Troll") ? "no Trolls before round 10" : null;
@@ -1114,7 +1120,7 @@ namespace Hommage.Core.Play
 
             Say(m, StoryWhen.Intro, "Oluk the Bloodshaman", "The swamp folk hide behind their mud. Hit them now, before they grow fat on their tolls!");
             Say(m, StoryWhen.Intro, "Flykeeper Ossa", "They come strong and fast, and every win makes them richer. Win one fight quickly, before they run away with it.");
-            Say(m, StoryWhen.Intro, "Flykeeper Ossa", "The swamp is on our side: our Toll Causeway pays more after a loss, and the Marsh and the Mire slow their riders. Hold on, and they fade.");
+            Say(m, StoryWhen.Intro, "Flykeeper Ossa", "The swamp is on our side: its tolls pay us more after a loss, and the Marsh and the Mire slow their riders. Hold on, and they fade.");
             Say(m, StoryWhen.FirstWin, "Oluk the Bloodshaman", "The mud bites back! Again, lads, harder!");
             Say(m, StoryWhen.FirstLoss, "Flykeeper Ossa", "Their Berserkers hit hard early. Weak takes the sting out: my flies, a Hedge Witch, a Hexing Charm.");
             Say(m, StoryWhen.Victory, "Oluk the Bloodshaman", "The swamp swallowed my warband... Back to the hills!");
@@ -1186,7 +1192,7 @@ namespace Hommage.Core.Play
             m.PointsToWin = 8;
             m.StartRound = 5;
             m.YouStart = new SideStart { Buildings = new[] { 2 }, Units = new[] { "Wolf Rider", "Wolf Rider", "Grunt", "Grunt" } };
-            m.EnemyStart = new SideStart { Extras = new[] { Extras.DenOfThieves, Extras.Tunnels }, Units = new[] { "Troglodyte", "Troglodyte", "Troglodyte" } };
+            m.EnemyStart = new SideStart { Extras = new[] { Extras.Bank, Extras.Tunnels }, Units = new[] { "Troglodyte", "Troglodyte", "Troglodyte" } };   // 2 Jan: the Dungeon's economy building is the Bank
             // the Loot Runners: Dungeon's Troglodytes carry sacks (Runner), drawn as Leprechauns (A4)
             m.AlterFaction = (f, seat) => seat == 1 ? CampaignMap.Altered(f, u => u.Name == "Troglodyte" ? (u.Name, u.Keywords.Concat(new[] { "Runner" }).ToArray()) : ((string, string[])?)null) : null;
             m.Art["Troglodyte"] = ("Leprechaun", null);

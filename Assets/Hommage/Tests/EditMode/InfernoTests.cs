@@ -134,6 +134,26 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
+        public void Devils_AreHalfRanged_AndScorchPicksTheBurningEnemyItHurtsMost()
+        {
+            // user, 2 Jan: the Devil line is Half-Ranged (no longer Flying); its Scorch counts when it looks for a kill, and when
+            // it can't kill it attacks the enemy it would deal the most damage to
+            Assert.That((D("Devil").HalfRanged, D("Devil").Flying, D("Arch Devil").HalfRanged, D("Arch Devil").Flying), Is.EqualTo((true, false, true, false)));
+            var f = F(new[] { D("Devil") }, new[] { U("Front", 0, 20), U("Archer", 0, 20, "Ranged"), U("Back", 0, 20) });
+            LayOut(f, 0); LayOut(f, 1);
+            var (front, archer, back) = (f.B.Queue[0], f.B.Queue[1], f.B.Queue[2]);
+            archer.Burn = 1; back.Burn = 1;
+            f.Activate(f.A.Queue[0], false);
+            Assert.That((front.Health, archer.Health, back.Health), Is.EqualTo((20, 20, 16)), "no kill: the burning enemy takes 3 + 1 (never a Ranged one)");
+            f = F(new[] { D("Devil") }, new[] { U("Big", 0, 20), U("Small", 0, 4) });
+            LayOut(f, 0); LayOut(f, 1);
+            var (big, small) = (f.B.Queue[0], f.B.Queue[1]);
+            big.Burn = 1; small.Burn = 1;
+            f.Activate(f.A.Queue[0], false);
+            Assert.That((big.Health, small.IsAlive), Is.EqualTo((20, false)), "a kill that only Scorch makes comes first");
+        }
+
+        [Test]
         public void Purge_TakesAStackOfEveryBuffFromTheMostBuffedEnemy()
         {
             var f = F(new[] { U("Purger", 1, 9, "Purge 1") }, new[] { U("Wall", 0, 99), U("Buffed", 0, 9), U("Haste", 0, 9) });

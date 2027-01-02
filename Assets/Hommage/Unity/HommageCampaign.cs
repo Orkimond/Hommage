@@ -194,7 +194,7 @@ namespace Hommage.UnityUI
                     lessons.AddRange(strategy);
                     break;
                 case "fortress-1":
-                    lessons.Add(new Tip("l:swamp", "Holding the swamp", "You get 3 more gold every round than they do, and your Toll Causeway pays 1 more after a fight you lose. The Orcs get 3 gold after every fight they win. Win one quickly, then outlast them.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:swamp", "Holding the swamp", "You get 3 more gold every round than they do, and the swamp's tolls pay you 1 more after a fight you lose. The Orcs get 3 gold after every fight they win. Win one quickly, then outlast them.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
                 case "dungeon-2":

@@ -34,7 +34,8 @@ namespace Hommage.Core.Tests
         {
             var prices = new Dictionary<string, (string name, int cost)>
             {
-                ["Humans"] = (Extras.MoneyLender, 8), ["Elves"] = (Extras.Bank, 10), ["Undead"] = (Extras.BoneMasonry, 10),
+                ["Humans"] = (Extras.MoneyLender, 8), ["Elves"] = (Extras.TreeOfLearning, 9), ["Undead"] = (Extras.BoneMasonry, 10),
+                ["Dungeon"] = (Extras.Bank, 10), ["Fortress"] = (Extras.DenOfThieves, 10),   // rotated (user, 2 Jan)
                 ["Orcs"] = (Extras.MercenaryGuild, 16), ["Mages"] = (Extras.CrystalCavern, 6),
             };
             foreach (var kv in prices)
@@ -53,6 +54,8 @@ namespace Hommage.Core.Tests
         [TestCase("Orcs")]
         [TestCase("Undead")]
         [TestCase("Mages")]
+        [TestCase("Dungeon")]
+        [TestCase("Fortress")]
         public void GivesOneGoldPerTurn(string faction)
         {
             var g = NewGame(faction);
@@ -166,7 +169,7 @@ namespace Hommage.Core.Tests
         [Test]
         public void Bank_DepositUpToFive_BackDoubledFourRoundsLater_OneAtATime()
         {
-            var g = NewGame("Elves");
+            var g = NewGame("Dungeon");   // the Dungeon's since 2 Jan (user)
             g.BeginRound();
             var p = g.Players[0];
             var t = g.BuyTurn(0);
@@ -440,7 +443,7 @@ namespace Hommage.Core.Tests
         static void Journal_ReplaysLoansDepositsAndOldCrystalsBody()
         {
             var values = ValueTable.Default(T.Data);
-            foreach (var (faction, building, use) in new[] { ("Humans", Extras.MoneyLender, TurnAction.Loan()), ("Elves", Extras.Bank, TurnAction.Deposit(1)), ("Mages", Extras.CrystalCavern, TurnAction.Invest(1)) })
+            foreach (var (faction, building, use) in new[] { ("Humans", Extras.MoneyLender, TurnAction.Loan()), ("Dungeon", Extras.Bank, TurnAction.Deposit(1)), ("Mages", Extras.CrystalCavern, TurnAction.Invest(1)) })
             {
                 var s = new GameSession(T.Data, new ValueAI(values));
                 s.StartGame(faction, "Orcs", 41);
@@ -496,10 +499,10 @@ namespace Hommage.Core.Tests
             ValueTable.IncludeVarietyKeys = true;
             try
             {
-                var elves = NewGame("Elves", rules: rules);
-                elves.BeginRound();
-                elves.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.Bank));
-                var plan = ValueAI.PlanTurn(elves.Players[0], 3, rules, values.For(T.Data.Faction("Elves")));
+                var dungeon = NewGame("Dungeon", rules: rules);
+                dungeon.BeginRound();
+                dungeon.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.Bank));
+                var plan = ValueAI.PlanTurn(dungeon.Players[0], 3, rules, values.For(T.Data.Faction("Dungeon")));
                 Assert.That(plan.Actions.Any(a => a.Kind == TurnActionKind.Deposit), string.Join(", ", plan.Actions));
 
                 var mages = NewGame("Mages", rules: rules);
@@ -551,14 +554,14 @@ namespace Hommage.Core.Tests
             ValueTable.IncludeVarietyKeys = true;
             try
             {
-                var elves = NewGame("Elves", rules: rules);
-                elves.BeginRound();
-                var fv = values.For(T.Data.Faction("Elves")); fv.Buildings["X:" + Extras.Bank] = Ramp.Flat(40);   // worth building at any tuned price
-                Assert.That(ValueAI.PlanTurn(elves.Players[0], 3, rules, fv).Actions.Any(ValueAI.IsEconomy), "with: builds the Bank");
-                Assert.That(ValueAI.PlanTurnWithoutEconomy(elves.Players[0], 3, rules, fv).Actions.Any(ValueAI.IsEconomy), Is.False);
-                elves.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.Bank));
-                Assert.That(ValueAI.PlanTurnWithoutEconomy(elves.Players[0], 3, rules, fv).Actions.Any(ValueAI.IsEconomy), Is.False, "no deposit either");
-                Assert.That(ValueAI.PlanTurn(elves.Players[0], 3, rules, fv).Actions.Any(a => a.Kind == TurnActionKind.Deposit), "and back to normal after");
+                var dungeon = NewGame("Dungeon", rules: rules);
+                dungeon.BeginRound();
+                var fv = values.For(T.Data.Faction("Dungeon")); fv.Buildings["X:" + Extras.Bank] = Ramp.Flat(40);   // worth building at any tuned price
+                Assert.That(ValueAI.PlanTurn(dungeon.Players[0], 3, rules, fv).Actions.Any(ValueAI.IsEconomy), "with: builds the Bank");
+                Assert.That(ValueAI.PlanTurnWithoutEconomy(dungeon.Players[0], 3, rules, fv).Actions.Any(ValueAI.IsEconomy), Is.False);
+                dungeon.BuyTurn(0).Apply(TurnAction.BuildExtra(Extras.Bank));
+                Assert.That(ValueAI.PlanTurnWithoutEconomy(dungeon.Players[0], 3, rules, fv).Actions.Any(ValueAI.IsEconomy), Is.False, "no deposit either");
+                Assert.That(ValueAI.PlanTurn(dungeon.Players[0], 3, rules, fv).Actions.Any(a => a.Kind == TurnActionKind.Deposit), "and back to normal after");
             }
             finally { ValueTable.IncludeVarietyKeys = false; }
         }
