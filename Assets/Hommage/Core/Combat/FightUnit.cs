@@ -110,6 +110,9 @@ namespace Hommage.Core.Combat
             internal set { partner = value; if (value != null) { WasStacked = true; value.WasStacked = true; } }
         }
         FightUnit partner;
+        /// <summary>Whose unit it is on its side (campaign, Inferno maps): 0 = the side's own player, 1 and up = its allies,
+        /// whose buildings, hero and items count only for their own units.</summary>
+        public int Owner { get; internal set; }
         /// <summary>It has been part of a stack (pair or triple) in this fight (user, 2 Jan: a summoned Horde unit only joins a
         /// single one that never was; a stack that lost members keeps them for Revive).</summary>
         public bool WasStacked { get; private set; }

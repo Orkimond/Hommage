@@ -60,7 +60,10 @@ namespace Hommage.Core.Combat
         /// <summary>The Workshop's Catapult (user, 30 Dec): a card in the deck that hits for 1 with Sweep, Fast and One Use.</summary>
         public static readonly UnitDef CatapultDef = new UnitDef("Catapult", "Machine", 0, false, 0, 1, 1, new[] { "Sweep", "Fast", "One Use" });
         static readonly UnitDef TentDef = new UnitDef("First Aid Tent", "Machine", 0, false, 0, 0, 1, null);
-        readonly int[] ballistaUsed = new int[2], tentUsed = new int[2];   // shots and heals used this fight (one per machine)
+        readonly int[] ballistaUsed = new int[2 * MaxOwners], tentUsed = new int[2 * MaxOwners];   // shots and heals used this fight (one per machine), per side and owner
+        const int MaxOwners = 8;
+        static int MachineSlot(FightUnit u) => u.Side * MaxOwners + Math.Min(u.Owner, MaxOwners - 1);
+        static int MachineUsed(int[] used, FightUnit u) => used[MachineSlot(u)];
         static readonly UnitDef BurnDef = new UnitDef("Burn", "Machine", 0, false, 0, 0, 1, null);
         /// <summary>Random choices for buffs and debuffs (the fight's own random numbers; a fixed seed without one).</summary>
         SeededRng statusRng;
@@ -100,8 +103,8 @@ namespace Hommage.Core.Combat
         /// <summary>Council Oak: the first card of each tier a side plays each fight gets +1 attack and +1 health (a pair, all of it).</summary>
         void OakOnPlay(FightSide p, FightUnit top)
         {
-            if (top == null || top.Summoned || top.Def.OneUse || !(Bonus(p.Index)?.CouncilOak ?? false)) return;
-            if (!oakTiers[p.Index].Add(top.Def.Tier)) return;
+            if (top == null || top.Summoned || top.Def.OneUse || !(BonusOf(top)?.CouncilOak ?? false)) return;
+            if (!oakTiers[p.Index].Add(top.Owner * 16 + top.Def.Tier)) return;
             foreach (var m in top.Stack())
             {
                 m.OakAttack += 1;
@@ -146,7 +149,7 @@ namespace Hommage.Core.Combat
             unitName = SummonedAs(by.Side, unitName);   // campaign (Orcs 3)
             if (unitName == null || !SummonDefs.TryGetValue(unitName, out var def)) return null;
             var side = sides[by.Side];
-            var s = new FightUnit(nextUid++, def, by.Side, 0) { Summoned = true };
+            var s = new FightUnit(nextUid++, def, by.Side, 0) { Summoned = true, Owner = by.Owner };
             var b = Bonus(by.Side);
             if (b != null && b.TableLimit > 0 && side.Queue.Count >= b.TableLimit)   // campaign (Dungeon 2): no room, so to the bottom of the deck
             {
@@ -176,11 +179,11 @@ namespace Hommage.Core.Combat
         /// </summary>
         bool JoinSummonedHorde(FightUnit s)
         {
-            if (!s.Def.Horde || s.Partner != null || StackSizeFor(s.Side, s.Def) < 2) return false;
+            if (!s.Def.Horde || s.Partner != null || StackSizeFor(s) < 2) return false;
             var side = sides[s.Side];
             int from = side.Queue.IndexOf(s);
             if (from < 0) return false;
-            var mate = side.Queue.FirstOrDefault(m => m != s && m.IsAlive && m.Partner == null && !m.WasStacked && side.Waiting != m
+            var mate = side.Queue.FirstOrDefault(m => m != s && m.IsAlive && m.Partner == null && !m.WasStacked && side.Waiting != m && m.Owner == s.Owner
                 && string.Equals(m.Def.Name, s.Def.Name, StringComparison.OrdinalIgnoreCase));
             if (mate == null) return false;
             side.Queue.RemoveAt(from);
@@ -196,7 +199,7 @@ namespace Hommage.Core.Combat
             if (PlaceSummon(by, unitName) == null) return false;
             by.SummonsMade++;
             int cd = by.Def.SummonCooldown;
-            var b = Bonus(by.Side);
+            var b = BonusOf(by);
             if (b != null && b.SkipFirstCooldownPerTier && cooldownSkipped[by.Side].Add(by.Def.Tier)) cd = 0;   // Conductor
             by.SummonCooldown = cd;
             return true;
@@ -284,13 +287,27 @@ namespace Hommage.Core.Combat
         /// <summary>Per-side bonuses (index = side); null entries mean none. A side's StackSize overrides <see cref="StackSize"/>.</summary>
         readonly FightBonus[] bonuses;
         FightBonus Bonus(int side) => bonuses != null && side < bonuses.Length ? bonuses[side] : null;
+        /// <summary>Campaign, Inferno maps: each side's allies' bonuses (owner 1, 2, ...), and which owner each army card has.</summary>
+        readonly FightBonus[][] allyBonuses;
+        readonly IReadOnlyList<int>[] owners;
+        /// <summary>The bonus of one owner on a side (owner 0: the side's own).</summary>
+        FightBonus OwnerBonus(int side, int owner) =>
+            owner <= 0 ? Bonus(side) : allyBonuses?[side] != null && owner <= allyBonuses[side].Length ? allyBonuses[side][owner - 1] : null;
+        /// <summary>The bonus that counts for this unit: its owner's.</summary>
+        FightBonus BonusOf(FightUnit u) => u == null ? null : OwnerBonus(u.Side, u.Owner);
+        /// <summary>How many owners a side has (1 without allies).</summary>
+        int OwnerCount(int side) => 1 + (allyBonuses?[side]?.Length ?? 0);
+        int OwnerAt(int side, int index) => owners?[side] != null && index < owners[side].Count ? owners[side][index] : 0;
 
         public Fight(IReadOnlyList<UnitDef> armyA, IReadOnlyList<UnitDef> armyB, int firstSide, SeededRng rng = null,
-            int activationCap = DefaultActivationCap, Func<UnitDef, int> stackSize = null, FightBonus[] bonuses = null, bool recordEvents = true)
+            int activationCap = DefaultActivationCap, Func<UnitDef, int> stackSize = null, FightBonus[] bonuses = null, bool recordEvents = true,
+            FightBonus[][] allies = null, IReadOnlyList<int>[] owners = null)
         {
             keepLog = recordEvents;
             StackSize = stackSize;
             this.bonuses = bonuses;
+            allyBonuses = allies;
+            this.owners = owners;
             statusRng = rng ?? new SeededRng(91);
             if (firstSide != 0 && firstSide != 1) throw new ArgumentOutOfRangeException(nameof(firstSide));
             ActiveSide = firstSide;
@@ -339,12 +356,12 @@ namespace Hommage.Core.Combat
         {
             if (army.Any(d => d.GateUnit != null)) hasGate[side.Index] = true;   // Inferno: Gate units
             var units = new List<FightUnit>();
-            int extra = Bonus(side.Index)?.ExtraHealth ?? 0;
             for (int i = 0; i < army.Count; i++)
             {
-                var fu = new FightUnit(nextUid++, army[i], side.Index, i + 1);
-                if (!(Bonus(side.Index)?.ExtraHealthHordeOnly ?? false) || army[i].Horde) fu.MaxHealth += extra;
-                var sb = Bonus(side.Index);
+                var fu = new FightUnit(nextUid++, army[i], side.Index, i + 1) { Owner = OwnerAt(side.Index, i) };
+                var sb = BonusOf(fu);
+                int extra = sb?.ExtraHealth ?? 0;
+                if (!(sb?.ExtraHealthHordeOnly ?? false) || army[i].Horde) fu.MaxHealth += extra;
                 if (sb != null && army[i].Tier >= sb.TierHealthMin && army[i].Tier <= sb.TierHealthMax) fu.MaxHealth += sb.TierHealth;   // Drill
                 if (sb?.FreshCounts != null && sb.FreshCounts.TryGetValue(army[i], out int fresh) && fresh > 0)   // Fresh Recruits
                 { fu.MaxHealth += 1; sb.FreshCounts[army[i]] = fresh - 1; }
@@ -377,8 +394,12 @@ namespace Hommage.Core.Combat
 
             // Workshop Catapults (user, 30 Dec): a card each, shuffled in with the units (after the Shield is set aside, so a
             // Catapult never counts as the card that stays in the deck).
-            int catapults = Bonus(side.Index)?.Catapults ?? 0;
-            for (int i = 0; i < catapults; i++) units.Add(new FightUnit(nextUid++, CatapultDef, side.Index, army.Count + i + 1));
+            int slot = army.Count;
+            for (int o = 0; o < OwnerCount(side.Index); o++)   // each owner's own Catapults (Inferno maps: a Humans ally)
+            {
+                int catapults = OwnerBonus(side.Index, o)?.Catapults ?? 0;
+                for (int i = 0; i < catapults; i++) units.Add(new FightUnit(nextUid++, CatapultDef, side.Index, ++slot) { Owner = o });
+            }
 
             rng?.Shuffle(units);
             // Tunnels (Dungeon, 1 Jan; remade by the user the same day, once the Minotaurs got Shield): a Retreat unit, one at random,
@@ -414,10 +435,10 @@ namespace Hommage.Core.Combat
         /// </summary>
         FightUnit FormStack(FightSide p, FightUnit u, int queueIndex)
         {
-            int size = StackSizeFor(p.Index, u.Def);
+            int size = StackSizeFor(u);
             for (int extra = 1; extra < size; extra++)
             {
-                int k = p.Deck.FindIndex(d => d.Def == u.Def);
+                int k = p.Deck.FindIndex(d => d.Def == u.Def && d.Owner == u.Owner);
                 if (k < 0) break;
                 var top = p.Deck[k];
                 p.Deck.RemoveAt(k);
@@ -431,6 +452,8 @@ namespace Hommage.Core.Combat
 
         /// <summary>A side's stack size for a unit: 1 = alone, 2 = pair, 3 = triple.</summary>
         int StackSizeFor(int side, UnitDef d) => (Bonus(side)?.StackSize ?? StackSize)?.Invoke(d) ?? 1;
+        /// <summary>A unit's stack size, by its owner's pairing buildings.</summary>
+        int StackSizeFor(FightUnit u) => (BonusOf(u)?.StackSize ?? StackSize)?.Invoke(u.Def) ?? 1;
 
         // ---------- Pack Hunters (Wolf and Warg Riders, user 29 Dec) ----------
 
@@ -452,11 +475,11 @@ namespace Hommage.Core.Combat
         /// </summary>
         bool TryJoinPack(FightUnit u)
         {
-            if (u == null || !u.IsAlive || !u.Def.PackHunters || u.Partner != null || StackSizeFor(u.Side, u.Def) < 2) return false;
+            if (u == null || !u.IsAlive || !u.Def.PackHunters || u.Partner != null || StackSizeFor(u) < 2) return false;
             var side = sides[u.Side];
             int from = side.Queue.IndexOf(u);
             if (from < 0 || side.Waiting == u) return false;   // not single on the table (it is under another unit), or waiting
-            var mate = side.Queue.FirstOrDefault(m => m != u && m.IsAlive && m.Partner == null && m.Def.PackHunters && side.Waiting != m && StackSizeFor(m.Side, m.Def) >= 2);
+            var mate = side.Queue.FirstOrDefault(m => m != u && m.IsAlive && m.Partner == null && m.Def.PackHunters && side.Waiting != m && m.Owner == u.Owner && StackSizeFor(m) >= 2);
             if (mate == null) return false;
             side.Queue.RemoveAt(from);
             side.Queue[side.Queue.IndexOf(mate)] = u;
@@ -660,12 +683,12 @@ namespace Hommage.Core.Combat
             var side = sides[stack[0].Side];
             var top = side.Queue.FirstOrDefault(q => stack.Contains(q));   // the stack's top on the table now (its first may have died)
             if (top == null || !top.IsAlive || !top.Def.Retreat || side.Waiting == top) return;
-            if (top.Retreats >= ((Bonus(top.Side)?.Labyrinth ?? false) ? 2 : 1)) return;   // once a fight; twice with the Labyrinth
+            if (top.Retreats >= ((BonusOf(top)?.Labyrinth ?? false) ? 2 : 1)) return;   // once a fight; twice with the Labyrinth
             if (RetreatUndamagedOnly && top.Stack().Any(m => m.IsAlive && m.IsDamaged)) return;
             if (!side.Queue.Any(q => q != top && q.IsAlive)) return;
             side.Queue.Remove(top);
             var members = top.Stack().Where(m => m.IsAlive).ToList();
-            var b = Bonus(top.Side);
+            var b = BonusOf(top);
             bool toTop = b != null && b.Tunnels >= 2 && !firstRetreatDone[top.Side];
             firstRetreatDone[top.Side] = true;
             foreach (var m in members)
@@ -710,7 +733,7 @@ namespace Hommage.Core.Combat
         void Enrage(FightUnit source, FightUnit target)
         {
             if (EnrageIgnoresBurn && source != null && source.Def == BurnDef) return;
-            var b = Bonus(target.Side);
+            var b = BonusOf(target);
             bool obelisk = b != null && b.BloodObelisk;
             if (!CanEnrage(target, obelisk)) return;
             target.Enraged++;
@@ -736,6 +759,8 @@ namespace Hommage.Core.Combat
 
         int Amp(int side) => Bonus(side)?.Amplify ?? 0;
         int BuffAmp(int side) => Amp(side) + (Bonus(side)?.BuffBonus ?? 0);
+        int Amp(FightUnit u) => BonusOf(u)?.Amplify ?? 0;
+        int BuffAmp(FightUnit u) => Amp(u) + (BonusOf(u)?.BuffBonus ?? 0);
         static readonly string[] BuffNames = { "Strengthen", "Toughen", "Haste", "Sunder" };
         /// <summary>How many kinds a random buff (Random Buff, Buff Ally, the Mages Guild) picks from: Strengthen, Toughen, Haste (which
         /// carries Sweep), Sunder (user, 31 Dec: Sweep moved from Strengthen to Haste; Sunder new).</summary>
@@ -774,7 +799,7 @@ namespace Hommage.Core.Combat
             if (to.Immune > 0)
             {
                 // Order of Fire (user, 31 Dec): Immune can't drop your Burn below 1 (your units', the Brimstone Vents' and Wildfire's)
-                var gb = giver != null ? Bonus(giver.Side) : fromSide >= 0 ? Bonus(fromSide) : null;
+                var gb = giver != null ? BonusOf(giver) : fromSide >= 0 ? Bonus(fromSide) : null;
                 bool fireOrder = kind == 2 && amount > 0 && gb != null && (gb.LongBurn || gb.HotBurn);
                 if (amount <= to.Immune && !fireOrder) { Emit2(giver, to, "Immune"); return; }
                 amount = fireOrder ? System.Math.Max(1, amount - to.Immune) : amount - to.Immune;
@@ -834,7 +859,7 @@ namespace Hommage.Core.Combat
             if (d.StrengthenAlly + d.ToughenAlly + d.BuffAlly + d.RandomBuffs == 0) return;
             var allies = sides[u.Side].Queue.Where(t => t.IsAlive && !t.Stack().Contains(u)).ToList();
             if (allies.Count == 0) return;
-            int amp = BuffAmp(u.Side);
+            int amp = BuffAmp(u);
             if (d.StrengthenAlly > 0) GiveBuff(u, allies[R(allies.Count)], 0, d.StrengthenAlly + amp);
             if (d.ToughenAlly > 0) GiveBuff(u, allies[R(allies.Count)], 1, d.ToughenAlly + amp);
             // Buff Ally X (user, 31 Dec: Alchemist 1, Potion Master 2): one random buff at X on a random other ally
@@ -852,9 +877,9 @@ namespace Hommage.Core.Combat
         void ApplyOnHit(FightUnit u, FightUnit target)
         {
             var d = u.Def;
-            int amp = Amp(u.Side);
+            int amp = Amp(u);
             if (d.AppliesWeak > 0) GiveDebuff(u, target, 0, d.AppliesWeak + amp);
-            if (d.AppliesWeak > 0 && d.Flying && d.Faction == "Fortress" && (Bonus(u.Side)?.FlyCloud ?? false))   // Flykeeper Ossa: a cloud of flies
+            if (d.AppliesWeak > 0 && d.Flying && d.Faction == "Fortress" && (BonusOf(u)?.FlyCloud ?? false))   // Flykeeper Ossa: a cloud of flies
             {
                 var others = sides[1 - u.Side].Queue.Where(e => e.IsAlive && e != target).ToList();
                 if (others.Count > 0) GiveDebuff(u, others[R(others.Count)], 0, 1);
@@ -905,8 +930,9 @@ namespace Hommage.Core.Combat
         void StartOfFightCasts()
         {
             for (int s = 0; s < 2; s++)
+            for (int o = 0; o < OwnerCount(s); o++)   // campaign, Inferno maps: each ally casts for its own units
             {
-                var b = Bonus(s);
+                var b = OwnerBonus(s, o);
                 if (b == null) continue;
                 List<FightUnit> Units(int side)
                 {
@@ -914,7 +940,8 @@ namespace Hommage.Core.Combat
                     if (sides[side].SetAsideShield != null) list.Add(sides[side].SetAsideShield);
                     return list;
                 }
-                var mine = Units(s);
+                int owner = o;
+                var mine = Units(s).Where(u => u.Owner == owner).ToList();
                 var theirs = Units(1 - s);
                 if (b.WildMagic)   // campaign (Elves 2): every unit starts the fight with a random buff and a random debuff
                     foreach (var u in mine)
@@ -1012,7 +1039,7 @@ namespace Hommage.Core.Combat
         /// </summary>
         void ReviveHeal(FightUnit healer)
         {
-            int amount = healer.Def.Revive + (Bonus(healer.Side)?.ReviveBonus ?? 0);
+            int amount = healer.Def.Revive + (BonusOf(healer)?.ReviveBonus ?? 0);
             var queue = sides[healer.Side].Queue;
             var target = queue.FirstOrDefault(t => t.Fallen.Any(d => !d.Wounded) || t.Stack().Any(m => m != healer && m.IsAlive && (m.IsDamaged || m.Burn > 0) && !m.Wounded));
             if (target == null) return;
@@ -1081,17 +1108,17 @@ namespace Hommage.Core.Combat
         /// <summary>Workshop machines that react to a normal attack: the attacker's Ballista and the target's First Aid Tent.</summary>
         void AfterAttack(FightUnit attacker, FightUnit target, int dmg)
         {
-            var mine = Bonus(attacker.Side);
-            if (mine != null && ballistaUsed[attacker.Side] < mine.Ballistas && target.IsAlive && target.Health == 1)
+            var mine = BonusOf(attacker);
+            if (mine != null && MachineUsed(ballistaUsed, attacker) < mine.Ballistas && target.IsAlive && target.Health == 1)
             {
-                ballistaUsed[attacker.Side]++;
+                ballistaUsed[MachineSlot(attacker)]++;
                 DealDamage(Machine(BallistaDef, attacker.Side), target, target.Health, FightEventType.Machine);
                 return;
             }
-            var theirs = Bonus(target.Side);
-            if (theirs != null && tentUsed[target.Side] < theirs.Tents && dmg > 0 && target.IsAlive && (target.IsDamaged || target.Burn > 0) && !target.Wounded)
+            var theirs = BonusOf(target);
+            if (theirs != null && MachineUsed(tentUsed, target) < theirs.Tents && dmg > 0 && target.IsAlive && (target.IsDamaged || target.Burn > 0) && !target.Wounded)
             {
-                tentUsed[target.Side]++;
+                tentUsed[MachineSlot(target)]++;
                 var tent = Machine(TentDef, target.Side);
                 if (!PutOutBurn(tent, target))   // the tent puts a burn out instead of healing
                 {
@@ -1148,7 +1175,7 @@ namespace Hommage.Core.Combat
                 if (u.Def.FellowshipAttack > 0 && FellowshipOn(u.Side)) attack += u.Def.FellowshipAttack;   // Fellowship (Elves)
                 attack = Math.Max(0, attack + u.Strengthen - u.Weak);   // Mages statuses
                 if (!unfading) u.Weak = 0;   // Weak lasts one attack (user, 27 Dec; before: the whole turn)
-                var bonus = Bonus(u.Side);
+                var bonus = BonusOf(u);
                 if (bonus != null)
                 {
                     if (u.AttacksMade == 0) attack += bonus.FirstAttackBonus;
@@ -1181,7 +1208,7 @@ namespace Hommage.Core.Combat
                 int dmg = CombatMath.Damage(u.Def, target.Def, raw, target.ArmorLoss - target.Toughen - FellowArmor(target), u.Sunder > 0 ? 1 : 0);   // Sunder: Heavy 1
                 if (!unfading) target.Toughen = 0;
                 // Tower Shield: the target side's T1-T4 units take 1 less from T5 attackers.
-                var guard = Bonus(target.Side);
+                var guard = BonusOf(target);
                 if (guard != null && guard.T5DamageReduction > 0 && u.Def.Tier == 5 && target.Def.Tier <= 4) dmg = Math.Max(0, dmg - guard.T5DamageReduction);
                 // Headshot (user, 27 Dec): +1 damage that ignores armor, when that kills.
                 headshot = CombatMath.IsHeadshot(u.Def, raw, dmg, target.Health);
@@ -1189,13 +1216,13 @@ namespace Hommage.Core.Combat
                 DealDamage(u, target, dmg, FightEventType.Attack);
                 headshot = false;
                 if (firstStrike && target.IsAlive && (bonus?.FirstBlood ?? false)) GiveDebuff(u, target, 1, 1);   // Nightblade Ysra
-                if (target.Def.Taunt && u.IsAlive && (Bonus(target.Side)?.SuckingMud ?? false)) GiveDebuff(target, u, 0, 1);   // Bogwitch Tazma
+                if (target.Def.Taunt && u.IsAlive && (BonusOf(target)?.SuckingMud ?? false)) GiveDebuff(target, u, 0, 1);   // Bogwitch Tazma
                 if (u.Def.Breaker && target.ArmorLoss < target.Def.Armor + target.Def.HeavyArmor) target.ArmorLoss++;   // 29 Dec: Heavy Armor too, once the Armor is gone
                 if (target.IsAlive) ApplyOnHit(u, target);
                 if (u.Def.Fireball > 0)   // Fireball X (Inferno): Burn X on one other random enemy
                 {
                     var others = sides[1 - u.Side].Queue.Where(e => e.IsAlive && e != target).ToList();
-                    if (others.Count > 0) GiveDebuff(u, others[R(others.Count)], 2, u.Def.Fireball + Amp(u.Side));
+                    if (others.Count > 0) GiveDebuff(u, others[R(others.Count)], 2, u.Def.Fireball + Amp(u));
                 }
                 if (target.IsDead)
                 {
@@ -1316,13 +1343,13 @@ namespace Hommage.Core.Combat
             Emit(kind, source, target, dmg, target.Health);
             if (keepLog && kind == FightEventType.Attack && headshot) events[events.Count - 1].Headshot = true;   // armor ignored: nothing blocked
             else if (keepLog && kind != FightEventType.PairSpill) events[events.Count - 1].Blocked = CombatMath.EffectiveArmor(source.Def, target.Def, target.ArmorLoss);
-            if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (Bonus(source.Side)?.Wounding ?? false))) target.Wounded = true;
+            if (dmg > 0 && source != null && source.Side != target.Side && (source.Def.Wound || (BonusOf(source)?.Wounding ?? false))) target.Wounded = true;
             // Fire Shield X (Inferno): a melee attacker that hits it gets Burn X, even if the hit kills it
             if (kind == FightEventType.Attack && target.Def.FireShield > 0 && source != null && source.Side != target.Side && source.IsAlive
                 && !((source.Def.Ranged || source.Def.HalfRanged) && source.Blind == 0))
             {
                 int had = source.Burn;
-                GiveDebuff(target, source, 2, target.Def.FireShield + Amp(target.Side));
+                GiveDebuff(target, source, 2, target.Def.FireShield + Amp(target));
                 if (acting != null && acting.Contains(source)) source.BurnHeld += source.Burn - had;
             }
             if (target.Health > 0)
@@ -1471,7 +1498,7 @@ namespace Hommage.Core.Combat
                 }
                 h.Add(-4); h.Add(s.Waiting?.Uid ?? 0); h.Add(s.WaitingAttacks);
                 h.Add(s.SetAsideShield?.Uid ?? 0); h.Add(s.HasPlayedFirstCard ? 1 : 0);
-                h.Add(ballistaUsed[s.Index]); h.Add(tentUsed[s.Index]);   // 30 Dec: machines used up are part of the state
+                h.Add(ballistaUsed.Skip(s.Index * MaxOwners).Take(MaxOwners).Sum()); h.Add(tentUsed.Skip(s.Index * MaxOwners).Take(MaxOwners).Sum());   // 30 Dec: machines used up are part of the state
                 if (frenzyDone[s.Index]) h.Add(-7);
                 if (firstRetreatDone[s.Index]) h.Add(-8);
             }
