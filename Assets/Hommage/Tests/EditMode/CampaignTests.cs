@@ -71,7 +71,7 @@ namespace Hommage.Core.Tests
             Assert.That(orcs.Army.First(u => u.Name == "Berserker").Horde, Is.True, "Raiders");
             Assert.That(T.Data.Unit("Berserker").Horde, Is.False, "the game's own Berserker is untouched");
             g.BeginRound();
-            Assert.That((you.RoundIncome, orcs.RoundIncome), Is.EqualTo((13, 17)), "D2 from the start round 8 (user, 2 Jan): 1.5 x 8 + 1 and 2 x 8 + 1");
+            Assert.That((you.RoundIncome, orcs.RoundIncome), Is.EqualTo((13, 12)), "D2 from the start round 8 (user, 2 Jan): 1.5 x 8 + 1 and 2 x 8 + 1 - 5 (the Orcs 5 less since the evening)");
         }
 
         [Test]
@@ -89,7 +89,7 @@ namespace Hommage.Core.Tests
                 var (min, max) = r.IncomeRangeAt(r.Map.Counted(round));
                 int gold = r.Map.Income(r, round, 0);
                 Assert.That(gold, Is.InRange(min, max), $"round {round}");
-                Assert.That((r.Map.Income(r, round, 1), again.Map.Income(again, round, 0)), Is.EqualTo((gold - 1, gold)), "the sect 1 less; every replay the same");
+                Assert.That((r.Map.Income(r, round, 1), again.Map.Income(again, round, 0)), Is.EqualTo((gold - 2, gold)), "the sect 2 less (user, 2 Jan evening); every replay the same");
             }
             // the doc's example: a first to 8 map from round 5 counts 5, 10 and 15 in rounds 1, 8 and 15 (was 5, 12 and 19)
             var plunder = Campaign.Named("orcs-2").GameRules().Map;
@@ -99,7 +99,7 @@ namespace Hommage.Core.Tests
             Assert.That(Enumerable.Range(1, 9).Select(training.Counted), Is.EqualTo(Enumerable.Range(1, 9).Select(x => (double)x)));
             // Humans 3's own gold at the counted round: 8 in round 1, 19 in round 19 (first to 10)
             var raid = Campaign.Named("humans-3").GameRules();
-            Assert.That((raid.Map.Income(raid, 1, 0), raid.Map.Income(raid, 1, 1), raid.Map.Income(raid, 19, 0), raid.Map.Income(raid, 19, 1)), Is.EqualTo((13, 17, 29, 39)));
+            Assert.That((raid.Map.Income(raid, 1, 0), raid.Map.Income(raid, 1, 1), raid.Map.Income(raid, 19, 0), raid.Map.Income(raid, 19, 1)), Is.EqualTo((13, 12, 29, 34)), "the Orcs 5 less (user, 2 Jan evening)");
             Assert.That(new GameRules().Map, Is.Null, "other games have no map");
         }
 
@@ -258,7 +258,21 @@ namespace Hommage.Core.Tests
             Assert.That(f.B.Queue.Where(u => u.Summoned).Select(u => u.Def.Name), Is.EqualTo(new[] { "Skeleton Warrior" }));
             int Gap(int round) => g.Rules.Map.Income(g.Rules, round, 0) - g.Rules.Map.Income(g.Rules, round, 1);
             var cut = Campaign.Orcs3GoldCut;   // tuned in the sim (2 Jan): 8 and 12
-            Assert.That((Gap(6), Gap(7), Gap(10), Gap(11)), Is.EqualTo((0, cut.early, cut.early, cut.late)));
+            Assert.That((Gap(6), Gap(7), Gap(10), Gap(11)), Is.EqualTo((1, cut.early + 1, cut.early + 1, cut.late + 1)), "and 1 less every round (user, 2 Jan evening)");
+        }
+
+        [Test]
+        public void EveningGold_ElvesOneOrcsOneFortressOne()
+        {
+            // user, 2 Jan evening: Smaug half a gold less per round number; Orcs 1 you +1; Fortress 1 the Orcs -1
+            int Gap(string id, int round)
+            {
+                var r = Campaign.Named(id).GameRules();
+                return r.Map.Income(r, round, 0) - r.Map.Income(r, round, 1);
+            }
+            Assert.That((Gap("elves-1", 1), Gap("elves-1", 2), Gap("elves-1", 5), Gap("elves-1", 10)), Is.EqualTo((0, 1, 2, 5)));
+            Assert.That((Gap("orcs-1", 1), Gap("orcs-1", 9)), Is.EqualTo((1, 1)));
+            Assert.That((Gap("fortress-1", 1), Gap("fortress-1", 9)), Is.EqualTo((7, 7)));
         }
 
         [Test]
@@ -611,7 +625,7 @@ namespace Hommage.Core.Tests
             var (you, grix) = (g.Players[0], g.Players[1]);
             var grafter = g.AlliesOf(1).Single();
             Assert.That((grafter.Faction.Name, grafter.Hero?.Name, grafter.Army.Count(u => u.Name == "Skeleton")), Is.EqualTo(("Undead", "The Grafter", 4)));
-            Assert.That(g.Rules.Map.Income(g.Rules, 3, 0), Is.EqualTo((int)(g.Rules.Map.Income(g.Rules, 3, 1) * 1.5)));
+            Assert.That(g.Rules.Map.Income(g.Rules, 3, 0), Is.EqualTo((int)(g.Rules.Map.Income(g.Rules, 3, 1) * 1.75)), "1.75 x (user, 2 Jan evening; was 1.5)");
             g.BeginRound();
             Assert.That(g.Rules.Map.BeforeFight(you), Is.Not.Null, "the swarm first");
             int pool = you.Pool(2);

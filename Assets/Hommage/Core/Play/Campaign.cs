@@ -390,7 +390,7 @@ namespace Hommage.Core.Play
                 TutorialAI.Buy("Crossbowman", max: 1, from: 7, ownAtMost: 3));
             m.Rules = r =>
             {
-                r.SeatBonus = (round, seat) => seat == 1 ? -1 : 0;   // playtest (user, 2 Jan): the price of the stronger Blood Priests
+                r.SeatBonus = (round, seat) => seat == 1 ? -2 : 0;   // playtest (user, 2 Jan): the price of the stronger Blood Priests (-1, then a further -1 in the evening)
                 r.Forbid = (p, a) => a.Kind == TurnActionKind.BuildExtra && (a.Extra == Extras.Workshop || (Extras.Named(a.Extra)?.Requires == Extras.Workshop))
                     ? "no Workshop on this map" : null;
             };
@@ -432,7 +432,8 @@ namespace Hommage.Core.Play
             // start round 8 (the start-round table), so the first round pays the Orcs 17 and you 13 (was 3 and 2)
             m.StartRound = 8;
             // playtest (user, 2 Jan): at the counted round, which climbs from 8 in round 1 to 19 in round 19 (first to 10)
-            m.SeatIncome = (c, seat) => seat == 1 ? (int)(2 * c + 1) : (int)(1.5 * c + 1);
+            // user, 2 Jan evening: the Orcs 5 gold less every round
+            m.SeatIncome = (c, seat) => seat == 1 ? (int)(2 * c + 1) - 5 : (int)(1.5 * c + 1);
             foreach (var (name, health, _) in WallLevels)
                 m.Special[name] = new UnitDef(name, "Humans", 1, false, 0, 0, health, new[] { "Shield", "Taunt", "Wall" });
             // A7 (campaign plan): the Castle town's Fort, then Citadel, then Castle (private placeholder art in BuildingArt)
@@ -1085,7 +1086,7 @@ namespace Hommage.Core.Play
                 Start = new SideStart { Buildings = new[] { 2 }, Units = new[] { "Skeleton", "Skeleton", "Skeleton", "Skeleton" } } });
             m.Rules = r =>
             {
-                r.SeatScale = seat => seat == 0 ? 1.5 : 1;             // you get 1.5 times the usual income
+                r.SeatScale = seat => seat == 0 ? 1.75 : 1;            // you get 1.75 times the usual income (user, 2 Jan evening; was 1.5)
                 r.CycleDelta = (p, tier) => p.Index == 0 ? 1000 : 0;   // your pools don't grow by themselves: the swarm's ticks replace it
                 r.BeforeFight = p => p.Index == 0 && p.SwarmRound != p.Round ? "Choose a tier for the swarm first: tap one of the Swarm tiles in the Build screen." : null;
                 for (int t = 1; t <= 5; t++)
@@ -1322,7 +1323,7 @@ namespace Hommage.Core.Play
             m.Prefer = new[] { "Berserker", "Wolf Rider" };   // campaign doc: everything into the army now
             m.Rules = r =>
             {
-                r.SeatBonus = (round, seat) => seat == 0 ? 6 : 0;   // your much higher income (a first value: 3, then 6 after the counted-round gold; the sim, 2 Jan: 3 gave 1% / 2%, 6 gives 69% / 47%)
+                r.SeatBonus = (round, seat) => seat == 0 ? 6 : -1;   // the Orcs 1 gold less a round (user, 2 Jan evening); your much higher income (a first value: 3, then 6 after the counted-round gold; the sim, 2 Jan: 3 gave 1% / 2%, 6 gives 69% / 47%)
                 r.AfterFight = (p, outcome, round) =>
                 {
                     if (p.Index == 1 && outcome > 0) p.Gold += 3;   // the Orcs grow with every win
@@ -1384,6 +1385,7 @@ namespace Hommage.Core.Play
                 var start = r.Setup;
                 r.Setup = p => { p.SeedGuild(0x0C5C0DE5UL); start(p); };
                 r.GuildAtCost = true;
+                r.SeatBonus = (round, seat) => seat == 0 ? 1 : 0;   // user, 2 Jan evening: you get 1 more gold a round
                 r.AfterApply = (p, a) =>
                 {
                     if (p.Rival == null) return;
@@ -1510,7 +1512,8 @@ namespace Hommage.Core.Play
                 // playtest (user, 2 Jan): after the first 8 rounds the graves raise Skeleton Warriors; to make up for it (and for the
                 // raised Skeletons pairing up), the Undead get 1 gold less a round after round 6 and 2 less after round 10 (to tune)
                 r.Bonus = (p, b) => { if (p.Index == 1 && p.Round > 8) b.SummonAs = new Dictionary<string, string> { ["Skeleton"] = "Skeleton Warrior" }; };
-                r.SeatBonus = (round, seat) => seat != 1 ? 0 : round > 10 ? -Orcs3GoldCut.late : round > 6 ? -Orcs3GoldCut.early : 0;
+                // user, 2 Jan evening: and a flat 1 gold less every round on top
+                r.SeatBonus = (round, seat) => seat != 1 ? 0 : -1 + (round > 10 ? -Orcs3GoldCut.late : round > 6 ? -Orcs3GoldCut.early : 0);
             };
             Camp(m, 2, "Flail Swinger", "Hedge Witch", "Fire Mephit");
             Field(m, 3, "Cursed Ground");
@@ -1593,6 +1596,8 @@ namespace Hommage.Core.Play
                 // +3 health, +1 Burn, Smaug's growth); he can't buy levels for it; otherwise a normal game
                 r.Bonus = (p, b) => { if (p.Index == 1) b.Vip = "Dragon"; };
                 r.AfterFightSeen = (p, f) => { if (p.Index == 1 && f.VipFell(1)) p.GrowSingleUnit(); };
+                // user, 2 Jan evening: Smaug's income grows more slowly, half a gold less per round number (round 2: -1, round 4: -2)
+                r.SeatBonus = (round, seat) => seat == 1 ? -(round / 2) : 0;
                 r.Forbid = (p, a) => p.Index == 1 && a.Kind == TurnActionKind.Buy && a.Unit?.Name == "Dragon" && p.Army.Any(u => u.Name == "Dragon")
                     ? "Smaug can't buy levels: his Dragon grows when it dies" : null;
             };

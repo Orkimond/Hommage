@@ -1297,21 +1297,26 @@ namespace Hommage.Core.Combat
 
             // Ranged and Flying (balance change 2): kill something within reach if possible, wasting the least damage;
             // ties go to the unit nearest the front. Nothing killable: hit the front unit of its reach (no protection redirect).
+            // Scorch (user, 2 Jan; the Devil line, Flying again since the evening): its Scorch counts against a burning enemy when
+            // it looks for a kill, and when it can't kill it attacks the enemy in reach it would deal the most damage to (nearest
+            // the front on a tie).
             if (ranged || flying)
             {
-                FightUnit best = null;
-                int bestWaste = int.MaxValue;
+                FightUnit best = null, most = null;
+                int bestWaste = int.MaxValue, mostDamage = -1;
                 foreach (var e in reach)
                 {
-                    int waste = CombatMath.Hit(a, e.Def, a.Attack + (e.Def.Flying ? a.Skyhunter : 0), e.ArmorLoss, e.Health) - e.Health;
+                    int raw = a.Attack + (e.Def.Flying ? a.Skyhunter : 0) + (e.Burn > 0 ? a.Scorch : 0);
+                    int hit = CombatMath.Hit(a, e.Def, raw, e.ArmorLoss, e.Health);
+                    int waste = hit - e.Health;
                     if (waste >= 0 && waste < bestWaste) { best = e; bestWaste = waste; }
+                    if (a.Scorch > 0 && hit > mostDamage) { most = e; mostDamage = hit; }
                 }
-                return best ?? reach[0];
+                return best ?? most ?? reach[0];
             }
 
             // Half-Ranged: the first unit from the front it can kill, skipping Ranged units (Flying allowed since 19 Dec).
-            // Scorch (user, 2 Jan; the Devil line): its Scorch counts against a burning enemy when it looks for a kill, and when
-            // it can't kill it attacks the enemy it would deal the most damage to (nearest the front on a tie).
+            // Scorch counts here too (a Half-Ranged Scorch unit: none since the Devils fly again).
             if (half)
             {
                 FightUnit most = null;

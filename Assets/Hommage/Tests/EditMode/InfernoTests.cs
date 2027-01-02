@@ -134,17 +134,17 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void Devils_AreHalfRanged_AndScorchPicksTheBurningEnemyItHurtsMost()
+        public void Devils_Fly_AndScorchPicksTheBurningEnemyItHurtsMost()
         {
-            // user, 2 Jan: the Devil line is Half-Ranged (no longer Flying); its Scorch counts when it looks for a kill, and when
-            // it can't kill it attacks the enemy it would deal the most damage to
-            Assert.That((D("Devil").HalfRanged, D("Devil").Flying, D("Arch Devil").HalfRanged, D("Arch Devil").Flying), Is.EqualTo((true, false, true, false)));
-            var f = F(new[] { D("Devil") }, new[] { U("Front", 0, 20), U("Archer", 0, 20, "Ranged"), U("Back", 0, 20) });
+            // user, 2 Jan: the Devil line's Scorch counts when it looks for a kill, and when it can't kill it attacks the enemy it
+            // would deal the most damage to; the line was Half-Ranged at midday and flies again since the evening (within the front 3)
+            Assert.That((D("Devil").HalfRanged, D("Devil").Flying, D("Arch Devil").HalfRanged, D("Arch Devil").Flying), Is.EqualTo((false, true, false, true)));
+            var f = F(new[] { D("Devil") }, new[] { U("Front", 0, 20), U("Archer", 0, 20, "Ranged"), U("Back", 0, 20), U("Far", 0, 20) });
             LayOut(f, 0); LayOut(f, 1);
-            var (front, archer, back) = (f.B.Queue[0], f.B.Queue[1], f.B.Queue[2]);
-            archer.Burn = 1; back.Burn = 1;
+            var (front, archer, back, far) = (f.B.Queue[0], f.B.Queue[1], f.B.Queue[2], f.B.Queue[3]);
+            back.Burn = 1; far.Burn = 1;
             f.Activate(f.A.Queue[0], false);
-            Assert.That((front.Health, archer.Health, back.Health), Is.EqualTo((20, 20, 16)), "no kill: the burning enemy takes 3 + 1 (never a Ranged one)");
+            Assert.That((front.Health, archer.Health, back.Health, far.Health), Is.EqualTo((20, 20, 16, 20)), "no kill: the burning enemy in reach takes 3 + 1 (the 4th is out of a flyer's reach)");
             f = F(new[] { D("Devil") }, new[] { U("Big", 0, 20), U("Small", 0, 4) });
             LayOut(f, 0); LayOut(f, 1);
             var (big, small) = (f.B.Queue[0], f.B.Queue[1]);
