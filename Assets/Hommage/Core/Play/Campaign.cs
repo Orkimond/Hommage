@@ -72,6 +72,26 @@ namespace Hommage.Core.Play
         public readonly Dictionary<string, (string art, string tint)> Art = new Dictionary<string, (string, string)>();
         public readonly List<StoryLine> Story = new List<StoryLine>();
 
+        /// <summary>Campaign, Inferno maps: another enemy beside the main one, with its own city, start and AI.</summary>
+        public sealed class AllySpec
+        {
+            public string Faction, Hero;
+            public SideStart Start = new SideStart();
+            /// <summary>It buys these first each turn, as far as its pools and gold allow.</summary>
+            public string[] Prefer = Array.Empty<string>();
+        }
+
+        /// <summary>The enemy's allies (the Inferno maps: Dungeon and the Undead together, and so on).</summary>
+        public readonly List<AllySpec> Allies = new List<AllySpec>();
+
+        /// <summary>The enemy seat's allies for a game, each around its own AI (with its preferred buys), or null if none.</summary>
+        public IReadOnlyList<AllySeat>[] AllySeats(GameData data, Func<AllySpec, IPlayerController> ai) =>
+            Allies.Count == 0 ? null : new IReadOnlyList<AllySeat>[]
+            {
+                null,
+                Allies.Select(a => new AllySeat { Faction = data.Faction(a.Faction), Hero = Heroes.Named(a.Hero), Controller = new CampaignEnemy(ai(a), a.Prefer) }).ToList(),
+            };
+
         public string Label => $"{Campaign} {Number}: {Title}";
 
         /// <summary>The last round a game on this map usually reaches (user, 2 Jan): a full game of first to N is 2N - 1 rounds.</summary>
@@ -84,7 +104,7 @@ namespace Hommage.Core.Play
             r.PointsToWin = PointsToWin;
             var m = new MapRules { Id = Id, StartRound = StartRound, LastRound = ExpectedLastRound, IncomeSeed = Seed(Id), SeatIncome = SeatIncome };
             foreach (var kv in Rounds) m.Rounds[kv.Key] = kv.Value;
-            m.Setup = p => Start(p, p.Index == 0 ? YouStart : EnemyStart);
+            m.Setup = p => Start(p, p.Index == 0 ? YouStart : p.AllyNumber > 0 && p.AllyNumber <= Allies.Count ? Allies[p.AllyNumber - 1].Start : EnemyStart);
             Rules?.Invoke(m);
             r.Map = m;
             return r;
@@ -236,6 +256,9 @@ namespace Hommage.Core.Play
         static void Field(CampaignMap m, int round, string name) => Day(m, round).Battlefield = name;
         static void Event(CampaignMap m, int round, string start) => Day(m, round).DailyEvent = start;
         static void Merchant(CampaignMap m, int round, params string[] items) => Day(m, round).Merchant = items;
+        /// <summary>Campaign, Inferno maps: what an ally (1, 2, ...) is offered at a camp and in an item round.</summary>
+        static void AllyCamp(CampaignMap m, int round, int ally, string name) => Day(m, round).AllyCamp[ally] = new[] { name };
+        static void AllyItems(CampaignMap m, int round, int ally, string name) => Day(m, round).AllyItems[ally] = new[] { name };
         static void Say(CampaignMap m, StoryWhen when, string speaker, string text, int round = 0) =>
             m.Story.Add(new StoryLine { Id = $"s{m.Story.Count}", Speaker = speaker, Text = text, When = when, Round = round });
 
@@ -271,7 +294,7 @@ namespace Hommage.Core.Play
                 Fortress1(),
                 Fortress2(),
                 Fortress3(),
-                Map("Inferno", 1, "Out of the earth", "Inferno", "Gatewarden Azkal", "Dungeon", "Tunneller Grix", "Rise from the deep, through Dungeon and the Undead."),
+                Inferno1(),
                 Map("Inferno", 2, "The outskirts", "Inferno", "Pyromancer Vesh", "Fortress", "Bogwitch Tazma", "Burn the outlands: Fortress and the Orcs."),
                 Map("Inferno", 3, "The grand finale", "Inferno", "Conductor Maleth", "Humans", "Arthur", "Civilisation itself: Humans, Elves and Mages together."),
             };
@@ -1044,6 +1067,71 @@ namespace Hommage.Core.Play
 
         /// <summary>Fortress 2: fights an egg must survive to hatch (campaign plan: a first value).</summary>
         public const int EggFights = 3;
+
+        // ================================================================ Inferno: rising from the deep
+
+        static CampaignMap Inferno1()
+        {
+            var m = Map("Inferno", 1, "Out of the earth", "Inferno", "Gatewarden Azkal", "Dungeon", "Tunneller Grix",
+                "Rise from the deep through Dungeon and the Undead, both at once. Each round the swarm grows the pool you choose. First to 8.");
+            m.Built = true;
+            m.PointsToWin = 8;
+            m.StartRound = 5;   // head start 22, them 29 together (Starting positions)
+            m.YouStart = new SideStart { Buildings = new[] { 2 }, Extras = new[] { Extras.BrimstoneVents }, Units = new[] { "Imp", "Imp", "Imp", "Imp" } };
+            m.EnemyStart = new SideStart { Buildings = new[] { 2 }, Units = new[] { "Troglodyte", "Troglodyte", "Harpy" } };
+            // they share one plan: Dungeon buys the front, up to Minotaurs, and the Undead buy Wights and Liches to fight behind it
+            m.Prefer = new[] { "Minotaur" };
+            m.Allies.Add(new CampaignMap.AllySpec { Faction = "Undead", Hero = "The Grafter", Prefer = new[] { "Wight", "Lich" },
+                Start = new SideStart { Buildings = new[] { 2 }, Units = new[] { "Skeleton", "Skeleton", "Skeleton", "Skeleton" } } });
+            m.Rules = r =>
+            {
+                r.SeatScale = seat => seat == 0 ? 1.5 : 1;             // you get 1.5 times the usual income
+                r.CycleDelta = (p, tier) => p.Index == 0 ? 1000 : 0;   // your pools don't grow by themselves: the swarm's ticks replace it
+                r.BeforeFight = p => p.Index == 0 && p.SwarmRound != p.Round ? "Choose a tier for the swarm first: tap one of the Swarm tiles in the Build screen." : null;
+                for (int t = 1; t <= 5; t++)
+                {
+                    int tier = t;
+                    r.Actions.Add(new MapAction
+                    {
+                        Id = "swarm" + tier, Seat = 0, Label = $"Swarm: tier {tier}", Art = "Imp",
+                        Description = $"The swarm adds ticks to your tier {tier} pool: 5 at first, 1 fewer each time you choose it (at least 1). A tier {tier} unit is {tier + 1} ticks. One tier a round; your pools don't grow by themselves here.",
+                        Blocked = p => p.SwarmRound == p.Round ? "the swarm has grown this round" : null,
+                        Apply = (p, round) => p.FeedSwarm(tier, round),
+                    });
+                }
+            };
+            Camp(m, 2, "Fire Mephit", "Flail Swinger", "Shieldbearer");
+            AllyCamp(m, 2, 1, "Field Surgeon");
+            Field(m, 3, "Cursed Ground");
+            Items(m, 4, "Tree of Plenty", "Whetstone", "Whetstone");
+            AllyItems(m, 4, 1, "Tree of Plenty");
+            Event(m, 5, BonusGold);
+            Merchant(m, 6, "Golden Compass", "Mystic Watch", "Smoke Bombs");
+            Field(m, 7, "Fog");
+            Items(m, 8, "Elven Bread", "Dragonbane", "Mystic Watch");
+            AllyItems(m, 8, 1, "Gold Pile");
+            Event(m, 9, AllTick);
+            Camp(m, 10, "Battle Mage", "Dwarven Chain Shooter", "Dwarven Ballista");
+            AllyCamp(m, 10, 1, "Siege Breaker");
+            Field(m, 11, "Drill");
+            Items(m, 12, "Watchtower", "Cornucopia", "Golden Fleece");
+            AllyItems(m, 12, 1, "Watchtower");
+            Event(m, 13, Sooner(4));
+            Merchant(m, 14, "Great Attractor", "Getafixian Potion", "Golden Fleece");
+            Field(m, 15, "River Ford");
+
+            Say(m, StoryWhen.Intro, "Gatewarden Azkal", "Up. Always up. The deep has held the fire long enough, and only the tunnel folk and their dead stand between us and the sky.");
+            Say(m, StoryWhen.Intro, "Tunneller Grix", "Demons in my tunnels! Grafter, your dead hold the back. My Minotaurs hold the front.");
+            Say(m, StoryWhen.Intro, "The Grafter", "Fresh parts, climbing up to meet me. How very thoughtful.");
+            Say(m, StoryWhen.Intro, "Gatewarden Azkal", "Two armies, one wall of bodies. Our broods don't grow by themselves down here: each round I choose which pool the swarm feeds.");
+            Say(m, StoryWhen.FirstWin, "Tunneller Grix", "They're through the first gallery! Fall back to the bone halls!");
+            Say(m, StoryWhen.FirstLoss, "Gatewarden Azkal", "Their Minotaurs hold while the dead strike from behind them. Burn the front, then the back.");
+            Say(m, StoryWhen.Round, "The Grafter", "My Liches are awake. Let's see how demons take to a little necromancy.", 8);
+            Say(m, StoryWhen.Victory, "Gatewarden Azkal", "The deep is ours. Now the surface: the swamp folk and the Orc clans live at its edge.");
+            Say(m, StoryWhen.Victory, "Tunneller Grix", "Go, then. Go up. The sun will find you soon enough.");
+            Say(m, StoryWhen.Defeat, "Tunneller Grix", "Back into the dark with you, and stay there.");
+            return m;
+        }
 
         static CampaignMap Fortress3()
         {

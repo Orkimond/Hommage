@@ -50,10 +50,19 @@ namespace Hommage.Core.Economy
             PlayerIndex = playerIndex;
         }
 
+        /// <summary>An ally's buy phase (campaign, Inferno maps): its own player, on its seat.</summary>
+        internal TurnContext(Game game, PlayerState ally)
+        {
+            this.game = game;
+            this.ally = ally;
+            PlayerIndex = ally.Index;
+        }
+
+        readonly PlayerState ally;
         public int PlayerIndex { get; }
         public int Round => game.Round;
         public GameRules Rules => game.Rules;
-        public PlayerState Player => game.Players[PlayerIndex];
+        public PlayerState Player => ally ?? game.Players[PlayerIndex];
         public PlayerState Opponent => game.Players[1 - PlayerIndex];
         public SeededRng Rng => game.Rng;
         /// <summary>The game (for look-ahead copies; see <see cref="Economy.Game.ForLookahead"/>).</summary>

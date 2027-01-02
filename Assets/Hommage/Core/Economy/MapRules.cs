@@ -20,6 +20,8 @@ namespace Hommage.Core.Economy
         public readonly string[][] Items = new string[2][];
         /// <summary>The merchant's three items (each side sees those its faction can have).</summary>
         public string[] Merchant;
+        /// <summary>Campaign, Inferno maps: the enemy seat's allies' camp and item picks (ally number -> names).</summary>
+        public readonly Dictionary<int, string[]> AllyCamp = new Dictionary<int, string[]>(), AllyItems = new Dictionary<int, string[]>();
     }
 
     /// <summary>A purchase only one map has (the Wall's upgrades in Humans 3), listed with the buildings.</summary>
@@ -102,7 +104,15 @@ namespace Hommage.Core.Economy
         public ItemDef Item(string name) => ItemOverrides.TryGetValue(name, out var i) ? i : Economy.Items.Named(name);
 
         /// <summary>Gold a seat gets at the start of a round on this map.</summary>
-        public int Income(GameRules rules, int round, int seat) => (SeatIncome != null ? SeatIncome(Counted(round), seat) : Drawn(rules, round)) + (SeatBonus?.Invoke(round, seat) ?? 0);
+        public int Income(GameRules rules, int round, int seat)
+        {
+            int gold = SeatIncome != null ? SeatIncome(Counted(round), seat) : Drawn(rules, round);
+            if (SeatScale != null) gold = (int)Math.Floor(gold * SeatScale(seat));   // Inferno 1: you get 1.5 times the usual
+            return gold + (SeatBonus?.Invoke(round, seat) ?? 0);
+        }
+
+        /// <summary>A seat's income as a multiple of the map's (Inferno 1: yours x 1.5), or null.</summary>
+        public Func<int, double> SeatScale;
 
         /// <summary>
         /// The round a map round counts as for income (user, 2 Jan): start round + (round - 1) x (last round - start round) /

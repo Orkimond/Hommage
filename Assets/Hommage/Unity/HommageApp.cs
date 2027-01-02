@@ -3056,6 +3056,10 @@ namespace Hommage.UnityUI
             else
             {
                 var last = session.LastRound;
+                var allies = session.Game.AlliesOf(session.Them);
+                if (allies.Count > 0)   // campaign, Inferno maps
+                    Ui.Label(col.transform, "Fighting beside them: " + string.Join(", ", allies.Select(a => $"<color={Ui.FactionHex(a.Faction.Name)}>{a.Faction.Name}</color>" + (a.Hero != null ? $" ({a.Hero.Name})" : "")))
+                        + ". Their decks join at the fight.", 14, Ui.Ink);
                 Ui.Label(col.transform, last == null ? "You haven't fought yet." : $"Their army in round {last.Round}'s fight:", 14, Ui.Muted);
                 if (last != null) ArmyGrid(col.transform, last.Armies[session.Them]);
             }

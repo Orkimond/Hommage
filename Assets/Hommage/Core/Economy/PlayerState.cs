@@ -231,6 +231,30 @@ namespace Hommage.Core.Economy
 
         /// <summary>A campaign map's counter for this player (Orcs 2: the win streak; Undead 3: the parts, as bits).</summary>
         public int MapCounter { get; internal set; }
+        /// <summary>A campaign map's own numbers for this player, copied with it (Inferno 1: the swarm's ticks).</summary>
+        public int[] MapInts { get; } = new int[16];
+
+        /// <summary>Inferno 1 (campaign doc): ticks the swarm adds to a tier when it is chosen (5, 1 fewer each time, at least 1).</summary>
+        public int SwarmTicks(int tier) => Math.Max(1, 5 - MapInts[5 + tier]);
+        /// <summary>Inferno 1: ticks towards the next unit in a tier's pool (a unit is tier + 1 ticks).</summary>
+        public int SwarmProgress(int tier) => MapInts[tier];
+        /// <summary>Inferno 1: the round the swarm last grew (one tier a round).</summary>
+        public int SwarmRound => MapInts[11];
+
+        /// <summary>Inferno 1: the swarm feeds a tier's pool (it needn't have its building yet; the units wait).</summary>
+        internal void FeedSwarm(int tier, int round)
+        {
+            MapInts[tier] += SwarmTicks(tier);
+            MapInts[5 + tier]++;
+            MapInts[11] = round;
+            int per = tier + 1, units = MapInts[tier] / per;
+            MapInts[tier] -= units * per;
+            if (units > 0) { pool[tier] += units; Gained(tier, units, "the swarm"); }
+        }
+
+        /// <summary>Campaign, Inferno maps: 0 for a seat's own player, 1 and up for its allies (their own cities and AIs).</summary>
+        public int AllyNumber { get; internal set; }
+
         /// <summary>Fortress 3, two fronts: the player's own split this round (unit name -> copies on the second front), or null
         /// for the even split. It goes back to the even split at the start of every round.</summary>
         public Dictionary<string, int> SecondFront { get; internal set; }
@@ -427,6 +451,8 @@ namespace Hommage.Core.Economy
             c.guildHires = guildHires;
             c.MapCounter = MapCounter;
             c.MapCounter2 = MapCounter2;
+            c.AllyNumber = AllyNumber;
+            Array.Copy(MapInts, c.MapInts, MapInts.Length);
             c.loanRound = loanRound;
             c.loans.AddRange(loans);
             c.deposits.AddRange(deposits);
@@ -480,6 +506,7 @@ namespace Hommage.Core.Economy
             hallNext = s.hallNext; CorpsesForBuildings = s.CorpsesForBuildings; guildHires = s.guildHires; loanRound = s.loanRound;
             MapCounter = s.MapCounter;
             MapCounter2 = s.MapCounter2;
+            Array.Copy(s.MapInts, MapInts, MapInts.Length);
             Array.Copy(s.guildSlots, guildSlots, GuildSlotCount);
             guildRng = s.guildRng?.Copy();
             hallRng = s.hallRng?.Copy();

@@ -1202,7 +1202,7 @@ namespace Hommage.Tools
                     Console.WriteLine($"=== {m.Id} ({m.Title}), enemy {LevelOf(m)}");
                     var g = new Game(m.FactionFor(data, 0), m.FactionFor(data, 1), new TracedSeat(new CampaignSeat(YourAi()), "YOU "),
                         new TracedSeat(m.Opponent(EnemyAi(m)), "THEM"), m.GameRules(), new SeededRng(seed),
-                        Heroes.Named(m.YourHero), Heroes.Named(m.EnemyHero));
+                        Heroes.Named(m.YourHero), Heroes.Named(m.EnemyHero), m.AllySeats(data, a => new Hommage.Core.AI.ValueAI(values)));
                     string Army(PlayerState p) => string.Join(",", p.Army.GroupBy(u => u.Name).Select(x => x.Count() > 1 ? $"{x.Key}x{x.Count()}" : x.Key));
                     for (int guard = 0; !g.IsOver && guard < 60; guard++)
                     {
@@ -1224,7 +1224,7 @@ namespace Hommage.Tools
                 {
                     var g = new Game(m.FactionFor(data, 0), m.FactionFor(data, 1), new CampaignSeat(YourAi()),
                         m.Opponent(EnemyAi(m)), m.GameRules(), new SeededRng(seed + (ulong)i * 7919UL),
-                        Heroes.Named(m.YourHero), Heroes.Named(m.EnemyHero));
+                        Heroes.Named(m.YourHero), Heroes.Named(m.EnemyHero), m.AllySeats(data, a => new Hommage.Core.AI.ValueAI(values)));
                     for (int guard = 0; !g.IsOver && guard < 60; guard++) g.PlayRound();
                     if (g.Winner == 0) System.Threading.Interlocked.Increment(ref wins);
                     System.Threading.Interlocked.Add(ref rounds, g.Round);
@@ -1248,7 +1248,14 @@ namespace Hommage.Tools
                 var map = p.Rules.Map;
                 if (map != null)
                 {
-                    foreach (var a in map.Actions.Where(a => a.Seat == p.Index && a.Blocked(p) == null).ToList())
+                    // Inferno 1: the swarm feeds the highest tier you have the building for (tier 1 before any)
+                    var swarm = map.Actions.Where(a => a.Seat == p.Index && a.Id.StartsWith("swarm") && a.Blocked(p) == null).ToList();
+                    if (swarm.Count > 0)
+                    {
+                        var pick = swarm.OrderByDescending(a => p.HasBuilding(int.Parse(a.Id.Substring(5))) ? int.Parse(a.Id.Substring(5)) : 0).First();
+                        if (turn.CanApply(TurnAction.Map(pick.Id))) turn.Apply(TurnAction.Map(pick.Id));
+                    }
+                    foreach (var a in map.Actions.Where(a => a.Seat == p.Index && !a.Id.StartsWith("swarm") && a.Blocked(p) == null).ToList())
                     {
                         var act = TurnAction.Map(a.Id);
                         if (!turn.CanApply(act)) continue;

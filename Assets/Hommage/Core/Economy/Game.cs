@@ -39,6 +39,14 @@ namespace Hommage.Core.Economy
         public int[] PointsAfter { get; } = new int[2];
     }
 
+    /// <summary>An ally on a seat (campaign, Inferno maps): its faction, hero and controller.</summary>
+    public sealed class AllySeat
+    {
+        public FactionDef Faction;
+        public HeroDef Hero;
+        public IPlayerController Controller;
+    }
+
     /// <summary>
     /// The game loop: rounds of income → buy phases → fight, until someone reaches the points target
     /// strictly ahead of the other player.
@@ -60,10 +68,19 @@ namespace Hommage.Core.Economy
 
         readonly PlayerState[] players;
         readonly IPlayerController[] controllers;
+        /// <summary>Campaign, Inferno maps: each seat's allies and their controllers (empty in every other game).</summary>
+        readonly List<PlayerState>[] allies = { new List<PlayerState>(), new List<PlayerState>() };
+        readonly List<IPlayerController>[] allyControllers = { new List<IPlayerController>(), new List<IPlayerController>() };
+        TurnContext[][] allyTurns = { Array.Empty<TurnContext>(), Array.Empty<TurnContext>() };
+
+        /// <summary>A seat's allies (campaign, Inferno maps): each its own player, fighting in the seat's army.</summary>
+        public IReadOnlyList<PlayerState> AlliesOf(int seat) => allies[seat];
+        /// <summary>Both seats' players and all their allies.</summary>
+        public IEnumerable<PlayerState> Everyone => players.Concat(allies[0]).Concat(allies[1]);
         readonly List<RoundRecord> history = new List<RoundRecord>();
 
         public Game(FactionDef factionA, FactionDef factionB, IPlayerController controllerA, IPlayerController controllerB,
-            GameRules rules, SeededRng rng, HeroDef heroA = null, HeroDef heroB = null)
+            GameRules rules, SeededRng rng, HeroDef heroA = null, HeroDef heroB = null, IReadOnlyList<AllySeat>[] alliesOf = null)
         {
             Rules = rules ?? new GameRules();
             Rng = rng ?? throw new ArgumentNullException(nameof(rng));
@@ -85,8 +102,20 @@ namespace Hommage.Core.Economy
                     if (hero == null && choices.Count > 0) hero = choices[Rng.Next(choices.Count)];   // random hero
                     players[i].SetHero(hero);
                 }
+            for (int seat = 0; seat < 2 && alliesOf != null && seat < alliesOf.Length; seat++)   // campaign, Inferno maps
+                for (int k = 0; alliesOf[seat] != null && k < alliesOf[seat].Count; k++)
+                {
+                    var spec = alliesOf[seat][k];
+                    var ally = new PlayerState(seat, spec.Faction, Rules) { AllyNumber = k + 1 };
+                    ally.Rival = players[1 - seat];
+                    ally.SeedGuild(Rng.Seed * 0x9E3779B97F4A7C15UL + (ulong)(seat + 1) * 100 + (ulong)k);
+                    ally.SeedHall(Rng.Seed * 0xD6E8FEB86659FD93UL + (ulong)(seat + 1) * 100 + (ulong)k);
+                    if (Rules.UseHeroes) ally.SetHero(spec.Hero);
+                    allies[seat].Add(ally);
+                    allyControllers[seat].Add(spec.Controller ?? throw new ArgumentNullException(nameof(alliesOf)));
+                }
             if (StartItemsRound <= 1) GiveStartItems();
-            if (Rules.Map?.Setup != null) foreach (var p in players) Rules.Map.Setup(p);   // a campaign map's starting positions
+            if (Rules.Map?.Setup != null) foreach (var p in Everyone) Rules.Map.Setup(p);   // a campaign map's starting positions
         }
 
         /// <summary>Simulator experiments (29 Dec): items a faction gets free at the start of round StartItemsRound
@@ -97,7 +126,7 @@ namespace Hommage.Core.Economy
         void GiveStartItems()
         {
             if (StartItems == null) return;
-            foreach (var p in players)
+            foreach (var p in Everyone)
                 if (StartItems.TryGetValue(p.Faction.Name, out var free))
                     foreach (var item in free) if (!p.Items.Contains(item)) p.AddItem(item, Math.Max(1, Round));
         }
@@ -118,6 +147,14 @@ namespace Hommage.Core.Economy
             players[me] = from.players[me].Clone(Rules);
             players[opp] = (from.roundStart?[opp] ?? from.players[opp]).Clone(Rules);
             players[me].Rival = players[opp]; players[opp].Rival = players[me];
+            for (int seat = 0; seat < 2; seat++)   // campaign, Inferno maps: the allies, as they are now, with their own controllers
+                for (int k = 0; k < from.allies[seat].Count; k++)
+                {
+                    var c = from.allies[seat][k].Clone(Rules);
+                    c.Rival = players[1 - seat];
+                    allies[seat].Add(c);
+                    allyControllers[seat].Add(from.allyControllers[seat][k]);
+                }
             controllers = new IPlayerController[2];
             controllers[me] = myController;
             controllers[opp] = opponentController;
@@ -134,6 +171,7 @@ namespace Hommage.Core.Economy
             {
                 current = new RoundRecord { Round = from.current.Round, Income = from.current.Income, Modifier = from.current.Modifier, Battlefield = from.current.Battlefield, Event = from.current.Event };
                 turns = new[] { new TurnContext(this, 0), new TurnContext(this, 1) };
+                allyTurns = new[] { allies[0].Select(a => new TurnContext(this, a)).ToArray(), allies[1].Select(a => new TurnContext(this, a)).ToArray() };
             }
         }
 
@@ -158,6 +196,7 @@ namespace Hommage.Core.Economy
             BeginRound();
             RunController(0);
             RunController(1);
+            RunAllies();
             BeginFight().Run();
             EndRound();
             return !IsOver;
@@ -182,6 +221,14 @@ namespace Hommage.Core.Economy
 
         /// <summary>A player's fight bonuses from faction buildings.</summary>
         /// <summary>Fresh Recruits: count this round's purchases per fight card.</summary>
+        /// <summary>An ally's Fresh Recruits (what it bought this round).</summary>
+        FightBonus WithFresh(PlayerState p, TurnContext turn, FightBonus b)
+        {
+            if (!b.FreshRecruits || turn == null) return b;
+            b.FreshCounts = turn.Taken.Where(a => a.Kind == TurnActionKind.Buy || a.Kind == TurnActionKind.Hire || a.Kind == TurnActionKind.CorpseBuy).GroupBy(a => p.FightDef(a.Unit)).ToDictionary(g => g.Key, g => g.Count());
+            return b;
+        }
+
         FightBonus WithFresh(int i, FightBonus b)
         {
             if (!b.FreshRecruits || turns == null) return b;
@@ -309,7 +356,7 @@ namespace Hommage.Core.Economy
                 var (min, max) = Rules.IncomeRange(Round);
                 current.Income = min == max ? min : Rng.Range(min, max);
             }
-            foreach (var p in players)
+            foreach (var p in Everyone)
             {
                 p.Round = Round;
                 p.SecondFront = null;   // Fortress 3: each round starts from the even split
@@ -344,29 +391,29 @@ namespace Hommage.Core.Economy
                     }
                 }
                 current.Battlefield = ActiveBattlefield?.Name;
-                foreach (var p in players) { p.Battlefield = ActiveBattlefield; p.BattlefieldLastRound = BattlefieldLastRound; }
+                foreach (var p in Everyone) { p.Battlefield = ActiveBattlefield; p.BattlefieldLastRound = BattlefieldLastRound; }
             }
             current.Event = Calendar.EventAt(Round, Rules);
             if (current.Event == RoundEvent.Camp)
             {
                 int tier = Calendar.CampTier(Round);
-                foreach (var p in players)
+                foreach (var p in Everyone)
                 {
                     var pool = Mercenaries.ForTier(tier).ToList();
                     var offer = new List<UnitDef>();
                     while (offer.Count < 2 && pool.Count > 0) { int k = Rng.Next(pool.Count); offer.Add(pool[k]); pool.RemoveAt(k); }
-                    if (map?.SetFor(Round)?.Camp[p.Index] is string[] setCamp) offer = setCamp.Select(Mercenaries.Named).Where(u => u != null).ToList();
+                    if (SetCamp(map, p) is string[] setCamp) offer = setCamp.Select(Mercenaries.Named).Where(u => u != null).ToList();
                     p.CampOffer = offer.ToArray();
-                    current.CampOffers[p.Index] = p.CampOffer;
+                    if (p.AllyNumber == 0) current.CampOffers[p.Index] = p.CampOffer;
                 }
                 current.Modifier = $"Mercenary Camp: hire a T{tier}.5 mercenary";
             }
             else if (current.Event == RoundEvent.Merchant)
             {
-                foreach (var p in players)
+                foreach (var p in Everyone)
                 {
                     p.MerchantOffer = map?.SetFor(Round)?.Merchant is string[] setItems ? Merchant.SetOffer(p, setItems, Rules) : Merchant.Offer(p, Round, Rules, Rng);
-                    current.MerchantOffers[p.Index] = p.MerchantOffer;
+                    if (p.AllyNumber == 0) current.MerchantOffers[p.Index] = p.MerchantOffer;
                 }
                 current.Modifier = "Travelling Merchant: buy an item";
             }
@@ -374,12 +421,12 @@ namespace Hommage.Core.Economy
             else if (Rules.UseItems && itemTier >= 1 && itemTier <= 5)
             {
                 // Item round: each player is offered two items of this tier, instead of the usual modifier.
-                foreach (var p in players)
+                foreach (var p in Everyone)
                 {
                     var pool = Items.Offerable(itemTier, p.Faction.Name).Where(i => !p.Items.Contains(i)).ToList();   // never one you own (user, 26 Dec)
                     var offer = new List<ItemDef>();
                     while (offer.Count < 2 && pool.Count > 0) { int k = Rng.Next(pool.Count); offer.Add(pool[k]); pool.RemoveAt(k); }
-                    if (map?.SetFor(Round)?.Items[p.Index] is string[] setOffer) offer = setOffer.Select(map.Item).Where(i => i != null).ToList();
+                    if (SetItems(map, p) is string[] setOffer) offer = setOffer.Select(map.Item).Where(i => i != null).ToList();
                     p.PendingOffer = offer.ToArray();
                 }
                 current.Modifier = $"Item round: choose a T{itemTier} item";
@@ -407,9 +454,57 @@ namespace Hommage.Core.Economy
                     ActiveModifier = m;
                 }
             }
-            foreach (var p in players) p.OpenSoulMarket();   // Inferno's Soul Exchange (user, 30 Dec): after the day's selling event, if any
+            foreach (var p in Everyone) p.OpenSoulMarket();   // Inferno's Soul Exchange (user, 30 Dec): after the day's selling event, if any
             turns = new[] { new TurnContext(this, 0), new TurnContext(this, 1) };
+            allyTurns = new[] { allies[0].Select(a => new TurnContext(this, a)).ToArray(), allies[1].Select(a => new TurnContext(this, a)).ToArray() };
             roundStart = new[] { players[0].Clone(Rules), players[1].Clone(Rules) };
+        }
+
+        /// <summary>A player's set camp on a campaign map: the seat's own, or an ally's.</summary>
+        static string[] SetCamp(MapRules map, PlayerState p)
+        {
+            var set = map?.SetFor(p.Round);
+            if (set == null) return null;
+            if (p.AllyNumber == 0) return set.Camp[p.Index];
+            return set.AllyCamp.TryGetValue(p.AllyNumber, out var c) ? c : null;
+        }
+
+        static string[] SetItems(MapRules map, PlayerState p)
+        {
+            var set = map?.SetFor(p.Round);
+            if (set == null) return null;
+            if (p.AllyNumber == 0) return set.Items[p.Index];
+            return set.AllyItems.TryGetValue(p.AllyNumber, out var c) ? c : null;
+        }
+
+        /// <summary>Campaign, Inferno maps: an ally's buy phase this round.</summary>
+        public TurnContext AllyTurn(int seat, int k)
+        {
+            if (current == null || currentFight != null) throw new InvalidOperationException("No buy phase is open");
+            return allyTurns[seat][k];
+        }
+
+        /// <summary>Campaign, Inferno maps: every ally takes its buy phase (its item first, at random unless its AI chooses).</summary>
+        public void RunAllies()
+        {
+            for (int seat = 0; seat < 2; seat++)
+                for (int k = 0; k < allies[seat].Count; k++)
+                {
+                    var p = allies[seat][k];
+                    var ctl = allyControllers[seat][k];
+                    if (p.PendingOffer is ItemDef[] offer && offer.Length > 0)
+                        TakeItem(p, ctl is IItemChooser chooser ? Math.Max(0, Math.Min(offer.Length - 1, chooser.ChooseItem(p, players[1 - seat], offer, Round, Rng))) : Rng.Next(offer.Length));
+                    ctl.TakeTurn(allyTurns[seat][k]);
+                }
+        }
+
+        void TakeItem(PlayerState p, int index)
+        {
+            var offer = p.PendingOffer;
+            if (offer == null || offer.Length == 0 || index < 0 || index >= offer.Length) return;
+            p.PendingOffer = null;
+            p.ItemHistory.Add(new ItemPick { Round = Round, Tier = offer[index].Tier, Offered = offer, Picked = offer[index] });
+            p.AddItem(offer[index], Round);
         }
 
         /// <summary>The buy phase of <paramref name="player"/> in the current round (apply actions through it).</summary>
@@ -457,13 +552,41 @@ namespace Hommage.Core.Economy
                 players[i].OpenSelling(SellEvent.None);
                 current.Actions[i] = turns[i].Taken.ToList();
                 current.GoldAfterTurn[i] = players[i].Gold;
-                current.Armies[i] = players[i].Army.ToList();
+                current.Armies[i] = players[i].Army.Concat(allies[i].SelectMany(a => a.Army)).ToList();
+            }
+            foreach (var a in allies[0].Concat(allies[1]))
+            {
+                if (a.PendingOffer != null) TakeItem(a, Rng.Next(a.PendingOffer.Length));
+                a.FreezeSkipped(Round);
+                a.CampOffer = null;
+                a.MerchantOffer = null;
+                a.OpenSelling(SellEvent.None);
             }
             current.FirstSide = NextFirstSide;
             NextFirstSide = 1 - NextFirstSide;
             var armyA = players[0].FightArmy();
             var armyB = players[1].FightArmy();
             var bonuses = new[] { WithFresh(0, BonusFor(players[0], ActiveModifier, ActiveBattlefield)), WithFresh(1, BonusFor(players[1], ActiveModifier, ActiveBattlefield)) };
+            // campaign, Inferno maps: the allies' decks join their seat's; each card keeps its owner, whose bonus counts for it
+            FightBonus[][] allyBonuses = null;
+            List<int>[] owners = null;
+            if (allies[0].Count + allies[1].Count > 0)
+            {
+                allyBonuses = new FightBonus[2][];
+                owners = new List<int>[2];
+                var armies = new[] { armyA, armyB };
+                for (int seat = 0; seat < 2; seat++)
+                {
+                    owners[seat] = Enumerable.Repeat(0, armies[seat].Count).ToList();
+                    allyBonuses[seat] = allies[seat].Select(a => WithFresh(a, allyTurns[seat][a.AllyNumber - 1], BonusFor(a, ActiveModifier, ActiveBattlefield))).ToArray();
+                    foreach (var a in allies[seat])
+                    {
+                        var army = a.FightArmy();
+                        armies[seat].AddRange(army);
+                        owners[seat].AddRange(Enumerable.Repeat(a.AllyNumber, army.Count));
+                    }
+                }
+            }
             for (int i = 0; i < 2; i++) if (curseLeft[i] > 0) bonuses[i].Cast(0, 1, 3);   // Witch's Hut test
             secondFront = null;
             replay2 = null;
@@ -492,9 +615,12 @@ namespace Hommage.Core.Economy
                 var replayBonuses = bonuses.Select(b => b?.Clone()).ToArray();
                 var replayRng = Rng.Copy();
                 int first = current.FirstSide, cap = Rules.FightActivationCap;
-                replay = () => new Fight(armyA.ToList(), armyB.ToList(), first, replayRng.Copy(), cap, bonuses: replayBonuses.Select(b => b?.Clone()).ToArray());
+                var replayAllies = allyBonuses?.Select(side => side.Select(b => b?.Clone()).ToArray()).ToArray();
+                var replayOwners = owners;
+                replay = () => new Fight(armyA.ToList(), armyB.ToList(), first, replayRng.Copy(), cap, bonuses: replayBonuses.Select(b => b?.Clone()).ToArray(),
+                    allies: replayAllies?.Select(side => side.Select(b => b?.Clone()).ToArray()).ToArray(), owners: replayOwners);
             }
-            currentFight = new Fight(armyA, armyB, current.FirstSide, Rng, Rules.FightActivationCap, bonuses: bonuses, recordEvents: !lookahead);
+            currentFight = new Fight(armyA, armyB, current.FirstSide, Rng, Rules.FightActivationCap, bonuses: bonuses, recordEvents: !lookahead, allies: allyBonuses, owners: owners);
             return currentFight;
         }
 
@@ -558,6 +684,22 @@ namespace Hommage.Core.Economy
                     Rules.Map.AfterFight(players[i], outcome, Round);
                 }
                 players[i].EndOfRound();
+                foreach (var ally in allies[i])   // campaign, Inferno maps: each ally as its seat
+                {
+                    foreach (var f in fights)
+                    {
+                        ally.AddCorpses(Rules.Map?.Corpses?.Invoke(ally, f.Deaths[1 - i]) ?? f.Deaths[1 - i]);
+                        Rules.Map?.AfterFightSeen?.Invoke(ally, f);
+                        ally.AddHarvest(f.Deaths[1 - i]);
+                        ally.AfterFight(f, Rng);
+                    }
+                    if (Rules.Map?.AfterFight != null)
+                    {
+                        var res = rec.FightResult;
+                        Rules.Map.AfterFight(ally, res.Outcome == Combat.FightOutcome.Draw ? 0 : (res.Outcome == Combat.FightOutcome.AWins) == (i == 0) ? 1 : -1, Round);
+                    }
+                    ally.EndOfRound();
+                }
             }
             for (int i = 0; i < 2; i++)
                 if (curseLeft[i] > 0)

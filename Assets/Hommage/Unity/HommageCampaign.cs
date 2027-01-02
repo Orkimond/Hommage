@@ -40,6 +40,7 @@ namespace Hommage.UnityUI
             gate = null;
             heroIntro = false;
             autoPlay = false;
+            session.AllyAi = a => new ValueAI(valueTable, a.Hero);   // campaign, Inferno maps: the enemy's allies play the Hard AI
             session.StartCampaign(m, (ulong)DateTime.Now.Ticks, CampaignOpponent(m));
         }
 
@@ -161,6 +162,11 @@ namespace Hommage.UnityUI
                     break;
                 case "elves-3":
                     lessons.Add(new Tip("l:dawn", "Until dawn", $"Each fight is a night: it lasts a set number of turns ({Campaign.NightTurns(session.Round)} this round; the Calendar shows the coming nights). If any of your units is still standing at dawn, you win the fight. The Undead horde never runs out: wipe it out and it comes again. Stay alive rather than chase kills.", () => Buying && session.Round == 1));
+                    lessons.AddRange(strategy);
+                    break;
+                case "inferno-1":
+                    lessons.Add(new Tip("l:allies", "Two enemies, one fight", "Dungeon and the Undead each build their own army from their own city. At the fight their decks are shuffled together into one, which plays one card a turn against yours. Each one's buildings, hero and items only help its own units.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:swarm", "The swarm", "Your pools don't grow by themselves here. Each round, choose one tier in the Build screen: the swarm adds ticks to its pool, 5 at first and 1 fewer each time you choose that tier (at least 1). A unit is 2 ticks at tier 1, 3 at tier 2, up to 6 at tier 5, and it waits in the pool until you have the building. You also get 1.5 times the usual gold.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
                 case "fortress-3":

@@ -150,6 +150,9 @@ namespace Hommage.Core.Play
 
         /// <summary>Starts a campaign map (2 Jan): its factions (altered where it says), heroes, start and rules.</summary>
         /// <param name="opponent">The enemy's controller (see <see cref="CampaignMap.Opponent"/>).</param>
+        /// <summary>Campaign, Inferno maps: the AI for each of the enemy's allies (the app sets it; TrivialAI otherwise).</summary>
+        public Func<CampaignMap.AllySpec, IPlayerController> AllyAi { get; set; }
+
         public void StartCampaign(CampaignMap map, ulong seed, IPlayerController opponent)
         {
             Seed = seed;
@@ -163,7 +166,7 @@ namespace Hommage.Core.Play
             Record($"campaign|{map.Id}|{seed}");
             Map = map;
             Game = new Game(map.FactionFor(Data, 0), map.FactionFor(Data, 1), new HumanSeat(), OpponentController, map.GameRules(), new SeededRng(seed),
-                Heroes.Named(map.YourHero), Heroes.Named(map.EnemyHero));
+                Heroes.Named(map.YourHero), Heroes.Named(map.EnemyHero), map.AllySeats(Data, AllyAi ?? (a => new TrivialAI())));
             Fight = null;
             Message = $"{map.Label}. Round 1: you have {Game.Players[You].Gold} gold.";
             Game.BeginRound();
@@ -260,7 +263,7 @@ namespace Hommage.Core.Play
         {
             if (Game == null) return "";
             var sb = new StringBuilder();
-            foreach (var p in Game.Players)
+            foreach (var p in Game.Everyone)
             {
                 sb.Append(p.Gold).Append(',').Append(p.Points).Append(',').Append(p.Corpses).Append(';');
                 foreach (var u in p.Army) sb.Append(u.Name).Append(',');
@@ -421,6 +424,7 @@ namespace Hommage.Core.Play
                 return;
             }
             Game.RunController(Opponent);
+            Game.RunAllies();   // campaign, Inferno maps
             Fight = Game.BeginFight();
             Phase = SessionPhase.Fighting;
             Message = "";

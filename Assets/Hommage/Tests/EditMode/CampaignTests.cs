@@ -15,7 +15,7 @@ namespace Hommage.Core.Tests
     {
         static Game NewGame(CampaignMap m, ulong seed = 7, IPlayerController you = null) =>
             new Game(m.FactionFor(T.Data, 0), m.FactionFor(T.Data, 1), you ?? new TrivialAI(), m.Opponent(new TrivialAI()), m.GameRules(),
-                new SeededRng(seed), Heroes.Named(m.YourHero), Heroes.Named(m.EnemyHero));
+                new SeededRng(seed), Heroes.Named(m.YourHero), Heroes.Named(m.EnemyHero), m.AllySeats(T.Data, a => new TrivialAI()));
 
         [Test]
         public void TheCampaign_Has24Maps_InEightCampaigns_AndItsHeroesAndNamesExist()
@@ -597,6 +597,49 @@ namespace Hommage.Core.Tests
             var again = new GameSession(T.Data, new TrivialAI());
             Assert.That(again.Replay(s.Journal.ToList(), m.Opponent(new TrivialAI())), Is.True);
             Assert.That(again.StateHash(), Is.EqualTo(s.StateHash()), "the replay split the same way");
+        }
+
+        [Test]
+        public void OutOfTheEarth_TwoEnemiesOneDeck_AndTheSwarmFeedsThePoolYouChoose()
+        {
+            // campaign doc, Inferno 1: Dungeon and the Undead, each its own city; their decks join at the fight; you get 1.5 x the
+            // gold; your pools grow only by the swarm: 5 ticks at first, 1 fewer each time, a unit is tier + 1 ticks
+            var m = Campaign.Named("inferno-1");
+            Assert.That(m.Built, Is.True);
+            var g = NewGame(m);
+            var (you, grix) = (g.Players[0], g.Players[1]);
+            var grafter = g.AlliesOf(1).Single();
+            Assert.That((grafter.Faction.Name, grafter.Hero?.Name, grafter.Army.Count(u => u.Name == "Skeleton")), Is.EqualTo(("Undead", "The Grafter", 4)));
+            Assert.That(g.Rules.Map.Income(g.Rules, 3, 0), Is.EqualTo((int)(g.Rules.Map.Income(g.Rules, 3, 1) * 1.5)));
+            g.BeginRound();
+            Assert.That(g.Rules.Map.BeforeFight(you), Is.Not.Null, "the swarm first");
+            int pool = you.Pool(2);
+            var turn = g.BuyTurn(0);
+            turn.Apply(TurnAction.Map("swarm2"));
+            Assert.That((you.Pool(2) - pool, you.SwarmProgress(2), you.SwarmTicks(2)), Is.EqualTo((1, 2, 4)), "5 ticks: one unit (3) and 2 over; 4 next time");
+            Assert.That((g.Rules.Map.BeforeFight(you), turn.CanApply(TurnAction.Map("swarm3"))), Is.EqualTo(((string)null, false)), "one tier a round");
+            g.RunController(1);
+            g.RunAllies();
+            var fight = g.BeginFight();
+            var enemies = fight.B.Deck.Concat(fight.B.Queue.SelectMany(q => q.Stack())).Concat(fight.B.SetAsideShield != null ? new[] { fight.B.SetAsideShield } : new FightUnit[0]).ToList();
+            Assert.That(enemies.Count(u => u.Owner == 1), Is.EqualTo(grafter.Army.Count), "the Undead fight in Dungeon's deck");
+            Assert.That(enemies.Count(u => u.Owner == 0), Is.EqualTo(grix.Army.Count));
+            fight.Run();
+            g.EndRound();
+            Assert.That(g.Players[1].Points + g.Players[0].Points, Is.LessThanOrEqualTo(1));
+        }
+
+        [Test]
+        public void AnAllysBonus_CountsOnlyForItsOwnUnits()
+        {
+            // campaign doc: each enemy's buildings, heroes and items only affect its own faction's units, even in one deck
+            var lead = new FightBonus();
+            var ally = new FightBonus { ExtraHealth = 1 };
+            var f = new Fight(new[] { U("Wall", 0, 99) }, new[] { U("Mine", 1, 5), U("Theirs", 1, 5) }, 0,
+                bonuses: new[] { null, lead }, allies: new[] { null, new[] { ally } }, owners: new[] { null, new[] { 0, 1 } });
+            var units = f.B.Deck.Concat(f.B.Queue.SelectMany(q => q.Stack())).ToList();
+            Assert.That(units.Single(u => u.Def.Name == "Mine").MaxHealth, Is.EqualTo(5));
+            Assert.That(units.Single(u => u.Def.Name == "Theirs").MaxHealth, Is.EqualTo(6));
         }
 
         [Test]
