@@ -1322,7 +1322,7 @@ namespace Hommage.Core.Play
             m.Prefer = new[] { "Berserker", "Wolf Rider" };   // campaign doc: everything into the army now
             m.Rules = r =>
             {
-                r.SeatBonus = (round, seat) => seat == 0 ? 3 : 0;   // your much higher income (a first value)
+                r.SeatBonus = (round, seat) => seat == 0 ? 6 : 0;   // your much higher income (a first value: 3, then 6 after the counted-round gold; the sim, 2 Jan: 3 gave 1% / 2%, 6 gives 69% / 47%)
                 r.AfterFight = (p, outcome, round) =>
                 {
                     if (p.Index == 1 && outcome > 0) p.Gold += 3;   // the Orcs grow with every win
