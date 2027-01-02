@@ -7,7 +7,7 @@ using Hommage.Core.Economy;
 namespace Hommage.Core.Play
 {
     /// <summary>When a line of a map's story is shown.</summary>
-    public enum StoryWhen { Intro, Round, FirstWin, FirstLoss, Victory, Defeat }
+    public enum StoryWhen { Intro, Round, FirstWin, FirstLoss, Victory, Defeat, Custom }
 
     /// <summary>One line of a map's story: who says it, and when (user, 2 Jan: dialogue for every map, to be rewritten later).</summary>
     public sealed class StoryLine
@@ -16,6 +16,8 @@ namespace Hommage.Core.Play
         public StoryWhen When;
         /// <summary>For <see cref="StoryWhen.Round"/>: the round whose buy phase shows it.</summary>
         public int Round;
+        /// <summary>For <see cref="StoryWhen.Custom"/>: shown in the first buy phase where this holds (you, the enemy).</summary>
+        public Func<PlayerState, PlayerState, bool> Show;
     }
 
     /// <summary>How a map's enemy plays: a scripted plan, or one of the game's AIs.</summary>
@@ -54,7 +56,11 @@ namespace Hommage.Core.Play
         public SideStart YouStart = new SideStart(), EnemyStart = new SideStart();
         /// <summary>The normal round whose income this map's round 1 pays (campaign plan D6).</summary>
         public int StartRound = 1;
-        public Func<int, int, int> SeatIncome;
+        /// <summary>The map's expected last round (user, 2 Jan): 0 means 2 x <see cref="PointsToWin"/> - 1 (15 for a first to 8 map).
+        /// Income counts a round that climbs in a straight line from the start round to it.</summary>
+        public int LastRound;
+        /// <summary>A map's own gold: (counted round, seat) -> gold.</summary>
+        public Func<double, int, int> SeatIncome;
         public readonly Dictionary<int, SetRound> Rounds = new Dictionary<int, SetRound>();
         /// <summary>The map's own rules (what may be built, round and fight effects, map actions).</summary>
         public Action<MapRules> Rules;
@@ -68,12 +74,15 @@ namespace Hommage.Core.Play
 
         public string Label => $"{Campaign} {Number}: {Title}";
 
+        /// <summary>The last round a game on this map usually reaches (user, 2 Jan): a full game of first to N is 2N - 1 rounds.</summary>
+        public int ExpectedLastRound => LastRound > 0 ? LastRound : 2 * PointsToWin - 1;
+
         /// <summary>The game's rules for this map: the normal game plus its <see cref="MapRules"/>.</summary>
         public GameRules GameRules()
         {
             var r = GameSession.DefaultRules();
             r.PointsToWin = PointsToWin;
-            var m = new MapRules { Id = Id, StartRound = StartRound, IncomeSeed = Seed(Id), SeatIncome = SeatIncome };
+            var m = new MapRules { Id = Id, StartRound = StartRound, LastRound = ExpectedLastRound, IncomeSeed = Seed(Id), SeatIncome = SeatIncome };
             foreach (var kv in Rounds) m.Rounds[kv.Key] = kv.Value;
             m.Setup = p => Start(p, p.Index == 0 ? YouStart : EnemyStart);
             Rules?.Invoke(m);
@@ -114,12 +123,16 @@ namespace Hommage.Core.Play
         }
 
         /// <summary>A copy of a faction with some of its units changed (new UnitDefs throughout, so the game's data is untouched).</summary>
-        public static FactionDef Altered(FactionDef f, Func<UnitDef, (string name, string[] keywords)?> change)
+        public static FactionDef Altered(FactionDef f, Func<UnitDef, (string name, string[] keywords)?> change) =>
+            AlteredStats(f, u => { var c = change(u); return c == null ? ((string, string[], int, int)?)null : (c.Value.name, c.Value.keywords, 0, 0); });
+
+        /// <summary>As <see cref="Altered"/>, also changing attack and health by the given amounts (Humans 2's Blood Priests).</summary>
+        public static FactionDef AlteredStats(FactionDef f, Func<UnitDef, (string name, string[] keywords, int attack, int health)?> change)
         {
             UnitDef Copy(UnitDef u)
             {
                 var c = change(u);
-                return new UnitDef(c?.name ?? u.Name, u.Faction, u.Tier, u.IsUpgrade, u.Cost, u.Attack, u.Health, c?.keywords ?? u.Keywords.ToArray());
+                return new UnitDef(c?.name ?? u.Name, u.Faction, u.Tier, u.IsUpgrade, u.Cost, u.Attack + (c?.attack ?? 0), u.Health + (c?.health ?? 0), c?.keywords ?? u.Keywords.ToArray());
             }
             return new FactionDef(f.Name, f.Lines.Select(l => new UnitLine(l.Tier, Copy(l.Base), Copy(l.Upgrade), l.BuildingCost, l.UpgradeBuildingCost)).ToList());
         }
@@ -226,6 +239,10 @@ namespace Hommage.Core.Play
         static void Say(CampaignMap m, StoryWhen when, string speaker, string text, int round = 0) =>
             m.Story.Add(new StoryLine { Id = $"s{m.Story.Count}", Speaker = speaker, Text = text, When = when, Round = round });
 
+        /// <summary>A story line shown in the first buy phase where the map's own condition holds (Orcs 2: the emptied vaults).</summary>
+        static void SayWhen(CampaignMap m, string speaker, string text, Func<PlayerState, PlayerState, bool> show) =>
+            m.Story.Add(new StoryLine { Id = $"s{m.Story.Count}", Speaker = speaker, Text = text, When = StoryWhen.Custom, Show = show });
+
         // the daily events, by the start of their names
         const string BonusGold = "Each player gains gold", AllTick = "All pool timers tick", ClearanceDay = "Clearance", MarketDay = "Market day", PlagueDay = "Plague";
         static string Sooner(int tier) => $"T{tier} pool's next +1";
@@ -328,10 +345,11 @@ namespace Hommage.Core.Play
             m.StartRound = 5;
             m.YouStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Priest" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 2, 3 }, Units = new[] { "Blood Priest" } };
-            m.AlterFaction = (f, seat) => seat == 1 ? CampaignMap.Altered(f, u =>
-                u.Name == "Priest" ? ("Blood Priest", new[] { "Ranged", "Leech 1", "Immune 1" })
-                : u.Name == "Archpriest" ? ("Blood Archpriest", new[] { "Ranged", "Leech 2", "Immune 1" })
-                : ((string, string[])?)null) : null;
+            // playtest (user, 2 Jan): the Blood Priests and Blood Archpriests +1 attack and +1 health; the sect 1 gold less a round
+            m.AlterFaction = (f, seat) => seat == 1 ? CampaignMap.AlteredStats(f, u =>
+                u.Name == "Priest" ? ("Blood Priest", new[] { "Ranged", "Leech 1", "Immune 1" }, 1, 1)
+                : u.Name == "Archpriest" ? ("Blood Archpriest", new[] { "Ranged", "Leech 2", "Immune 1" }, 1, 1)
+                : ((string, string[], int, int)?)null) : null;
             m.Art["Blood Priest"] = ("Priest", "#e06060");
             m.Art["Blood Archpriest"] = ("Archpriest", "#e06060");
             m.Level = EnemyLevel.Scripted;
@@ -347,8 +365,12 @@ namespace Hommage.Core.Play
                 TutorialAI.Buy("Swordsman", max: 1, from: 6, ownAtMost: 3),
                 TutorialAI.Buy("Blood Priest", max: 1, from: 6, ownAtMost: 5),
                 TutorialAI.Buy("Crossbowman", max: 1, from: 7, ownAtMost: 3));
-            m.Rules = r => r.Forbid = (p, a) => a.Kind == TurnActionKind.BuildExtra && (a.Extra == Extras.Workshop || (Extras.Named(a.Extra)?.Requires == Extras.Workshop))
-                ? "no Workshop on this map" : null;
+            m.Rules = r =>
+            {
+                r.SeatBonus = (round, seat) => seat == 1 ? -1 : 0;   // playtest (user, 2 Jan): the price of the stronger Blood Priests
+                r.Forbid = (p, a) => a.Kind == TurnActionKind.BuildExtra && (a.Extra == Extras.Workshop || (Extras.Named(a.Extra)?.Requires == Extras.Workshop))
+                    ? "no Workshop on this map" : null;
+            };
             Camp(m, 2, "Field Surgeon", "Hedge Witch", "Shieldbearer");
             Field(m, 3, "Old Forest");
             Items(m, 4, "Smoke Bombs", "Golden Compass", "Golden Compass");
@@ -386,7 +408,8 @@ namespace Hommage.Core.Play
             // D2 (user, 1 Jan): the Orcs get 2 x round + 1, you 1.5 x round + 1 (rounded down); user, 2 Jan: counted from the map's
             // start round 8 (the start-round table), so the first round pays the Orcs 17 and you 13 (was 3 and 2)
             m.StartRound = 8;
-            m.SeatIncome = (round, seat) => { int r8 = round + 7; return seat == 1 ? 2 * r8 + 1 : (3 * r8) / 2 + 1; };
+            // playtest (user, 2 Jan): at the counted round, which climbs from 8 in round 1 to 19 in round 19 (first to 10)
+            m.SeatIncome = (c, seat) => seat == 1 ? (int)(2 * c + 1) : (int)(1.5 * c + 1);
             foreach (var (name, health, _) in WallLevels)
                 m.Special[name] = new UnitDef(name, "Humans", 1, false, 0, 0, health, new[] { "Shield", "Taunt", "Wall" });
             // A7 (campaign plan): the Castle town's Fort, then Citadel, then Castle (private placeholder art in BuildingArt)
@@ -751,6 +774,9 @@ namespace Hommage.Core.Play
             m.Rules = r =>
             {
                 r.Forbid = ForbidSellingSpecial(null);
+                // playtest (user, 2 Jan): you have to choose a part before the next fight can start
+                r.BeforeFight = p => p.Index == 0 && (p.MapCounter >> 8) != 0 && p.Army.Any(u => u.Original.Name == GolemName)
+                    ? "Choose a part for your Great Golem first: tap one of the three Golem parts in the Build screen." : null;
                 // after each fight, 3 parts on offer (MapCounter: bits 0-7 keyword parts owned, bits 8-15 on offer)
                 r.AfterFight = (p, outcome, round) =>
                 {
@@ -817,6 +843,7 @@ namespace Hommage.Core.Play
                 $"Inferno is rising. Save {SpellGold} gold for one great spell before you lose {SpellLosses} fights: the vault pays 10% a round.");
             m.Built = true;
             m.PointsToWin = 99;   // the spell or the losses end it
+            m.LastRound = 15;     // user, 2 Jan: a map with its own victory runs about as long as a first to 8 map
             m.StartRound = 5;
             m.YouStart = new SideStart { Buildings = new[] { 2, 3 }, Extras = new[] { Extras.CrystalCavern }, Units = new[] { "Gremlin", "Gremlin", "Stone Golem" } };
             m.EnemyStart = new SideStart { Units = new[] { "Imp", "Imp" } };
@@ -1197,6 +1224,7 @@ namespace Hommage.Core.Play
             m.AlterFaction = (f, seat) => seat == 1 ? CampaignMap.Altered(f, u => u.Name == "Troglodyte" ? (u.Name, u.Keywords.Concat(new[] { "Runner" }).ToArray()) : ((string, string[])?)null) : null;
             m.Art["Troglodyte"] = ("Leprechaun", null);
             m.Prefer = new[] { "Minotaur" };   // campaign doc: greedy, gold and Minotaurs first, a thin army until about round 7
+            m.EnemyStep = turn => { if (turn.Player.MapCounter2 == 1) { StrongestArmy(turn); turn.Player.MapCounter2 = 2; } };
             m.Rules = r =>
             {
                 r.AfterFight = (p, outcome, round) =>
@@ -1204,6 +1232,9 @@ namespace Hommage.Core.Play
                     if (p.Index != 0) return;
                     if (outcome > 0) { p.MapCounter++; p.Gold += Math.Min(5, p.MapCounter); }
                     else if (outcome < 0) p.MapCounter = 0;
+                    // playtest (user, 2 Jan): the first time you reach 5 wins in a row, Torvak gets 10 gold and spends the whole next
+                    // round on the strongest army he can (once a game)
+                    if (p.MapCounter >= 5 && p.Rival != null && p.Rival.MapCounter2 == 0) { p.Rival.Gold += 10; p.Rival.MapCounter2 = 1; }
                 };
                 // the sacks (Dungeon's MapCounter): one per Troglodyte; the first kill of each pays you 2 gold
                 var start = r.Setup;
@@ -1242,6 +1273,8 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.FirstWin, "Mazewarden Torvak", "One lucky corridor. The maze is long.");
             Say(m, StoryWhen.FirstLoss, "Bob", "Streak's gone! Riders first next time: hit them before the Minotaurs wake up.");
             Say(m, StoryWhen.Round, "Mazewarden Torvak", "The treasury has paid for my guards. Now the Minotaurs come for you.", 7);
+            SayWhen(m, "Mazewarden Torvak", "Five in a row? Enough. We've emptied our own vaults to beat you: every coin goes into the army for this fight.",
+                (you, them) => them.MapCounter2 == 1);
             Say(m, StoryWhen.Victory, "Mazewarden Torvak", "Take your gold, then. Something is moving in the deep tunnels below us, and it isn't mine.");
             Say(m, StoryWhen.Victory, "Bob", "Deep tunnels? Bob doesn't go deeper. Bob goes home, rich.");
             Say(m, StoryWhen.Defeat, "Mazewarden Torvak", "Lost in the maze, like all the others.");
@@ -1265,6 +1298,10 @@ namespace Hommage.Core.Play
             {
                 r.Forbid = (p, a) => p.Index == 1 && p.Round < 8 && a.Kind == TurnActionKind.Buy && (a.Unit?.Name == "Lich" || a.Unit?.Name == "Demilich") ? "no Liches before round 8" : null;
                 r.Forbid = ForbidSellingSpecial(r.Forbid);
+                // playtest (user, 2 Jan): after the first 8 rounds the graves raise Skeleton Warriors; to make up for it (and for the
+                // raised Skeletons pairing up), the Undead get 1 gold less a round after round 6 and 2 less after round 10 (to tune)
+                r.Bonus = (p, b) => { if (p.Index == 1 && p.Round > 8) b.SummonAs = new Dictionary<string, string> { ["Skeleton"] = "Skeleton Warrior" }; };
+                r.SeatBonus = (round, seat) => seat != 1 ? 0 : round > 10 ? -Orcs3GoldCut.late : round > 6 ? -Orcs3GoldCut.early : 0;
             };
             Camp(m, 2, "Flail Swinger", "Hedge Witch", "Fire Mephit");
             Field(m, 3, "Cursed Ground");
@@ -1292,10 +1329,33 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.FirstWin, "The Grafter", "Tsk. So many good parts, wasted. I'll need more.");
             Say(m, StoryWhen.FirstLoss, "Grog", "They come in crowds. Cleave and Sweep cut crowds, and Ranged units reach the graves sooner.");
             Say(m, StoryWhen.Round, "The Grafter", "My Liches are awake now. What dies here, stands up again.", 8);
+            Say(m, StoryWhen.Round, "Grog", "The stones are deeper now. Those aren't Skeletons climbing out any more, they're Skeleton Warriors.", 9);
             Say(m, StoryWhen.Victory, "The Grafter", "Smash my little garden, then. There are bigger ones. The Witch King's in the north... and Dracula stirs in the east.");
             Say(m, StoryWhen.Victory, "Grog", "The dead are rising everywhere. Send riders to the duke. Tell the elves too, even if they don't listen.");
             Say(m, StoryWhen.Defeat, "The Grafter", "Fertiliser. Lovely.");
             return m;
+        }
+
+        /// <summary>Orcs 3: the Undead's gold cut after round 6 and after round 10 (playtest, user 2 Jan: 1 and 2, to tune in the sim).</summary>
+        public static (int early, int late) Orcs3GoldCut = (1, 2);
+
+        /// <summary>
+        /// Orcs 2 (playtest, user 2 Jan): the emptied vaults. The enemy spends the round on the strongest army it can: again and
+        /// again the dearest unit, hire or upgrade it can still afford (price stands in for strength), then its AI plays the rest.
+        /// </summary>
+        static void StrongestArmy(TurnContext turn)
+        {
+            var p = turn.Player;
+            int Gain(TurnAction a) => a.Kind == TurnActionKind.Upgrade ? a.Unit.Line.Upgrade.Cost - a.Unit.Cost : a.Unit.Cost;
+            for (int guard = 0; guard < 60; guard++)
+            {
+                var best = turn.LegalActions()
+                    .Where(a => (a.Kind == TurnActionKind.Buy || a.Kind == TurnActionKind.Hire || a.Kind == TurnActionKind.GuildHire || a.Kind == TurnActionKind.Upgrade)
+                        && a.Unit != null && turn.CanApply(a))
+                    .OrderByDescending(Gain).ThenByDescending(a => a.Unit.Tier).FirstOrDefault();
+                if (best == null) return;
+                turn.Apply(best);
+            }
         }
 
         /// <summary>A map's own units can't be sold on a selling day.</summary>
@@ -1307,18 +1367,21 @@ namespace Hommage.Core.Play
         static CampaignMap Elves1()
         {
             var m = Map("Elves", 1, "Dragon hunt", "Elves", "Thalia the Warden", "Elves", "Smaug",
-                "Smaug's one enormous Dragon grows every time he buys another. Bring it down with Spotters and bows. First to 8.");
+                "Kill Smaug's Dragon and you win the fight, but it comes back a level stronger each time. Bring it down with Spotters and bows. First to 6.");
             m.Built = true;
-            m.PointsToWin = 8;
+            m.PointsToWin = 6;   // playtest (user, 2 Jan): kill the Dragon 6 times
             m.StartRound = 6;
             m.YouStart = new SideStart { Buildings = new[] { 2, 3, 4 }, Units = new[] { "Woodsman", "Woodsman", "Pegasus" } };
             m.EnemyStart = new SideStart { Buildings = new[] { 5 }, Units = new[] { "Woodsman", "Woodsman" } };   // Starting positions: he buys his Dragon on turn 1, so it starts unbuffed (was given it, then bought a second)
-            m.Prefer = new[] { "Dragon" };   // D1: buying Dragons is his first priority
+            m.Prefer = new[] { "Dragon" };   // he buys his Dragon on turn 1
             m.Rules = r =>
             {
-                // D1: his Dragon pool grows twice as fast (one more tick each round); he never builds tier 4 (campaign doc)
-                r.RoundStart = (p, round) => { if (p.Index == 1 && p.HasBuilding(5)) p.ShiftPoolTimer(5, 1, round, "the dragon's hoard"); };
-                r.Forbid = (p, a) => p.Index == 1 && a.Kind == TurnActionKind.Build && a.Tier == 4 ? "Smaug never builds tier 4" : null;
+                // playtest (user, 2 Jan): killing the Dragon ends the fight and wins it; it comes back a level stronger (+2 attack,
+                // +3 health, +1 Burn, Smaug's growth); he can't buy levels for it; otherwise a normal game
+                r.Bonus = (p, b) => { if (p.Index == 1) b.Vip = "Dragon"; };
+                r.AfterFightSeen = (p, f) => { if (p.Index == 1 && f.VipFell(1)) p.GrowSingleUnit(); };
+                r.Forbid = (p, a) => p.Index == 1 && a.Kind == TurnActionKind.Buy && a.Unit?.Name == "Dragon" && p.Army.Any(u => u.Name == "Dragon")
+                    ? "Smaug can't buy levels: his Dragon grows when it dies" : null;
             };
             Camp(m, 2, "Field Surgeon", "Gargoyle", "Fire Mephit");
             Field(m, 3, "Old Forest");
@@ -1338,7 +1401,7 @@ namespace Hommage.Core.Play
             Say(m, StoryWhen.Intro, "Thalia the Warden", "Smoke over the Silverwood again. Smaug has woken, and he's hungry.");
             Say(m, StoryWhen.Intro, "Smaug", "Little wardens with little bows. Every tree you love is kindling to me.");
             Say(m, StoryWhen.Intro, "Thalia the Warden", "Then we shoot him down. Keep a Pegasus in the air: while one spots for them, my Longbowmen and Snipers aim straight for the dragon.");
-            Say(m, StoryWhen.Round, "Thalia the Warden", "Every time he hoards enough for another dragon, his one dragon grows. We have to bring him down before he outgrows the forest.", 4);
+            Say(m, StoryWhen.Round, "Thalia the Warden", "Each time we bring his dragon down, the fight is ours, but it rises again, bigger and hotter. Six times, and the forest is safe.", 4);
             Say(m, StoryWhen.FirstWin, "Smaug", "You sting, warden. Sting again, and I'll only grow angrier.");
             Say(m, StoryWhen.FirstLoss, "Thalia the Warden", "Longbowmen are tier 4. Keep a Pegasus or a Unicorn with them, or they shoot at whatever is in front.");
             Say(m, StoryWhen.Victory, "Smaug", "Enough! Enough... I yield, warden.");

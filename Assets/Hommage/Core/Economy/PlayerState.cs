@@ -231,6 +231,11 @@ namespace Hommage.Core.Economy
 
         /// <summary>A campaign map's counter for this player (Orcs 2: the win streak; Undead 3: the parts, as bits).</summary>
         public int MapCounter { get; internal set; }
+        /// <summary>A second campaign counter (Orcs 2: 1 = the vaults are emptied for this round's army, 2 = done).</summary>
+        public int MapCounter2 { get; internal set; }
+
+        /// <summary>Elves 1 (user, 2 Jan): Smaug's Dragon comes back a level stronger, as if he had bought another.</summary>
+        internal void GrowSingleUnit() { SingleUnitBuffs++; fightDefs.Clear(); }
 
         /// <summary>A campaign map changed what the player's units fight with (Undead 3: a new part).</summary>
         internal void RefreshFightDefs() => fightDefs.Clear();
@@ -417,6 +422,7 @@ namespace Hommage.Core.Economy
             c.hallRng = hallRng?.Copy();
             c.guildHires = guildHires;
             c.MapCounter = MapCounter;
+            c.MapCounter2 = MapCounter2;
             c.loanRound = loanRound;
             c.loans.AddRange(loans);
             c.deposits.AddRange(deposits);
@@ -469,6 +475,7 @@ namespace Hommage.Core.Economy
             FrozenCamp = s.FrozenCamp; FrozenCampRound = s.FrozenCampRound; FrozenMerchant = s.FrozenMerchant; FrozenMerchantRound = s.FrozenMerchantRound;
             hallNext = s.hallNext; CorpsesForBuildings = s.CorpsesForBuildings; guildHires = s.guildHires; loanRound = s.loanRound;
             MapCounter = s.MapCounter;
+            MapCounter2 = s.MapCounter2;
             Array.Copy(s.guildSlots, guildSlots, GuildSlotCount);
             guildRng = s.guildRng?.Copy();
             hallRng = s.hallRng?.Copy();

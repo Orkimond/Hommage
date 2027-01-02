@@ -124,6 +124,7 @@ namespace Hommage.UnityUI
                     case StoryWhen.Round: int r = l.Round; when = () => Buying && round == r; break;
                     case StoryWhen.FirstWin: when = () => over && you.Points >= 1; break;
                     case StoryWhen.FirstLoss: when = () => over && them.Points >= 1; break;
+                    case StoryWhen.Custom: var show = l.Show; when = () => Buying && show != null && show(you, them); break;   // a map's own moment (Orcs 2: the vaults)
                     default: continue;   // victory and defeat lines come with the result
                 }
                 tips.Add(new Tip("st:" + l.Id, l.Speaker, l.Text, when));
@@ -144,17 +145,18 @@ namespace Hommage.UnityUI
                     lessons.Add(new Tip("l:training", "A training match", "Only tiers 1, 2 and 4 today, and no Pairing buildings. Arthur normally builds in tier order; here he can go from tier 2 straight to tier 4.", () => Buying && session.Round == 2));
                     break;
                 case "humans-2":
-                    lessons.Add(new Tip("l:leech", "Leech", "The Blood Priests have Leech: after each of their attacks they heal themselves. Kill them fast, or out-heal them: your own Priests heal your front line every turn.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:leech", "Leech", "The Blood Priests have Leech: after each of their attacks they heal themselves. They are also 1 attack and 1 health stronger than your Priests, and the sect gets 1 gold less a round to pay for it. Kill them fast, or out-heal them: your own Priests heal your front line every turn.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
                 case "humans-3":
                     lessons.Add(new Tip("l:wall", "The Wall", "Your Wall waits beside your deck and comes onto the table behind your first card (Shield). While it stands, every Orc attack has to target it. Strengthen it in the Build screen: 10 health for 5 gold, 15 for 10 more, 20 for 20 more.", () => Buying && session.Round == 1));
                     lessons.Add(new Tip("l:horde", "Raiders: Horde", "Bob's Berserkers, Wolf Riders and Warg Riders have Horde: copies fight stacked as one card. Sweep and Cleave hit several units of a stack at once.", () => Buying && session.Round >= 2));
-                    lessons.Add(new Tip("l:gold", "Gold on this map", "This map starts as round 8 of a game. The Orcs get 2 × that round + 1 gold each round (17 in the first), you 1.5 × it + 1 (13 in the first). The Calendar shows each round's gold. Your Money Lender and Recruiting Hall are already built.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:gold", "Gold on this map", "This map starts as round 8 of a game, and counts up more slowly than a normal game: round 19 here pays as round 19 would. The Orcs get 2 × that counted round + 1 gold each round (17 in the first), you 1.5 × it + 1 (13 in the first). The Calendar shows each round's gold. Your Money Lender and Recruiting Hall are already built.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
                 case "elves-1":
                     lessons.Add(new Tip("l:spotter", "Spotter", "While a Pegasus or Unicorn is on your table, your Longbowmen and Snipers have Hunter: they shoot tier 5 enemies first, wherever they stand. Smaug's Dragon is tier 5.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:dragon", "The Dragon", "Kill Smaug's Dragon and you win the fight at once, whatever else is still on his table. It comes back for the next fight a level stronger: +2 attack, +3 health and +1 Burn. He can't buy it levels, so it only grows when you kill it. First to 6.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
                 case "elves-3":
@@ -166,11 +168,11 @@ namespace Hommage.UnityUI
                     lessons.AddRange(strategy);
                     break;
                 case "orcs-2":
-                    lessons.Add(new Tip("l:streak", "Plunder", "Each fight you win gives you 1 gold, and 1 more for each win in a row (up to 5). A loss resets the streak. Dungeon's Troglodytes are Loot Runners: the first time you kill each one, its sack pays you 2 gold, and a runner still standing after its first attack runs from the fight. Strike early, with your riders.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:streak", "Plunder", "Each fight you win gives you 1 gold, and 1 more for each win in a row (up to 5). A loss resets the streak, and the first time you reach 5 in a row, Torvak empties his vaults to stop you. Dungeon's Troglodytes are Loot Runners: the first time you kill each one, its sack pays you 2 gold, and a runner still standing after its first attack runs from the fight. Strike early, with your riders.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
                 case "orcs-3":
-                    lessons.Add(new Tip("l:graves", "The gravestones", "Each gravestone summons a Skeleton when it comes round, then rests a turn (Kennel); it is Fast, so the next Undead card still plays. A grave can be attacked like any unit (6 health): Ranged units and Cleave reach them sooner.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:graves", "The gravestones", "Each gravestone summons a Skeleton when it comes round, then rests a turn (Kennel); it is Fast, so the next Undead card still plays. A raised Skeleton joins a single Skeleton as a Horde pair, and after round 8 the graves raise Skeleton Warriors. A grave can be attacked like any unit (6 health): Ranged units and Cleave reach them sooner.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
                 case "undead-1":
@@ -206,7 +208,7 @@ namespace Hommage.UnityUI
                     lessons.AddRange(strategy);
                     break;
                 case "mages-1":
-                    lessons.Add(new Tip("l:golem", "Your Great Golem", "Your Golem counts as tier 5, so while Thalia keeps a Pegasus or Unicorn on her table, her Longbowmen and Snipers shoot straight at it. After every fight you choose 1 of 3 new parts for it in the Build screen: +1 attack, +2 health, Armor 1, Taunt, Immune 1, Regenerate 1, Cleave or Leech 1.", () => Buying && session.Round == 1));
+                    lessons.Add(new Tip("l:golem", "Your Great Golem", "Your Golem counts as tier 5, so while Thalia keeps a Pegasus or Unicorn on her table, her Longbowmen and Snipers shoot straight at it. After every fight you choose 1 of 3 new parts for it in the Build screen: +1 attack, +2 health, Armor 1, Taunt, Immune 1, Regenerate 1, Cleave or Leech 1. The next fight waits until you have chosen.", () => Buying && session.Round == 1));
                     lessons.AddRange(strategy);
                     break;
                 case "mages-3":

@@ -294,13 +294,26 @@ namespace Hommage.UnityUI
             if (t.Id != Tutorials.Basics && Buying) KeywordTip();
         }
 
+        /// <summary>Playtest (user, 2 Jan): keywords the campaign has explained, across all its maps (saved on the device).</summary>
+        const string CampaignKeywordsKey = "hommage.campaign.keywords";
+        HashSet<string> campaignKeywords;
+
+        HashSet<string> CampaignKeywords => campaignKeywords ??= new HashSet<string>(PlayerPrefs.GetString(CampaignKeywordsKey, "").Split('|').Where(x => x.Length > 0));
+        bool CampaignKeywordSeen(string key) => CampaignKeywords.Contains(key);
+        void MarkCampaignKeyword(string key)
+        {
+            if (!CampaignKeywords.Add(key)) return;
+            PlayerPrefs.SetString(CampaignKeywordsKey, string.Join("|", CampaignKeywords));
+            PlayerPrefs.Save();
+        }
+
         void KeywordTip()
         {
                 foreach (var u in session.Player(session.Me).Army.Distinct())
                     foreach (var k in u.Keywords)
                     {
                         string key = TrailingNumber.Replace(k, "");
-                        if (tutorialSeen.Contains("kw:" + key)) continue;
+                        if (tutorialSeen.Contains("kw:" + key) || (CurrentMap != null && CampaignKeywordSeen(key))) continue;   // playtest (user, 2 Jan): once per campaign
                         string word = key.StartsWith("Heavy Armor") ? "Heavy Armor" : key.Split(' ')[0];
                         string hint = KeywordHint.TryGetValue(word, out var h) ? "\n" + h : "";
                         ShowTip("kw:" + key, $"New keyword: {key}", $"Your {u.Name} has it.\n{CardView.ExplainBold(k)}{hint}", "keyword");
@@ -343,7 +356,7 @@ namespace Hommage.UnityUI
             {
                 var hide = Ui.Btn(row.transform, "Hide tips", () => { tipsHidden = true; Render(); }, Ui.Raised, 14);
                 Ui.Layout(hide, flexW: 1, prefH: 40 * Ui.TextScale);
-                var next = Ui.Btn(row.transform, "Got it", () => { tutorialSeen.Add(id); SaveGame(); Render(); }, Ui.Accent, 16);
+                var next = Ui.Btn(row.transform, "Got it", () => { tutorialSeen.Add(id); if (CurrentMap != null && id.StartsWith("kw:")) MarkCampaignKeyword(id.Substring(3)); SaveGame(); Render(); }, Ui.Accent, 16);
                 next.GetComponentInChildren<Text>().color = Ui.Page;
                 Ui.Layout(next, flexW: 2, prefH: 40 * Ui.TextScale);
             }

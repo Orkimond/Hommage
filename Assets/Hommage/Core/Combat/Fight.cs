@@ -141,6 +141,7 @@ namespace Hommage.Core.Combat
         /// <summary>A summoned unit joins the back of its side's table (the front for a Gate opener's first summon).</summary>
         FightUnit PlaceSummon(FightUnit by, string unitName)
         {
+            unitName = SummonedAs(by.Side, unitName);   // campaign (Orcs 3)
             if (unitName == null || !SummonDefs.TryGetValue(unitName, out var def)) return null;
             var side = sides[by.Side];
             var s = new FightUnit(nextUid++, def, by.Side, 0) { Summoned = true };
@@ -158,7 +159,33 @@ namespace Hommage.Core.Combat
             Emit(FightEventType.Summoned, s, by);
             System.Threading.Interlocked.Increment(ref SummonCount);
             if (def.PackHunters) TryJoinPack(s);
+            if (s.Partner == null) JoinSummonedHorde(s);
             return s;
+        }
+
+        /// <summary>What this side summons in place of a unit (campaign, Orcs 3), or the unit itself.</summary>
+        string SummonedAs(int side, string unitName) =>
+            unitName != null && Bonus(side)?.SummonAs is Dictionary<string, string> swap && swap.TryGetValue(unitName, out var instead) ? instead : unitName;
+
+        /// <summary>
+        /// User, 2 Jan (every fight): a summoned Horde unit joins a single unit of its kind on the table that has never been part
+        /// of a stack, nearest the front, and the two fight as one Horde stack. A stack that has lost members is left alone,
+        /// since Revive can bring them back. This is the summon's own rule, not Pack Hunters.
+        /// </summary>
+        bool JoinSummonedHorde(FightUnit s)
+        {
+            if (!s.Def.Horde || s.Partner != null || StackSizeFor(s.Side, s.Def) < 2) return false;
+            var side = sides[s.Side];
+            int from = side.Queue.IndexOf(s);
+            if (from < 0) return false;
+            var mate = side.Queue.FirstOrDefault(m => m != s && m.IsAlive && m.Partner == null && !m.WasStacked && side.Waiting != m
+                && string.Equals(m.Def.Name, s.Def.Name, StringComparison.OrdinalIgnoreCase));
+            if (mate == null) return false;
+            side.Queue.RemoveAt(from);
+            side.Queue[side.Queue.IndexOf(mate)] = s;
+            s.Partner = mate;
+            Emit(FightEventType.Paired, s, mate);
+            return true;
         }
 
         /// <summary>A summon on the summoner's own turn (Kennel, Summons X): starts its cooldown.</summary>
@@ -176,7 +203,7 @@ namespace Hommage.Core.Combat
         /// <summary>Kennel: the side has fewer living summoned pets of this kind than its living kennel units allow.</summary>
         bool KennelShort(FightUnit m)
         {
-            string pet = m.Def.KennelUnit;
+            string pet = m.Def.KennelUnit, petAs = SummonedAs(m.Side, pet);   // Orcs 3: the graves' Skeleton Warriors count too
             var side = sides[m.Side];
             int cap = 0, have = 0;
             IEnumerable<FightUnit> all = side.Queue.SelectMany(q => q.Stack()).Concat(side.Deck);
@@ -185,7 +212,7 @@ namespace Hommage.Core.Combat
             {
                 if (!x.IsAlive) continue;
                 if (x.Def.KennelUnit != null && string.Equals(x.Def.KennelUnit, pet, StringComparison.OrdinalIgnoreCase)) cap += x.Def.KennelCount;
-                if (x.Summoned && string.Equals(x.Def.Name, pet, StringComparison.OrdinalIgnoreCase)) have++;
+                if (x.Summoned && (string.Equals(x.Def.Name, pet, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Def.Name, petAs, StringComparison.OrdinalIgnoreCase))) have++;
             }
             return have < cap;
         }
@@ -301,6 +328,8 @@ namespace Hommage.Core.Combat
         readonly bool unfading;
         /// <summary>Campaign (Undead 1): the side whose Vip died has lost the fight.</summary>
         readonly bool[] vipFallen = new bool[2];
+        /// <summary>Campaign: this side's Vip died, which ended the fight (Elves 1: Smaug's Dragon comes back a level stronger).</summary>
+        public bool VipFell(int side) => vipFallen[side];
 
         readonly bool[] hasGate = new bool[2];
 

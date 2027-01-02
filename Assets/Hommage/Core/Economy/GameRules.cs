@@ -218,9 +218,20 @@ namespace Hommage.Core.Economy
             return (lo, hi);
         }
 
-        (int min, int max) BaseIncomeRange(int round)
+        /// <summary>A campaign map's income at its counted round (user, 2 Jan), which can fall between two whole rounds.</summary>
+        public (int min, int max) IncomeRangeAt(double counted)
         {
-            if (Income == IncomeMode.Fixed) return (2 * round, 2 * round);
+            int whole = (int)Math.Round(counted);
+            if (Math.Abs(counted - whole) < 1e-9) return IncomeRange(whole);
+            if (counted <= 1) return (0, 0);
+            var (lo, hi) = BaseIncomeRange(counted);
+            if (Income == IncomeMode.RandomShared && counted >= LateIncomeFrom) return (lo + LateIncomeBonus, hi + LateIncomeBonus);
+            return (lo, hi);
+        }
+
+        (int min, int max) BaseIncomeRange(double round)
+        {
+            if (Income == IncomeMode.Fixed) { int g = (int)Math.Round(2 * round); return (g, g); }
             int min = (int)Math.Ceiling(RandomIncomeMin * round), max = (int)Math.Floor(RandomIncomeMax * round);
             if (min <= max) return (min, max);
             // A narrow range can contain no whole number (e.g. exactly 1.7 x round 3 = 5.1): pay the rounded midpoint.

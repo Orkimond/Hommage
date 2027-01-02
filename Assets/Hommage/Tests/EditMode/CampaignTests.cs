@@ -75,19 +75,31 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void MapGold_StartsFromTheStartRound_AndIsTheSameEveryTime()
+        public void MapGold_CountsARoundThatClimbsFromTheStartRoundToTheLastRound_TheSameEveryTime()
         {
+            // playtest (user, 2 Jan): a head start begins richer than a normal game but grows more slowly; the counted round climbs
+            // in a straight line from the start round to the expected last round, 2 x points - 1
             var m = Campaign.Named("humans-2");
-            Assert.That(m.StartRound, Is.EqualTo(5));
+            Assert.That((m.StartRound, m.ExpectedLastRound), Is.EqualTo((5, 13)), "first to 7");
             var r = m.GameRules();
             var again = m.GameRules();
-            for (int round = 1; round <= 12; round++)
+            Assert.That((r.Map.Counted(1), r.Map.Counted(13)), Is.EqualTo((5.0, 13.0)));
+            for (int round = 1; round <= 14; round++)
             {
-                var (min, max) = r.IncomeRange(round + 4);
+                var (min, max) = r.IncomeRangeAt(r.Map.Counted(round));
                 int gold = r.Map.Income(r, round, 0);
                 Assert.That(gold, Is.InRange(min, max), $"round {round}");
-                Assert.That((r.Map.Income(r, round, 1), again.Map.Income(again, round, 0)), Is.EqualTo((gold, gold)), "both sides, every replay");
+                Assert.That((r.Map.Income(r, round, 1), again.Map.Income(again, round, 0)), Is.EqualTo((gold - 1, gold)), "the sect 1 less; every replay the same");
             }
+            // the doc's example: a first to 8 map from round 5 counts 5, 10 and 15 in rounds 1, 8 and 15 (was 5, 12 and 19)
+            var plunder = Campaign.Named("orcs-2").GameRules().Map;
+            Assert.That((plunder.Counted(1), plunder.Counted(8), plunder.Counted(15)), Is.EqualTo((5.0, 10.0, 15.0)));
+            // a map that starts at round 1 is a normal game's gold
+            var training = Campaign.Named("humans-1").GameRules().Map;
+            Assert.That(Enumerable.Range(1, 9).Select(training.Counted), Is.EqualTo(Enumerable.Range(1, 9).Select(x => (double)x)));
+            // Humans 3's own gold at the counted round: 8 in round 1, 19 in round 19 (first to 10)
+            var raid = Campaign.Named("humans-3").GameRules();
+            Assert.That((raid.Map.Income(raid, 1, 0), raid.Map.Income(raid, 1, 1), raid.Map.Income(raid, 19, 0), raid.Map.Income(raid, 19, 1)), Is.EqualTo((13, 17, 29, 39)));
             Assert.That(new GameRules().Map, Is.Null, "other games have no map");
         }
 
@@ -169,6 +181,9 @@ namespace Hommage.Core.Tests
             var g = NewGame(m);
             var blood = g.Players[1].Faction.Units.Single(u => u.Name == "Blood Priest");
             Assert.That((blood.Leech, blood.Heal), Is.EqualTo((1, 0)));
+            var (priest, arch, bloodArch) = (T.Data.Unit("Priest"), T.Data.Unit("Archpriest"), g.Players[1].Faction.Units.Single(u => u.Name == "Blood Archpriest"));
+            Assert.That((blood.Attack, blood.Health, bloodArch.Attack, bloodArch.Health), Is.EqualTo((priest.Attack + 1, priest.Health + 1, arch.Attack + 1, arch.Health + 1)),
+                "playtest (user, 2 Jan): +1 attack and +1 health");
             Assert.That(g.Players[1].Army.Any(u => u.Name == "Blood Priest"), Is.True);
             Assert.That(g.Players[0].Faction.Units.Any(u => u.Name == "Priest"), Is.True, "yours still heal");
             g.BeginRound();
@@ -176,26 +191,98 @@ namespace Hommage.Core.Tests
         }
 
         [Test]
-        public void DragonHunt_SmaugsDragonPoolGrowsTwiceAsFast_AndHeNeverBuildsTier4()
+        public void DragonHunt_KillingTheDragonWinsTheFight_AndItComesBackALevelStronger()
         {
+            // playtest (user, 2 Jan): first to 6; the Dragon's death wins you the fight at once; each death gives it a level
+            // (+2 attack, +3 health, +1 Burn); Smaug can't buy levels; otherwise a normal game (tier 4 too)
             var m = Campaign.Named("elves-1");
+            Assert.That((m.PointsToWin, m.ExpectedLastRound), Is.EqualTo((6, 11)));
             var g = NewGame(m);
             var smaug = g.Players[1];
             Assert.That(smaug.Army.Count(u => u.Name == "Dragon"), Is.EqualTo(0), "Starting positions: no Dragon yet");
-            Assert.That(smaug.CanApply(TurnAction.Build(4), out _, true), Is.False);
-            var first = NewGame(m);
-            first.PlayRound();
-            Assert.That(first.Players[1].Army.Count(u => u.Name == "Dragon"), Is.EqualTo(1), "he buys his Dragon on turn 1, unbuffed");
-            int grown = 0;
-            for (int round = 1; round <= 6 && !g.IsOver; round++)   // nobody can have 8 points yet
-            {
-                int before = smaug.Pool(5);
-                g.BeginRound();
-                grown += smaug.Pool(5) - before;
-                g.BeginFight().Run();   // nobody buys: the pool only grows
-                g.EndRound();
-            }
-            Assert.That(grown, Is.EqualTo(2), "rounds 3 and 6: every 3 rounds, not every 6");
+            g.PlayRound();
+            Assert.That(smaug.Army.Count(u => u.Name == "Dragon"), Is.EqualTo(1), "he buys his Dragon on turn 1, unbuffed");
+            var dragon = smaug.Army.Single(u => u.Name == "Dragon");
+            g.BeginRound();
+            Assert.That(smaug.CanApply(TurnAction.Buy(dragon), out _, true), Is.False, "no levels for sale");
+            Assert.That(smaug.CanApply(TurnAction.Build(4), out _, true), Is.True, "a normal game otherwise");
+            var b = new FightBonus();
+            g.Rules.Map.Bonus(smaug, b);
+            var before = smaug.FightDef(dragon);
+            var f = new Fight(new[] { U("Archer", 20, 20, "Ranged") }, new[] { U("Wall", 0, 99), before }, 0, bonuses: new[] { null, b });
+            f.Run();
+            Assert.That((f.Result.Outcome, f.VipFell(1), f.Sides[1].Queue.Any(u => u.Def.Name == "Wall" && u.IsAlive)), Is.EqualTo((FightOutcome.AWins, true, true)),
+                "won the moment the Dragon died, with his Wall still standing");
+            g.Rules.Map.AfterFightSeen(smaug, f);
+            var after = smaug.FightDef(dragon);
+            Assert.That((after.Attack - before.Attack, after.Health - before.Health, after.AppliesBurn - before.AppliesBurn), Is.EqualTo((2, 3, 1)));
+        }
+
+        [Test]
+        public void SummonedHorde_JoinsASingleOfItsKindThatWasNeverStacked()
+        {
+            // playtest (user, 2 Jan), a general fight rule: a summoned Horde unit joins a single unit of its kind that has never
+            // been part of a stack; one that lost its stack-mates is left alone (Revive could bring them back). Not Pack Hunters.
+            var skeleton = T.Data.Unit("Skeleton");
+            var f = new Fight(new[] { U("Grave", 0, 9, "Kennel Skeleton"), skeleton }, new[] { U("Wall", 0, 99) }, 0, null, stackSize: d => d.Horde ? 2 : 1);
+            LayOut(f, 0); LayOut(f, 1);
+            var single = f.A.Queue[1];
+            f.Activate(f.A.Queue[0], false);
+            var top = f.A.Queue.Single(u => u.Summoned);
+            Assert.That((top.Partner, f.A.Queue.Count), Is.EqualTo((single, 2)), "the raised Skeleton joined the single one");
+            Assert.That(top.Def.PackHunters, Is.False);
+            var g = new Fight(new[] { U("Grave", 0, 9, "Kennel Skeleton"), skeleton }, new[] { U("Wall", 0, 99) }, 0, null, stackSize: d => d.Horde ? 2 : 1);
+            LayOut(g, 0); LayOut(g, 1);
+            var widow = g.A.Queue[1];
+            widow.Partner = U2(g); widow.Partner = null;   // it was stacked once, and lost its partner
+            g.Activate(g.A.Queue[0], false);
+            Assert.That((widow.Partner, g.A.Queue.Count(u => u.Summoned && u.Partner == null)), Is.EqualTo(((FightUnit)null, 1)), "left alone; the new one stands single");
+        }
+
+        static FightUnit U2(Fight f) => f.B.Queue[0];
+
+        [Test]
+        public void SmashTheGraves_SkeletonWarriorsAfterRound8_AndLessEnemyGold()
+        {
+            // playtest (user, 2 Jan): from round 9 the graves raise Skeleton Warriors; the Undead get 1 gold less a round after
+            // round 6 and 2 less after round 10 (first numbers, to tune)
+            var m = Campaign.Named("orcs-3");
+            var g = NewGame(m);
+            var undead = g.Players[1];
+            var early = new FightBonus(); undead.Round = 8; g.Rules.Map.Bonus(undead, early);
+            var late = new FightBonus(); undead.Round = 9; g.Rules.Map.Bonus(undead, late);
+            Assert.That((early.SummonAs == null, late.SummonAs?["Skeleton"]), Is.EqualTo((true, "Skeleton Warrior")));
+            var f = new Fight(new[] { U("Wall", 0, 99) }, new[] { m.Special["Gravestone"] }, 0, bonuses: new[] { null, late });
+            LayOut(f, 0); LayOut(f, 1);
+            f.Activate(f.B.Queue[0], false);
+            Assert.That(f.B.Queue.Where(u => u.Summoned).Select(u => u.Def.Name), Is.EqualTo(new[] { "Skeleton Warrior" }));
+            int Gap(int round) => g.Rules.Map.Income(g.Rules, round, 0) - g.Rules.Map.Income(g.Rules, round, 1);
+            Assert.That((Gap(6), Gap(7), Gap(10), Gap(11)), Is.EqualTo((0, 1, 1, 2)));
+        }
+
+        [Test]
+        public void Plunder_FiveInARow_EmptiesTorvaksVaults_OnceAGame()
+        {
+            // playtest (user, 2 Jan): the first time you reach 5 wins in a row, Torvak gets 10 gold and spends the next round on
+            // the strongest army he can; a pop-up says so; once a game
+            var m = Campaign.Named("orcs-2");
+            var g = NewGame(m);
+            var (you, torvak) = (g.Players[0], g.Players[1]);
+            for (int i = 1; i <= 4; i++) g.Rules.Map.AfterFight(you, 1, i);
+            Assert.That(torvak.MapCounter2, Is.EqualTo(0));
+            int gold = torvak.Gold;
+            g.Rules.Map.AfterFight(you, 1, 5);
+            Assert.That((torvak.Gold - gold, torvak.MapCounter2), Is.EqualTo((10, 1)));
+            var line = m.Story.Single(l => l.When == StoryWhen.Custom);
+            Assert.That(line.Show(you, torvak), Is.True, "the pop-up");
+            g.BeginRound();
+            int army = torvak.Army.Count;
+            m.EnemyStep(g.BuyTurn(1));
+            Assert.That((torvak.MapCounter2, torvak.Army.Count > army), Is.EqualTo((2, true)), "spent on the army, once");
+            gold = torvak.Gold;
+            g.Rules.Map.AfterFight(you, -1, 6);
+            for (int i = 7; i <= 11; i++) g.Rules.Map.AfterFight(you, 1, i);
+            Assert.That(torvak.Gold, Is.EqualTo(gold), "once a game");
         }
 
         [Test]
@@ -380,7 +467,9 @@ namespace Hommage.Core.Tests
             Assert.That(open.Count, Is.EqualTo(3));
             var turn = g.BuyTurn(0);
             var golem = you.Army.First(u => u.Original.Name == "Great Golem");
+            Assert.That(g.Rules.Map.BeforeFight(you), Is.Not.Null, "playtest (user, 2 Jan): the fight waits for a part");
             turn.Apply(TurnAction.Map(open[0].Id));
+            Assert.That(g.Rules.Map.BeforeFight(you), Is.Null);
             Assert.That(g.Rules.Map.Actions.Count(a => a.Blocked(you) == null), Is.EqualTo(0), "the other offers go");
             Assert.That(you.Army.Contains(golem), Is.False, "the Golem was rebuilt with its part");
         }

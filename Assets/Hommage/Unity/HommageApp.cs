@@ -1861,15 +1861,16 @@ namespace Hommage.UnityUI
                 case Extras.MercenaryGuild:   // user, 28 Dec
                 {
                     int n = you.GuildOffers;
+                    bool atCost = rules.Map?.GuildAtCost ?? false;   // Orcs 1: every place at the mercenary's own price
                     Line($"{(n == 2 ? "Two" : n == 3 ? "Three" : n == 4 ? "Four" : "One")} mercenar{(n == 1 ? "y" : "ies")} for hire: each round the oldest leaves, the rest move down and new ones fill the empty places."
-                        + (rules.GuildMarkup > 0 ? $" The newer cost{(n == 2 ? "s" : "")} {rules.GuildMarkup} gold more." : "")
+                        + (atCost ? " On this map every place is at the mercenary's own price." : rules.GuildMarkup > 0 ? $" The newer cost{(n == 2 ? "s" : "")} {rules.GuildMarkup} gold more." : "")
                         + (rules.GuildHiresPerRound > 0 ? $" Hire {(rules.GuildHiresPerRound == 1 ? "one" : rules.GuildHiresPerRound.ToString())} a round." : " Hire as many as you like."));
                     for (int i = 0; i < n; i++)
                     {
                         var m = you.GuildSlots[i];
                         var row = Buttons();
-                        int extra = rules.GuildMarkup * i - rules.GuildDiscount * (n - 1 - i);
-                        string price = extra > 0 ? $"+{extra} gold" : extra < 0 ? $"{-extra} gold off" : "its price";
+                        int extra = atCost ? 0 : rules.GuildMarkup * i - rules.GuildDiscount * (n - 1 - i);
+                        string price = $"{you.GuildPrice(i)} gold" + (extra > 0 ? $" (+{extra})" : extra < 0 ? $" ({-extra} off)" : "");
                         string tag = price + (i == 0 && n > 1 ? ", leaves after this round" : "");
                         if (m == null) { Ui.Layout(Ui.Label(row.transform, $"<color={Ui.MutedHex}>Empty: a new mercenary arrives next round</color>", 14, Ui.Ink), flexW: 1); continue; }
                         Ui.Layout(Ui.Label(row.transform, $"<b>{m.Name}</b>  <color={Ui.MutedHex}>T{m.TierLabel} · {m.Attack}/{m.Health}{(m.Keywords.Count > 0 ? " · " + string.Join(", ", m.Keywords) : "")} · {tag}</color>", 14, Ui.Ink), flexW: 1);

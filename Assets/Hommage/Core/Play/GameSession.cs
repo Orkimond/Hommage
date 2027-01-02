@@ -400,6 +400,12 @@ namespace Hommage.Core.Play
         public void EndTurn()
         {
             if (Phase != SessionPhase.Buying || WaitingForOpponent) return;
+            if (Game.Rules.Map?.BeforeFight?.Invoke(Game.Players[Me]) is string first)   // campaign (Mages 1): choose a Golem part first
+            {
+                Message = first;
+                Notify();
+                return;
+            }
             Record("end");
             undo.Clear();
             if (Online)

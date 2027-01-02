@@ -48,8 +48,13 @@ namespace Hommage.Core.Economy
         public int StartRound = 1;
         /// <summary>The map's own draws of the 1.6-2x income: the same every time the map is played.</summary>
         public ulong IncomeSeed = 1;
-        /// <summary>Maps with their own gold (Humans 3): (round, seat) -> gold, in place of the draws.</summary>
-        public Func<int, int, int> SeatIncome;
+        /// <summary>The map's expected last round (user, 2 Jan): its counted round climbs in a straight line from
+        /// <see cref="StartRound"/> in round 1 to this in this round. 0: the normal game's rounds from the start round.</summary>
+        public int LastRound;
+        /// <summary>Maps with their own gold (Humans 3): (counted round, seat) -> gold, in place of the draws.</summary>
+        public Func<double, int, int> SeatIncome;
+        /// <summary>Why a player can't end their buy phase yet (Mages 1: a Golem part to choose), or null.</summary>
+        public Func<PlayerState, string> BeforeFight;
         /// <summary>Round -> what the map sets that round.</summary>
         public readonly Dictionary<int, SetRound> Rounds = new Dictionary<int, SetRound>();
         /// <summary>Why an action is not allowed on this map (null: allowed).</summary>
@@ -95,9 +100,18 @@ namespace Hommage.Core.Economy
         public ItemDef Item(string name) => ItemOverrides.TryGetValue(name, out var i) ? i : Economy.Items.Named(name);
 
         /// <summary>Gold a seat gets at the start of a round on this map.</summary>
-        public int Income(GameRules rules, int round, int seat) => (SeatIncome != null ? SeatIncome(round, seat) : Drawn(rules, round)) + (SeatBonus?.Invoke(round, seat) ?? 0);
+        public int Income(GameRules rules, int round, int seat) => (SeatIncome != null ? SeatIncome(Counted(round), seat) : Drawn(rules, round)) + (SeatBonus?.Invoke(round, seat) ?? 0);
 
-        /// <summary>The map's own 1.6-2x draw for a round, counted from its start round.</summary>
+        /// <summary>
+        /// The round a map round counts as for income (user, 2 Jan): start round + (round - 1) x (last round - start round) /
+        /// (last round - 1). A map with a head start begins richer than a normal game but grows more slowly, and its last
+        /// round pays about what it would in a normal game of that length. Rounds after the last one carry on in the same line.
+        /// </summary>
+        public double Counted(int round) => LastRound > 1 && LastRound > StartRound
+            ? StartRound + (round - 1) * (double)(LastRound - StartRound) / (LastRound - 1)
+            : StartRound + round - 1;
+
+        /// <summary>The map's own 1.6-2x draw for a round, at its counted round.</summary>
         public int Drawn(GameRules rules, int round)
         {
             if (round < 1) return 0;
@@ -109,7 +123,7 @@ namespace Hommage.Core.Economy
                     var list = new int[Math.Max(64, round + 1)];
                     for (int r = 1; r < list.Length; r++)
                     {
-                        var (min, max) = rules.IncomeRange(StartRound + r - 1);
+                        var (min, max) = rules.IncomeRangeAt(Counted(r));
                         list[r] = min == max ? min : rng.Range(min, max);
                     }
                     draws = list;

@@ -104,7 +104,15 @@ namespace Hommage.Core.Combat
         /// <summary>Blood Obelisk: it has had its heal for its first enrage this fight.</summary>
         public bool ObeliskHealed { get; internal set; }
         /// <summary>M6 pairing: the unit stacked underneath this one (attacks with it, takes spilled damage).</summary>
-        public FightUnit Partner { get; internal set; }
+        public FightUnit Partner
+        {
+            get => partner;
+            internal set { partner = value; if (value != null) { WasStacked = true; value.WasStacked = true; } }
+        }
+        FightUnit partner;
+        /// <summary>It has been part of a stack (pair or triple) in this fight (user, 2 Jan: a summoned Horde unit only joins a
+        /// single one that never was; a stack that lost members keeps them for Revive).</summary>
+        public bool WasStacked { get; private set; }
         /// <summary>Dead members of this unit's stack (pair/triple), which Revive can bring back.</summary>
         public List<FightUnit> Fallen { get; } = new List<FightUnit>();
 
@@ -142,8 +150,11 @@ namespace Hommage.Core.Combat
         public bool Endless;
         /// <summary>Campaign, Undead 1: the card with this name comes out last from this side's deck.</summary>
         public string LastCard;
-        /// <summary>Campaign, Undead 1: this side loses the fight if its unit with this name dies.</summary>
+        /// <summary>Campaign, Undead 1: this side loses the fight if its unit with this name dies (Elves 1: Smaug's Dragon).</summary>
         public string Vip;
+        /// <summary>Campaign, Orcs 3: this side summons the second unit wherever it would summon the first (Skeleton Warriors
+        /// from the graves after round 8).</summary>
+        public Dictionary<string, string> SummonAs;
         /// <summary>Campaign, Undead 2: every enemy this side kills rises as a Skeleton on this side, for the fight.</summary>
         public bool RaiseKills;
         /// <summary>Campaign, Mages 2: buffs and debuffs aren't used up in this fight (either side's bonus turns it on).</summary>
